@@ -7,14 +7,22 @@ import {
   Empty,
   Select,
   Space,
+  Switch,
   Tooltip,
   Typography,
   theme,
 } from 'antd'
-import { CheckOutlined, PrinterOutlined, SyncOutlined } from '@ant-design/icons'
+import {
+  CheckOutlined,
+  LeftOutlined,
+  PrinterOutlined,
+  RightOutlined,
+  SyncOutlined,
+} from '@ant-design/icons'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useTabActions } from '../../../shared/components/ActionsSlot'
-import { PageHeader } from '../../../shared/components/PageHeader'
+import { formatDisplayName } from '../../../shared/utils/displayName'
+import { WAFA_LEVEL_LABEL } from '../../students/types'
 import { usePermissions } from '../../../shared/hooks/useProfile'
 import { useHalaqahMembers, useTahfidzForBook, useVerifyTahfidz } from '../hooks'
 import { useHalaqahScope, useScopedHalaqah } from '../useHalaqahScope'
@@ -58,16 +66,19 @@ function describeRecord(record: TahfidzRecord): string {
  * Tidak punya tabel sendiri — satu sumber data, sehingga rekap raport, tab
  * Setoran, dan buku ini selalu menunjukkan angka yang sama. Yang ditambahkan
  * di sini hanya PARAF: menandai setoran sudah diverifikasi guru.
+ *
+ * Satu santri ditampilkan sekaligus (dropdown + tombol sebelumnya/berikutnya)
+ * agar tabel tidak memanjang 31 baris × seluruh anggota kelompok.
  */
 export function PrestasiTab({ active }: { active: boolean }) {
   const { message } = App.useApp()
-  const { token } = theme.useToken()
   const { canWrite } = usePermissions()
   const { groups, isLoading: scopeLoading, groupsQuery } = useScopedHalaqah()
   const { myTeacherId } = useHalaqahScope()
   const [groupId, setGroupId] = useState<string | undefined>()
   const [period, setPeriod] = useState<Dayjs>(dayjs())
-  const [onlyEmpty, setOnlyEmpty] = useState(false)
+  const [onlyPending, setOnlyPending] = useState(false)
+  const [studentId, setStudentId] = useState<string | undefined>()
   const verifyMutation = useVerifyTahfidz()
 
   // Kelompok default: yang pertama dalam scope (pola adjust-state-on-render).
@@ -85,6 +96,14 @@ export function PrestasiTab({ active }: { active: boolean }) {
   const bookQuery = useTahfidzForBook(studentIds, from, to)
 
   const daysInMonth = period.daysInMonth()
+
+  // Santri aktif: pilihan pengguna, atau anggota pertama bila belum dipilih /
+  // pindah kelompok. Dihitung saat render agar tidak perlu sinkron state.
+  const activeIndex = Math.max(
+    0,
+    members.findIndex((m) => m.student_id === studentId),
+  )
+  const activeMember = members[activeIndex]
 
   /** Peta santri → tanggal → sel ringkas. */
   const grid = useMemo(() => {
@@ -118,12 +137,34 @@ export function PrestasiTab({ active }: { active: boolean }) {
     return ids
   }, [grid])
 
+  // Id setoran santri aktif & belum diparaf — dasar tombol paraf per santri.
+  const activePendingIds = useMemo(() => {
+    const byDate = activeMember ? grid.get(activeMember.student_id) : undefined
+    if (!byDate) return []
+    const ids: string[] = []
+    for (const cell of byDate.values()) {
+      if (!cell.verified) ids.push(...cell.ids)
+    }
+    return ids
+  }, [grid, activeMember])
+
   const handleVerifyAll = () => {
     if (!canWrite || pendingIds.length === 0) return
     verifyMutation.mutate(
       { ids: pendingIds, verifiedBy: myTeacherId },
       {
         onSuccess: () => message.success(`${pendingIds.length} setoran diparaf`),
+        onError: (err: Error) => message.error(err.message || 'Gagal memaraf'),
+      },
+    )
+  }
+
+  const handleVerifyStudent = () => {
+    if (!canWrite || activePendingIds.length === 0) return
+    verifyMutation.mutate(
+      { ids: activePendingIds, verifiedBy: myTeacherId },
+      {
+        onSuccess: () => message.success(`${activePendingIds.length} setoran diparaf`),
         onError: (err: Error) => message.error(err.message || 'Gagal memaraf'),
       },
     )
@@ -175,136 +216,193 @@ export function PrestasiTab({ active }: { active: boolean }) {
     </Space>,
   )
 
-  if (scopeLoading || groupsQuery.isPending) return <Card loading />
+  if (scopeLoading || groupsQuery.isPending) return <Card loading style={{ minHeight: 300 }} />
   if (!groups || groups.length === 0) return <Empty description="Belum ada kelompok halaqah" />
 
   const groupOptions = groups.map((g) => ({ value: g.id, label: g.name }))
+  const studentOptions = members.map((m) => ({
+    value: m.student_id,
+    label: formatDisplayName(m.students?.name) || '-',
+  }))
 
   return (
-    <div>
-      <div className="print-hide">
-        <PageHeader title="Buku Prestasi" subtitle="Setoran harian & paraf guru" />
-        <Card size="small" style={{ marginBottom: 12 }}>
-          <Space wrap>
+    <>
+      <Card style={{ marginBottom: 16 }} className="print-hide">
+        <Space wrap size={12}>
+          <Select
+            style={{ minWidth: 200 }}
+            placeholder="Pilih kelompok"
+            value={groupId}
+            onChange={(v) => {
+              setGroupId(v)
+              setStudentId(undefined)
+            }}
+            options={groupOptions}
+            aria-label="Kelompok"
+          />
+          <DatePicker
+            picker="month"
+            value={period}
+            onChange={(v) => v && setPeriod(v)}
+            allowClear={false}
+            format="MMMM YYYY"
+            aria-label="Bulan"
+          />
+          <Space.Compact>
+            <Button
+              icon={<LeftOutlined />}
+              aria-label="Santri sebelumnya"
+              disabled={activeIndex <= 0}
+              onClick={() => setStudentId(members[activeIndex - 1]?.student_id)}
+            />
             <Select
-              style={{ minWidth: 200 }}
-              placeholder="Pilih kelompok"
-              value={groupId}
-              onChange={setGroupId}
-              options={groupOptions}
+              style={{ minWidth: 220 }}
+              placeholder="Pilih santri"
+              value={activeMember?.student_id}
+              onChange={setStudentId}
+              options={studentOptions}
+              showSearch
+              optionFilterProp="label"
+              aria-label="Santri"
+              disabled={members.length === 0}
             />
-            <DatePicker
-              picker="month"
-              value={period}
-              onChange={(v) => v && setPeriod(v)}
-              allowClear={false}
-              format="MMMM YYYY"
+            <Button
+              icon={<RightOutlined />}
+              aria-label="Santri berikutnya"
+              disabled={activeIndex >= members.length - 1}
+              onClick={() => setStudentId(members[activeIndex + 1]?.student_id)}
             />
-            <Button onClick={() => setOnlyEmpty((v) => !v)} type={onlyEmpty ? 'primary' : 'default'}>
-              {onlyEmpty ? 'Menampilkan belum diparaf' : 'Sembunyikan yang sudah diparaf'}
-            </Button>
-            <Button disabled={!canWrite} onClick={handleUnverifyAll}>
+          </Space.Compact>
+          <Space size={6}>
+            <Switch size="small" checked={onlyPending} onChange={setOnlyPending} />
+            <Typography.Text style={{ fontSize: 12.5 }}>Hanya belum diparaf</Typography.Text>
+          </Space>
+        </Space>
+        <div style={{ marginTop: 10 }}>
+          <Space wrap size={8}>
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              {members.length > 0
+                ? `Santri ${activeIndex + 1} dari ${members.length}`
+                : 'Belum ada anggota'}
+            </Typography.Text>
+            <Tooltip title="Paraf semua setoran santri ini pada bulan terpilih">
+              <Button
+                size="small"
+                icon={<CheckOutlined />}
+                disabled={!canWrite || activePendingIds.length === 0}
+                loading={verifyMutation.isPending}
+                onClick={handleVerifyStudent}
+              >
+                Paraf santri ini
+                {activePendingIds.length > 0 ? ` (${activePendingIds.length})` : ''}
+              </Button>
+            </Tooltip>
+            <Button size="small" disabled={!canWrite} onClick={handleUnverifyAll}>
               Lepas semua paraf
             </Button>
+            {!canWrite ? (
+              <Typography.Text type="secondary" style={{ fontSize: 11.5 }}>
+                Hanya guru yang dapat memaraf.
+              </Typography.Text>
+            ) : null}
           </Space>
-          {!canWrite ? (
-            <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginTop: 8 }}>
-              Hanya guru yang dapat memaraf buku ini.
-            </Typography.Text>
-          ) : null}
-        </Card>
-      </div>
+        </div>
+      </Card>
 
-      <div
-        style={{
-          overflowX: 'auto',
-          border: `1px solid ${token.colorBorder}`,
-          borderRadius: token.borderRadius,
-        }}
-      >
-        <table
-          className="prestasi-sheet"
-          style={{ borderCollapse: 'collapse', width: '100%', minWidth: 760 }}
-        >
-          <thead>
-            <tr>
-              <th style={{ width: 44 }}>No</th>
-              <th style={{ width: 92 }}>Tanggal</th>
-              <th>Ziyadah</th>
-              <th>Keterangan</th>
-              <th>Murojaah</th>
-              <th>Keterangan</th>
-              <th style={{ width: 120 }}>Paraf</th>
-            </tr>
-          </thead>
-          <tbody>
-            {members.length === 0 ? (
-              <tr>
-                <td colSpan={7} style={{ padding: 16, textAlign: 'center' }}>
-                  Kelompok ini belum punya anggota
-                </td>
-              </tr>
-            ) : (
-              members.map((member) => (
-                <MemberBlock
-                  key={member.id}
-                  studentName={member.students?.name ?? '-'}
-                  byDate={grid.get(member.student_id)}
-                  daysInMonth={daysInMonth}
-                  period={period}
-                  onlyEmpty={onlyEmpty}
-                />
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-    </div>
+      <Card>
+        {members.length === 0 ? (
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Kelompok ini belum punya anggota" />
+        ) : (
+          <>
+            <div
+              className="print-hide"
+              style={{
+                display: 'flex',
+                alignItems: 'baseline',
+                gap: 8,
+                marginBottom: 10,
+                minWidth: 0,
+              }}
+            >
+              <Typography.Text strong style={{ fontSize: 14 }}>
+                {formatDisplayName(activeMember?.students?.name)}
+              </Typography.Text>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                {activeMember?.students?.registration_code}
+                {activeMember?.students?.wafa_level
+                  ? ` · ${WAFA_LEVEL_LABEL[activeMember.students.wafa_level]}`
+                  : ''}
+              </Typography.Text>
+            </div>
+
+            <div style={{ overflowX: 'auto' }}>
+              <table
+                className="prestasi-sheet"
+                style={{ borderCollapse: 'collapse', width: '100%', minWidth: 720 }}
+              >
+                <thead>
+                  <tr>
+                    <th style={{ width: 44 }}>No</th>
+                    <th style={{ width: 92 }}>Tanggal</th>
+                    <th>Ziyadah</th>
+                    <th>Keterangan</th>
+                    <th>Murojaah</th>
+                    <th>Keterangan</th>
+                    <th style={{ width: 120 }}>Paraf</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <StudentRows
+                    byDate={activeMember ? grid.get(activeMember.student_id) : undefined}
+                    daysInMonth={daysInMonth}
+                    period={period}
+                    onlyPending={onlyPending}
+                  />
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </Card>
+    </>
   )
 }
 
-/** Blok satu santri: judul nama + baris harian. */
-function MemberBlock({
-  studentName,
+/** Baris harian satu santri. */
+function StudentRows({
   byDate,
   daysInMonth,
   period,
-  onlyEmpty,
+  onlyPending,
 }: {
-  studentName: string
   byDate: Map<string, DayCell> | undefined
   daysInMonth: number
   period: Dayjs
-  onlyEmpty: boolean
+  onlyPending: boolean
 }) {
   const { token } = theme.useToken()
 
-  // Saat mode "belum diparaf", tampilkan hanya hari yang punya setoran belum diparaf.
   const rows: { day: number; cell: DayCell }[] = []
   for (let day = 1; day <= daysInMonth; day += 1) {
     const iso = period.date(day).format('YYYY-MM-DD')
     const cell = byDate?.get(iso) ?? EMPTY_CELL
-    if (onlyEmpty && (cell.ids.length === 0 || cell.verified)) continue
+    // Mode "hanya belum diparaf": sembunyikan hari tanpa setoran dan yang sudah diparaf.
+    if (onlyPending && (cell.ids.length === 0 || cell.verified)) continue
     rows.push({ day, cell })
   }
-  if (rows.length === 0) return null
+
+  if (rows.length === 0) {
+    return (
+      <tr>
+        <td colSpan={7} style={{ padding: 16, textAlign: 'center', color: token.colorTextTertiary }}>
+          Tidak ada baris untuk ditampilkan
+        </td>
+      </tr>
+    )
+  }
 
   return (
     <>
-      <tr>
-        <td
-          colSpan={7}
-          style={{
-            padding: '8px 10px',
-            fontWeight: 700,
-            background: token.colorFillQuaternary,
-            borderTop: `1px solid ${token.colorBorder}`,
-            textAlign: 'left',
-          }}
-        >
-          {studentName}
-        </td>
-      </tr>
       {rows.map(({ day, cell }) => (
         <tr key={day}>
           <td style={cellStyle}>{day}</td>
