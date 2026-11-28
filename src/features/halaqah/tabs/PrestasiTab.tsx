@@ -72,6 +72,7 @@ function describeRecord(record: TahfidzRecord): string {
  */
 export function PrestasiTab({ active }: { active: boolean }) {
   const { message } = App.useApp()
+  const { token } = theme.useToken()
   const { canWrite } = usePermissions()
   const { groups, isLoading: scopeLoading, groupsQuery } = useScopedHalaqah()
   const { myTeacherId } = useHalaqahScope()
@@ -227,67 +228,86 @@ export function PrestasiTab({ active }: { active: boolean }) {
 
   return (
     <>
-      <Card style={{ marginBottom: 16 }} className="print-hide">
-        <Space wrap size={12}>
-          <Select
-            style={{ minWidth: 200 }}
-            placeholder="Pilih kelompok"
-            value={groupId}
-            onChange={(v) => {
-              setGroupId(v)
-              setStudentId(undefined)
-            }}
-            options={groupOptions}
-            aria-label="Kelompok"
-          />
-          <DatePicker
-            picker="month"
-            value={period}
-            onChange={(v) => v && setPeriod(v)}
-            allowClear={false}
-            format="MMMM YYYY"
-            aria-label="Bulan"
-          />
-          <Space.Compact>
-            <Button
-              icon={<LeftOutlined />}
-              aria-label="Santri sebelumnya"
-              disabled={activeIndex <= 0}
-              onClick={() => setStudentId(members[activeIndex - 1]?.student_id)}
-            />
+      <Card style={{ marginBottom: 16 }} className="print-hide" styles={{ body: { padding: 12 } }}>
+        {/* Satu baris: filter di kiri, aksi di kanan. Membungkus otomatis hanya
+            terjadi di layar sempit, jadi desktop tetap satu baris. */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', minWidth: 0 }}>
             <Select
-              style={{ minWidth: 220 }}
-              placeholder="Pilih santri"
-              value={activeMember?.student_id}
-              onChange={setStudentId}
-              options={studentOptions}
-              showSearch
-              optionFilterProp="label"
-              aria-label="Santri"
-              disabled={members.length === 0}
+              style={{ width: 190 }}
+              placeholder="Pilih kelompok"
+              value={groupId}
+              onChange={(v) => {
+                setGroupId(v)
+                setStudentId(undefined)
+              }}
+              options={groupOptions}
+              aria-label="Kelompok"
             />
-            <Button
-              icon={<RightOutlined />}
-              aria-label="Santri berikutnya"
-              disabled={activeIndex >= members.length - 1}
-              onClick={() => setStudentId(members[activeIndex + 1]?.student_id)}
+            <DatePicker
+              picker="month"
+              value={period}
+              onChange={(v) => v && setPeriod(v)}
+              allowClear={false}
+              format="MMM YYYY"
+              style={{ width: 130 }}
+              aria-label="Bulan"
             />
-          </Space.Compact>
-          <Space size={6}>
-            <Switch size="small" checked={onlyPending} onChange={setOnlyPending} />
-            <Typography.Text style={{ fontSize: 12.5 }}>Hanya belum diparaf</Typography.Text>
-          </Space>
-        </Space>
-        <div style={{ marginTop: 10 }}>
-          <Space wrap size={8}>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              {members.length > 0
-                ? `Santri ${activeIndex + 1} dari ${members.length}`
-                : 'Belum ada anggota'}
-            </Typography.Text>
+            <Space.Compact>
+              <Tooltip title="Santri sebelumnya">
+                <Button
+                  icon={<LeftOutlined />}
+                  aria-label="Santri sebelumnya"
+                  disabled={activeIndex <= 0}
+                  onClick={() => setStudentId(members[activeIndex - 1]?.student_id)}
+                />
+              </Tooltip>
+              <Select
+                style={{ width: 210 }}
+                placeholder="Pilih santri"
+                value={activeMember?.student_id}
+                onChange={setStudentId}
+                options={studentOptions}
+                showSearch
+                optionFilterProp="label"
+                aria-label="Santri"
+                suffixIcon={
+                  <span style={{ fontSize: 11, color: token.colorTextTertiary }}>
+                    {members.length > 0 ? `${activeIndex + 1}/${members.length}` : '0/0'}
+                  </span>
+                }
+                disabled={members.length === 0}
+              />
+              <Tooltip title="Santri berikutnya">
+                <Button
+                  icon={<RightOutlined />}
+                  aria-label="Santri berikutnya"
+                  disabled={activeIndex >= members.length - 1}
+                  onClick={() => setStudentId(members[activeIndex + 1]?.student_id)}
+                />
+              </Tooltip>
+            </Space.Compact>
+            <Tooltip title="Sembunyikan baris yang sudah diparaf">
+              <Space size={6}>
+                <Switch size="small" checked={onlyPending} onChange={setOnlyPending} />
+                <Typography.Text style={{ fontSize: 12.5, whiteSpace: 'nowrap' }}>
+                  Belum diparaf
+                </Typography.Text>
+              </Space>
+            </Tooltip>
+          </div>
+
+          <Space size={8} wrap>
             <Tooltip title="Paraf semua setoran santri ini pada bulan terpilih">
               <Button
-                size="small"
                 icon={<CheckOutlined />}
                 disabled={!canWrite || activePendingIds.length === 0}
                 loading={verifyMutation.isPending}
@@ -297,16 +317,16 @@ export function PrestasiTab({ active }: { active: boolean }) {
                 {activePendingIds.length > 0 ? ` (${activePendingIds.length})` : ''}
               </Button>
             </Tooltip>
-            <Button size="small" disabled={!canWrite} onClick={handleUnverifyAll}>
-              Lepas semua paraf
+            <Button disabled={!canWrite} onClick={handleUnverifyAll}>
+              Lepas paraf
             </Button>
-            {!canWrite ? (
-              <Typography.Text type="secondary" style={{ fontSize: 11.5 }}>
-                Hanya guru yang dapat memaraf.
-              </Typography.Text>
-            ) : null}
           </Space>
         </div>
+        {!canWrite ? (
+          <Typography.Text type="secondary" style={{ fontSize: 11.5, display: 'block', marginTop: 8 }}>
+            Hanya guru yang dapat memaraf.
+          </Typography.Text>
+        ) : null}
       </Card>
 
       <Card>
