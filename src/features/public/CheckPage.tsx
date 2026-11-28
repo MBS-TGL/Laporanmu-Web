@@ -191,8 +191,6 @@ export function CheckPage() {
   const { data: announcements = [] } = usePublicAnnouncements()
 
   const deepCode = searchParams.get('code') ?? ''
-  const deepPin = searchParams.get('pin') ?? ''
-  const hasDeepLink = Boolean(deepCode || deepPin)
 
   const [rateLimited, setRateLimited] = useState(false)
 
@@ -638,13 +636,6 @@ export function CheckPage() {
             />
           </Card>
 
-          {hasDeepLink && (
-            <Alert
-              type="warning"
-              showIcon
-              message="Tautan halaman ini mengandung PIN pribadi. Jangan sebarkan ke orang lain."
-            />
-          )}
         </Space>
       ) : (
         <PortalCard
@@ -670,7 +661,7 @@ export function CheckPage() {
             form={form}
             layout="vertical"
             onFinish={handleSubmit}
-            initialValues={{ code: deepCode, pin: deepPin }}
+            initialValues={{ code: deepCode }}
             style={{ marginTop: 18 }}
           >
             <Form.Item
@@ -680,7 +671,7 @@ export function CheckPage() {
             >
               <Input
                 prefix={<NumberOutlined />}
-                placeholder="SPR-2026-001"
+                placeholder="REG-XXXX-XXXX"
                 onChange={(e) => {
                   const formatted = formatCode(e.target.value)
                   form.setFieldValue('code', formatted)

@@ -21,8 +21,7 @@ function formatCode(raw: string): string {
 }
 
 function checkUrl(student: Student): string {
-  const pinParam = student.pin ? `&pin=${encodeURIComponent(student.pin)}` : ''
-  return `${window.location.origin}/check?code=${encodeURIComponent(student.registration_code)}${pinParam}`
+  return `${window.location.origin}/check?code=${encodeURIComponent(student.registration_code)}`
 }
 
 /**

@@ -29,13 +29,13 @@ export const WA_TEMPLATES: WaTemplate[] = [
   {
     id: 'portal',
     label: 'Akses Portal Wali',
-    description: 'Kode registrasi & PIN portal',
+    description: 'Kode registrasi portal (PIN diberikan terpisah)',
     body:
       "Assalamu'alaikum Bpk/Ibu {wali},\n\n" +
       'Akses portal wali untuk {nama}:\n' +
-      '• Kode: {kode}\n' +
-      '• PIN: {pin}\n\n' +
-      'Portal: {portal}',
+      '• Kode: {kode}\n\n' +
+      'Portal: {portal}\n\n' +
+      'PIN disampaikan terpisah oleh wali kelas atau musyrif, jangan digabung dalam pesan ini.',
   },
   {
     id: 'custom',
