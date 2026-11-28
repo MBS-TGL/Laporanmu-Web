@@ -12,6 +12,7 @@ export interface FeatureFlag {
   enabled: boolean
   sort_order: number
   updated_at: string
+  updated_by: string | null
 }
 
 export async function fetchFeatureFlags(): Promise<FeatureFlag[]> {

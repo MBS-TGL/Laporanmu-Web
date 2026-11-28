@@ -36,7 +36,6 @@ import dayjs, { type Dayjs } from 'dayjs'
 import { ShortcutsModal } from '../../shared/components/ShortcutsModal'
 import { StatChip } from '../../shared/components/StatChip'
 import { useTabActions } from '../../shared/components/ActionsSlot'
-import { useDebounce } from '../../shared/hooks/useDebounce'
 import {
   useFeatureFlags,
   useFlag,
@@ -69,7 +68,6 @@ export function FlagsPage({ active }: { active: boolean }) {
   const flagsQuery = useFeatureFlags()
   const toggleMutation = useToggleFlag()
   const [search, setSearch] = useState('')
-  const debouncedSearch = useDebounce(search, 300)
   const [category, setCategory] = useState('all')
   const [flagModal, setFlagModal] = useState<{ open: boolean; flag: FeatureFlag | null }>({
     open: false,
@@ -107,26 +105,15 @@ export function FlagsPage({ active }: { active: boolean }) {
     )
   }
 
-  const flags = useMemo(() => {
-    const term = debouncedSearch.trim().toLowerCase()
-    return (flagsQuery.data ?? []).filter((f) => {
-      if (category !== 'all' && f.category !== category) return false
-      if (!term) return true
-      return [f.label, f.key, f.description ?? ''].some((v) => v.toLowerCase().includes(term))
-    })
-  }, [flagsQuery.data, debouncedSearch, category])
-
-  const grouped = useMemo(() => {
-    const map = new Map<string, FeatureFlag[]>()
-    for (const flag of flags) {
-      map.set(flag.category, [...(map.get(flag.category) ?? []), flag])
-    }
-    return [...map.entries()]
-  }, [flags])
-
   const allFlags = flagsQuery.data ?? []
   const activeCount = allFlags.filter((f) => f.enabled).length
   const categories = new Set(allFlags.map((f) => f.category))
+
+  // Urutkan: yang terbaru diupdate di atas
+  const sortedFlags = useMemo(
+    () => [...allFlags].sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime()),
+    [allFlags],
+  )
 
   const handleToggle = (flag: FeatureFlag, enabled: boolean) => {
     toggleMutation.mutate(
@@ -207,14 +194,26 @@ export function FlagsPage({ active }: { active: boolean }) {
             onClick={() => setFlagModal({ open: true, flag })}
           />
         </Tooltip>
-        <Switch
-          checked={flag.enabled}
-          checkedChildren="AKTIF"
-          unCheckedChildren="MATI"
-          loading={toggleMutation.isPending && toggleMutation.variables?.id === flag.id}
-          onChange={(checked) => handleToggle(flag, checked)}
-        />
+        <Popconfirm
+          title="Nonaktifkan flag ini?"
+          description="Perubahan akan segera diterapkan ke seluruh pengguna."
+          okText="Ya, matikan"
+          cancelText="Batal"
+          onConfirm={() => handleToggle(flag, false)}
+        >
+          <Switch
+            checked={flag.enabled}
+            checkedChildren="AKTIF"
+            unCheckedChildren="MATI"
+            loading={toggleMutation.isPending && toggleMutation.variables?.id === flag.id}
+            onChange={(checked) => handleToggle(flag, checked)}
+          />
+        </Popconfirm>
       </Space>
+      <div style={{ fontSize: 11, color: token.colorTextTertiary, marginTop: 4 }}>
+        {flag.updated_at && `Diperbarui: ${dayjs(flag.updated_at).format('DD MMM YYYY HH:mm')}`}
+        {flag.updated_by && `Oleh: ${flag.updated_by.substring(0, 8)}...`}
+      </div>
     </div>
   )
 
@@ -238,170 +237,166 @@ export function FlagsPage({ active }: { active: boolean }) {
         />
         <StatChip
           icon={maintenance ? <WarningOutlined /> : <SafetyCertificateOutlined />}
-          label="Maintenance"
-          value={maintenance ? 'AKTIF' : 'Mati'}
+          label={maintenance ? 'AKTIF' : 'Mati'}
           color={maintenance ? 'rose' : 'sky'}
+          value={1}
         />
-      </div>
 
-      <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
-        <Col xs={24} lg={12}>
-          <Card
-            title={
-              <Space>
-                <WarningOutlined style={{ color: maintenance ? '#f59e0b' : '#10b981' }} />
-                Mode Maintenance
-              </Space>
-            }
-          >
-            <Space direction="vertical" size={10} style={{ width: '100%' }}>
-              <Typography.Text type="secondary" style={{ fontSize: 13 }}>
-                Saat aktif, seluruh aplikasi tertutup untuk admin, pengurus, dan guru — hanya developer yang bisa
-                masuk. Gunakan saat migrasi atau perbaikan besar.
-              </Typography.Text>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Space size={10}>
-                  {maintenance ? (
-                    <Tag color="warning" style={{ borderRadius: 999 }}>
-                      Sistem dalam maintenance
-                    </Tag>
-                  ) : (
-                    <Tag color="success" style={{ borderRadius: 999 }}>
-                      Sistem normal
-                    </Tag>
-                  )}
+        <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
+          <Col xs={24} lg={12}>
+            <Card
+              title={
+                <Space>
+                  <WarningOutlined style={{ color: maintenance ? '#f59e0b' : '#10b981' }} />
+                  Mode Maintenance
                 </Space>
-                <Popconfirm
-                  title={maintenance ? 'Matikan maintenance?' : 'Aktifkan maintenance?'}
-                  description={
-                    maintenance
-                      ? 'Semua role akan bisa mengakses aplikasi kembali.'
-                      : 'Admin, pengurus, dan guru akan langsung terkunci dari aplikasi.'
-                  }
-                  okText="Ya, lanjutkan"
-                  cancelText="Batal"
-                  onConfirm={() => {
-                    const flag = allFlags.find((f) => f.key === 'system.maintenance')
-                    if (flag) handleToggle(flag, !maintenance)
+              }
+            >
+              <Space direction="vertical" size={10} style={{ width: '100%' }}>
+                <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+                  Saat aktif, seluruh aplikasi tertutup untuk admin, pengurus, dan guru — hanya developer yang bisa
+                  masuk. Gunakan saat migrasi atau perbaikan besar.
+                </Typography.Text>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Space size={10}>
+                    {maintenance ? (
+                      <Tag color="warning" style={{ borderRadius: 999 }}>
+                        Sistem dalam maintenance
+                      </Tag>
+                    ) : (
+                      <Tag color="success" style={{ borderRadius: 999 }}>
+                        Sistem normal
+                      </Tag>
+                    )}
+                  </Space>
+                  <Popconfirm
+                    title={maintenance ? 'Matikan maintenance?' : 'Aktifkan maintenance?'}
+                    description={
+                      maintenance
+                        ? 'Semua role akan bisa mengakses aplikasi kembali.'
+                        : 'Admin, pengurus, dan guru akan langsung terkunci dari aplikasi.'
+                    }
+                    okText="Ya, lanjutkan"
+                    cancelText="Batal"
+                    onConfirm={() => {
+                      const flag = allFlags.find((f) => f.key === 'system.maintenance')
+                      if (flag) handleToggle(flag, !maintenance)
+                    }}
+                  >
+                    <Switch checked={maintenance} loading={toggleMutation.isPending} />
+                  </Popconfirm>
+                </div>
+                {maintenance && (
+                  <>
+                    <Input.TextArea
+                      rows={2}
+                      maxLength={300}
+                      placeholder="Pesan kustom untuk pengguna (kosongkan untuk pesan default)"
+                      value={msgDraft.message}
+                      onChange={(e) => setMsgDraft((d) => ({ ...d, message: e.target.value }))}
+                    />
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                      <DatePicker
+                        showTime={{ format: 'HH:mm' }}
+                        placeholder="Perkiraan selesai (opsional)"
+                        value={msgDraft.until}
+                        onChange={(v) => setMsgDraft((d) => ({ ...d, until: v }))}
+                        style={{ width: 220 }}
+                      />
+                      <Button
+                        size="small"
+                        type="primary"
+                        loading={updateSetting.isPending}
+                        onClick={saveMaintenanceMessage}
+                      >
+                        Simpan Pesan
+                      </Button>
+                    </div>
+                  </>
+                )}
+              </Space>
+            </Card>
+          </Col>
+
+          <Col xs={24} lg={12}>
+            <Card title="Info Sistem">
+              <Space direction="vertical" size={6} style={{ width: '100%' }}>
+                <InfoRow label="Jumlah feature flag" value={String(allFlags.length)} />
+                <InfoRow label="Kategori terdaftar" value={[...categories].map((c) => CATEGORY_LABEL[c] ?? c).join(', ') || '—'} />
+                <InfoRow label="Supabase URL" value={supabaseUrlHost()} />
+                <InfoRow label="Versi aplikasi" value={appVersion()} />
+              </Space>
+              <Space wrap style={{ marginTop: 12 }}>
+                <Button
+                  size="small"
+                  icon={<ReloadOutlined />}
+                  onClick={() => {
+                    qc.invalidateQueries()
+                    message.success('Semua cache query dibuang — data akan diambil ulang')
                   }}
                 >
-                  <Switch checked={maintenance} loading={toggleMutation.isPending} />
-                </Popconfirm>
-              </div>
-              {maintenance && (
-                <>
-                  <Input.TextArea
-                    rows={2}
-                    maxLength={300}
-                    placeholder="Pesan kustom untuk pengguna (kosongkan untuk pesan default)"
-                    value={msgDraft.message}
-                    onChange={(e) => setMsgDraft((d) => ({ ...d, message: e.target.value }))}
-                  />
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                    <DatePicker
-                      showTime={{ format: 'HH:mm' }}
-                      placeholder="Perkiraan selesai (opsional)"
-                      value={msgDraft.until}
-                      onChange={(v) => setMsgDraft((d) => ({ ...d, until: v }))}
-                      style={{ width: 220 }}
-                    />
-                    <Button
-                      size="small"
-                      type="primary"
-                      loading={updateSetting.isPending}
-                      onClick={saveMaintenanceMessage}
-                    >
-                      Simpan Pesan
-                    </Button>
-                  </div>
-                </>
-              )}
-            </Space>
-          </Card>
-        </Col>
+                  Buang Cache Query
+                </Button>
+                <Button size="small" icon={<CodeOutlined />} onClick={() => window.location.reload()}>
+                  Muat Ulang Aplikasi
+                </Button>
+              </Space>
+            </Card>
+          </Col>
+        </Row>
 
-        <Col xs={24} lg={12}>
-          <Card title="Info Sistem">
-            <Space direction="vertical" size={6} style={{ width: '100%' }}>
-              <InfoRow label="Jumlah feature flag" value={String(allFlags.length)} />
-              <InfoRow label="Kategori terdaftar" value={[...categories].map((c) => CATEGORY_LABEL[c] ?? c).join(', ') || '—'} />
-              <InfoRow label="Supabase URL" value={supabaseUrlHost()} />
-              <InfoRow label="Versi aplikasi" value={appVersion()} />
+        <Card
+          title={
+            <Space>
+              <ToolOutlined />
+              Feature Flags
             </Space>
-            <Space wrap style={{ marginTop: 12 }}>
-              <Button
-                size="small"
-                icon={<ReloadOutlined />}
-                onClick={() => {
-                  qc.invalidateQueries()
-                  message.success('Semua cache query dibuang — data akan diambil ulang')
-                }}
-              >
-                Buang Cache Query
-              </Button>
-              <Button size="small" icon={<CodeOutlined />} onClick={() => window.location.reload()}>
-                Muat Ulang Aplikasi
-              </Button>
-            </Space>
-          </Card>
-        </Col>
-      </Row>
-
-      <Card
-        title={
-          <Space>
-            <ToolOutlined />
-            Feature Flags
+          }
+          extra={
+            <Button size="small" icon={<PlusOutlined />} onClick={() => setFlagModal({ open: true, flag: null })}>
+              Tambah Flag
+            </Button>
+          }
+        >
+          <Space wrap style={{ marginBottom: 14 }}>
+            <Input
+              placeholder="Cari flag / deskripsi…"
+              prefix={<SearchOutlined style={{ color: token.colorTextTertiary }} />}
+              allowClear
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              style={{ width: 280 }}
+            />
+            <Segmented value={category} onChange={(v) => setCategory(v as string)} options={CATEGORY_FILTERS} />
           </Space>
-        }
-        extra={
-          <Button size="small" icon={<PlusOutlined />} onClick={() => setFlagModal({ open: true, flag: null })}>
-            Tambah Flag
-          </Button>
-        }
-      >
-        <Space wrap style={{ marginBottom: 14 }}>
-          <Input
-            placeholder="Cari flag / deskripsi…"
-            prefix={<SearchOutlined style={{ color: token.colorTextTertiary }} />}
-            allowClear
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            style={{ width: 280 }}
-          />
-          <Segmented value={category} onChange={(v) => setCategory(v as string)} options={CATEGORY_FILTERS} />
-        </Space>
 
-        {flagsQuery.isPending ? (
-          <Typography.Text type="secondary">Memuat flag…</Typography.Text>
-        ) : grouped.length === 0 ? (
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Tidak ada flag yang cocok" />
-        ) : (
-          grouped.map(([cat, items]) => (
-            <div key={cat} style={{ marginBottom: 16 }}>
-              <Typography.Text strong style={{ fontSize: 12.5, color: token.colorTextSecondary, letterSpacing: '0.05em' }}>
-                {CATEGORY_LABEL[cat] ?? cat.toUpperCase()}
-              </Typography.Text>
-              <Row gutter={[10, 10]} style={{ marginTop: 8 }}>
-                {items.map((flag) => (
-                  <Col xs={24} xl={12} key={flag.key}>
-                    {renderFlag(flag)}
-                  </Col>
-                ))}
-              </Row>
-            </div>
-          ))
-        )}
+          {flagsQuery.isPending ? (
+            <Typography.Text type="secondary" style={{ marginBottom: 14 }}>Memuat flag…</Typography.Text>
+          ) : sortedFlags.length === 0 ? (
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Tidak ada flag yang cocok" />
+          ) : (
+            <Space wrap style={{ marginBottom: 14 }}>
+              {sortedFlags.map((flag) => (
+                <div key={flag.key} style={{ marginBottom: 16, paddingBottom: 16, borderBottom: `1px solid ${token.colorBorderSecondary}` }}>
+                  <Typography.Text strong style={{ fontSize: 12.5, color: token.colorTextSecondary, letterSpacing: '0.05em' }}>
+                    {CATEGORY_LABEL[flag.category] ?? flag.category.toUpperCase()}
+                  </Typography.Text>
+                  {renderFlag(flag)}
+                </div>
+              ))}
+            </Space>
+          )}
 
-        {flagsQuery.isError && (
-          <Alert
-            type="error"
-            showIcon
-            message="Gagal memuat feature flags"
-            description="Pastikan migration 0023_feature_flags.sql sudah diterapkan di Supabase."
-          />
-        )}
-      </Card>
+          {flagsQuery.isError && (
+            <Alert
+              type="error"
+              showIcon
+              message="Gagal memuat feature flags"
+              description="Pastikan migration 0023_feature_flags.sql sudah diterapkan di Supabase."
+            />
+          )}
+        </Card>
+      </div>
 
       <FlagModal
         open={flagModal.open}

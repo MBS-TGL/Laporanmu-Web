@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Button, Card, Col, Input, InputNumber, Row, Select, Space, Tooltip, Typography } from 'antd'
+import type { ChangeEvent, ReactNode } from 'react'
+import { Button, Card, Col, Input, InputNumber, Row, Select, Tooltip, Typography } from 'antd'
 import { UndoOutlined } from '@ant-design/icons'
 import { useSearchParams } from 'react-router-dom'
 import { useReportCardClasses } from '../hooks'
@@ -30,6 +31,24 @@ function readParams(sp: URLSearchParams): PeriodParams {
   const ay = sp.get('ay') ?? ''
   const musyrif = sp.get('musyrif') ?? ''
   return { type, month, year, semester, ay, musyrif }
+}
+
+// Tinggi kontrol antd (size middle). Dipakai agar blok "Kelas" sejajar dengan Select/Input.
+const CONTROL_HEIGHT = 32
+
+// Satu pola untuk semua kolom: label kecil di atas, kontrol di bawah.
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <Typography.Text
+        type="secondary"
+        style={{ display: 'block', fontSize: 12, lineHeight: '16px', marginBottom: 4 }}
+      >
+        {label}
+      </Typography.Text>
+      {children}
+    </div>
+  )
 }
 
 interface SetupBarProps {
@@ -85,7 +104,7 @@ export function SetupBar({ classId, homeroomTeacherName }: SetupBarProps) {
     setSearchParams(buildSp({}), { replace: true })
   }
 
-  const handleMusyrifChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleMusyrifChange = (e: ChangeEvent<HTMLInputElement>) => {
     musyrifRef.current = e.target.value
     setMusyrifValue(e.target.value)
     if (musyrifTimer.current) clearTimeout(musyrifTimer.current)
@@ -118,111 +137,125 @@ export function SetupBar({ classId, homeroomTeacherName }: SetupBarProps) {
   const yearOptions = (yearsQuery.data ?? []).map((y) => ({ value: y.id, label: y.name }))
   const isMonthly = params.type === 'monthly'
 
+  // Lebar kolom (grid 24) per breakpoint lg. Setiap mode berjumlah 24 agar satu baris penuh.
+  // Di bawah lg kolom otomatis turun ke baris berikutnya (tanpa scroll horizontal).
+  const span = isMonthly
+    ? { kelas: 4, jenis: 6, periodeA: 5, periodeB: 3, musyrif: 6 }
+    : { kelas: 4, jenis: 5, periodeA: 5, periodeB: 5, musyrif: 5 }
+
   return (
     <Card style={{ marginBottom: 16 }}>
-      <Row
-        gutter={16}
-        align="bottom"
-        wrap={false}
-        style={{ overflowX: 'auto', paddingBottom: 6 }}
-      >
-        <Col flex="none" style={{ minWidth: 80 }}>
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            Kelas
-          </Typography.Text>
-          <div style={{ fontWeight: 700, fontSize: 15, whiteSpace: 'nowrap' }}>{className}</div>
+      <Row gutter={[16, 12]} align="top">
+        <Col xs={24} md={12} lg={span.kelas}>
+          <Field label="Kelas">
+            <div
+              title={className}
+              style={{
+                height: CONTROL_HEIGHT,
+                display: 'flex',
+                alignItems: 'center',
+                fontWeight: 700,
+                fontSize: 15,
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
+              {className}
+            </div>
+          </Field>
         </Col>
-        <Col flex="1" style={{ minWidth: 150 }}>
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            Jenis Rapor
-          </Typography.Text>
-          <Select
-            style={{ width: '100%', color: '#0f172a', fontWeight: 600 }}
-            value={params.type}
-            onChange={(v) => patch({ type: v as ReportCardType })}
-            options={Object.entries(REPORT_CARD_TYPE_LABEL).map(([value, label]) => ({ value, label }))}
-          />
+
+        <Col xs={24} md={12} lg={span.jenis}>
+          <Field label="Jenis Rapor">
+            <Select
+              style={{ width: '100%', color: '#0f172a', fontWeight: 600 }}
+              value={params.type}
+              onChange={(v) => patch({ type: v as ReportCardType })}
+              options={Object.entries(REPORT_CARD_TYPE_LABEL).map(([value, label]) => ({ value, label }))}
+            />
+          </Field>
         </Col>
 
         {isMonthly ? (
           <>
-            <Col flex="1" style={{ minWidth: 140 }}>
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                Bulan
-              </Typography.Text>
-              <Select
-                style={{ width: '100%' }}
-                value={params.month}
-                onChange={(v) => patch({ month: v as number })}
-                options={MONTH_NAMES.map((m, i) => ({ value: i + 1, label: m }))}
-              />
+            <Col xs={24} md={12} lg={span.periodeA}>
+              <Field label="Bulan">
+                <Select
+                  style={{ width: '100%' }}
+                  value={params.month}
+                  onChange={(v) => patch({ month: v as number })}
+                  options={MONTH_NAMES.map((m, i) => ({ value: i + 1, label: m }))}
+                />
+              </Field>
             </Col>
-            <Col flex="0 0 100px">
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                Tahun
-              </Typography.Text>
-              <InputNumber
-                style={{ width: '100%' }}
-                min={2020}
-                max={2100}
-                value={params.year}
-                onChange={(v) => v && patch({ year: v })}
-              />
+            <Col xs={24} md={12} lg={span.periodeB}>
+              <Field label="Tahun">
+                <InputNumber
+                  style={{ width: '100%' }}
+                  min={2020}
+                  max={2100}
+                  value={params.year}
+                  onChange={(v) => v && patch({ year: v })}
+                />
+              </Field>
             </Col>
           </>
         ) : (
           <>
-            <Col flex="1" style={{ minWidth: 160 }}>
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                Semester
-              </Typography.Text>
-              <Select
-                style={{ width: '100%' }}
-                value={params.semester}
-                onChange={(v) => patch({ semester: v as 1 | 2 })}
-                options={[
-                  { value: 1, label: 'Semester 1 (Ganjil)' },
-                  { value: 2, label: 'Semester 2 (Genap)' },
-                ]}
-              />
+            <Col xs={24} md={12} lg={span.periodeA}>
+              <Field label="Semester">
+                <Select
+                  style={{ width: '100%' }}
+                  value={params.semester}
+                  onChange={(v) => patch({ semester: v as 1 | 2 })}
+                  options={[
+                    { value: 1, label: 'Semester 1 (Ganjil)' },
+                    { value: 2, label: 'Semester 2 (Genap)' },
+                  ]}
+                />
+              </Field>
             </Col>
-            <Col flex="1" style={{ minWidth: 180 }}>
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                Tahun Ajaran
-              </Typography.Text>
-              <Select
-                style={{ width: '100%' }}
-                placeholder="Pilih tahun ajaran"
-                loading={yearsQuery.isPending}
-                value={effectiveTa || undefined}
-                onChange={(v) => patch({ ay: v as string })}
-                options={yearOptions}
-              />
+            <Col xs={24} md={12} lg={span.periodeB}>
+              <Field label="Tahun Ajaran">
+                <Select
+                  style={{ width: '100%' }}
+                  placeholder="Pilih tahun ajaran"
+                  loading={yearsQuery.isPending}
+                  value={effectiveTa || undefined}
+                  onChange={(v) => patch({ ay: v as string })}
+                  options={yearOptions}
+                />
+              </Field>
             </Col>
           </>
         )}
 
-        <Col flex="1" style={{ minWidth: 200 }}>
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            Musyrif / Wali Kelas
-          </Typography.Text>
-          <Space.Compact style={{ width: '100%' }}>
+        <Col xs={24} md={12} lg={span.musyrif}>
+          <Field label="Musyrif / Wali Kelas">
             <Input
               placeholder={homeroomTeacherName ?? 'Nama musyrif'}
               value={musyrifValue}
               onChange={handleMusyrifChange}
               onBlur={handleMusyrifBlur}
               maxLength={80}
+              // Tombol reset hanya muncul saat ada override, jadi tidak ada kotak abu-abu
+              // nonaktif yang terlihat seperti spinner.
+              suffix={
+                hasMusyrifOverride ? (
+                  <Tooltip title="Kembalikan ke wali kelas">
+                    <Button
+                      type="text"
+                      size="small"
+                      icon={<UndoOutlined />}
+                      onClick={resetMusyrif}
+                      aria-label="Kembalikan nama musyrif ke wali kelas"
+                    />
+                  </Tooltip>
+                ) : null
+              }
             />
-            <Tooltip title="Kembalikan ke wali kelas">
-              <Button
-                icon={<UndoOutlined />}
-                onClick={resetMusyrif}
-                disabled={!hasMusyrifOverride}
-                aria-label="Kembalikan nama musyrif ke wali kelas"
-              />
-            </Tooltip>
-          </Space.Compact>
+          </Field>
         </Col>
       </Row>
     </Card>

@@ -20,6 +20,7 @@ import {
   sendPasswordResetEmail,
   setTeacherProfileLink,
   updateProfile,
+  updateProfilesRole,
   type AuditFilters,
 } from './api'
 import { logAudit } from '../../shared/utils/auditLogger'
@@ -38,6 +39,17 @@ export function useUpdateProfile() {
       updateProfile(id, updates),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['admin'] })
+      void qc.invalidateQueries({ queryKey: ['profile'] })
+    },
+  })
+}
+
+export function useUpdateProfilesRole() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ ids, role }: { ids: string[]; role: string }) => updateProfilesRole(ids, role),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['admin', 'profiles'] })
       void qc.invalidateQueries({ queryKey: ['profile'] })
     },
   })

@@ -1,12 +1,15 @@
 import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   Alert,
   App,
   Avatar,
   Button,
   Card,
+  Checkbox,
   Col,
   Empty,
+  Grid,
   Input,
   Row,
   Select,
@@ -16,6 +19,7 @@ import {
   theme,
   Tooltip,
   type TableColumnsType,
+  type TableProps,
 } from 'antd'
 import {
   DisconnectOutlined,
@@ -30,7 +34,9 @@ import {
   UserOutlined,
 } from '@ant-design/icons'
 import dayjs from 'dayjs'
+import { AppModal } from '../../shared/components/AppModal'
 import { StatChip } from '../../shared/components/StatChip'
+import { ActionBar } from '../../shared/components/ActionBar'
 import { FilterChips } from '../../shared/components/FilterChips'
 import { StatusTag } from '../../shared/components/StatusTag'
 import { useTabActions } from '../../shared/components/ActionsSlot'
@@ -46,10 +52,12 @@ import {
   useSetTeacherLink,
   useTeachersForLinking,
   useUpdateProfile,
+  useUpdateProfilesRole,
 } from './hooks'
 import { UserDrawer } from './components/UserDrawer'
 import { LinkModal, type LinkTarget } from './components/LinkModal'
 import { UnlinkedCard } from './components/UnlinkedCard'
+import { UserListMobile } from './components/UserListMobile'
 import { useRoleMeta, roleMetaOf } from './usersMeta'
 import type { AdminProfile } from './types'
 import type { TeacherLinkBrief } from './api'
@@ -68,10 +76,19 @@ export function UsersPage({ active }: { active: boolean }) {
   const linkMutation = useSetTeacherLink()
   const resetPwMutation = useSendPasswordReset()
 
-  const [search, setSearch] = useState('')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const querySearch = searchParams.get('q') ?? ''
+  const queryRole = searchParams.get('role') ?? undefined
+  const [search, setSearch] = useState(querySearch)
   const debouncedSearch = useDebounce(search, 300)
-  const [roleFilter, setRoleFilter] = useState<string | undefined>()
+  const [roleFilter, setRoleFilter] = useState<string | undefined>(queryRole)
   const [linkFilter, setLinkFilter] = useState<LinkFilter>('')
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [bulkRole, setBulkRole] = useState<string>()
+  const [bulkRoleOpen, setBulkRoleOpen] = useState(false)
+  const bulkUpdateMutation = useUpdateProfilesRole()
+  const screens = Grid.useBreakpoint()
+  const isMobile = screens.md === false
   const [isPrivacyMode, setIsPrivacyMode] = useState(false)
   const [detailProfile, setDetailProfile] = useState<AdminProfile | null>(null)
   const [linkTarget, setLinkTarget] = useState<LinkTarget | null>(null)
@@ -115,11 +132,100 @@ export function UsersPage({ active }: { active: boolean }) {
 
   const canManage = myProfile?.role === 'developer' || myProfile?.role === 'admin'
   const hasFilters = Boolean(search || roleFilter || linkFilter)
+  const writeFiltersToUrl = (nextSearch: string, nextRole?: string) => {
+    const next = new URLSearchParams(searchParams)
+    if (nextSearch) next.set('q', nextSearch)
+    else next.delete('q')
+    if (nextRole) next.set('role', nextRole)
+    else next.delete('role')
+    setSearchParams(next, { replace: true })
+  }
+
+  const handleSearchChange = (value: string) => {
+    setSearch(value)
+    writeFiltersToUrl(value, roleFilter)
+  }
+
+  const handleRoleChange = (value?: string) => {
+    setRoleFilter(value)
+    writeFiltersToUrl(search, value)
+  }
+
   const resetFilters = () => {
     setSearch('')
     setRoleFilter(undefined)
     setLinkFilter('')
+    writeFiltersToUrl('', undefined)
   }
+
+  const currentPageUsers = filtered.slice((pg.page - 1) * pg.pageSize, pg.page * pg.pageSize)
+  const selectableIds = useMemo(
+    () =>
+      filtered
+        .filter((profile) => profile.role !== 'developer' && profile.id !== myProfile?.id)
+        .map((profile) => profile.id),
+    [filtered, myProfile?.id],
+  )
+  const selectablePageUsers = currentPageUsers.filter((profile) => profile.role !== 'developer' && profile.id !== myProfile?.id)
+  const selectedPageIds = selectablePageUsers.filter((profile) => selectedIds.includes(profile.id)).map((profile) => profile.id)
+  const allPageSelected = selectablePageUsers.length > 0 && selectedPageIds.length === selectablePageUsers.length
+
+  const toggleUserSelection = (id: string, checked: boolean) => {
+    setSelectedIds((ids) => checked ? [...new Set([...ids, id])] : ids.filter((value) => value !== id))
+  }
+  const togglePageSelection = (checked: boolean) => {
+    const pageIds = new Set(selectablePageUsers.map((profile) => profile.id))
+    setSelectedIds((ids) => checked ? [...new Set([...ids, ...pageIds])] : ids.filter((id) => !pageIds.has(id)))
+  }
+
+  const handleBulkRoleChange = () => {
+    if (!canManage || !myProfile?.id || !bulkRole || bulkRole === 'developer') return
+    const eligibleIds = selectedIds.filter((id) => {
+      const profile = profiles.find((item) => item.id === id)
+      return profile && profile.id !== myProfile.id && profile.role !== 'developer'
+    })
+    if (!eligibleIds.length) {
+      message.warning('Tidak ada akun yang dapat diubah dari pilihan ini.')
+      return
+    }
+    bulkUpdateMutation.mutate({ ids: eligibleIds, role: bulkRole }, {
+      onSuccess: (updatedIds) => {
+        message.success(`${updatedIds.length} akun diperbarui`)
+        for (const id of updatedIds) {
+          const previous = profiles.find((profile) => profile.id === id)
+          void logAudit({
+            action: 'UPDATE',
+            source: 'SECURITY',
+            tableName: 'profiles',
+            recordId: id,
+            oldData: { role: previous?.role },
+            newData: { role: bulkRole },
+          })
+        }
+        setSelectedIds([])
+        setBulkRoleOpen(false)
+        setBulkRole(undefined)
+      },
+      onError: (err: Error) => message.error(err.message || 'Gagal mengubah role akun'),
+    })
+  }
+
+  const rowSelection: TableProps<AdminProfile>['rowSelection'] = canManage ? {
+    selectedRowKeys: selectedIds,
+    onChange: (keys) => setSelectedIds(keys.map(String)),
+    getCheckboxProps: (profile) => ({
+      disabled: profile.role === 'developer' || profile.id === myProfile?.id,
+      'aria-label': `Pilih ${profile.name}`,
+    }),
+    columnTitle: (
+      <Checkbox
+        checked={allPageSelected}
+        indeterminate={selectedPageIds.length > 0 && !allPageSelected}
+        onChange={(event) => togglePageSelection(event.target.checked)}
+        aria-label="Pilih akun di halaman ini"
+      />
+    ),
+  } : undefined
 
   const stats = useMemo(
     () => ({
@@ -382,9 +488,9 @@ export function UsersPage({ active }: { active: boolean }) {
   ]
 
   const activeFilterChips = [
-    ...(search ? [{ key: 'search', label: `Cari: ${search}`, onClear: () => setSearch('') }] : []),
+    ...(search ? [{ key: 'search', label: `Cari: ${search}`, onClear: () => handleSearchChange('') }] : []),
     ...(roleFilter
-      ? [{ key: 'role', label: `Role: ${roleMetaOf(roleFilter, roleMetas).label}`, onClear: () => setRoleFilter(undefined) }]
+      ? [{ key: 'role', label: `Role: ${roleMetaOf(roleFilter, roleMetas).label}`, onClear: () => handleRoleChange(undefined) }]
       : []),
     ...(linkFilter
       ? [
@@ -500,7 +606,7 @@ export function UsersPage({ active }: { active: boolean }) {
           value={stats.pending}
           color="rose"
           loading={profilesQuery.isLoading}
-          onClick={() => setRoleFilter(roleFilter === 'pending' ? undefined : 'pending')}
+          onClick={() => handleRoleChange(roleFilter === 'pending' ? undefined : 'pending')}
           active={roleFilter === 'pending'}
         />
       </div>
@@ -512,7 +618,7 @@ export function UsersPage({ active }: { active: boolean }) {
           style={{ marginBottom: 16 }}
           message={`${stats.pending} akun ber-role pending menunggu promosi — ubah role-nya langsung di tabel.`}
           action={
-            <Button size="small" onClick={() => setRoleFilter('pending')}>
+            <Button size="small" onClick={() => handleRoleChange('pending')}>
               Lihat
             </Button>
           }
@@ -529,7 +635,7 @@ export function UsersPage({ active }: { active: boolean }) {
                   placeholder="Cari nama, email, atau guru terhubung"
                   allowClear
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onChange={(e) => handleSearchChange(e.target.value)}
                   style={{ width: 260, maxWidth: '100%' }}
                 />
                 <Select
@@ -537,7 +643,7 @@ export function UsersPage({ active }: { active: boolean }) {
                   allowClear
                   style={{ minWidth: 150 }}
                   value={roleFilter}
-                  onChange={setRoleFilter}
+                  onChange={handleRoleChange}
                   options={roleMetas.map((r) => ({ value: r.value, label: r.label }))}
                 />
                 <Select
@@ -555,6 +661,19 @@ export function UsersPage({ active }: { active: boolean }) {
               <span style={{ fontSize: 12.5, color: 'rgba(0,0,0,0.45)' }}>{filtered.length} pengguna</span>
             </Space>
             <FilterChips chips={activeFilterChips} marginTop={12} />
+            {selectedIds.length > 0 && (
+              <ActionBar
+                count={selectedIds.length}
+                onClear={() => setSelectedIds([])}
+                actions={[
+                  {
+                    key: 'bulk-role-change',
+                    label: 'Ubah role',
+                    onClick: () => setBulkRoleOpen(true),
+                  },
+                ]}
+              />
+            )}
             {editingId && editingId === myProfile?.id && (
               <Alert
                 type="warning"
@@ -563,23 +682,41 @@ export function UsersPage({ active }: { active: boolean }) {
                 style={{ marginTop: 12 }}
               />
             )}
-            <Table<AdminProfile>
-              style={{ marginTop: 12 }}
-              rowKey="id"
-              columns={columns}
-              dataSource={filtered}
-              loading={profilesQuery.isLoading}
-              scroll={{ x: 'max-content' }}
-              locale={{
-                emptyText: (
-                  <Empty
-                    image={Empty.PRESENTED_IMAGE_SIMPLE}
-                    description={hasFilters ? 'Tidak ada pengguna cocok dengan filter' : 'Tidak ada pengguna'}
-                  />
-                ),
-              }}
-              pagination={pg.pagination}
-            />
+            {isMobile ? (
+              <UserListMobile
+                users={currentPageUsers}
+                loading={profilesQuery.isLoading}
+                selectedIds={selectedIds}
+                selectableIds={selectableIds}
+                page={pg.page}
+                pageSize={pg.pageSize}
+                total={filtered.length}
+                roleMetas={roleMetas}
+                showSelection={canManage}
+                onSelectionChange={toggleUserSelection}
+                onOpen={setDetailProfile}
+                onPageChange={pg.setPage}
+              />
+            ) : (
+              <Table<AdminProfile>
+                style={{ marginTop: 12 }}
+                rowKey="id"
+                columns={columns}
+                dataSource={filtered}
+                loading={profilesQuery.isLoading}
+                rowSelection={rowSelection}
+                scroll={{ x: 'max-content' }}
+                locale={{
+                  emptyText: (
+                    <Empty
+                      image={Empty.PRESENTED_IMAGE_SIMPLE}
+                      description={hasFilters ? 'Tidak ada pengguna cocok dengan filter' : 'Tidak ada pengguna'}
+                    />
+                  ),
+                }}
+                pagination={pg.pagination}
+              />
+            )}
           </Card>
         </Col>
         <Col xs={24} xl={8}>
@@ -630,6 +767,30 @@ export function UsersPage({ active }: { active: boolean }) {
           handleResetPassword(p)
         }}
       />
+
+      <AppModal
+        open={bulkRoleOpen}
+        onCancel={() => setBulkRoleOpen(false)}
+        title="Ganti role akun"
+        okText="Terapkan"
+        okButtonProps={{ disabled: !bulkRole || bulkRole === 'developer' }}
+        onOk={handleBulkRoleChange}
+      >
+        <Select
+          placeholder="Pilih role baru"
+          style={{ width: '100%' }}
+          disabled={!canManage}
+          onChange={(e) => setBulkRole(e.target.value as string)}
+          options={roleMetas.map((r) => ({
+            value: r.value,
+            label: r.label,
+            disabled: r.value === 'developer',
+          }))}
+        />
+        <p style={{ margin: '12px 0', fontSize: 12.5, color: 'rgba(0,0,0,0.6)' }}>
+          Akun developer dan akun Anda sendiri tidak dapat diubah role-nya.
+        </p>
+      </AppModal>
     </div>
   )
 }

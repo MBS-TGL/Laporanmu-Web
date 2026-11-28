@@ -28,6 +28,26 @@ export async function updateProfile(
   if (error) throw error
 }
 
+export async function updateProfilesRole(ids: string[], role: string): Promise<string[]> {
+  if (!ids.length) return []
+  if (role === 'developer') throw new Error('Role Developer tidak dapat diberikan melalui aksi massal.')
+
+  const { data: userData, error: userError } = await supabase.auth.getUser()
+  if (userError) throw userError
+  const actorId = userData.user?.id
+  if (!actorId) throw new Error('Sesi pengguna tidak ditemukan.')
+
+  const { data, error } = await supabase
+    .from('profiles')
+    .update({ role })
+    .in('id', ids)
+    .neq('id', actorId)
+    .neq('role', 'developer')
+    .select('id')
+  if (error) throw error
+  return (data ?? []).map((profile) => profile.id)
+}
+
 // ------------------------------------------------------------
 // Audit log viewer
 // ------------------------------------------------------------

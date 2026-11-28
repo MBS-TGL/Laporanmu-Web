@@ -18,20 +18,8 @@
         "oc/mimo-v2.6-flash-free": {
           "name": "OpenCode Free · mimo-v2.6-flash-free"
         },
-        "muse/muse-spark-1.1": {
-          "name": "Muse · muse-spark-1.1"
-        },
-        "muse/muse-spark-1.2": {
-          "name": "Muse · muse-spark-1.2"
-        },
-        "muse/muse-spark-1.2-contributor": {
-          "name": "Muse · muse-spark-1.2-contributor"
-        },
-        "muse/muse-spark-1.3": {
-          "name": "Muse · muse-spark-1.3"
-        },
-        "muse/muse-spark-1.3-contributor": {
-          "name": "Muse · muse-spark-1.3-contributor"
+        "coa/deepseek-v4-1-flash-1017": {
+          "name": "Coarena · deepseek-v4-1-flash-1017"
         },
         "gemini/gemini-3-flash-preview": {
           "name": "Gemini · gemini-3-flash-preview"
