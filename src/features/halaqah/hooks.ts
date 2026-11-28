@@ -11,16 +11,20 @@ import {
   fetchHalaqahMembers,
   fetchTahfidz,
   fetchTahfidzByStudent,
+  fetchTahfidzForBook,
   fetchTahfidzStats,
   removeHalaqahMember,
   saveHalaqahAttendance,
+  saveTahfidzVerification,
   softDeleteHalaqah,
   updateHalaqah,
+  updateHalaqahMemberRole,
   updateTahfidz,
 } from './api'
 import type {
   HalaqahAttendanceUpsert,
   HalaqahFormValues,
+  HalaqahMemberRole,
   HalaqahSession,
   TahfidzFilters,
   TahfidzFormValues,
@@ -96,14 +100,21 @@ export function useDeleteHalaqah() {
 export function useAddHalaqahMembers() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ groupId, studentIds }: { groupId: string; studentIds: string[] }) =>
-      addHalaqahMembers(groupId, studentIds),
+    mutationFn: ({
+      groupId,
+      studentIds,
+      role,
+    }: {
+      groupId: string
+      studentIds: string[]
+      role?: HalaqahMemberRole
+    }) => addHalaqahMembers(groupId, studentIds, role ?? 'student'),
     onSuccess: (_count, vars) => {
       void logAudit({
         action: 'INSERT',
         source: 'OPERATIONAL',
         tableName: 'halaqah_members',
-        newData: { group_id: vars.groupId, count: vars.studentIds.length },
+        newData: { group_id: vars.groupId, count: vars.studentIds.length, role: vars.role ?? 'student' },
       })
       void qc.invalidateQueries({ queryKey: ['halaqah-members', vars.groupId] })
       void qc.invalidateQueries({ queryKey: ['halaqah'] })
@@ -123,6 +134,19 @@ export function useRemoveHalaqahMember() {
         recordId: memberId,
       })
       // group_id tidak diketahui di sini — invalidate semua daftar anggota
+      void qc.invalidateQueries({ queryKey: ['halaqah-members'] })
+      void qc.invalidateQueries({ queryKey: ['halaqah'] })
+    },
+  })
+}
+
+/** Ubah peran anggota (Anggota ⇄ Mudabbir ⇄ Munaqosyah) tanpa keluar kelompok. */
+export function useUpdateHalaqahMemberRole() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ memberId, role }: { memberId: string; role: HalaqahMemberRole }) =>
+      updateHalaqahMemberRole(memberId, role),
+    onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['halaqah-members'] })
       void qc.invalidateQueries({ queryKey: ['halaqah'] })
     },
@@ -247,6 +271,30 @@ export function useDeleteTahfidz() {
       })
       void qc.invalidateQueries({ queryKey: ['tahfidz'] })
       void qc.invalidateQueries({ queryKey: ['dashboard'] })
+    },
+  })
+}
+
+// ─── Buku Prestasi ───────────────────────────────────────────────────────────
+
+/** Setoran satu kumpulan santri pada satu bulan — bahan Buku Prestasi. */
+export function useTahfidzForBook(studentIds: string[], from: string, to: string) {
+  return useQuery({
+    queryKey: ['prestasi', 'book', from, studentIds.length, studentIds[0]],
+    queryFn: () => fetchTahfidzForBook(studentIds, from, to),
+    enabled: studentIds.length > 0,
+  })
+}
+
+/** Tandai/lepas paraf setoran. */
+export function useVerifyTahfidz() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ ids, verifiedBy }: { ids: string[]; verifiedBy: string | null }) =>
+      saveTahfidzVerification(ids, verifiedBy),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['prestasi'] })
+      void qc.invalidateQueries({ queryKey: ['tahfidz'] })
     },
   })
 }

@@ -8,7 +8,13 @@ import {
   LeftOutlined,
   RightOutlined,
 } from '@ant-design/icons'
-import { isPracticalKey, type Criterion } from '../constants'
+import {
+  ORAL_GROUP_LABEL,
+  criterionShortLabel,
+  groupCriteria,
+  isPracticalKey,
+  type Criterion,
+} from '../constants'
 import type { ReportCardStudent, ReportCardType } from '../types'
 
 type Token = ReturnType<typeof theme.useToken>['token']
@@ -99,6 +105,8 @@ export function MobileEntry({
     : null
   const complete = isRowComplete(student.id)
   const hafalanNote = hafalanById.get(student.id) ?? ''
+  // Lisan: isian dikelompokkan sama seperti header grid, agar label kolom tetap terbaca.
+  const oralSections = type === 'pondok_oral' ? groupCriteria(criteria, type) : []
 
   let nextIncomplete: number | null = null
   for (let offset = 1; offset < students.length; offset++) {
@@ -168,26 +176,68 @@ export function MobileEntry({
         </div>
 
         {/* Nilai per kriteria */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10 }}>
-          {criteria.map((criterion, position) => (
-            <div key={criterion.key}>
-              <Typography.Text
-                type="secondary"
-                style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.04em' }}
-              >
-                {criterion.label}
-              </Typography.Text>
-              <ScoreMobileCell
-                value={values[position] ?? null}
-                max={maxScore}
-                type={type}
-                disabled={!canWrite}
-                label={`${criterion.label} ${student.name}`}
-                onCommit={(value) => onCommitScore(student.id, criterion.key, value)}
-              />
-            </div>
-          ))}
-        </div>
+        {type === 'pondok_oral' ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            {oralSections.map((section) => (
+              <div key={section.group}>
+                <Typography.Text
+                  type="secondary"
+                  style={{
+                    display: 'block',
+                    fontSize: 11,
+                    fontWeight: 700,
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.06em',
+                    marginBottom: 6,
+                  }}
+                >
+                  {ORAL_GROUP_LABEL[section.group]}
+                </Typography.Text>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10 }}>
+                  {section.items.map((criterion) => (
+                    <div key={criterion.key}>
+                      <Typography.Text
+                        type="secondary"
+                        style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.04em' }}
+                      >
+                        {criterionShortLabel(criterion)}
+                      </Typography.Text>
+                      <ScoreMobileCell
+                        value={getScore(student.id, criterion.key)}
+                        max={maxScore}
+                        type={type}
+                        disabled={!canWrite}
+                        label={`${criterion.label} ${student.name}`}
+                        onCommit={(value) => onCommitScore(student.id, criterion.key, value)}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10 }}>
+            {criteria.map((criterion, position) => (
+              <div key={criterion.key}>
+                <Typography.Text
+                  type="secondary"
+                  style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.04em' }}
+                >
+                  {criterion.label}
+                </Typography.Text>
+                <ScoreMobileCell
+                  value={values[position] ?? null}
+                  max={maxScore}
+                  type={type}
+                  disabled={!canWrite}
+                  label={`${criterion.label} ${student.name}`}
+                  onCommit={(value) => onCommitScore(student.id, criterion.key, value)}
+                />
+              </div>
+            ))}
+          </div>
+        )}
 
         {type === 'pondok_oral' ? (
           <Button

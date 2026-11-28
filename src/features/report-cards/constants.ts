@@ -33,7 +33,10 @@ export const SEMESTER_KKM = 50
 
 export interface Criterion {
   key: string
+  /** Nama resmi panjang: dipakai kertas raport, ekspor, dan form isian. */
   label: string
+  /** Label ringkas untuk header kolom layar yang sempit (fallback: label). */
+  shortLabel?: string
   desc?: string
 }
 
@@ -64,18 +67,36 @@ export const ORAL_TAHFIDZ_JUZ = [30, 29, 28, 27, 26]
 
 function buildOralCriteria(spec: OralGradeSpec, program: OralProgram): Criterion[] {
   return [
-    { key: 'wafa', label: 'Wafa', desc: spec.wafa },
-    { key: 'daily_prayers', label: "Do'a Harian", desc: spec.doa },
-    { key: 'hadith_arbain', label: 'Hadist Arbain', desc: spec.arbain },
-    { key: 'daily_hadith', label: 'Hadist Harian', desc: spec.hadith },
-    { key: 'post_prayer_dhikr', label: 'Dzikir dan Doa Setelah Sholat', desc: 'Dzikir Setelah Sholat' },
-    { key: 'morning_evening_dhikr', label: 'Dzikir Pagi dan Petang', desc: 'Dzikir Pagi dan Petang' },
+    { key: 'wafa', label: 'Wafa', shortLabel: 'Wafa', desc: spec.wafa },
+    { key: 'daily_prayers', label: "Do'a Harian", shortLabel: "Do'a", desc: spec.doa },
+    { key: 'hadith_arbain', label: 'Hadist Arbain', shortLabel: 'Arbain', desc: spec.arbain },
+    { key: 'daily_hadith', label: 'Hadist Harian', shortLabel: 'Hadis', desc: spec.hadith },
+    {
+      key: 'post_prayer_dhikr',
+      label: 'Dzikir dan Doa Setelah Sholat',
+      shortLabel: 'Dzikir Sholat',
+      desc: 'Dzikir Setelah Sholat',
+    },
+    {
+      key: 'morning_evening_dhikr',
+      label: 'Dzikir Pagi dan Petang',
+      shortLabel: 'Dzikir Pagi-Petang',
+      desc: 'Dzikir Pagi dan Petang',
+    },
     ...(program === 'boarding'
-      ? [{ key: 'tuhfatul_athfal', label: 'Matan Tuhfatul Athfal', desc: spec.tuhfah }]
+      ? [
+          {
+            key: 'tuhfatul_athfal',
+            label: 'Matan Tuhfatul Athfal',
+            shortLabel: 'Tuhfatul',
+            desc: spec.tuhfah,
+          },
+        ]
       : []),
     ...ORAL_TAHFIDZ_JUZ.map((juz) => ({
       key: `tahfidz_juz_${juz}`,
       label: `Tahfidz Al-Qur'an Juz ${juz}`,
+      shortLabel: `Juz ${juz}`,
       desc: `Hafalan Juz ${juz}`,
     })),
     ...(spec.practical ? [spec.practical] : []),
@@ -334,6 +355,219 @@ export function isTahfidzKey(key: string): boolean {
 export function isPracticalKey(key: string): boolean {
   return PRACTICAL_KEYS.has(key)
 }
+
+/** Kelompok kolom rapor ujian lisan, urut sesuai tampilan. */
+export type OralGroup = 'materi' | 'tahfidz' | 'praktik'
+
+export const ORAL_GROUP_LABEL: Record<OralGroup, string> = {
+  materi: 'Materi Hafalan',
+  tahfidz: "Tahfidz Al-Qur'an",
+  praktik: 'Praktik Ibadah',
+}
+
+/** Kelompok kolom ujian lisan; null untuk tipe raport lain (kolom tetap datar). */
+export function oralGroupOf(type: ReportCardType, criterion: Criterion): OralGroup | null {
+  if (type !== 'pondok_oral') return null
+  if (isTahfidzKey(criterion.key)) return 'tahfidz'
+  if (isPracticalKey(criterion.key)) return 'praktik'
+  return 'materi'
+}
+
+/** Label ringkas untuk header kolom; label penuh tetap dipakai kertas raport. */
+export function criterionShortLabel(criterion: Criterion): string {
+  return criterion.shortLabel ?? criterion.label
+}
+
+export interface CriterionGroup {
+  group: OralGroup
+  start: number
+  size: number
+  items: Criterion[]
+}
+
+/** Kelompokkan kriteria berurutan untuk header dua baris dan section isian. */
+export function groupCriteria(criteria: Criterion[], type: ReportCardType): CriterionGroup[] {
+  const groups: CriterionGroup[] = []
+  criteria.forEach((criterion, index) => {
+    const group = oralGroupOf(type, criterion)
+    if (group === null) return
+    const last = groups[groups.length - 1]
+    if (last && last.group === group) {
+      last.size += 1
+      last.items.push(criterion)
+      return
+    }
+    groups.push({ group, start: index, size: 1, items: [criterion] })
+  })
+  return groups
+}
+
+/** Empat hari kehadiran bulanan; dihitung sebagai satu kelompok saat cek kelengkapan. */
+const MONTHLY_ATTENDANCE_KEYS = ['sick_days', 'excused_days', 'absent_days', 'early_leave_days'] as const
+
+/** Bagian drawer data pendukung yang punya titik status. */
+export type MonthlySectionKey = 'fisik' | 'kehadiran' | 'sholat' | 'hafalan' | 'catatan'
+
+export type MonthlySectionStatus = {
+  key: MonthlySectionKey
+  label: string
+  filled: number
+  total: number
+  /** empty = belum diisi, partial = sebagian, complete = penuh */
+  status: 'empty' | 'partial' | 'complete'
+}
+
+/**
+ * Field "data pendukung" raport bulanan yang dicetak di kertas.
+ * Dipakai indikator kelengkapan per baris agar musyrif tahu apa yang belum diisi
+ * tanpa membuka drawer satu per satu. `key` menunjuk pada kelompok/field pertama.
+ */
+export const MONTHLY_SUPPORT_FIELDS = [
+  { key: 'sick_days', label: 'Kehadiran (sakit, izin, alpa, pulang)' },
+  { key: 'weight_kg', label: 'Berat & tinggi badan' },
+  { key: 'ziyadah', label: 'Ziyadah hafalan' },
+  { key: 'murojaah', label: "Muroja'ah hafalan" },
+  { key: 'sholat', label: 'Sholat' },
+  { key: 'notes', label: 'Catatan musyrif' },
+] as const
+
+export type MonthlySupportKey = (typeof MONTHLY_SUPPORT_FIELDS)[number]['key']
+
+/**
+ * Field yang ikut disalin dari bulan lalu saat "Salin bulan lalu" ditekan.
+ * Hanya isian yang memang berlanjut antar bulan. Kehadiran tidak ikut karena
+ * sakit/izin/alpa bulan lalu bukan data bulan ini; nilai sikap juga tidak,
+ * karena itu justru yang perlu dinilai ulang tiap bulan.
+ */
+export const MONTHLY_COPY_SUPPORT_KEYS = [
+  'ziyadah',
+  'murojaah',
+  'total_hafalan',
+  'sholat',
+] as const
+
+function filledText(value: unknown): boolean {
+  return typeof value === 'string' && value.trim().length > 0
+}
+
+function filledPositive(value: unknown): boolean {
+  return typeof value === 'number' && !Number.isNaN(value) && value > 0
+}
+
+type SupportValues = Record<string, unknown> | null | undefined
+
+/** Satu "bucket" kelengkapan: boleh terdiri dari beberapa kolom yang dihitung sekali. */
+function attendanceFilled(values: SupportValues): boolean {
+  return Boolean(values) && MONTHLY_ATTENDANCE_KEYS.some((key) => filledPositive(values![key]))
+}
+
+function physicalFilled(values: SupportValues): boolean {
+  return Boolean(values) && (filledPositive(values!.weight_kg) || filledPositive(values!.height_cm))
+}
+
+/**
+ * Bagian drawer mengikuti urutan tampil yang nyata (bukan tab; v2 tetap satu
+ * halaman). Setiap bagian memetakan tepat satu atau lebih dari 6 bucket
+ * `data n/6`, tanpa tumpang tindih, sehingga totalnya selalu sama dengan grid.
+ * `total_hafalan`, `violations`, dan `achievements` sengaja tidak dihitung:
+ * total_hafalan diturunkan dari ziyadah+murojaah saat dicetak (PrintCard.tsx:225),
+ * dan dua lainnya tidak termasuk 6 field yang sudah ada.
+ */
+const MONTHLY_SECTION_CHECKS: {
+  key: MonthlySectionKey
+  label: string
+  checks: { key: string; filled: (values: SupportValues) => boolean }[]
+}[] = [
+  {
+    key: 'fisik',
+    label: 'Fisik',
+    checks: [{ key: 'physical', filled: physicalFilled }],
+  },
+  {
+    key: 'kehadiran',
+    label: 'Kehadiran',
+    checks: [{ key: 'attendance', filled: attendanceFilled }],
+  },
+  {
+    key: 'sholat',
+    label: 'Sholat',
+    checks: [{ key: 'sholat', filled: (v) => Boolean(v) && filledText(v!.sholat) }],
+  },
+  {
+    key: 'hafalan',
+    label: 'Perkembangan Hafalan',
+    checks: [
+      { key: 'ziyadah', filled: (v) => Boolean(v) && filledText(v!.ziyadah) },
+      { key: 'murojaah', filled: (v) => Boolean(v) && filledText(v!.murojaah) },
+    ],
+  },
+  {
+    key: 'catatan',
+    label: 'Catatan Musyrif',
+    checks: [{ key: 'notes', filled: (v) => Boolean(v) && filledText(v!.notes) }],
+  },
+]
+
+export function monthlySectionStatus(values: SupportValues): MonthlySectionStatus[] {
+  return MONTHLY_SECTION_CHECKS.map((section) => {
+    const filled = section.checks.filter((check) => check.filled(values)).length
+    const total = section.checks.length
+    return {
+      key: section.key,
+      label: section.label,
+      filled,
+      total,
+      status: filled === 0 ? 'empty' : filled === total ? 'complete' : 'partial',
+    }
+  })
+}
+
+/**
+ * Hitung kelompok data pendukung bulanan yang sudah terisi (maks 6).
+ * Dijumlah dari status bagian, jadi titik status drawer dan `data n/6` di grid
+ * selalu sepakat. Kehadiran dan fisik dihitung per kelompok, bukan per kolom.
+ * Memakai "> 0", bukan "ada angka": payload simpan mengisi keempat kolom kehadiran
+ * dengan 0 saat belum diisi, jadi 0 tidak bisa dijadikan bukti "sudah diisi".
+ */
+export function countMonthlySupport(values: SupportValues): number {
+  return monthlySectionStatus(values).reduce((sum, section) => sum + section.filled, 0)
+}
+
+/** Jumlah hari dalam bulan (month 1-12), dipakai peringatan lunak kehadiran. */
+export function daysInMonth(year: number, month: number): number {
+  return new Date(year, month, 0).getDate()
+}
+
+/**
+ * Sumber chip "Salin" di drawer: nilai bulan lalu (bukan santri sebelumnya).
+ * Mengikuti v1 (InputTable.jsx:1576 → useCore.jsx:511) yang hanya menyalin
+ * tiga field hafalan. Chip hanya ditawarkan bila bulan lalu punya nilai dan
+ * nilai saat ini berbeda; `null` berarti tidak perlu chip.
+ */
+export function monthlyCopySuggestion(
+  prev: Record<string, unknown> | null | undefined,
+  current: Record<string, unknown> | null | undefined,
+): Partial<Record<'ziyadah' | 'murojaah' | 'total_hafalan', string>> {
+  const out: Partial<Record<'ziyadah' | 'murojaah' | 'total_hafalan', string>> = {}
+  if (!prev) return out
+  for (const key of ['ziyadah', 'murojaah', 'total_hafalan'] as const) {
+    const value = prev[key]
+    if (!filledText(value)) continue
+    const now = current?.[key]
+    if (filledText(now) && String(now).trim() === String(value).trim()) continue
+    out[key] = String(value).trim()
+  }
+  return out
+}
+
+/** True bila ada minimal satu saran salin. */
+export function hasCopySuggestion(
+  suggestion: Partial<Record<'ziyadah' | 'murojaah' | 'total_hafalan', string>>,
+): boolean {
+  return Object.keys(suggestion).length > 0
+}
+
+export const MONTHLY_SUPPORT_TOTAL = MONTHLY_SUPPORT_FIELDS.length
 
 export const HAFALAN_PRESETS = [
   '1/2 Halaman',

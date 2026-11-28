@@ -7,6 +7,7 @@ import { useUrlTab } from '../../shared/hooks/useUrlTab'
 import { useProfile } from '../../shared/hooks/useProfile'
 import { useRbac } from '../../shared/rbac/useRbac'
 import { KelompokTab } from './tabs/KelompokTab'
+import { PrestasiTab } from './tabs/PrestasiTab'
 import { PresensiTab } from './tabs/PresensiTab'
 import { SetoranTab } from './tabs/SetoranTab'
 
@@ -18,6 +19,10 @@ const TAB_META: Record<string, { title: string; subtitle: string }> = {
   setoran: {
     title: 'Halaqah',
     subtitle: 'Setoran hafalan ziyadah dan murojaah',
+  },
+  prestasi: {
+    title: 'Halaqah',
+    subtitle: 'Buku prestasi harian per santri',
   },
   kelompok: {
     title: 'Halaqah',
@@ -48,6 +53,7 @@ export function HalaqahPage() {
     ...(profile && setoranEnabled
       ? [{ key: 'setoran', label: 'Setoran', children: <SetoranTab active={tab === 'setoran'} /> }]
       : []),
+    { key: 'prestasi', label: 'Prestasi', children: <PrestasiTab active={tab === 'prestasi'} /> },
     { key: 'kelompok', label: 'Kelompok', children: <KelompokTab active={tab === 'kelompok'} /> },
   ]
 

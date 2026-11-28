@@ -38,15 +38,16 @@ import { ExportModal, type ExportColumn } from '../../shared/export/ExportModal'
 import { useAcademicYearsBrief } from '../classes/hooks'
 import { SetupBar } from './components/SetupBar'
 import {
+  ORAL_GROUP_LABEL,
   calcAverage,
+  criterionShortLabel,
   getCriteria,
   getOralProgram,
   getPredicate,
   getScoreWithFallback,
   isComplete,
-  isPracticalKey,
-  isTahfidzKey,
   MONTH_NAMES,
+  oralGroupOf,
   REPORT_CARD_TYPE_LABEL,
 } from './constants'
 import type { Criterion } from './constants'
@@ -106,7 +107,7 @@ function buildRekapColumns(
   groupOf: (criterion: Criterion) => string | null,
 ): TableColumnsType<ReportCardStudent> {
   const cell = (criterion: Criterion): TableColumnsType<ReportCardStudent>[number] => ({
-    title: criterion.label,
+    title: criterionShortLabel(criterion),
     key: criterion.key,
     width: 86,
     render: (_: unknown, row: ReportCardStudent) =>
@@ -333,14 +334,10 @@ export function PreviewPage() {
     ...buildRekapColumns(
       criteria,
       scoresByStudent,
-      (criterion) =>
-        type === 'pondok_oral'
-          ? isTahfidzKey(criterion.key)
-            ? 'Tahfidz'
-            : isPracticalKey(criterion.key)
-              ? 'Praktik'
-              : 'Materi'
-          : null,
+      (criterion) => {
+        const group = oralGroupOf(type, criterion)
+        return group ? ORAL_GROUP_LABEL[group] : null
+      },
     ),
     {
       title: 'Rata-rata',

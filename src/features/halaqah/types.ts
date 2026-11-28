@@ -1,4 +1,5 @@
 import type { AttendanceStatus } from '../attendance/types'
+import type { WafaLevel } from '../students/types'
 
 export interface HalaqahGroup {
   id: string
@@ -21,14 +22,26 @@ export interface HalaqahMember {
   id: string
   group_id: string
   student_id: string
+  /** Peran dalam kelompok; semua role tetap anggota aktif (presensi & prestasi). */
+  role: HalaqahMemberRole
   joined_at: string
   deleted_at: string | null
   students?: {
     id: string
     name: string
     registration_code: string
+    wafa_level?: WafaLevel | null
     classes?: { name: string } | null
   } | null
+}
+
+/** Peran anggota kelompok. `student` = anggota biasa. */
+export type HalaqahMemberRole = 'student' | 'mudabbir' | 'munaqosyah'
+
+export const HALAQAH_ROLE_LABEL: Record<HalaqahMemberRole, string> = {
+  student: 'Anggota',
+  mudabbir: 'Mentor Mudabbir',
+  munaqosyah: 'Mentor Munaqosyah',
 }
 
 export interface HalaqahFormValues {
@@ -91,6 +104,10 @@ export interface TahfidzRecord {
   deleted_at: string | null
   created_at?: string
   updated_at?: string
+  /** Paraf Buku Prestasi: guru yang memverifikasi, null = belum diparaf. */
+  verified_by?: string | null
+  verified_at?: string | null
+  verifier?: { id: string; name: string } | null
   student?: { id: string; name: string; registration_code: string } | null
   teacher?: { id: string; name: string } | null
 }

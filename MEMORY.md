@@ -6,6 +6,86 @@ File hidup untuk agent: catat **keputusan arsitektur** (dengan tanggal), **gotch
 
 ## Keputusan arsitektur
 
+### 2026-11-26: Peran anggota halaqah + tingkat Wafa santri (migrasi 0074)
+
+- **`halaqah_members.role`** = enum `student | mudabbir | munaqosyah`, default `student`. Anggota lama otomatis jadi `student` sehingga arti data tidak berubah.
+- **Semua role tetap anggota aktif**: mudabbir/munaqosyah ikut presensi dan Buku Prestasi. `role` hanya label pengurus, **bukan filter keanggotaan** — memfilter mereka keluar akan menghilangkan data presensi.
+- **Mudabbir/Munaqosyah adalah SANTRI, bukan guru.** Guru pembimbing tetap `halaqah_groups.musyrif_id`.
+- **`students.wafa_level`** = enum `wafa_1..wafa_5 | tajwid | gharib`, plus `wafa_level_updated_at`. Disimpan di **santri**, bukan kelompok, karena tidak semua santri naik tingkat (ada daftar "Belum Ujian Wafa" per santri).
+- **Satu sumber label**: `WAFA_LEVEL_LABEL`/`WAFA_LEVEL_ORDER` di `students/types.ts`; `halaqah/types.ts` hanya mengimpor `WafaLevel`. Jangan duplikasi label di dua fitur.
+- **`MemberDrawer`** dipecah tiga bagian (Mentor Mudabbir / Mentor Munaqosyah / Anggota), masing-masing punya pemilih + tombol Tambah sendiri, dan Select per baris untuk memindah peran tanpa keluar kelompok.
+- **`searchStudents` filter `status='active'`** sudah berlaku — alumni/pindah/keluar tidak muncul di pemilih.
+- **Ditunda**: `wafa_progress` (riwayat ujian), rekap "Belum Ujian Wafa", badge Munaqosyah otomatis dari `worship_mastery`, dan jumlah mudabbir di tabel Kelompok (butuh agregasi query baru).
+- **Verifikasi**: vitest 402/402, `tsc -b` bersih, `vite build` sukses, eslint file terkait 0 error.
+
+### 2026-11-26: Buku Prestasi = tampilan harian Setoran (BUKAN tabel baru)
+
+- **Keputusan penting**: sempat dibuat tabel `prestasi_entries` + migrasi `0073_prestasi_entries.sql`, lalu **dibatalkan dan dihapus**. Alasannya: itu menjadi sumber kebenaran ketiga, sehingga rekap raport (yang hanya membaca `tahfidz_records`) tidak akan cocok dengan Buku Prestasi. Dua tab, dua tabel, angka berbeda = kerja ganda yang justru mau dihilangkan.
+- **Sumber tunggal tetap `tahfidz_records`**. Yang ditambahkan hanya yang benar-benar belum ada: **paraf**. Migrasi sekarang `0073_prestasi_verified.sql` — `alter table ... add column if not exists verified_by, verified_at`.
+- **Tab Prestasi** (`tabs/PrestasiTab.tsx`) membaca `fetchTahfidzForBook(studentIds, from, to)` lalu memetakan ke grid harian: ziyadah/murojaah digabung per tanggal dengan pemisah koma, keterangan dari `note` + surah/ayat. Tidak ada data yang ditulis kecuali status paraf.
+- **Paraf** = `verified_by` (teacher) + `verified_at`. Aksi: "Paraf semua" (semua setoran belum diparaf pada bulan itu) dan "Lepas semua paraf". Tombol dinonaktifkan bila `!canWrite`.
+- **`searchStudents` difilter `status = 'active'`**: sebelumnya alumni/pindah/keluar muncul di pemilih anggota (halaqah, ekskul, izin, BK). Menyamakan dengan pola `classes/api.ts` dan `extracurricular/api.ts`.
+- **Gotcha**: `react-hooks/set-state-in-effect` menolak `setState` di dalam effect. `PrestasiTab` memakai pola *adjust state during render* (bandingkan nilai sebelumnya lalu set), sama seperti `useEntryDrafts`.
+- **Verifikasi**: vitest 402/402, `tsc -b` bersih, `vite build` sukses, eslint file terkait 0 error.
+
+### 2026-11-28: Santri, Arsip, Hub Wali disamakan (nama, chip kelas, WhatsApp, aksi arsip)
+
+- **Tiga shared baru**: `StudentName` (satu-satunya jalan render nama orang di tabel, selalu `formatDisplayName`, opsi `masked` untuk mode privasi), `ClassChip` (chip kelas indigo), `WhatsAppButton` (hijau aktif, abu-abu nonaktif, satu aturan validasi). Dipakai `StudentColumns`, `ArchivePage`, `WaliTab`, dan chip "Terbaik" di `StatsRow`.
+- **`waLink`/`waPhoneDigits` pindah ke `shared/utils/wa.ts`** karena tombol WA shared tidak boleh mengimpor dari `features/students`. `features/students/wa.ts` mengimpor dan mengekspor ulang supaya 15 pemakai lama tidak disentuh. Aturan baru `canWhatsApp` = minimal 9 digit setelah normalisasi (sebelumnya StudentColumns menerima nomor apa pun yang truthy, WaliTab memakai regex `^0...`).
+- **Arsip adalah arsip, bukan hapus**: aksi baris Santri Aktif memakai `InboxOutlined` + `modal.confirm` (dulu `DeleteOutlined` merah + Popconfirm, dan di dropdown mobile tanpa konfirmasi sama sekali). Tempat sampah merah hanya untuk hapus permanen di tab Arsip, yang sekarang juga `modal.confirm`. Tab Alumni ikut diubah karena aksinya juga memindahkan ke Arsip.
+- **`StudentActions` diekstrak** dari `StudentColumns.tsx` (sekalian menghapus prop `token: any` dan error `react-refresh/only-export-components` di file itu). Tiga aksi utama (detail, WA, edit) + menu tiga titik berisi Kartu portal dan Arsipkan.
+- **Segmen status Santri Aktif** sekarang Aktif/Pindah/Keluar (opsi "Semua" dihapus) supaya tidak tumpang tindih dengan tab Arsip/Alumni. Tombol "Pilih" dihapus; seleksi massal tetap lewat checkbox header dan opsi "Pilih semua hasil filter" di dropdown seleksi.
+- **Kolom seragam disembunyikan**: Status dan Poin di Santri Aktif hilang bila semua baris hasil filter bernilai sama (`rows.length > 1`); Pekerjaan di Hub Wali hilang bila seluruhnya kosong; kolom Status "Terarsip" di Arsip dihapus. Urutan kolom Wali/Anak kini bisa di-sort lokal.
+- **Angka statistik sengaja belum diubah** (menunggu keputusan bisnis): `Total 207` vs `Putra+Putri 184` karena `gender` nullable (23 santri tanpa gender); `Tidak Lengkap = 207` karena definisi 13 field berlogika OR; `Kelengkapan 0% (24/24)` mencampur persen lengkap dengan jumlah belum lengkap; `Anak Tercatat 166` menghitung santri yang punya baris `student_guardians` (semua status, bukan hanya aktif).
+- **Gotcha lint**: `tsc -b` bersih dan seluruh file yang disentuh 0 error, tetapi `eslint .` masih 46 error lama di file lain (`react-hooks/set-state-in-effect`, `react-refresh`, `no-explicit-any`). Jangan klaim "lint bersih" untuk seluruh repo tanpa memperbaiki baseline itu.
+- **Verifikasi**: vitest 403/403, `tsc -b` bersih, `vite build` sukses, dev server 5174 merespons 200. Uji klik browser belum (agent-browser tidak terpasang, halaman butuh login).
+
+### 2026-11-26: Rekap read-only di drawer Data Pendukung (setoran + poin ibadah)
+
+- **Sumbernya data yang sudah ada, bukan input baru.** Drawer kini menampilkan blok "Sudah tercatat bulan ini": rekap setoran dari `tahfidz_records` (`kind` + `recorded_at`) dan rekap pelanggaran dari `reports` + `point_rules`. Sebelumnya musyrif mengetik ulang apa yang sudah dicatat guru halaqah tiap hari.
+- **Tidak ada yang disimpan balik.** Rekap murni tampilan. Field raport tetap diisi manusia, jadi angka raport tidak berubah diam-diam setelah raport dicetak ketika guru menambah setoran.
+- **`group_id` TIDAK ditambahkan ke `tahfidz_records`.** Usulan awal itu dibatalkan: tiap santri hanya di 1 kelompok, dan setoran adalah milik santri (guru hanya pencatat). Jadi cukup dijumlahkan per `student_id`; `teacher_id` untuk atribusi saja.
+- **Konversi setoran → halaman belum ada di v2.** v1 punya `parseHafalanToHalaman` (`raportHelpers.js:289`, `HALAMAN_PER_JUZ = 20`). Karena itu rekap menampilkan **jumlah setoran**, bukan halaman. Jangan mengarang konversi ayat→halaman tanpa keputusan bisnis.
+- **`recordSummary.ts`** berisi fungsi murni (`monthRange`, `summarizeRecords`, `formatTahfidzSummary`, `formatBehaviorSummary`) — bebas I/O supaya bisa dites. 14 tes menutup batas bulan, santri lain, poin positif, aturan tanpa nama, dan Kabisat.
+- **Ketertiban sholat belum bisa direkap dari data lama**: `sholat` di raport masih teks bebas. Solusinya aturan poin ibadah (migrasi `0072_worship_point_rules.sql`) supaya kejadian seperti "Terlambat Sholat Fardhu" tercatat harian dan otomatis terhitung. Tanpa migrasi itu dijalankan, blok rekap pelanggaran hanya berisi aturan umum yang sudah ada.
+- **Catatan RBAC**: peran `mudabbir` (asisten mentor) belum ada di sistem. Sebelum menambah peran, cek apakah kebutuhannya sekadar izin mencatat setoran; menambah peran berarti migrasi + RLS + sidebar.
+- **Temuan skema**: aturan "1 kelompok per santri" tidak dijaga DB (unique index hanya `(group_id, student_id)`, `0022_v2_modules.sql:174`). Dicatat sebagai risiko, belum diubah.
+- **Verifikasi**: vitest 403/403, `tsc -b` bersih, `vite build` sukses, eslint `src/features/report-cards` 0 error. Uji klik browser belum (agent-browser tidak terpasang).
+
+### 2026-11-26: Drawer Data Pendukung naik kelas (navigasi, template, titik status, chip salin)
+
+- **Navigasi antar santri**: footer berisi "Sebelumnya", "Simpan & Berikutnya", "Selesai", plus "Batal". Urutan mengikuti `visibleStudents` (`InputPage.tsx:552`), jadi filter/pencarian dihormati. Pindah santri memanggil `commit()` yang sama seperti tutup; tidak ada jalur simpan baru, server tetap lewat "Simpan Semua".
+- **Pintasan `Ctrl+Enter`** ditangani lokal di drawer (`onKeyDown`), bukan `useShortcuts`: hook itu sengaja mengabaikan binding saat fokus di INPUT/TEXTAREA (`useShortcuts.ts:105`). `Ctrl+S`/`Ctrl+Z` tetap milik halaman.
+- **Bug commit diperbaiki**: gerbang lama `form.isFieldsTouched()` membuat perubahan programatik (`setFieldValue` dari chip template/salin) tidak pernah tersimpan. Sekarang gerbang membandingkan snapshot saat drawer dibuka (`openSnapshotRef`/`baselineRef`). Snapshot juga dipakai tombol "Batal".
+- **Bug reset diperbaiki**: efek init dulu bergantung pada objek `monthlyInitial`/`semesterInitial` yang identitasnya berubah tiap render parent, sehingga refetch bisa me-reset form dan menelan ketikan. Sekarang init hanya saat `student?.id` berubah.
+- **Titik status** memakai `monthlySectionStatus()` di `constants.ts` (5 bagian: Fisik, Kehadiran, Sholat, Perkembangan Hafalan, Catatan). Jumlahnya **selalu sama** dengan `countMonthlySupport` → `data n/6` di grid (dijaga tes). `total_hafalan`/`violations`/`achievements` tidak dihitung karena tidak termasuk 6 bucket itu.
+- **Rata-rata** dihitung di InputPage dengan `calcAverage` (nilai efektif), dikirim sebagai prop. Drawer tidak memuat input nilai, jadi menghitung sendiri hanya akan menduplikasi rumus (seperti yang sudah terjadi di `EntryGrid.RowAverage`).
+- **Chip "Salin"** bersumber dari **bulan lalu**, bukan santri sebelumnya (v1: `InputTable.jsx:1576` → `useCore.jsx:511`). Hanya `ziyadah`/`murojaah`/`total_hafalan`, dan hanya muncul bila nilainya berbeda.
+- **Nama Title Case** lewat `formatDisplayName` (DB menyimpan UPPERCASE); sebelumnya helper ini belum dipakai di drawer, jadi judul tampak kapital semua.
+- **Peringatan lunak** kehadiran (total hari > hari bulan) dan berat/tinggi ekstrem; tidak memblokir input.
+- **`SectionDivider`** dapat prop opsional `extra` untuk titik status; pemakai lain tidak berubah.
+- **Verifikasi**: vitest 389/389, `tsc -b` bersih, `vite build` sukses, eslint `src/features/report-cards` + `SectionDivider` 0 error. Uji klik browser belum (agent-browser tidak terpasang).
+
+### 2026-11-26: Input raport bulanan, perbaikan cepat (indikator data pendukung + drawer jujur)
+
+- **Indikator "data x/6" per baris** (`EntryGrid`): baris bulanan kini menampilkan `data n/6` di bawah `n/5 terisi`, hijau bila penuh. Sumber hitung `countMonthlySupport()` di `constants.ts` dengan 6 kelompok: kehadiran, fisik, ziyadah, murojaah, sholat, catatan. Sebelumnya musyrif harus membuka drawer tiap santri untuk tahu apa yang kosong.
+- **Gotcha `countMonthlySupport` wajib `> 0`, bukan "ada angka"**: `buildMonthlyPayload` mengisi `sick_days/excused_days/absent_days/early_leave_days` dengan `0` saat belum diisi, jadi `0` tidak boleh dianggap bukti terisi. Ini sempat salah dan tertangkap tes. Akibat samping yang diterima: bulan yang benar-benar nol hari tampil kurang satu, lebih baik daripada menandai data kosong sebagai lengkap.
+- **Footer drawer tidak lagi bohong**: dulu ada "Simpan ke Draf" + "Batal" padahal `onSaveMonthly` sudah `setDrafts` + `scheduleAutosave`, dan "Batal" tidak membatalkan apa pun. Sekarang footer hanya "Selesai", dan `onClose` (termasuk Escape dan tombol silang) memanggil `commit()` dulu. `commit()` dilewati bila `!form.isFieldsTouched()` supaya buka-tutup tanpa edit tidak membuat draf kosong dan menandai baris jadi "draf".
+- **"Salin bulan lalu" ikut menyalin data pendukung**: `MONTHLY_COPY_SUPPORT_KEYS` = ziyadah, murojaah, total_hafalan, sholat. Kehadiran sengaja TIDAK disalin (sakit/izin/alpa bulan lalu bukan data bulan ini) dan nilai sikap juga tidak.
+- **Isi Massal diperluas**: tambah `total_hafalan`, `violations`, `achievements` (sebelumnya hanya bisa diisi lewat drawer per santri).
+- **`<Col span={24}>` liar di `ExtrasDrawer` dibuang**: empat tempat memakai `Col` di luar `Row`; diganti `SectionDivider` langsung.
+- **Sisa opsi yang belum dikerjakan**: panel inspector samping persisten (pola `PreviewPage`) dan bottom sheet mobile untuk drawer. Dicatat sebagai kandidat, bukan utang yang mendesak.
+- **Verifikasi**: vitest 377/377 lulus (7 tes baru untuk `countMonthlySupport` + daftar salin), `tsc -b` bersih, `vite build` sukses, eslint `src/features/report-cards` 0 error. Uji klik di browser belum dilakukan (agent-browser tidak terpasang).
+
+### 2026-11-26: Header dua baris Rapor Ujian Lisan (Materi Hafalan / Tahfidz Al-Qur'an / Praktik Ibadah)
+
+- **Satu sumber kebenaran di `constants.ts`**: `OralGroup` + `ORAL_GROUP_LABEL` + `oralGroupOf()` + `groupCriteria()` + `criterionShortLabel()`. Sebelumnya `EntryGrid` punya `groupOf()` lokal dan `PreviewPage` menyalin string `'Materi'/'Tahfidz'/'Praktik'` inline, jadi ada tiga implementasi pengelompokan yang bisa melenceng. Sekarang keempat permukaan (grid, rekap, Isi Massal, mobile) membaca helper yang sama.
+- **`shortLabel` bukan rename `label`**: `Criterion.shortLabel` baru dipakai header kolom layar; `label` tetap nama resmi panjang karena `print/criteria.ts` mencetaknya sebagai nama baris kertas raport dan `ExportColumn` memakainya untuk xlsx. Jangan pernah memendekkan `label` tanpa mengecek `print/*`, karena kertas harus identik dengan V1.
+- **Hanya tipe `pondok_oral`**: `oralGroupOf` mengembalikan `null` untuk raport bulanan/tulis/umum, sehingga `<thead>` tetap satu baris di tipe itu. Baris kelompok lisan memakai `colSpan` (bukan sel kosong) agar index kolom data tidak bergeser, jadi paste blok, Enter/Arrow, dan `data-cell` tidak terpengaruh.
+- **Sticky header dua baris**: tinggi baris kelompok diukur (`ResizeObserver` + `groupRowHeight`), bukan hardcode, karena label bisa wrap di kolom sempit. Efek bergantung pada `students.length`/`criteria.length` agar baris yang muncul setelah data termuat tetap terukur. Jangan ganti ke konstanta tetap.
+- **Lebar kolom lisan** (`criteriaWidth`): Juz 68px, materi 92px, praktik 96px, tipe lain tetap 76px. Pilihan ini melebarkan kolom, bukan mengecilkan font (preferensi: teks jangan menciut).
+- **Verifikasi**: vitest 50/50 lulus (6 tes baru: shortLabel, Juz, label panjang utuh, urutan grup, colSpan menutup semua kolom, tipe non-lisan rata), `tsc -b` bersih, `vite build` sukses, eslint `src/features/report-cards` 0 error.
+
 ### 2026-11-24 — URL sync Tab Absensi Mapel (`/attendance?tab=subjects`)
 
 - **Deep-link kelas & tanggal**: `SubjectsTab.tsx` kini membaca/menulis query params `class` (id kelas) dan `date` (`YYYY-MM-DD`) via `useSearchParams` + `tab=subjects`, konsisten dengan pola halaman lain (rapor, santri). Pilihan tersimpan di URL sehingga bisa di-bookmark, di-refresh, dan dibagikan tanpa kehilangan konteks.

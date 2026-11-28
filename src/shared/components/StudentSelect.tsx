@@ -117,7 +117,63 @@ export function StudentMultiSelect({
       options={options}
       value={value}
       onChange={onChange}
-      style={{ width: '100%' }}
+      // `minWidth: 0` wajib: tanpa ini Select flex-item memakai lebar intrinsik
+      // tag nama panjang dan mendorong tombol di sebelahnya keluar layar.
+      style={{ width: '100%', minWidth: 0 }}
+      // Maksimal 2 tag + "+N lainnya" agar baris tetap satu tinggi.rc-select
+      // menandai tag ringkasan lewat `isMaxTag` dan mengirim `closable: false`;
+      // keduanya wajib dihormati, kalau tidak tag "+N" ikut dapat tombol hapus.
+      maxTagCount={2}
+      maxTagPlaceholder={(omitted) => `+${omitted.length} lainnya`}
+      tagRender={({ label, closable, isMaxTag, onClose }) => {
+        const fullLabel = typeof label === 'string' ? label : ''
+        // Tag hanya menampilkan nama; "(REG-…)" dibuang agar tidak memakan lebar.
+        // Dropdown tetap menampilkan nama + kode registrasi untuk membedakan
+        // santri bernama sama.
+        const tagText = fullLabel.replace(/\s*\([^)]*\)\s*$/, '') || fullLabel
+        return (
+          <span
+            title={fullLabel}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 4,
+              maxWidth: '100%',
+              minWidth: 0,
+              marginInlineEnd: 4,
+              padding: '0 6px',
+              borderRadius: 4,
+              background: 'rgba(0,0,0,0.04)',
+              lineHeight: '20px',
+            }}
+          >
+            <span
+              style={{
+                minWidth: 0,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {tagText}
+            </span>
+            {closable && !isMaxTag ? (
+              <span
+                role="button"
+                aria-label={`Hapus ${fullLabel}`}
+                onMouseDown={(event) => {
+                  event.preventDefault()
+                  event.stopPropagation()
+                  onClose?.()
+                }}
+                style={{ cursor: 'pointer', flexShrink: 0, opacity: 0.55 }}
+              >
+                ×
+              </span>
+            ) : null}
+          </span>
+        )
+      }}
     />
   )
 }

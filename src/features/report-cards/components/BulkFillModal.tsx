@@ -2,7 +2,12 @@ import { Form, Input, InputNumber, Typography } from 'antd'
 import { AppModal } from '../../../shared/components/AppModal'
 import { ModalFooter } from '../../../shared/components/ModalFooter'
 import { SectionDivider } from '../../../shared/components/SectionDivider'
-import { isPracticalKey, type Criterion } from '../constants'
+import {
+  ORAL_GROUP_LABEL,
+  groupCriteria,
+  isPracticalKey,
+  type Criterion,
+} from '../constants'
 import type { ReportCardType } from '../types'
 
 export interface BulkFillValues {
@@ -11,12 +16,15 @@ export interface BulkFillValues {
   height_cm?: number | null
   ziyadah?: string
   murojaah?: string
+  total_hafalan?: string
   sholat?: string
   sick_days?: number
   excused_days?: number
   absent_days?: number
   early_leave_days?: number
   notes?: string
+  violations?: string
+  achievements?: string
 }
 
 interface BulkFillModalProps {
@@ -39,6 +47,18 @@ export function BulkFillModal({ open, type, criteria, maxScore, onClose, onApply
   // Ujian lisan: fisik/kehadiran tidak dicetak — disembunyikan, kecuali catatan musyrif.
   const valueCriteria = criteria.filter((c) => !isPracticalKey(c.key))
   const practicalCriteria = criteria.filter((c) => isPracticalKey(c.key))
+  // Lisan: isian dikelompokkan mengikuti header grid (Materi Hafalan / Tahfidz / Praktik).
+  const oralSections = isOral ? groupCriteria(criteria, type) : []
+
+  const renderFields = (items: Criterion[]) => (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '8px 12px' }}>
+      {items.map((c) => (
+        <Form.Item key={c.key} name={['scores', c.key]} label={c.label} style={{ marginBottom: 8 }}>
+          <InputNumber<number> style={{ width: '100%' }} min={0} max={maxScore} placeholder="Lewati" />
+        </Form.Item>
+      ))}
+    </div>
+  )
 
   const handleApply = async () => {
     const values = await form.validateFields()
@@ -53,12 +73,15 @@ export function BulkFillModal({ open, type, criteria, maxScore, onClose, onApply
       height_cm: values.height_cm ?? null,
       ziyadah: values.ziyadah,
       murojaah: values.murojaah,
+      total_hafalan: values.total_hafalan,
       sholat: values.sholat,
       sick_days: values.sick_days,
       excused_days: values.excused_days,
       absent_days: values.absent_days,
       early_leave_days: values.early_leave_days,
       notes: values.notes,
+      violations: values.violations,
+      achievements: values.achievements,
     })
     form.resetFields()
     onClose()
@@ -85,25 +108,24 @@ export function BulkFillModal({ open, type, criteria, maxScore, onClose, onApply
       </Typography.Paragraph>
 
       <Form form={form} layout="vertical">
-        <SectionDivider>{isOral ? 'Nilai' : `Nilai (skala 0-${maxScore})`}</SectionDivider>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '8px 12px' }}>
-          {valueCriteria.map((c) => (
-            <Form.Item key={c.key} name={['scores', c.key]} label={c.label} style={{ marginBottom: 8 }}>
-              <InputNumber<number> style={{ width: '100%' }} min={0} max={maxScore} placeholder="Lewati" />
-            </Form.Item>
-          ))}
-        </div>
+        {isOral ? (
+          oralSections.map((section) => (
+            <div key={section.group}>
+              <SectionDivider>{ORAL_GROUP_LABEL[section.group]}</SectionDivider>
+              {renderFields(section.items)}
+            </div>
+          ))
+        ) : (
+          <>
+            <SectionDivider>{`Nilai (skala 0-${maxScore})`}</SectionDivider>
+            {renderFields(valueCriteria)}
+          </>
+        )}
 
-        {practicalCriteria.length > 0 && (
+        {!isOral && practicalCriteria.length > 0 && (
           <>
             <SectionDivider>Praktik</SectionDivider>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '8px 12px' }}>
-              {practicalCriteria.map((c) => (
-                <Form.Item key={c.key} name={['scores', c.key]} label={c.label} style={{ marginBottom: 8 }}>
-                  <InputNumber<number> style={{ width: '100%' }} min={0} max={maxScore} placeholder="Lewati" />
-                </Form.Item>
-              ))}
-            </div>
+            {renderFields(practicalCriteria)}
           </>
         )}
 
@@ -142,11 +164,21 @@ export function BulkFillModal({ open, type, criteria, maxScore, onClose, onApply
               }}
             >
               {isMonthly ? (
-                FORM_NAMES_MONTHLY_EXTRA.map((name) => (
-                  <Form.Item key={name} name={name} label={name === 'sholat' ? 'Sholat' : name === 'ziyadah' ? 'Ziyadah' : "Muroja'ah"} style={{ marginBottom: 8 }}>
+                <>
+                  {FORM_NAMES_MONTHLY_EXTRA.map((name) => (
+                    <Form.Item
+                      key={name}
+                      name={name}
+                      label={name === 'sholat' ? 'Sholat' : name === 'ziyadah' ? 'Ziyadah' : "Muroja'ah"}
+                      style={{ marginBottom: 8 }}
+                    >
+                      <Input placeholder="Lewati" maxLength={60} />
+                    </Form.Item>
+                  ))}
+                  <Form.Item name="total_hafalan" label="Total Hafalan" style={{ marginBottom: 8 }}>
                     <Input placeholder="Lewati" maxLength={60} />
                   </Form.Item>
-                ))
+                </>
               ) : (
                 <>
                   <Form.Item name="weight_kg" label="Berat Badan (kg)" style={{ marginBottom: 8 }}>
@@ -161,6 +193,18 @@ export function BulkFillModal({ open, type, criteria, maxScore, onClose, onApply
                 </>
               )}
             </div>
+          </>
+        )}
+
+        {isMonthly && (
+          <>
+            <SectionDivider>Catatan Khusus</SectionDivider>
+            <Form.Item name="violations" label="Pelanggaran" style={{ marginBottom: 8 }}>
+              <Input.TextArea rows={2} placeholder="Lewati" maxLength={300} />
+            </Form.Item>
+            <Form.Item name="achievements" label="Prestasi" style={{ marginBottom: 8 }}>
+              <Input.TextArea rows={2} placeholder="Lewati" maxLength={300} />
+            </Form.Item>
           </>
         )}
 

@@ -1,6 +1,30 @@
 export type StudentStatus = 'active' | 'graduated' | 'transferred' | 'left'
 export type Gender = 'L' | 'P'
 
+/** Tingkat Wafa santri: Wafa 1-5, lalu Bab Tajwid, lalu Gharib. */
+export type WafaLevel = 'wafa_1' | 'wafa_2' | 'wafa_3' | 'wafa_4' | 'wafa_5' | 'tajwid' | 'gharib'
+
+export const WAFA_LEVEL_LABEL: Record<WafaLevel, string> = {
+  wafa_1: 'Wafa 1',
+  wafa_2: 'Wafa 2',
+  wafa_3: 'Wafa 3',
+  wafa_4: 'Wafa 4',
+  wafa_5: 'Wafa 5',
+  tajwid: 'Bab Tajwid',
+  gharib: 'Gharib',
+}
+
+/** Urutan tingkat untuk Select dan pengurutan. */
+export const WAFA_LEVEL_ORDER: WafaLevel[] = [
+  'wafa_1',
+  'wafa_2',
+  'wafa_3',
+  'wafa_4',
+  'wafa_5',
+  'tajwid',
+  'gharib',
+]
+
 /** Snapshot jejak kelulusan — dipakai untuk undo pembatalan kelulusan massal */
 export type GraduationSnapshot = Pick<
   Student,
@@ -29,6 +53,9 @@ export interface Student {
   /** kolom turunan 0058: `photo_url is not null` — daftar ringan tanpa base64 */
   has_photo?: boolean | null
   tags: string[] | null
+  /** Tingkat Wafa terakhir (migrasi 0074). Null = belum terdata. */
+  wafa_level?: WafaLevel | null
+  wafa_level_updated_at?: string | null
   guardian_name: string | null
   guardian_relation: string | null
   birth_place: string | null
@@ -70,6 +97,8 @@ export interface StudentFormValues {
   dorm_id?: string
   gender?: Gender
   status: StudentStatus
+  /** Tingkat Wafa; opsional agar form lama tetap valid. */
+  wafa_level?: WafaLevel
   nisn?: string
   nis?: string
   nik?: string

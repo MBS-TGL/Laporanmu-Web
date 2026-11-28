@@ -1,14 +1,25 @@
 import { describe, expect, it } from 'vitest'
 import {
+  MONTHLY_COPY_SUPPORT_KEYS,
+  MONTHLY_SUPPORT_TOTAL,
+  ORAL_GROUP_LABEL,
   ORAL_TAHFIDZ_JUZ,
   PONDOK_ORAL_CRITERIA_BY_GRADE,
   PONDOK_ORAL_CRITERIA_REGULAR_BY_GRADE,
   calcAverage,
+  countMonthlySupport,
+  criterionShortLabel,
+  daysInMonth,
   getCriteria,
   getOralProgram,
+  groupCriteria,
+  hasCopySuggestion,
   isComplete,
   isPracticalKey,
   isTahfidzKey,
+  monthlyCopySuggestion,
+  monthlySectionStatus,
+  oralGroupOf,
 } from './constants'
 import { buildSemesterPayload, semesterHasContent } from './savePayloads'
 import type { SemesterReport } from './types'
@@ -154,6 +165,220 @@ describe('calcAverage', () => {
     expect(criteria.filter((c) => !isPracticalKey(c.key))).toHaveLength(11)
     const scores = scoresFor(criteria, () => 90)
     expect(calcAverage('pondok_oral', scores, '7', '7A Reguler')).toBe(90)
+  })
+})
+
+describe('header kelompok lisan', () => {
+  it('setiap kriteria non-tahfidz punya label pendek; kriteria praktik tetap pakai label penuh', () => {
+    const criteria = getCriteria('pondok_oral', '7', '7A Boarding')
+    for (const criterion of criteria) {
+      if (isPracticalKey(criterion.key)) {
+        expect(criterion.shortLabel).toBeUndefined()
+        expect(criterionShortLabel(criterion)).toBe(criterion.label)
+        continue
+      }
+      expect(criterion.shortLabel).toBeTruthy()
+      expect(criterionShortLabel(criterion)).toBe(criterion.shortLabel)
+    }
+  })
+
+  it('baris juz memakai label pendek "Juz 30..26" dan masuk kelompok tahfidz', () => {
+    const criteria = getCriteria('pondok_oral', '7', '7A Boarding')
+    const juz = criteria.filter((c) => isTahfidzKey(c.key))
+    expect(juz.map((c) => criterionShortLabel(c))).toEqual(ORAL_TAHFIDZ_JUZ.map((n) => `Juz ${n}`))
+    expect(juz.every((c) => oralGroupOf('pondok_oral', c) === 'tahfidz')).toBe(true)
+  })
+
+  it('label resmi panjang tidak berubah (dipakai kertas raport)', () => {
+    const criteria = getCriteria('pondok_oral', '7', '7A Boarding')
+    const juz30 = criteria.find((c) => c.key === 'tahfidz_juz_30')
+    expect(juz30?.label).toBe("Tahfidz Al-Qur'an Juz 30")
+    expect(criteria.find((c) => c.key === 'wafa')?.label).toBe('Wafa')
+    expect(criteria.find((c) => c.key === 'wudhu_practice')?.label).toBe('Praktek Wudhu')
+  })
+
+  it('tiga kelompok muncul berurutan tanpa bolong untuk boarding maupun reguler', () => {
+    for (const className of ['7A Boarding', '7A Reguler']) {
+      const groups = getCriteria('pondok_oral', '7', className)
+        .map((c) => oralGroupOf('pondok_oral', c))
+        .filter((g, index, list) => g !== null && (index === 0 || g !== list[index - 1]))
+      expect(groups).toEqual(['materi', 'tahfidz', 'praktik'])
+    }
+  })
+
+  it('tingkat 10-12 tidak punya kelompok praktik, bukan kelompok kosong', () => {
+    const criteria = getCriteria('pondok_oral', '10', '10A Boarding')
+    expect(criteria.some((c) => oralGroupOf('pondok_oral', c) === 'praktik')).toBe(false)
+    expect(ORAL_GROUP_LABEL.tahfidz).toBe("Tahfidz Al-Qur'an")
+  })
+
+  it('tipe raport non-lisan tetap datar (tanpa kelompok)', () => {
+    for (const type of ['monthly', 'pondok_subject', 'general'] as const) {
+      const criteria = getCriteria(type, '7', '7A')
+      expect(criteria.every((c) => oralGroupOf(type, c) === null)).toBe(true)
+      expect(groupCriteria(criteria, type)).toEqual([])
+    }
+  })
+
+  it('colSpan kelompok menutup semua kolom tepat sekali (header rapi)', () => {
+    for (const className of ['7A Boarding', '7A Reguler', '10A Boarding']) {
+      const criteria = getCriteria('pondok_oral', '10', className)
+      const groups = groupCriteria(criteria, 'pondok_oral')
+      // Jumlah sel data = jumlah kolom kriteria, tanpa tumpang tindih.
+      expect(groups.reduce((sum, g) => sum + g.size, 0)).toBe(criteria.length)
+      // Setiap kelompok mulai tepat setelah kelompok sebelumnya.
+      let cursor = 0
+      for (const group of groups) {
+        expect(group.start).toBe(cursor)
+        expect(group.items).toHaveLength(group.size)
+        cursor += group.size
+      }
+      expect(cursor).toBe(criteria.length)
+    }
+  })
+})
+
+describe('indikator data pendukung bulanan', () => {
+  it('kosong berarti 0 dari 6', () => {
+    expect(MONTHLY_SUPPORT_TOTAL).toBe(6)
+    expect(countMonthlySupport(undefined)).toBe(0)
+    expect(countMonthlySupport({})).toBe(0)
+  })
+
+  it('kehadiran dihitung sekali walau empat kolom terisi', () => {
+    expect(
+      countMonthlySupport({ sick_days: 1, excused_days: 2, absent_days: 0, early_leave_days: 3 }),
+    ).toBe(1)
+  })
+
+  it('angka 0 yang belum disentuh tidak dianggap terisi', () => {
+    expect(countMonthlySupport({ sick_days: 0 })).toBe(0)
+    expect(countMonthlySupport({ sick_days: null })).toBe(0)
+  })
+
+  it('fisik dihitung sekali untuk berat atau tinggi', () => {
+    expect(countMonthlySupport({ weight_kg: 45 })).toBe(1)
+    expect(countMonthlySupport({ height_cm: 150 })).toBe(1)
+    expect(countMonthlySupport({ weight_kg: 45, height_cm: 150 })).toBe(1)
+  })
+
+  it('teks kosong/spasi tidak dihitung, teks berisi dihitung', () => {
+    expect(countMonthlySupport({ ziyadah: '   ' })).toBe(0)
+    expect(countMonthlySupport({ ziyadah: '1 Halaman' })).toBe(1)
+    expect(
+      countMonthlySupport({
+        ziyadah: '1 Halaman',
+        murojaah: '2 Juz',
+        sholat: 'Berjamaah',
+        notes: 'Baik',
+      }),
+    ).toBe(4)
+  })
+
+  it('semua terisi bernilai penuh 6', () => {
+    expect(
+      countMonthlySupport({
+        sick_days: 1,
+        weight_kg: 45,
+        ziyadah: '1 Halaman',
+        murojaah: '2 Juz',
+        sholat: 'Berjamaah',
+        notes: 'Baik',
+      }),
+    ).toBe(MONTHLY_SUPPORT_TOTAL)
+  })
+
+  it('daftar salin bulan lalu tidak memuat kehadiran maupun nilai sikap', () => {
+    expect(MONTHLY_COPY_SUPPORT_KEYS).toEqual(['ziyadah', 'murojaah', 'total_hafalan', 'sholat'])
+  })
+})
+
+describe('titik status per bagian drawer', () => {
+  it('kosong semua: lima bagian berstatus empty', () => {
+    const sections = monthlySectionStatus({})
+    expect(sections.map((s) => s.key)).toEqual(['fisik', 'kehadiran', 'sholat', 'hafalan', 'catatan'])
+    expect(sections.every((s) => s.status === 'empty')).toBe(true)
+    expect(sections.reduce((sum, s) => sum + s.filled, 0)).toBe(0)
+  })
+
+  it('kehadiran terisi hanya menandai bagian kehadiran, bukan fisik', () => {
+    const sections = monthlySectionStatus({ absent_days: 2 })
+    expect(sections.find((s) => s.key === 'kehadiran')?.status).toBe('complete')
+    expect(sections.find((s) => s.key === 'fisik')?.status).toBe('empty')
+  })
+
+  it('fisik lengkap saat berat atau tinggi terisi', () => {
+    const sections = monthlySectionStatus({ weight_kg: 45 })
+    expect(sections.find((s) => s.key === 'fisik')?.status).toBe('complete')
+  })
+
+  it('hafalan sebagian saat baru ziyadah yang terisi', () => {
+    const sections = monthlySectionStatus({ ziyadah: '1 Juz' })
+    expect(sections.find((s) => s.key === 'hafalan')).toMatchObject({
+      filled: 1,
+      total: 2,
+      status: 'partial',
+    })
+  })
+
+  it('jumlah bagian selalu sama dengan countMonthlySupport (definisi tidak terpecah)', () => {
+    const samples: Record<string, unknown>[] = [
+      {},
+      { weight_kg: 42 },
+      { sick_days: 1, ziyadah: '1 Halaman' },
+      { sick_days: 1, weight_kg: 42, ziyadah: '1 Juz', murojaah: '2 Juz', sholat: 'Berjamaah', notes: 'Baik' },
+    ]
+    for (const sample of samples) {
+      const sum = monthlySectionStatus(sample).reduce((acc, s) => acc + s.filled, 0)
+      expect(sum).toBe(countMonthlySupport(sample))
+    }
+  })
+
+  it('field di luar 6 bucket tidak mengubah status', () => {
+    // total_hafalan, violations, achievements, dan kehadiran bernilai 0 bukan bukti terisi
+    expect(
+      monthlySectionStatus({ total_hafalan: '3 Juz', violations: 'x', achievements: 'y', sick_days: 0 }),
+    ).toEqual(monthlySectionStatus({}))
+  })
+})
+
+describe('chip salin dari bulan lalu', () => {
+  it('menawarkan nilai bulan lalu saat field sekarang kosong', () => {
+    expect(monthlyCopySuggestion({ ziyadah: '1 Juz' }, {})).toEqual({ ziyadah: '1 Juz' })
+  })
+
+  it('tidak menawarkan bila nilainya sama', () => {
+    expect(monthlyCopySuggestion({ ziyadah: '1 Juz' }, { ziyadah: '1 Juz' })).toEqual({})
+  })
+
+  it('menawarkan bila nilai sekarang berbeda', () => {
+    expect(monthlyCopySuggestion({ ziyadah: '1 Juz' }, { ziyadah: '2 Juz' })).toEqual({
+      ziyadah: '1 Juz',
+    })
+  })
+
+  it('hanya tiga field hafalan, tidak termasuk kehadiran atau sholat', () => {
+    const suggestion = monthlyCopySuggestion(
+      { ziyadah: 'a', murojaah: 'b', total_hafalan: 'c', sholat: 'd', sick_days: 2 },
+      {},
+    )
+    expect(Object.keys(suggestion).sort()).toEqual(['murojaah', 'total_hafalan', 'ziyadah'])
+  })
+
+  it('bulan lalu kosong atau tidak ada berarti tanpa saran', () => {
+    expect(monthlyCopySuggestion(null, {})).toEqual({})
+    expect(monthlyCopySuggestion({ ziyadah: '   ' }, {})).toEqual({})
+    expect(hasCopySuggestion(monthlyCopySuggestion(null, {}))).toBe(false)
+    expect(hasCopySuggestion(monthlyCopySuggestion({ ziyadah: '1 Juz' }, {}))).toBe(true)
+  })
+})
+
+describe('peredaran peringatan lunak', () => {
+  it('jumlah hari mengikuti bulan dan tahun kabisat', () => {
+    expect(daysInMonth(2026, 2)).toBe(28)
+    expect(daysInMonth(2024, 2)).toBe(29)
+    expect(daysInMonth(2026, 11)).toBe(30)
+    expect(daysInMonth(2026, 12)).toBe(31)
   })
 })
 

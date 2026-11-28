@@ -248,8 +248,9 @@ export function MemberDrawer({ open, activity, onClose }: MemberDrawerProps) {
       />
 
       {mode === 'santri' ? (
-        <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
-          <div style={{ flex: 1 }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginBottom: 16 }}>
+          {/* minWidth 0: tag nama panjang tidak boleh mendorong tombol Tambah keluar */}
+          <div style={{ flex: 1, minWidth: 0 }}>
             <StudentMultiSelect
               value={picked}
               onChange={(v) => setPicked(v)}
@@ -262,6 +263,7 @@ export function MemberDrawer({ open, activity, onClose }: MemberDrawerProps) {
             disabled={picked.length === 0}
             loading={addMutation.isPending}
             onClick={handleAdd}
+            style={{ flexShrink: 0 }}
           >
             Tambah
           </Button>

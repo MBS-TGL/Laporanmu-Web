@@ -46,10 +46,12 @@ import { MobileEntry } from './components/MobileEntry'
 import { BulkFillModal, type BulkFillValues } from './components/BulkFillModal'
 import {
   BULANAN_MAX_SCORE,
+  calcAverage,
   getCriteria,
   getScoreWithFallback,
   isComplete,
   isPracticalKey,
+  MONTHLY_COPY_SUPPORT_KEYS,
   MONTH_NAMES,
   periodKey,
   REPORT_CARD_TYPE_LABEL,
@@ -65,7 +67,9 @@ import {
   useSaveMonthly,
   useSaveSemester,
   useSemesterRows,
+  useTahfidzForRange,
 } from './hooks'
+import { monthRange, summarizeRecords } from './recordSummary'
 import { MONTHLY_SCORE_KEYS } from './savePayloads'
 import { useEntryDrafts } from './useEntryDrafts'
 import type {
@@ -163,6 +167,9 @@ export function InputPage() {
   const lastDayOfMonth = new Date(year, month, 0).getDate()
   const monthEnd = `${year}-${String(month).padStart(2, '0')}-${String(lastDayOfMonth).padStart(2, '0')}T23:59:59Z`
   const behaviorQuery = useBehaviorForMonth(isMonthly ? studentIds : [], monthStart, monthEnd)
+  // Rentang tanggal (YYYY-MM-DD) untuk rekap setoran; selaras bulan periode raport.
+  const { from: monthFrom, to: monthTo } = monthRange(year, month)
+  const tahfidzRange = useTahfidzForRange(isMonthly ? studentIds : [], monthFrom, monthTo)
 
   const [extrasStudent, setExtrasStudent] = useState<ReportCardStudent | null>(null)
   const [hafalanStudent, setHafalanStudent] = useState<ReportCardStudent | null>(null)
@@ -431,6 +438,14 @@ export function InputPage() {
           (k) => typeof (saved as unknown as Record<string, number | null> | undefined)?.[k] === 'number',
         )
       if (hasCurrent) continue
+      // Data pendukung yang stabil antar bulan ikut disalin. Kehadiran sengaja
+      // TIDAK disalin: angka sakit/izin/alpa bulan lalu bukan data bulan ini.
+      const supportPatch: Record<string, unknown> = {}
+      for (const key of MONTHLY_COPY_SUPPORT_KEYS) {
+        const value = (row as unknown as Record<string, unknown>)[key]
+        if (value === null || value === undefined || value === '') continue
+        supportPatch[key] = value
+      }
       next[row.student_id] = {
         ...next[row.student_id],
         character_score: row.character_score,
@@ -438,6 +453,7 @@ export function InputPage() {
         cleanliness_score: row.cleanliness_score,
         quran_score: row.quran_score,
         language_score: row.language_score,
+        ...(supportPatch as Partial<MonthlyDraft>),
       }
       copiedIds.push(row.student_id)
     }
@@ -445,7 +461,7 @@ export function InputPage() {
     scheduleAutosaveMany(copiedIds)
     clearHistory()
     message.success(
-      `Nilai ${MONTH_NAMES[prevMonth - 1]} disalin ke ${copiedIds.length} santri (hanya yang belum terisi)`,
+      `Nilai & data pendukung ${MONTH_NAMES[prevMonth - 1]} disalin ke ${copiedIds.length} santri (hanya yang belum terisi)`,
     )
   }
 
@@ -477,7 +493,21 @@ export function InputPage() {
           const v = values.scores[c.key]
           if (typeof v === 'number' && typeof cur[c.key] !== 'number') patch[c.key] = v
         }
-        for (const k of ['weight_kg', 'height_cm', 'ziyadah', 'murojaah', 'sholat', 'sick_days', 'excused_days', 'absent_days', 'early_leave_days', 'notes'] as const) {
+        for (const k of [
+          'weight_kg',
+          'height_cm',
+          'ziyadah',
+          'murojaah',
+          'total_hafalan',
+          'sholat',
+          'sick_days',
+          'excused_days',
+          'absent_days',
+          'early_leave_days',
+          'notes',
+          'violations',
+          'achievements',
+        ] as const) {
           const v = values[k]
           if (v === null || v === undefined || v === '') continue
           if (cur[k] !== undefined && cur[k] !== null && cur[k] !== '') continue
@@ -735,6 +765,24 @@ export function InputPage() {
     return map
   }, [type, students, savedSemesterById, semesterDrafts])
 
+  // Baris bulan lalu per santri — sumber chip "Salin" di drawer data pendukung.
+  const prevMonthlyById = useMemo(
+    () => new Map((prevMonthlyQuery.data ?? []).map((r) => [r.student_id, r])),
+    [prevMonthlyQuery.data],
+  )
+
+  // Data pendukung bulanan efektif (draf ?? tersimpan) untuk indikator kelengkapan baris.
+  const supportById = useMemo(() => {
+    const map = new Map<string, Record<string, unknown>>()
+    if (!isMonthly) return map
+    for (const student of students) {
+      const saved = (savedMonthlyById.get(student.id) ?? {}) as unknown as Record<string, unknown>
+      const draft = (drafts[student.id] ?? {}) as unknown as Record<string, unknown>
+      map.set(student.id, { ...saved, ...draft })
+    }
+    return map
+  }, [isMonthly, students, savedMonthlyById, drafts])
+
   const hafalanInitial = hafalanStudent
     ? (hafalanById.get(hafalanStudent.id) ?? '')
     : ''
@@ -746,6 +794,24 @@ export function InputPage() {
     })
     draftsEngine.scheduleAutosave(studentId)
   }
+
+  // Rata-rata santri yang sedang dibuka di drawer: nilai efektif (draf ?? tersimpan)
+  // dihitung dengan rumus yang sama seperti grid/rekap, tidak diduplikasi di drawer.
+  const extrasAverage = useMemo(() => {
+    if (!extrasStudent) return null
+    const scores: Record<string, number | null> = {}
+    for (const criterion of criteria) {
+      scores[criterion.key] = getScore(extrasStudent.id, criterion.key)
+    }
+    return calcAverage(type, scores, grade, classRow?.name)
+  }, [extrasStudent, criteria, getScore, type, grade, classRow?.name])
+
+  // Rekap read-only dari modul Poin & Halaqah untuk santri yang sedang dibuka.
+  // Sumbernya data yang sudah dicatat modul lain; tidak ada yang disimpan balik.
+  const extrasSummary = useMemo(() => {
+    if (!extrasStudent || !isMonthly) return null
+    return summarizeRecords(extrasStudent.id, behaviorQuery.data ?? [], tahfidzRange.data ?? [], monthFrom, monthTo)
+  }, [extrasStudent, isMonthly, behaviorQuery.data, tahfidzRange.data, monthFrom, monthTo])
 
   return (
     <div>
@@ -784,11 +850,11 @@ export function InputPage() {
 
       <SetupBar classId={classId} homeroomTeacherName={classRow?.homeroom_teacher?.name ?? null} />
 
-      {!isMonthly && !ay && (
+      {!isMonthly && !yearsQuery.isPending && !effectiveAy && (
         <Alert
           type="info"
           showIcon
-          message="Pilih tahun ajaran pada bar di atas untuk mulai mengisi raport semester."
+          message="Belum ada tahun ajaran aktif. Pilih tahun ajaran pada bar di atas untuk mulai mengisi rapor semester."
           style={{ marginBottom: 16 }}
         />
       )}
@@ -1040,6 +1106,7 @@ export function InputPage() {
             getScore={getScore}
             isRowComplete={isStudentComplete}
             hafalanById={hafalanById}
+            supportById={supportById}
             onCommitScore={handleCommitScore}
             onOpenExtras={setExtrasStudent}
             onOpenHafalan={setHafalanStudent}
@@ -1064,7 +1131,18 @@ export function InputPage() {
         type={type}
         monthlyInitial={extrasMonthlyInitial}
         semesterInitial={extrasSemesterInitial}
+        students={visibleStudents}
+        prevExtras={
+          extrasStudent
+            ? ((prevMonthlyById.get(extrasStudent.id) as unknown as Record<string, unknown>) ?? null)
+            : null
+        }
+        average={extrasAverage}
+        summary={extrasSummary}
+        month={month}
+        year={year}
         onClose={() => setExtrasStudent(null)}
+        onNavigate={setExtrasStudent}
         onSaveMonthly={(sid, draft) => {
           setDrafts((prev) => ({ ...prev, [sid]: { ...(prev[sid] ?? {}), ...draft } }))
           draftsEngine.scheduleAutosave(sid)

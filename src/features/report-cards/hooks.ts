@@ -12,6 +12,7 @@ import {
   fetchReportCardStudents,
   fetchSchoolSettings,
   fetchSemesterRows,
+  fetchTahfidzForRange,
   upsertMonthlyRows,
   upsertSchoolSettings,
   upsertSemesterRows,
@@ -103,6 +104,18 @@ export function useBehaviorForMonth(studentIds: string[], startDate: string, end
   return useQuery({
     queryKey: ['report-cards', 'behavior', startDate, studentIds.length, studentIds[0]],
     queryFn: () => fetchBehaviorForMonth(studentIds, startDate, endDate),
+    enabled: studentIds.length > 0,
+  })
+}
+
+/**
+ * Setoran hafalan satu rentang tanggal (bulan periode raport).
+ * Read-only, dipakai rekap di drawer Data Pendukung.
+ */
+export function useTahfidzForRange(studentIds: string[], startDate: string, endDate: string) {
+  return useQuery({
+    queryKey: ['report-cards', 'tahfidz-range', startDate, studentIds.length, studentIds[0]],
+    queryFn: () => fetchTahfidzForRange(studentIds, startDate, endDate),
     enabled: studentIds.length > 0,
   })
 }

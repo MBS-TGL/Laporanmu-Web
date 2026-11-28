@@ -1572,3 +1572,32 @@ body {
   }
 }
 
+/* Buku Prestasi: saat dicetak hanya tabel lembar yang tampil, tanpa chrome
+   aplikasi (toolbar, tab, sidebar). Tabel dibuat hitam-putih agar hemat tinta
+   dan kolom Paraf tetap punya ruang tanda tangan. */
+@media print {
+  .print-hide {
+    display: none !important;
+  }
+
+  .prestasi-sheet {
+    width: 100%;
+    font-size: 10pt;
+  }
+
+  .prestasi-sheet th,
+  .prestasi-sheet td {
+    border: 1px solid #000 !important;
+    color: #000 !important;
+  }
+
+  .prestasi-sheet input {
+    color: #000 !important;
+  }
+
+  .prestasi-sheet tr {
+    page-break-inside: avoid;
+  }
+}
+
+

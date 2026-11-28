@@ -1,10 +1,12 @@
 import { supabase } from '../../lib/supabase'
+import { logAudit } from '../../shared/utils/auditLogger'
 import type {
   HalaqahAttendanceRow,
   HalaqahAttendanceUpsert,
   HalaqahFormValues,
   HalaqahGroup,
   HalaqahMember,
+  HalaqahMemberRole,
   HalaqahSession,
   TahfidzFilters,
   TahfidzFormValues,
@@ -70,7 +72,9 @@ export async function softDeleteHalaqah(id: string): Promise<void> {
 export async function fetchHalaqahMembers(groupId: string): Promise<HalaqahMember[]> {
   const { data, error } = await supabase
     .from('halaqah_members')
-    .select('*, students(id, name, registration_code, classes!students_class_id_fkey(name))')
+    .select(
+      '*, students(id, name, registration_code, wafa_level, classes!students_class_id_fkey(name))',
+    )
     .eq('group_id', groupId)
     .is('deleted_at', null)
     .order('joined_at')
@@ -82,6 +86,7 @@ export async function fetchHalaqahMembers(groupId: string): Promise<HalaqahMembe
 export async function addHalaqahMembers(
   groupId: string,
   studentIds: string[],
+  role: HalaqahMemberRole = 'student',
 ): Promise<number> {
   const existing = await fetchHalaqahMembers(groupId)
   const existingSet = new Set(existing.map((m) => m.student_id))
@@ -90,9 +95,25 @@ export async function addHalaqahMembers(
 
   const { error } = await supabase
     .from('halaqah_members')
-    .insert(fresh.map((student_id) => ({ group_id: groupId, student_id })))
+    .insert(fresh.map((student_id) => ({ group_id: groupId, student_id, role })))
   if (error) throw error
   return fresh.length
+}
+
+/** Ubah peran anggota (anggota ⇄ mudabbir ⇄ munaqosyah) tanpa keluar kelompok. */
+export async function updateHalaqahMemberRole(
+  memberId: string,
+  role: HalaqahMemberRole,
+): Promise<void> {
+  const { error } = await supabase.from('halaqah_members').update({ role }).eq('id', memberId)
+  if (error) throw error
+  void logAudit({
+    action: 'UPDATE',
+    source: 'OPERATIONAL',
+    tableName: 'halaqah_members',
+    recordId: memberId,
+    newData: { role },
+  })
 }
 
 export async function removeHalaqahMember(memberId: string): Promise<void> {
@@ -245,4 +266,51 @@ export async function fetchTahfidzByStudent(studentId: string, limit = 5): Promi
     .limit(limit)
   if (error) throw error
   return (data ?? []) as unknown as TahfidzRecord[]
+}
+
+// ─── Buku Prestasi: paraf pada setoran ───────────────────────────────────────
+
+/**
+ * Setoran satu kelompok pada rentang tanggal — bahan Buku Prestasi.
+ * groupId opsional: bila null, ambil semua (dipakai saat scope admin).
+ */
+export async function fetchTahfidzForBook(
+  studentIds: string[],
+  from: string,
+  to: string,
+): Promise<TahfidzRecord[]> {
+  if (studentIds.length === 0) return []
+  const { data, error } = await supabase
+    .from('tahfidz_records')
+    .select(RECORD_SELECT)
+    .in('student_id', studentIds)
+    .is('deleted_at', null)
+    .gte('recorded_at', from)
+    .lte('recorded_at', to)
+    .order('recorded_at')
+
+  if (error) throw error
+  return (data ?? []) as unknown as TahfidzRecord[]
+}
+
+/** Tandai paraf (atau lepas paraf bila verifiedBy null) pada beberapa setoran. */
+export async function saveTahfidzVerification(
+  ids: string[],
+  verifiedBy: string | null,
+): Promise<void> {
+  if (ids.length === 0) return
+  const { error } = await supabase
+    .from('tahfidz_records')
+    .update({
+      verified_by: verifiedBy,
+      verified_at: verifiedBy ? new Date().toISOString() : null,
+    })
+    .in('id', ids)
+  if (error) throw error
+  void logAudit({
+    action: 'UPDATE',
+    source: 'OPERATIONAL',
+    tableName: 'tahfidz_records',
+    newData: { verified: ids.length, verified_by: verifiedBy },
+  })
 }

@@ -1,4 +1,5 @@
 import { supabase } from '../../lib/supabase'
+import type { TahfidzSummaryRow } from './recordSummary'
 import type {
   BehaviorItem,
   MonthlyReport,
@@ -211,6 +212,28 @@ export async function fetchBehaviorForMonth(
       rule_name: r.rule?.name ?? null,
     }
   })
+}
+
+// ------------------------------------------------------------
+// Rekap setoran hafalan bulan berjalan (feed dari modul Halaqah/Tahfidz)
+// Read-only: hanya dibaca untuk membantu musyrif, tidak pernah disimpan balik.
+// ------------------------------------------------------------
+export async function fetchTahfidzForRange(
+  studentIds: string[],
+  startDate: string,
+  endDate: string,
+): Promise<TahfidzSummaryRow[]> {
+  if (studentIds.length === 0) return []
+  const { data, error } = await supabase
+    .from('tahfidz_records')
+    .select('student_id, kind, recorded_at')
+    .in('student_id', studentIds)
+    .is('deleted_at', null)
+    .gte('recorded_at', startDate)
+    .lte('recorded_at', endDate)
+
+  if (error) throw error
+  return (data ?? []) as TahfidzSummaryRow[]
 }
 
 // ------------------------------------------------------------

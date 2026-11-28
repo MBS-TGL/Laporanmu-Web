@@ -2,11 +2,13 @@ import type { ReactNode } from 'react'
 
 interface SectionDividerProps {
   children: ReactNode
+  /** Konten kecil di kanan garis, mis. titik status kelengkapan bagian. */
+  extra?: ReactNode
 }
 
 // Pemisah section pada form: aksen bar indigo + label tebal + garis tipis.
 // Dipakai langsung di dalam Form; di dalam Row/Col bungkus dengan <Col span={24}>.
-export function SectionDivider({ children }: SectionDividerProps) {
+export function SectionDivider({ children, extra }: SectionDividerProps) {
   return (
     <div
       style={{
@@ -18,6 +20,7 @@ export function SectionDivider({ children }: SectionDividerProps) {
       }}
     >
       <span
+        aria-hidden
         style={{
           width: 4,
           height: 14,
@@ -40,6 +43,7 @@ export function SectionDivider({ children }: SectionDividerProps) {
         {children}
       </span>
       <span style={{ flex: 1, height: 1, background: '#e2e8f0' }} />
+      {extra ? <span style={{ flexShrink: 0, display: 'inline-flex' }}>{extra}</span> : null}
     </div>
   )
 }

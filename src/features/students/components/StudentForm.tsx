@@ -13,6 +13,7 @@ import {
   RELIGION_OPTIONS,
 } from '../status'
 import type { GuardianRelation, Student, StudentFormValues, StudentGuardianInput } from '../types'
+import { WAFA_LEVEL_LABEL, WAFA_LEVEL_ORDER } from '../types'
 
 interface StudentFormProps {
   open: boolean
@@ -35,6 +36,12 @@ const CHILD_STATUS_OPTIONS = ['Anak Kandung', 'Anak Angkat', 'Anak Tiri'].map((s
 }))
 
 const UNIFORM_SIZE_OPTIONS = ['S', 'M', 'L', 'XL', 'XXL'].map((s) => ({ value: s, label: s }))
+
+/** Tingkat Wafa: Wafa 1-5 lalu Bab Tajwid lalu Gharib (label dari modul halaqah). */
+const WAFA_LEVEL_OPTIONS = WAFA_LEVEL_ORDER.map((level) => ({
+  value: level,
+  label: WAFA_LEVEL_LABEL[level],
+}))
 
 /** Blok Orang Tua: nama path form `guardian_fields.<relation>.<field>` */
 const GUARDIAN_BLOCKS: { relation: GuardianRelation; label: string }[] = [
@@ -108,6 +115,7 @@ export function StudentForm({ open, student, submitting, onCancel, onSubmit }: S
         dorm_id: student.dorm_id ?? undefined,
         gender: student.gender ?? undefined,
         status: student.status,
+        wafa_level: student.wafa_level ?? undefined,
         nisn: student.nisn ?? undefined,
         nis: student.nis ?? undefined,
         nik: student.nik ?? undefined,
@@ -393,6 +401,16 @@ export function StudentForm({ open, student, submitting, onCancel, onSubmit }: S
               rules={[{ required: true, message: 'Status wajib dipilih' }]}
             >
               <Select options={STATUS_OPTIONS} />
+            </Form.Item>
+          </Col>
+
+          <Col xs={24} sm={12}>
+            <Form.Item name="wafa_level" label="Tingkat Wafa">
+              <Select
+                placeholder="Pilih tingkat (opsional)"
+                allowClear
+                options={WAFA_LEVEL_OPTIONS}
+              />
             </Form.Item>
           </Col>
 

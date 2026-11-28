@@ -10,7 +10,17 @@ import {
 } from 'react'
 import { Badge, Button, Empty, Popconfirm, Space, Tooltip, Typography, theme } from 'antd'
 import { BookOutlined, CheckCircleFilled, DeleteOutlined, FormOutlined } from '@ant-design/icons'
-import { isPracticalKey, isTahfidzKey, type Criterion } from '../constants'
+import {
+  MONTHLY_SUPPORT_TOTAL,
+  ORAL_GROUP_LABEL,
+  countMonthlySupport,
+  criterionShortLabel,
+  groupCriteria,
+  isPracticalKey,
+  isTahfidzKey,
+  oralGroupOf,
+  type Criterion,
+} from '../constants'
 import { parseScoreBlock } from '../pasteParse'
 import type { ReportCardStudent, ReportCardType } from '../types'
 
@@ -43,6 +53,8 @@ interface EntryGridProps {
   getScore: (studentId: string, key: string) => number | null
   isRowComplete: (studentId: string) => boolean
   hafalanById: Map<string, string>
+  /** Data pendukung bulanan (draf ?? tersimpan) untuk indikator kelengkapan baris. */
+  supportById: Map<string, Record<string, unknown>>
   onCommitScore: (studentId: string, key: string, value: number | null) => void
   onOpenExtras: (student: ReportCardStudent) => void
   onOpenHafalan: (student: ReportCardStudent) => void
@@ -74,20 +86,23 @@ function valueOf(text: string, max: number): number | null {
   return Math.min(max, Math.max(0, parsed))
 }
 
-/** Kelompok kolom ujian lisan: Materi | Tahfidz | Praktik (null = tanpa kelompok). */
-function groupOf(type: ReportCardType, criterion: Criterion): string | null {
-  if (type !== 'pondok_oral') return null
-  if (isTahfidzKey(criterion.key)) return 'Tahfidz'
-  if (isPracticalKey(criterion.key)) return 'Praktik'
-  return 'Materi'
-}
-
 /** Garis pemisah antar kelompok kolom (bukan antar kolom dalam kelompok sama). */
 function startsGroup(criteria: Criterion[], col: number, type: ReportCardType): boolean {
   if (col === 0) return false
-  const prev = groupOf(type, criteria[col - 1])
-  const curr = groupOf(type, criteria[col])
+  const prev = oralGroupOf(type, criteria[col - 1])
+  const curr = oralGroupOf(type, criteria[col])
   return curr !== null && prev !== curr
+}
+
+/** Tinggi minimum baris header kelompok; tinggi nyata diukur agar sticky tetap pas saat label wrap. */
+const GROUP_ROW_HEIGHT = 28
+
+/** Lebar kolom kriteria: label lisan lebih panjang dari kolom raport biasa. */
+function criteriaWidth(type: ReportCardType, criterion: Criterion): number {
+  if (type !== 'pondok_oral') return 76
+  if (isTahfidzKey(criterion.key)) return 68
+  if (isPracticalKey(criterion.key)) return 96
+  return 92
 }
 
 /** Sel nilai: input teks dengan sanitasi desimal + tint predikat.
@@ -209,6 +224,7 @@ interface ScoreRowProps {
   dirty: boolean
   complete: boolean
   hafalanNote: string
+  support: Record<string, unknown> | undefined
   onCommitScore: (studentId: string, key: string, value: number | null) => void
   onOpenExtras: (student: ReportCardStudent) => void
   onOpenHafalan: (student: ReportCardStudent) => void
@@ -234,6 +250,7 @@ const ScoreRow = memo(function ScoreRow({
   dirty,
   complete,
   hafalanNote,
+  support,
   onCommitScore,
   onOpenExtras,
   onOpenHafalan,
@@ -246,6 +263,7 @@ const ScoreRow = memo(function ScoreRow({
 }: ScoreRowProps) {
   const { token } = theme.useToken()
   const filled = scores.filter((value) => typeof value === 'number').length
+  const supportCount = countMonthlySupport(support)
 
   const handleKeyDown = (col: number) => (event: KeyboardEvent<HTMLInputElement>) => {
     const modifier = event.ctrlKey || event.metaKey
@@ -327,7 +345,27 @@ const ScoreRow = memo(function ScoreRow({
               {student.name}
             </div>
             <div style={{ fontSize: 11, color: token.colorTextTertiary }}>
+              {type === 'monthly' ? 'nilai ' : ''}
               {filled}/{criteria.length} terisi{dirty ? ' · draf' : ''}
+              {type === 'monthly' && (
+                <>
+                  {' · '}
+                  <Tooltip title="Kelengkapan data pendukung: kehadiran, fisik, ziyadah, murojaah, sholat, catatan">
+                    <span
+                      style={{
+                        color:
+                          supportCount === MONTHLY_SUPPORT_TOTAL
+                            ? token.colorSuccess
+                            : token.colorTextTertiary,
+                        fontWeight: supportCount === MONTHLY_SUPPORT_TOTAL ? 600 : undefined,
+                        cursor: 'help',
+                      }}
+                    >
+                      data {supportCount}/{MONTHLY_SUPPORT_TOTAL}
+                    </span>
+                  </Tooltip>
+                </>
+              )}
             </div>
           </div>
           {complete && (
@@ -346,6 +384,7 @@ const ScoreRow = memo(function ScoreRow({
           style={{
             padding: '6px 4px',
             textAlign: 'center',
+            minWidth: criteriaWidth(type, criterion),
             borderLeft: startsGroup(criteria, col, type)
               ? `2px solid ${token.colorBorder}`
               : undefined,
@@ -464,13 +503,15 @@ const ScoreRow = memo(function ScoreRow({
               cancelText="Batal"
               onConfirm={() => onResetRow(student.id)}
             >
-              <Button
-                type="text"
-                size="small"
-                danger
-                icon={<DeleteOutlined />}
-                aria-label={`Hapus raport ${student.name}`}
-              />
+              <Tooltip title="Hapus data raport santri ini (perlu konfirmasi)">
+                <Button
+                  type="text"
+                  size="small"
+                  danger
+                  icon={<DeleteOutlined />}
+                  aria-label={`Hapus raport ${student.name}`}
+                />
+              </Tooltip>
             </Popconfirm>
           )}
         </Space>
@@ -493,6 +534,7 @@ function areRowPropsEqual(prev: ScoreRowProps, next: ScoreRowProps) {
     prev.dirty !== next.dirty ||
     prev.complete !== next.complete ||
     prev.hafalanNote !== next.hafalanNote ||
+    prev.support !== next.support ||
     prev.onCommitScore !== next.onCommitScore ||
     prev.onOpenExtras !== next.onOpenExtras ||
     prev.onOpenHafalan !== next.onOpenHafalan ||
@@ -527,6 +569,7 @@ export function EntryGrid({
   getScore,
   isRowComplete,
   hafalanById,
+  supportById,
   onCommitScore,
   onOpenExtras,
   onOpenHafalan,
@@ -538,6 +581,25 @@ export function EntryGrid({
 }: EntryGridProps) {
   const { token } = theme.useToken()
   const gridRef = useRef<HTMLDivElement>(null)
+  const groupRowRef = useRef<HTMLTableRowElement>(null)
+  const [groupRowHeight, setGroupRowHeight] = useState(GROUP_ROW_HEIGHT)
+
+  const hasGroups = type === 'pondok_oral'
+  // Ukur baris kelompok: label bisa wrap saat kolom sempit, offset sticky harus ikut.
+  // Bergantung pada jumlah santri/kriteria karena baris baru muncul setelah data termuat.
+  useEffect(() => {
+    if (!hasGroups) return
+    const row = groupRowRef.current
+    if (!row) return
+    const measure = () => {
+      const height = row.getBoundingClientRect().height
+      if (height > 0) setGroupRowHeight(Math.round(height))
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(row)
+    return () => observer.disconnect()
+  }, [hasGroups, students.length, criteria.length])
 
   const focusCell = useCallback((row: number, col: number) => {
     if (row < 0 || col < 0) return
@@ -588,11 +650,14 @@ export function EntryGrid({
     if (row >= 0) focusCell(row, focusRequest.col)
   }, [focusRequest, students, focusCell])
 
+  const groups = useMemo(() => groupCriteria(criteria, type), [criteria, type])
+
   const colWidths = useMemo(() => {
     const behavior = showBehavior ? 96 : 0
-    // 220 santri + criteria*76 + 76 rata + 92 status + behavior + 96 aksi
-    return 220 + criteria.length * 76 + 76 + 92 + behavior + 96
-  }, [criteria.length, showBehavior])
+    // 220 santri + Σ kolom kriteria + 76 rata + 92 status + behavior + 96 aksi
+    const criteriaTotal = criteria.reduce((sum, criterion) => sum + criteriaWidth(type, criterion), 0)
+    return 220 + criteriaTotal + 76 + 92 + behavior + 96
+  }, [criteria, type, showBehavior])
 
   if (students.length === 0) {
     return (
@@ -624,11 +689,34 @@ export function EntryGrid({
     textAlign: 'center',
   }
 
+  // Baris kelompok hanya untuk ujian lisan: materi, tahfidz, praktik.
+  const showGroupRow = hasGroups && groups.length > 0
+  const groupCell: CSSProperties = {
+    ...headerCell,
+    height: GROUP_ROW_HEIGHT,
+    padding: '4px 6px',
+    lineHeight: 1.2,
+    whiteSpace: 'normal',
+    fontWeight: 700,
+    letterSpacing: '0.06em',
+    color: token.colorText,
+  }
+  // Baris kolom turun satu baris kelompok agar tidak menutupi label kelompok.
+  const columnCell: CSSProperties = showGroupRow
+    ? { ...headerCell, top: groupRowHeight }
+    : headerCell
+
   return (
     <div
       ref={gridRef}
+      className="entry-grid-scroll"
       style={{
-        overflowX: 'auto',
+        overflow: 'auto',
+        maxHeight: 'max(360px, calc(100vh - 450px))',
+        scrollbarGutter: 'stable',
+        scrollPaddingLeft: 220,
+        scrollPaddingRight: 96,
+        scrollPaddingTop: groupRowHeight + 64,
         borderRadius: token.borderRadius,
         border: `1px solid ${token.colorBorder}`,
       }}
@@ -642,25 +730,80 @@ export function EntryGrid({
         }}
       >
         <thead>
+          {showGroupRow && (
+            <tr ref={groupRowRef}>
+              <th
+                rowSpan={2}
+                style={{
+                  ...headerCell,
+                  left: 0,
+                  zIndex: 3,
+                  textAlign: 'left',
+                  padding: '8px 12px',
+                  minWidth: 220,
+                }}
+              >
+                Santri
+              </th>
+              {groups.map((group, index) => (
+                <th
+                  key={group.group}
+                  colSpan={group.size}
+                  style={{
+                    ...groupCell,
+                    borderLeft: index > 0 ? `2px solid ${token.colorBorder}` : undefined,
+                  }}
+                >
+                  {ORAL_GROUP_LABEL[group.group]}
+                </th>
+              ))}
+              <th rowSpan={2} style={{ ...headerCell, minWidth: 76 }}>
+                Rata
+              </th>
+              <th rowSpan={2} style={{ ...headerCell, minWidth: 92 }}>
+                Status
+              </th>
+              {showBehavior && (
+                <th rowSpan={2} style={{ ...headerCell, minWidth: 96 }}>
+                  Poin
+                </th>
+              )}
+              <th
+                rowSpan={2}
+                style={{
+                  ...headerCell,
+                  right: 0,
+                  zIndex: 3,
+                  minWidth: 96,
+                  padding: '8px 8px',
+                  borderLeft: `1px solid ${token.colorBorderSecondary}`,
+                }}
+              >
+                Aksi
+              </th>
+            </tr>
+          )}
           <tr>
-            <th
-              style={{
-                ...headerCell,
-                left: 0,
-                zIndex: 3,
-                textAlign: 'left',
-                padding: '8px 12px',
-                minWidth: 220,
-              }}
-            >
-              Santri
-            </th>
+            {!showGroupRow && (
+              <th
+                style={{
+                  ...headerCell,
+                  left: 0,
+                  zIndex: 3,
+                  textAlign: 'left',
+                  padding: '8px 12px',
+                  minWidth: 220,
+                }}
+              >
+                Santri
+              </th>
+            )}
             {criteria.map((criterion, col) => (
               <th
                 key={criterion.key}
                 style={{
-                  ...headerCell,
-                  minWidth: 76,
+                  ...columnCell,
+                  minWidth: criteriaWidth(type, criterion),
                   borderLeft: startsGroup(criteria, col, type)
                     ? `2px solid ${token.colorBorder}`
                     : undefined,
@@ -673,25 +816,29 @@ export function EntryGrid({
                       : `Skala 0-${maxScore}`
                   }
                 >
-                  <span style={{ cursor: 'help' }}>{criterion.label}</span>
+                  <span style={{ cursor: 'help' }}>{criterionShortLabel(criterion)}</span>
                 </Tooltip>
               </th>
             ))}
-            <th style={{ ...headerCell, minWidth: 76 }}>Rata</th>
-            <th style={{ ...headerCell, minWidth: 92 }}>Status</th>
-            {showBehavior && <th style={{ ...headerCell, minWidth: 96 }}>Poin</th>}
-            <th
-              style={{
-                ...headerCell,
-                right: 0,
-                zIndex: 3,
-                minWidth: 96,
-                padding: '8px 8px',
-                borderLeft: `1px solid ${token.colorBorderSecondary}`,
-              }}
-            >
-              Aksi
-            </th>
+            {!showGroupRow && (
+              <>
+                <th style={{ ...headerCell, minWidth: 76 }}>Rata</th>
+                <th style={{ ...headerCell, minWidth: 92 }}>Status</th>
+                {showBehavior && <th style={{ ...headerCell, minWidth: 96 }}>Poin</th>}
+                <th
+                  style={{
+                    ...headerCell,
+                    right: 0,
+                    zIndex: 3,
+                    minWidth: 96,
+                    padding: '8px 8px',
+                    borderLeft: `1px solid ${token.colorBorderSecondary}`,
+                  }}
+                >
+                  Aksi
+                </th>
+              </>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -711,6 +858,7 @@ export function EntryGrid({
               dirty={dirtyIds.has(student.id)}
               complete={isRowComplete(student.id)}
               hafalanNote={hafalanById.get(student.id) ?? ''}
+              support={supportById.get(student.id)}
               onCommitScore={onCommitScore}
               onOpenExtras={onOpenExtras}
               onOpenHafalan={onOpenHafalan}
