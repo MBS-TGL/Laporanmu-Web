@@ -79,7 +79,7 @@ export function ActionBar({ count, onClear, actions }: ActionBarProps) {
                 danger={action.variant === 'danger'}
                 icon={action.icon}
                 loading={action.loading}
-                onClick={action.onClick}
+                onClick={action.confirm ? undefined : action.onClick}
               >
                 {action.label}
               </Button>
