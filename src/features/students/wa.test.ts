@@ -7,7 +7,6 @@ const student = {
   registration_code: 'LPM-0001-001',
   total_points: -5,
   guardian_name: null,
-  pin: '1234',
   classes: { name: 'Kelas 7A' },
 } as unknown as Student
 
@@ -39,10 +38,6 @@ describe('waLink', () => {
 describe('waMergeFields', () => {
   it('mengisi default untuk wali yang belum tercatat', () => {
     expect(waMergeFields(student).wali).toBe('Bpk/Ibu')
-  })
-
-  it('menandai PIN belum diatur', () => {
-    expect(waMergeFields({ ...student, pin: null } as unknown as Student).pin).toBe('belum diatur')
   })
 
   it('poin negatif tanpa tanda tambah', () => {

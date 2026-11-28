@@ -1026,30 +1026,6 @@ export async function generateStudentPins(ids: string[]): Promise<GeneratedPin[]
   return (data ?? []) as GeneratedPin[]
 }
 
-/**
- * PIN santri ada di tabel terpisah `student_pins` (migration 0066) dan hanya
- * terbaca manager ke atas. Tabel belum ada → anggap tidak ada PIN (fallback
- * aman sebelum migrasi diterapkan).
- */
-export async function fetchStudentPins(ids: string[]): Promise<Record<string, string>> {
-  const unique = [...new Set(ids)].filter(Boolean)
-  if (unique.length === 0) return {}
-  const { data, error } = await supabase
-    .from('student_pins')
-    .select('student_id, pin')
-    .in('student_id', unique)
-  if (error) {
-    if (error.code === '42P01' || /student_pins/.test(error.message ?? '')) return {}
-    throw error
-  }
-  const map: Record<string, string> = {}
-  for (const row of data ?? []) {
-    const r = row as { student_id: string; pin: string }
-    map[r.student_id] = r.pin
-  }
-  return map
-}
-
 /** Atur ulang PIN satu siswa; PIN baru dikembalikan sekali (tidak disimpan di cache). */
 export async function resetStudentPin(studentId: string): Promise<string> {
   const { data, error } = await supabase.rpc('reset_student_pin', { p_student_id: studentId })

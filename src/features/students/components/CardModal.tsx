@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { App, Button, Popconfirm, Typography } from 'antd'
-import { IdcardOutlined, KeyOutlined, PrinterOutlined } from '@ant-design/icons'
+import { App, Button, Popconfirm, Tag, Typography } from 'antd'
+import { CopyOutlined, IdcardOutlined, KeyOutlined, PrinterOutlined } from '@ant-design/icons'
 import { QRCodeCanvas } from 'qrcode.react'
 import { AppModal } from '../../../shared/components/AppModal'
 import { ModalFooter } from '../../../shared/components/ModalFooter'
 import { ModalNotice } from '../../../shared/components/ModalNotice'
-import { useGenerateStudentPins, useStudentPhotos, useStudentPins } from '../hooks'
+import { useGenerateStudentPins, useStudentPhotos } from '../hooks'
 import { GENDER_LABEL } from '../status'
 import type { Student } from '../types'
 
@@ -62,28 +62,36 @@ export function CardModal({ open, onClose, students }: CardModalProps) {
   // A1: Ambil foto on-demand hanya saat modal cetak terbuka
   const photosQuery = useStudentPhotos(open ? students.map((s) => s.id) : [])
   const photos = photosQuery.data ?? {}
-  // PIN ada di tabel terpisah sejak 0066 — hanya manager ke atas yang bisa membaca
-  const pinsQuery = useStudentPins(open ? students.map((s) => s.id) : [])
-  const pins = pinsQuery.data ?? {}
-  // PIN hasil generate ditempelkan lokal agar kartu langsung menampilkan
-  // PIN baru tanpa menunggu refetch daftar siswa di halaman
-  const [pinOverrides, setPinOverrides] = useState<Map<string, string>>(new Map())
+  // PIN baru dari generate hanya ada di state ini: setelah modal ditutup,
+  // PIN tidak bisa ditampilkan lagi karena database hanya menyimpan hash.
+  const [newPins, setNewPins] = useState<Map<string, string>>(new Map())
 
-  useEffect(() => {
-    // reset hanya saat modal dibuka — JANGAN bergantung pada students:
-    // refetch daftar siswa (invalidasi query) membuat array props baru
-    // dan akan menghapus override PIN yang baru dibuat
-    if (open) setPinOverrides(new Map())
-  }, [open])
+  const handleClose = () => {
+    setNewPins(new Map())
+    onClose()
+  }
 
-  const visible = students.slice(0, MAX_CARDS).map((s) => {
-    const pin = pinOverrides.get(s.id) ?? pins[s.id] ?? s.pin ?? null
-    return { ...s, pin }
-  })
+  const visible = students.slice(0, MAX_CARDS).map((s) => ({
+    ...s,
+    hasPin: Boolean(s.has_pin) || newPins.has(s.id),
+  }))
   const overflow = students.length - visible.length
-  const missingPinStudents = visible.filter((s) => !s.pin)
+  const missingPinStudents = visible.filter((s) => !s.hasPin)
   const missingPin = missingPinStudents.length
   const hasPinCount = visible.length - missingPin
+  const newPinRows = [...newPins.entries()].map(([id, pin]) => ({
+    id,
+    pin,
+    name: students.find((s) => s.id === id)?.name ?? id,
+  }))
+
+  const copyNewPins = () => {
+    const text = newPinRows.map((r) => `${r.name}\t${r.pin}`).join('\n')
+    void navigator.clipboard
+      .writeText(text)
+      .then(() => message.success('PIN disalin'))
+      .catch(() => message.error('Gagal menyalin PIN'))
+  }
 
   const handleGenerate = (targets: Student[]) => {
     if (targets.length === 0) return
@@ -91,7 +99,7 @@ export function CardModal({ open, onClose, students }: CardModalProps) {
       targets.map((s) => s.id),
       {
         onSuccess: (results) => {
-          setPinOverrides((prev) => {
+          setNewPins((prev) => {
             const next = new Map(prev)
             for (const r of results) next.set(r.student_id, r.new_pin)
             return next
@@ -133,9 +141,7 @@ export function CardModal({ open, onClose, students }: CardModalProps) {
             {s.gender ? ` · ${GENDER_LABEL[s.gender]}` : ''}
           </div>
           <div className="student-id-card-code">{formatCode(s.registration_code)}</div>
-          <div className={`student-id-card-pin${s.pin ? '' : ' is-missing'}`}>
-            PIN: {s.pin ?? 'belum diatur'}
-          </div>
+          <div className="student-id-card-pin">PIN diberikan terpisah</div>
         </div>
         <div className="student-id-card-qr">
           <QRCodeCanvas
@@ -153,10 +159,10 @@ export function CardModal({ open, onClose, students }: CardModalProps) {
   return (
     <AppModal
       open={open}
-      onCancel={onClose}
+      onCancel={handleClose}
       width={760}
       title="Kartu Portal Santri"
-      subtitle="Berisi kode registrasi, PIN, dan QR untuk masuk portal wali"
+      subtitle="Berisi kode registrasi dan QR untuk masuk portal wali"
       icon={<IdcardOutlined />}
       footer={
         <ModalFooter
@@ -165,7 +171,7 @@ export function CardModal({ open, onClose, students }: CardModalProps) {
               Ukuran kartu asli 85,6 × 54 mm (ID-1), tersusun 10 kartu per lembar A4, siap potong
             </Typography.Text>
           }
-          onCancel={onClose}
+          onCancel={handleClose}
           cancelText="Tutup"
           onOk={() => {
             message.info('Gunakan kertas A4 & margin "Default" pada dialog cetak')
@@ -177,6 +183,30 @@ export function CardModal({ open, onClose, students }: CardModalProps) {
         />
       }
     >
+      {newPins.size > 0 && (
+        <div style={{ marginBottom: 12 }}>
+          <ModalNotice
+            tone="info"
+            title={`${newPins.size} PIN baru dibuat dan hanya ditampilkan sekali`}
+            action={
+              <Button size="small" icon={<CopyOutlined />} onClick={copyNewPins}>
+                Salin semua
+              </Button>
+            }
+          >
+            PIN tidak dicetak di kartu. Salin lalu sampaikan ke wali lewat kanal terpisah.
+            <div style={{ marginTop: 8, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {newPinRows.slice(0, 8).map((r) => (
+                <Tag key={r.id} style={{ fontFamily: 'monospace', marginInlineEnd: 0 }}>
+                  {r.name.split(' ')[0]}: {r.pin}
+                </Tag>
+              ))}
+              {newPinRows.length > 8 && <span>+{newPinRows.length - 8} lainnya</span>}
+            </div>
+          </ModalNotice>
+        </div>
+      )}
+
       {overflow > 0 && (
         <div style={{ marginBottom: 12 }}>
           <ModalNotice
@@ -190,7 +220,7 @@ export function CardModal({ open, onClose, students }: CardModalProps) {
 
       {students.length === 1 && visible[0] && (
         <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'flex-end' }}>
-          {visible[0].pin ? (
+          {visible[0].hasPin ? (
             <Popconfirm
               title="Buat ulang PIN?"
               description="PIN lama berhenti berlaku, kartu yang sudah tercetak harus dicetak ulang."

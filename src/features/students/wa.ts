@@ -45,7 +45,7 @@ export const WA_TEMPLATES: WaTemplate[] = [
   },
 ]
 
-export const WA_MERGE_TAGS = ['{nama}', '{kelas}', '{poin}', '{wali}', '{kode}', '{pin}', '{portal}'] as const
+export const WA_MERGE_TAGS = ['{nama}', '{kelas}', '{poin}', '{wali}', '{kode}', '{portal}'] as const
 
 /** Data merge tag satu siswa — dipakai WA broadcast & kartu portal */
 export function waMergeFields(student: Student): Record<string, string> {
@@ -55,7 +55,6 @@ export function waMergeFields(student: Student): Record<string, string> {
     poin: student.total_points > 0 ? `+${student.total_points}` : String(student.total_points),
     wali: student.guardian_name ?? 'Bpk/Ibu',
     kode: student.registration_code,
-    pin: student.pin ?? 'belum diatur',
     // window tak tersedia di luar browser (test/non-DOM) — fallback path relatif
     portal: `${typeof window !== 'undefined' ? window.location.origin : ''}/check`,
   }
@@ -64,5 +63,5 @@ export function waMergeFields(student: Student): Record<string, string> {
 /** Ganti semua merge tag pada pesan dengan data siswa */
 export function renderWaMessage(body: string, student: Student): string {
   const fields = waMergeFields(student)
-  return body.replace(/\{(nama|kelas|poin|wali|kode|pin|portal)\}/g, (_, tag: string) => fields[tag] ?? `{${tag}}`)
+  return body.replace(/\{(nama|kelas|poin|wali|kode|portal)\}/g, (_, tag: string) => fields[tag] ?? `{${tag}}`)
 }

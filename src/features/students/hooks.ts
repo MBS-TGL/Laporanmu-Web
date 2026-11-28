@@ -10,7 +10,6 @@ import {
   fetchExistingAlumniKeys,
   fetchExistingStudentCodes,
   fetchStudentGuardians,
-  fetchStudentPins,
   fetchStudentStats,
   fetchStudents,
   fetchWaSettingsStatus,
@@ -183,20 +182,6 @@ export function useStudentPhotos(ids: string[]) {
     queryFn: () => fetchStudentPhotos(sortedIds),
     enabled,
     staleTime: 1000 * 60 * 60, // 1 jam, foto jarang berubah
-  })
-}
-
-/**
- * PIN santri on-demand (tabel `student_pins`, hanya manager ke atas).
- * Dipakai kartu portal & broadcast WA yang butuh merge tag {pin}.
- */
-export function useStudentPins(ids: string[]) {
-  const sortedIds = [...new Set(ids)].sort()
-  return useQuery({
-    queryKey: ['students', 'pins', sortedIds],
-    queryFn: () => fetchStudentPins(sortedIds),
-    enabled: sortedIds.length > 0,
-    staleTime: 1000 * 60 * 5,
   })
 }
 

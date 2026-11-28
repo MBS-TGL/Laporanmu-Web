@@ -86,7 +86,7 @@ export function useStudentPageState({
     () => allStudents.filter((s) => selectedIdSet.has(s.id)),
     [allStudents, selectedIdSet],
   )
-  const alreadyPinned = selectedStudents.filter((s) => s.has_pin ?? !!s.pin).length
+  const alreadyPinned = selectedStudents.filter((s) => s.has_pin).length
 
   // D2: Kumpulan seluruh tag siswa untuk filter lanjutan
   const tagOptions = useMemo(() => {
@@ -99,7 +99,7 @@ export function useStudentPageState({
 
   // D1: Jumlah siswa aktif yang belum punya PIN portal wali
   const noPinCount = useMemo(
-    () => allStudents.filter((s) => s.status === 'active' && !(s.has_pin ?? !!s.pin)).length,
+    () => allStudents.filter((s) => s.status === 'active' && !s.has_pin).length,
     [allStudents],
   )
 
