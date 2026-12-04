@@ -145,7 +145,7 @@ export const AI_KNOWLEDGE: AiKnowledgeEntry[] = [
   {
     id: 'rapor',
     title: 'Rapor',
-    keywords: ['rapor', 'raport', 'nilai rapor', 'rapor bulanan', 'rapor semester', 'laporan hasil belajar'],
+    keywords: ['rapor', 'raport', 'nilai rapor', 'rapor bulanan', 'evaluasi harian', 'evaluasi harian santri', 'rapor semester', 'laporan hasil belajar'],
     answer:
       'Rapor bulanan dan semester per kelas ada di halaman Rapor (/report-cards). Untuk dokumen akademik seperti rapor, KHS, transkrip, buku induk, dan yudisium, buka Dokumen Akademik (/documents).',
     route: '/report-cards',
@@ -383,8 +383,8 @@ export const AI_KNOWLEDGE: AiKnowledgeEntry[] = [
     title: 'Beban Mengajar',
     keywords: ['beban mengajar', 'jam mengajar', 'cakupan kelas'],
     answer:
-      'Sebaran jam mengajar dan cakupan kelas ada di halaman Beban Mengajar (/teaching-load).',
-    route: '/teaching-load',
+      'Sebaran jam mengajar dan cakupan kelas ada di tab Beban Mengajar pada halaman Guru (/teachers?tab=workload).',
+    route: '/teachers?tab=workload',
     perm: 'teaching_load:read',
   },
   {

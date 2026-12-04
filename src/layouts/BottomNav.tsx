@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { Grid, theme } from 'antd'
 import { AppstoreOutlined } from '@ant-design/icons'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { DASHBOARD_ITEM, NAV_GROUPS, filterNavItems } from '../shared/constants/navItems'
+import { DASHBOARD_ITEM, NAV_GROUPS, filterNavItems, matchesLocation } from '../shared/constants/navItems'
 import { useProfile } from '../shared/hooks/useProfile'
 import { useFlagMap } from '../shared/hooks/useFeatureFlags'
 import { useRbac } from '../shared/rbac/useRbac'
@@ -42,8 +42,7 @@ export function BottomNav({ onOpenMore }: { onOpenMore: () => void }) {
     )
   }, [role, flagMap, can])
 
-  const isActive = (to: string) =>
-    to === '/' ? location.pathname === '/' : location.pathname === to || location.pathname.startsWith(to + '/')
+  const isActive = (to: string) => matchesLocation(to, location.pathname, location.search)
 
   // Desktop: tidak dirender. (Hook tetap dipanggil di atas — tanpa early return sebelum hook.)
   if (screens.md !== false) return null
@@ -88,7 +87,7 @@ export function BottomNav({ onOpenMore }: { onOpenMore: () => void }) {
               fontWeight: active ? 700 : 500,
             }}
           >
-            <Icon style={{ fontSize: 18 }} />
+            <Icon aria-hidden="true" style={{ fontSize: 18 }} />
             <span style={{ fontSize: 10.5 }}>{SHORT_LABEL[item.to] ?? item.label}</span>
           </button>
         )

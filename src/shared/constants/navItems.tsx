@@ -1,41 +1,45 @@
 import type { ComponentProps, ComponentType } from 'react'
 import {
   AccountBookOutlined,
-  FundProjectionScreenOutlined,
   ApartmentOutlined,
   AppstoreOutlined,
-  AuditOutlined,
-  BankOutlined,
+  BarChartOutlined,
   BookOutlined,
   CalendarOutlined,
+  CarryOutOutlined,
+  CheckSquareOutlined,
   CommentOutlined,
+  ControlOutlined,
   DashboardOutlined,
   DatabaseOutlined,
   DeploymentUnitOutlined,
-  ExportOutlined,
-  FieldTimeOutlined,
   FileDoneOutlined,
-  FileProtectOutlined,
+  FileExclamationOutlined,
   FileTextOutlined,
   FlagOutlined,
-  StarOutlined,
-  GatewayOutlined,
+  FolderOpenOutlined,
+  FormOutlined,
+  GoldOutlined,
+  GroupOutlined,
   HomeOutlined,
   IdcardOutlined,
-  InboxOutlined,
+  LaptopOutlined,
+  LogoutOutlined,
   MedicineBoxOutlined,
-  MoneyCollectOutlined,
   NotificationOutlined,
   OrderedListOutlined,
+  PieChartOutlined,
   ReadOutlined,
-  SafetyOutlined,
   ScheduleOutlined,
   SettingOutlined,
-  SolutionOutlined,
+  SunOutlined,
+  SwapOutlined,
   TeamOutlined,
+  TransactionOutlined,
   TrophyOutlined,
   UserAddOutlined,
   WalletOutlined,
+  WarningOutlined,
 } from '@ant-design/icons'
 
 type IconType = ComponentType<ComponentProps<typeof TeamOutlined>>
@@ -52,6 +56,11 @@ export interface NavItem {
   perm?: string
   /** Key feature flag `module.*` — item hilang dari menu saat flag MATI */
   flag?: string
+  /**
+   * Kunci badge angka dari RPC `nav_badges()` (migrasi 0085).
+   * Badge hanya tampil bila angkanya > 0.
+   */
+  badge?: string
 }
 
 export interface NavGroup {
@@ -71,27 +80,33 @@ export const DASHBOARD_ITEM: NavItem = {
   perm: 'dashboard:read',
 }
 
+// ─── Ringkasan: tindakan harian lintas modul ────────────────────────────────
+const OVERVIEW_ITEMS: NavItem[] = [
+  { to: '/tasks', label: 'Pusat Tugas', icon: CheckSquareOutlined, desc: 'Tindakan hari ini dari data sekolah', perm: 'tasks:read' },
+  { to: '/reports', label: 'Laporan', icon: BarChartOutlined, desc: 'Rekap periodik dan ekspor data per kelas', perm: 'reports:read' },
+  { to: '/warnings', label: 'Peringatan Dini', icon: WarningOutlined, desc: 'Santri yang perlu perhatian dari absensi, poin, nilai, dan kesehatan', perm: 'warning:read' },
+]
+
 // ─── Kesantrian: operasional harian santri ──────────────────────────────────
 const BOARDING_ITEMS: NavItem[] = [
-  { to: '/attendance', label: 'Absensi', icon: SolutionOutlined, desc: 'Absensi harian santri, guru, dan mesin presensi', perm: 'attendance:read' },
-  { to: '/leave-permit', label: 'Izin Keluar', icon: ExportOutlined, desc: 'Surat izin keluar dan pemantauan status', flag: 'module.leave_permit', perm: 'leave_permit:read' },
-  { to: '/gate', label: 'Gerbang', icon: GatewayOutlined, desc: 'Catatan keluar-masuk santri di gerbang', flag: 'module.gate', perm: 'gate:read' },
-  { to: '/admissions', label: 'PPDB', icon: UserAddOutlined, desc: 'Pendaftar baru dan konversi menjadi santri', flag: 'module.ppdb', perm: 'admissions:read' },
+  { to: '/attendance', label: 'Absensi', icon: CarryOutOutlined, desc: 'Absensi harian santri, guru, dan mesin presensi', perm: 'attendance:read' },
+  { to: '/leave-permit', label: 'Izin Keluar', icon: LogoutOutlined, desc: 'Surat izin keluar dan pemantauan status', flag: 'module.leave_permit', perm: 'leave_permit:read', badge: 'leave_overdue' },
+  { to: '/gate', label: 'Gerbang', icon: SwapOutlined, desc: 'Catatan keluar-masuk santri di gerbang', flag: 'module.gate', perm: 'gate:read' },
+  { to: '/admissions', label: 'PPDB', icon: UserAddOutlined, desc: 'Pendaftar baru dan konversi menjadi santri', flag: 'module.ppdb', perm: 'admissions:read', badge: 'admissions_new' },
   { to: '/dorms', label: 'Asrama', icon: ApartmentOutlined, desc: 'Kamar dan penempatan santri asrama', flag: 'module.dorms', perm: 'dorms:read' },
   { to: '/health', label: 'Kesehatan', icon: MedicineBoxOutlined, desc: 'Rekam medis, observasi, dan stok obat', flag: 'module.health', perm: 'health:read' },
   { to: '/counseling', label: 'Bimbingan Konseling', icon: CommentOutlined, desc: 'Sesi konseling, pembinaan, dan surat resmi', flag: 'module.counseling', perm: 'counseling:read' },
-  { to: '/discipline', label: 'Poin & Disiplin', icon: AuditOutlined, desc: 'Catatan poin, aturan, dan skorsing santri', perm: 'discipline:read' },
+  { to: '/discipline', label: 'Poin & Disiplin', icon: FileExclamationOutlined, desc: 'Catatan poin, aturan, dan skorsing santri', perm: 'discipline:read' },
 ]
 
 // ─── Akademik: KBM dan penilaian ────────────────────────────────────────────
 const ACADEMIC_ITEMS: NavItem[] = [
   { to: '/grades', label: 'Penilaian', icon: FileDoneOutlined, desc: 'Nilai ulangan, leger, dan ketuntasan belajar', flag: 'module.grades', perm: 'grades:read' },
-  { to: '/instruments', label: 'Evaluasi', icon: FundProjectionScreenOutlined, desc: 'Angket dan asesmen santri: AKPD, sosiometri, MBTI, dan EDOM', flag: 'module.evaluation', perm: 'evaluation:read' },
-  { to: '/cbt', label: 'CBT', icon: FileProtectOutlined, desc: 'Bank soal, sesi ujian, dan pemantauan', flag: 'module.cbt', perm: 'cbt:read' },
+  { to: '/instruments', label: 'Evaluasi', icon: FormOutlined, desc: 'Angket dan asesmen santri: AKPD, sosiometri, MBTI, dan EDOM', flag: 'module.evaluation', perm: 'evaluation:read' },
+  { to: '/cbt', label: 'CBT', icon: LaptopOutlined, desc: 'Bank soal, sesi ujian, dan pemantauan', flag: 'module.cbt', perm: 'cbt:read' },
   { to: '/schedules', label: 'Jadwal & Kalender', icon: ScheduleOutlined, desc: 'Jadwal pelajaran, kalender akademik, dan agenda pondok', flag: 'module.schedules', perm: 'schedules:read' },
-  { to: '/teaching-load', label: 'Beban Mengajar', icon: FieldTimeOutlined, desc: 'Sebaran jam mengajar dan cakupan kelas', perm: 'teaching_load:read' },
-  { to: '/report-cards', label: 'Rapor', icon: FileTextOutlined, desc: 'Rapor bulanan dan semester per kelas', flag: 'module.report_cards', perm: 'report_cards:read' },
-  { to: '/documents', label: 'Dokumen Akademik', icon: FileProtectOutlined, desc: 'Rapor, KHS, transkrip, buku induk, dan yudisium', flag: 'module.documents', perm: 'documents:read' },
+  { to: '/report-cards', label: 'Rapor', icon: FileTextOutlined, desc: 'Evaluasi harian santri dan semester per kelas', flag: 'module.report_cards', perm: 'report_cards:read' },
+  { to: '/documents', label: 'Dokumen Akademik', icon: FolderOpenOutlined, desc: 'Rapor, KHS, transkrip, buku induk, dan yudisium', flag: 'module.documents', perm: 'documents:read' },
   { to: '/library', label: 'Perpustakaan', icon: BookOutlined, desc: 'Katalog buku dan peminjaman santri', flag: 'module.library', perm: 'library:read' },
 ]
 
@@ -99,21 +114,21 @@ const ACADEMIC_ITEMS: NavItem[] = [
 const ACTIVITY_ITEMS: NavItem[] = [
   { to: '/halaqah', label: 'Halaqah', icon: DeploymentUnitOutlined, desc: 'Absensi, setoran hafalan, dan kelompok halaqah', flag: 'module.halaqah', perm: 'halaqah:read' },
   { to: '/extracurricular', label: 'Ekstrakurikuler', icon: FlagOutlined, desc: 'Kegiatan, pembina, dan anggota ekstrakurikuler', flag: 'module.ekskul', perm: 'ekskul:read' },
-  { to: '/worship', label: 'Ibadah', icon: StarOutlined, desc: 'Kemahiran ibadah dan nilai bulanan santri', flag: 'module.spiritual', perm: 'worship:read' },
+  { to: '/worship', label: 'Ibadah', icon: SunOutlined, desc: 'Kemahiran ibadah dan nilai bulanan santri', flag: 'module.spiritual', perm: 'worship:read' },
 ]
 
 // ─── Keuangan & Aset ────────────────────────────────────────────────────────
 const FINANCE_ITEMS: NavItem[] = [
   { to: '/finance', label: 'Keuangan SPP', icon: AccountBookOutlined, desc: 'Tagihan, pembayaran, dan tunggakan SPP', flag: 'module.finance_spp', perm: 'finance:read' },
-  { to: '/savings', label: 'Tabungan', icon: MoneyCollectOutlined, desc: 'Rekening, setor-tarik, dan buku tabungan santri', flag: 'module.savings', perm: 'savings:read' },
-  { to: '/inventory', label: 'Inventaris', icon: InboxOutlined, desc: 'Aset dan barang beserta kondisi', flag: 'module.inventory', perm: 'inventory:read' },
+  { to: '/savings', label: 'Tabungan', icon: TransactionOutlined, desc: 'Rekening, setor-tarik, dan buku tabungan santri', flag: 'module.savings', perm: 'savings:read' },
+  { to: '/inventory', label: 'Inventaris', icon: GoldOutlined, desc: 'Aset dan barang beserta kondisi', flag: 'module.inventory', perm: 'inventory:read' },
 ]
 
 // ─── Master Data: referensi inti sistem ─────────────────────────────────────
 const MASTER_ITEMS: NavItem[] = [
   { to: '/students', label: 'Santri', icon: TeamOutlined, desc: 'Data induk santri aktif', perm: 'students:read' },
   { to: '/teachers', label: 'Guru', icon: IdcardOutlined, desc: 'Data guru, musyrif, dan tenaga kependidikan', perm: 'teachers:read' },
-  { to: '/classes', label: 'Kelas', icon: BankOutlined, desc: 'Struktur kelas, tingkat, dan wali kelas', perm: 'classes:read' },
+  { to: '/classes', label: 'Kelas', icon: GroupOutlined, desc: 'Struktur kelas, tingkat, dan wali kelas', perm: 'classes:read' },
   { to: '/subjects', label: 'Mata Pelajaran', icon: OrderedListOutlined, desc: 'Daftar mata pelajaran, CP/TP, dan beban jam', perm: 'subjects:read' },
   { to: '/academic-years', label: 'Tahun Akademik', icon: CalendarOutlined, desc: 'Tahun ajaran, semester, slot jam, dan ruang', perm: 'academic_years:read' },
 ]
@@ -121,20 +136,37 @@ const MASTER_ITEMS: NavItem[] = [
 // ─── Sistem: pengaturan umum + admin ────────────────────────────────────────
 const SYSTEM_ITEMS: NavItem[] = [
   { to: '/announcements', label: 'Pengumuman', icon: NotificationOutlined, desc: 'Pengumuman untuk staf dan wali', perm: 'announcements:read' },
-  { to: '/school', label: 'Profil Sekolah', icon: SettingOutlined, desc: 'Identitas sekolah pada kop rapor', perm: 'school:read' },
+  { to: '/school', label: 'Pengaturan', icon: SettingOutlined, desc: 'Notifikasi pesan otomatis dan PIN kas', perm: 'school:read' },
   { to: '/admin', label: 'Administrasi', icon: AppstoreOutlined, desc: 'Pengguna, peran, basis data, media, dan jejak audit', perm: 'admin:access' },
 ]
 
 export const NAV_GROUPS: NavGroup[] = [
+  { key: 'overview', label: 'Ringkasan', icon: PieChartOutlined, items: OVERVIEW_ITEMS },
   { key: 'boarding', label: 'Kesantrian', icon: HomeOutlined, items: BOARDING_ITEMS },
   { key: 'academic', label: 'Akademik', icon: ReadOutlined, items: ACADEMIC_ITEMS },
   { key: 'activity', label: 'Kegiatan Santri', icon: TrophyOutlined, items: ACTIVITY_ITEMS },
   { key: 'finance', label: 'Keuangan & Aset', icon: WalletOutlined, items: FINANCE_ITEMS },
   { key: 'master', label: 'Master Data', icon: DatabaseOutlined, items: MASTER_ITEMS },
-  { key: 'system', label: 'Sistem', icon: SafetyOutlined, items: SYSTEM_ITEMS },
+  { key: 'system', label: 'Sistem', icon: ControlOutlined, items: SYSTEM_ITEMS },
 ]
 
 const STAFF_ROLES = ['developer', 'admin', 'manager', 'teacher']
+
+/**
+ * Apakah `location` sedang berada di item menu `to`.
+ * Path polos cocok dengan dirinya + turunannya (`/students/arsip`).
+ * Item bertab (`/teachers?tab=workload`) hanya cocok bila `?tab=` sama,
+ * supaya pintasan tab tidak menyala di tab lain pada route yang sama.
+ */
+export function matchesLocation(to: string, pathname: string, search = ''): boolean {
+  const [path, query] = to.split('?')
+  const pathMatch = pathname === path || pathname.startsWith(`${path}/`)
+  if (!pathMatch) return false
+  if (!query) return true
+  const wanted = new URLSearchParams(query).get('tab')
+  if (!wanted) return true
+  return new URLSearchParams(search).get('tab') === wanted
+}
 
 /** Peta key flag → enabled. Bila undefined/ belum termuat, item bert-flag tetap tampil (fail-open). */
 export function buildFlagMap(flags?: { key: string; enabled: boolean }[] | null): Record<string, boolean> | undefined {
