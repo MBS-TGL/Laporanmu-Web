@@ -16,7 +16,13 @@ export default defineConfig({
     environment: 'jsdom',
     // Shell pengguna bisa mewarisi NODE_ENV=production; paksa build dev React
     // agar `act` tersedia untuk @testing-library/react.
-    env: { NODE_ENV: 'test' },
+    env: {
+      NODE_ENV: 'test',
+      // Unit test tidak memanggil jaringan; nilai ini hanya agar modul
+      // supabase.ts tidak melempar saat CI tidak punya .env.local.
+      VITE_SUPABASE_URL: 'http://localhost:54321',
+      VITE_SUPABASE_ANON_KEY: 'test-anon-key',
+    },
   },
   // Catatan: vendor splitting (advancedChunks/manualChunks) sudah dicoba dan
   // JUSTRU membengkakkan output di rolldown-vite (tree-shaking antd rusak) —
