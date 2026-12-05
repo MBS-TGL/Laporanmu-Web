@@ -34,11 +34,17 @@ create index if not exists academic_calendar_target_idx
   on public.academic_calendar_events (target_level)
   where deleted_at is null;
 
+drop trigger if exists trg_academic_calendar_updated_at on public.academic_calendar_events;
 create trigger trg_academic_calendar_updated_at
   before update on public.academic_calendar_events
   for each row execute function public.set_updated_at();
 
 alter table public.academic_calendar_events enable row level security;
+
+drop policy if exists "academic_calendar_select" on public.academic_calendar_events;
+drop policy if exists "academic_calendar_insert" on public.academic_calendar_events;
+drop policy if exists "academic_calendar_update" on public.academic_calendar_events;
+drop policy if exists "academic_calendar_delete" on public.academic_calendar_events;
 
 create policy "academic_calendar_select" on public.academic_calendar_events
   for select to authenticated using (public.is_staff());
@@ -50,4 +56,4 @@ create policy "academic_calendar_update" on public.academic_calendar_events
   for update to authenticated using (public.is_staff_writer());
 
 create policy "academic_calendar_delete" on public.academic_calendar_events
-  for delete to authenticated using (public.is_admin());
+  for delete to authenticated using (public.is_staff_deleter());

@@ -60,6 +60,8 @@ interface CreateBody {
   sendInvite?: boolean
   /** Password kustom (min 8 karakter) — bila diisi, akun langsung bisa login tanpa link */
   password?: string
+  /** Tujuan tautan set-password. Default: APP_ORIGIN pertama + /reset-password?mode=recovery */
+  redirectTo?: string
 }
 
 function json(body: unknown, status = 200, origin: string | null = null): Response {
@@ -166,9 +168,15 @@ Deno.serve(async (req) => {
   // 6) Link set-password (recovery) — hanya relevan tanpa password kustom
   let actionLink: string | null = null
   if (body.sendInvite && !password) {
+    const originFallback = configuredOrigins.find((origin) => origin && origin !== '*')
+    const redirectTo =
+      body.redirectTo?.trim() ||
+      (originFallback ? `${originFallback}/reset-password?mode=recovery` : undefined)
+
     const { data: link } = await admin.auth.admin.generateLink({
       type: 'recovery',
       email,
+      ...(redirectTo ? { options: { redirectTo } } : {}),
     })
     actionLink = link?.properties?.action_link ?? null
   }
