@@ -56,7 +56,7 @@ export function ExportModal({
     {
       key: 'filtered',
       label: `Hasil filter (${filteredCount})`,
-      description: 'Semua siswa yang cocok dengan pencarian & filter aktif saat ini.',
+      description: 'Semua santri yang cocok dengan pencarian & filter aktif saat ini.',
       count: filteredCount,
       getRows: () => fetchAllStudents(filters),
     },
@@ -75,7 +75,7 @@ export function ExportModal({
       open={open}
       onClose={onClose}
       title="Ekspor Data Santri"
-      filename="data-siswa"
+      filename="data-santri"
       sheetName="Santri"
       columns={columns}
       scopes={scopes}

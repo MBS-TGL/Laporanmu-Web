@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { App, Button, Tabs, type InputRef, type TableProps } from 'antd'
-import { useSearchParams } from 'react-router-dom'
+import { Tabs, type InputRef, type TableProps } from 'antd'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { SearchOutlined } from '@ant-design/icons'
 import { PageHeader } from '../../shared/components/PageHeader'
 import { ShellItem, ShellStagger } from '../../shared/components/ShellMotion'
 import { TabActionsContext } from '../../shared/components/ActionsSlot'
@@ -21,12 +22,14 @@ import { useStudentColumns, SORT_PAIRS } from './components/StudentColumns'
 import { useHeaderMenu } from './components/HeaderMenu'
 import { StudentModals } from './components/StudentModals'
 import { useStudentPageState } from './components/useStudentPageState'
-import { ActiveTab, studentShortcuts } from './tabs/ActiveTab'
+import { useStudentActions } from './components/useStudentActions'
+import { ActiveTab } from './tabs/ActiveTab'
+import { studentShortcuts } from './tabs/StudentShortcuts'
 import { WaliTab } from './tabs/WaliTab'
 import { ArchivePage } from './ArchivePage'
 import { AlumniPage } from './AlumniPage'
 import { PromoteModal } from './PromotePage'
-import type { Gender, MissingField, PointMode, Student, StudentFormValues } from './types'
+import type { Gender, MissingField, PointMode, Student, WafaMode } from './types'
 
 // ─── Shell: satu halaman Santri bertab (pola ?tab= — SKILLS.md §Skill 2) ─────
 const STUDENT_TAB_ITEMS = [
@@ -70,8 +73,8 @@ export function StudentsPage() {
   // Host aksi di ujung kanan tab bar — diisi tiap tab via useTabActions (ActionsSlot)
   const [actionsHost, setActionsHost] = useState<HTMLDivElement | null>(null)
   const active = tab === 'active'
+  const navigate = useNavigate()
 
-  const { message } = App.useApp()
   const { canWrite, canDelete } = usePermissions()
   // Deep-link dari halaman lain (mis. ClassDrawer "Kelola santri", DetailDrawer asrama), dibaca sekali saat mount
   const [searchParams, setSearchParams] = useSearchParams()
@@ -79,33 +82,39 @@ export function StudentsPage() {
 
   // State, query & memo turunan tab Santri Aktif
   const {
-    search, setSearch, debouncedSearch, classId, setClassId, setDormId, tag, setTag,
+    search, setSearch, debouncedSearch, classId, setClassId, dormId, setDormId, tag, setTag,
     gender, setGender, status, setStatus, sortBy, setSortBy, missing, setMissing, pointMode, setPointMode,
+    wafaMode, setWafaMode, setClassAndMissing,
     showAdvanced, setShowAdvanced, selectedIds, setSelectedIds, privacy, setPrivacy,
     formOpen, setFormOpen, importOpen, setImportOpen,
     resetOpen, setResetOpen, bulkPhotoOpen, setBulkPhotoOpen,
     exportOpen, setExportOpen, exportScope, setExportScope,
     moveOpen, setMoveOpen, graduateOpen, setGraduateOpen,
-    waOpen, setWaOpen, waSettingsOpen, setWaSettingsOpen,
+    waOpen, setWaOpen,
     cardStudents, setCardStudents, bulkCardOpen, setBulkCardOpen,
     scanOpen, setScanOpen, editing, setEditing, detail, setDetail,
-    classesQuery, statsQuery, studentsQuery,
+    classesQuery, dormsQuery, statsQuery, studentsQuery,
     allStudents, isRefreshing, totalActive, isTruncated,
     selectedIdSet, selectedStudents, alreadyPinned,
-    tagOptions, noPinCount, rows, pg, paginatedRows, photos,
-    resetPage, advFilterCount, filterChips,
-  } = useStudentPageState({
-    initialClassId: searchParams.get('classId') ?? undefined,
-    initialDormId: searchParams.get('dormId') ?? undefined,
-  })
+    tagOptions, noPinCount, noWafaCount, rows, pg, paginatedRows, photos,
+    advFilterCount, filterChips, allFilteredSelected,
+    view, clearFilters, savedViews, saveViewOpen, setSaveViewOpen, saveView, removeView, applyQuery,
+  } = useStudentPageState()
 
-  const createMutation = useCreateStudent()
-  const updateMutation = useUpdateStudent()
-  const saveGuardiansMutation = useSaveStudentGuardians()
-  const generatePinsMutation = useGenerateStudentPins()
-  const deleteMutation = useDeleteStudent()
-  const bulkDeleteMutation = useBulkDeleteStudents()
-  const bulkRestoreMutation = useBulkRestoreStudents()
+  const mutations = {
+    create: useCreateStudent(),
+    update: useUpdateStudent(),
+    saveGuardians: useSaveStudentGuardians(),
+    generatePins: useGenerateStudentPins(),
+    remove: useDeleteStudent(),
+    bulkDelete: useBulkDeleteStudents(),
+    bulkRestore: useBulkRestoreStudents(),
+  }
+  const actions = useStudentActions({
+    editing, privacy, selectedIds,
+    setEditing, setPrivacy, setFormOpen, setImportOpen, setExportOpen, setExportScope, setSelectedIds, setDetail,
+    mutations, studentsQuery, statsQuery,
+  })
 
   // D3: Deep-link ?student= untuk membuka drawer langsung via URL yang bisa dibagikan
   const openDetail = useCallback((student: Student) => {
@@ -115,7 +124,7 @@ export function StudentsPage() {
       next.set('student', student.id)
       return next
     }, { replace: true })
-  }, [setSearchParams])
+  }, [setSearchParams, setDetail])
 
   const closeDetail = useCallback(() => {
     setDetail(null)
@@ -124,7 +133,7 @@ export function StudentsPage() {
       next.delete('student')
       return next
     }, { replace: true })
-  }, [setSearchParams])
+  }, [setSearchParams, setDetail])
 
   // Sinkronisasi deep-link ?student= saat pertama kali data termuat
   const urlStudentId = searchParams.get('student')
@@ -133,20 +142,12 @@ export function StudentsPage() {
       const found = allStudents.find((s) => s.id === urlStudentId)
       if (found) setDetail(found)
     }
-  }, [urlStudentId, allStudents, detail?.id])
+  }, [urlStudentId, allStudents, detail?.id, setDetail])
 
+  // Reset semua filter di URL sekaligus, lalu kosongkan pilihan baris.
   const clearAllFilters = () => {
-    setSearch('')
-    setClassId(undefined)
-    setDormId(undefined)
-    setTag(undefined)
-    setGender(undefined)
-    setStatus('active')
-    setSortBy(undefined)
-    setMissing(undefined)
-    setPointMode(undefined)
+    clearFilters()
     setSelectedIds([])
-    resetPage()
   }
 
   const toggleSelectAll = useCallback(() => {
@@ -157,173 +158,31 @@ export function StudentsPage() {
         ? selectedIds.filter((id) => !filteredIdSet.has(id))
         : Array.from(new Set([...selectedIds, ...filteredIdSet])),
     )
-  }, [rows, selectedIdSet, selectedIds])
+  }, [rows, selectedIdSet, selectedIds, setSelectedIds])
 
   const toggleGender = useCallback((g: Gender) => {
-    setGender((prev) => (prev === g ? undefined : g))
-    resetPage()
-  }, [resetPage])
+    setGender(gender === g ? undefined : g)
+  }, [gender, setGender])
 
   const togglePointMode = useCallback((m: PointMode) => {
-    setPointMode((prev) => (prev === m ? undefined : m))
-    resetPage()
-  }, [resetPage])
+    setPointMode(pointMode === m ? undefined : m)
+  }, [pointMode, setPointMode])
 
   const toggleMissing = useCallback((m: MissingField) => {
-    setMissing((prev) => (prev === m ? undefined : m))
-    resetPage()
-  }, [resetPage])
+    setMissing(missing === m ? undefined : m)
+  }, [missing, setMissing])
+
+  const toggleWafa = useCallback((m: WafaMode) => {
+    setWafaMode(wafaMode === m ? undefined : m)
+  }, [wafaMode, setWafaMode])
 
   const handleWorstClass = useCallback((id: string) => {
     setClassId(id)
-    resetPage()
-  }, [resetPage])
+  }, [setClassId])
 
   const handleWorstCompleteness = useCallback((id: string) => {
-    setClassId(id)
-    setMissing('any')
-    resetPage()
-  }, [resetPage])
-
-  const handleRefresh = () => {
-    void studentsQuery.refetch()
-    void statsQuery.refetch()
-  }
-
-  const openCreate = () => {
-    setEditing(null)
-    setFormOpen(true)
-  }
-
-  const openEdit = (student: Student) => {
-    setEditing(student)
-    setFormOpen(true)
-  }
-
-  const openImport = () => setImportOpen(true)
-
-  const togglePrivacy = () => {
-    const next = !privacy
-    setPrivacy(next)
-    message.info(
-      next ? 'Mode privasi diaktifkan — Data sensitif disembunyikan' : 'Mode privasi dinonaktifkan',
-    )
-  }
-
-  const handleSubmit = (values: StudentFormValues) => {
-    const onError = (err: Error) => message.error(err.message || 'Gagal menyimpan siswa')
-    // Data ayah/ibu/wali disimpan via RPC terpisah (student_guardians, 0020) —
-    // saat edit selalu dipanggil agar baris yang dikosongkan ikut di-soft-delete.
-    const persistGuardians = (studentId: string) => {
-      if (!editing && !values.guardians?.length) return Promise.resolve()
-      return saveGuardiansMutation.mutateAsync({ studentId, rows: values.guardians ?? [] })
-    }
-    if (editing) {
-      updateMutation.mutate(
-        { id: editing.id, values },
-        {
-          onSuccess: (updated) => {
-            persistGuardians(updated.id)
-              .then(() => {
-                message.success('Santri diperbarui')
-                setFormOpen(false)
-                // perbarui drawer bila sedang terbuka untuk siswa yang sama
-                setDetail((current) => (current?.id === updated.id ? updated : current))
-              })
-              .catch((err: Error) =>
-                message.error(err.message || 'Gagal menyimpan data orang tua'),
-              )
-          },
-          onError,
-        },
-      )
-    } else {
-      createMutation.mutate(values, {
-        onSuccess: (created) => {
-          persistGuardians(created.id)
-            .then(() => {
-              message.success('Santri ditambahkan')
-              setFormOpen(false)
-            })
-            .catch((err: Error) =>
-              message.error(err.message || 'Santri tersimpan, tetapi data orang tua gagal disimpan'),
-            )
-        },
-        onError,
-      })
-    }
-  }
-
-  /** Toast arsip dengan tombol Batalkan (pemulihan massal) */
-  const showUndoToast = (ids: string[], count: number) => {
-    const key = `undo-${Date.now()}`
-    message.open({
-      key,
-      type: 'success',
-      duration: 6,
-      // AntD v6: message.open tidak lagi punya properti `btn` — tombol ikut di content
-      content: (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <span>{count === 1 ? '1 siswa diarsipkan' : `${count} siswa diarsipkan`}</span>
-          <Button
-            size="small"
-            type="primary"
-            onClick={() => {
-              message.destroy(key)
-              bulkRestoreMutation.mutate(ids, {
-                onSuccess: () =>
-                  message.success(count === 1 ? 'Santri dipulihkan' : `${count} siswa dipulihkan`),
-                onError: (err: Error) => message.error(err.message || 'Gagal memulihkan siswa'),
-              })
-            }}
-          >
-            Batalkan
-          </Button>
-        </div>
-      ),
-    })
-  }
-
-  const handleDelete = (id: string) => {
-    deleteMutation.mutate(id, {
-      onSuccess: () => {
-        message.success('Santri diarsipkan')
-        // bersihkan dari seleksi massal bila siswa ini sedang dipilih
-        setSelectedIds((prev) => prev.filter((sid) => sid !== id))
-        setDetail((current) => (current?.id === id ? null : current))
-        showUndoToast([id], 1)
-      },
-      onError: (err: Error) => message.error(err.message || 'Gagal mengarsipkan siswa'),
-    })
-  }
-
-  const openExport = (scope: 'filtered' | 'selected') => {
-    setExportScope(scope)
-    setExportOpen(true)
-  }
-
-  const bulkArchive = (ids: string[]) => {
-    const count = ids.length
-    bulkDeleteMutation
-      .mutateAsync(ids)
-      .then(() => {
-        setSelectedIds([])
-        showUndoToast(ids, count)
-      })
-      .catch((err: Error) => message.error(err.message || 'Gagal mengarsipkan siswa'))
-  }
-
-  /** Generate PIN portal wali massal untuk siswa terpilih (RPC 0021) */
-  const bulkGeneratePins = (ids: string[]) => {
-    generatePinsMutation
-      .mutateAsync(ids)
-      .then((results) => {
-        message.success(
-          results.length === 1 ? '1 PIN berhasil dibuat' : `${results.length} PIN berhasil dibuat`,
-        )
-      })
-      .catch((err: Error) => message.error(err.message || 'Gagal membuat PIN'))
-  }
+    setClassAndMissing(id, 'any')
+  }, [setClassAndMissing])
 
   // -------------------------------------------------------------------------
   // Menu "Lainnya" di header
@@ -331,10 +190,10 @@ export function StudentsPage() {
 
   const headerMenu = useHeaderMenu({
     canWrite,
-    onImport: openImport,
-    onExport: () => openExport('filtered'),
+    onImport: actions.openImport,
+    onExport: () => actions.openExport('filtered'),
     onBulkPhoto: () => setBulkPhotoOpen(true),
-    onWaSettings: () => setWaSettingsOpen(true),
+    onWaSettings: () => navigate('/school?tab=notifications'),
     onBulkCard: () => setBulkCardOpen(true),
     onOpenPromote: () => setPromoteOpen(true),
     onResetPoints: () => setResetOpen(true),
@@ -355,30 +214,37 @@ export function StudentsPage() {
     moveOpen ||
     graduateOpen ||
     waOpen ||
-    waSettingsOpen ||
     scanOpen ||
     cardStudents !== null ||
     bulkCardOpen ||
     detail !== null
 
-  const shortcutItems = studentShortcuts({
-    searchInputRef,
-    setShowAdvanced,
-    clearAllFilters,
-    toggleSelectAll,
-    openExport,
-    openCreate,
-    setImportOpen,
-    setBulkPhotoOpen,
-    setScanOpen,
-    setBulkCardOpen,
-    setWaSettingsOpen,
-    onNavigateTab: setTab,
-    togglePrivacy,
-    handleRefresh,
-    toggleShortcuts: () => shortcuts.toggle(),
-    canWrite,
-  })
+  const shortcutItems = [
+    {
+      keys: ['Ctrl', 'K'],
+      label: 'Fokus ke pencarian',
+      group: 'Navigasi',
+      icon: <SearchOutlined />,
+      run: () => searchInputRef.current?.focus(),
+    },
+    ...studentShortcuts({
+      setShowAdvanced,
+      clearAllFilters,
+      toggleSelectAll,
+      openExport: actions.openExport,
+      openCreate: actions.openCreate,
+      setImportOpen,
+      setBulkPhotoOpen,
+      setScanOpen,
+      setBulkCardOpen,
+      openWaSettings: () => navigate('/school?tab=notifications'),
+      onNavigateTab: setTab,
+      togglePrivacy: actions.togglePrivacy,
+      handleRefresh: actions.handleRefresh,
+      toggleShortcuts: () => shortcuts.toggle(),
+      canWrite,
+    }),
+  ]
 
   const shortcuts = useShortcuts({ items: shortcutItems, isBlocked })
 
@@ -390,25 +256,26 @@ export function StudentsPage() {
     if (extra.action !== 'sort') return
     const s = Array.isArray(sorter) ? sorter[0] : sorter
     setSortBy(sortByFromTableChange(s, SORT_PAIRS))
-    resetPage()
   }
 
   const columns = useStudentColumns({
     privacy,
     photos,
     sortBy,
-    rows,
     canWrite,
     canDelete,
     onDetail: openDetail,
     onCard: (s) => setCardStudents([s]),
-    onEdit: openEdit,
-    onDelete: handleDelete,
-    onTagClick: (t) => {
-      setTag(t)
-      resetPage()
-    },
+    onEdit: actions.openEdit,
+    onDelete: actions.handleDelete,
+    onTagClick: (t) => setTag(t),
   })
+
+  // Subtitle tab Santri mengikuti hasil filter — jelas berapa yang sedang tampil.
+  const subtitle =
+    active && totalActive > 0 && rows.length !== totalActive
+      ? `${rows.length} dari ${totalActive} santri aktif`
+      : meta.subtitle(statsQuery.data?.total)
 
   return (
     <TabActionsContext.Provider value={actionsHost}>
@@ -416,7 +283,7 @@ export function StudentsPage() {
         <ShellItem>
           <PageHeader
             title={meta.title}
-            subtitle={meta.subtitle(statsQuery.data?.total)}
+            subtitle={subtitle}
             extra={<div ref={setActionsHost} style={{ display: 'flex', alignItems: 'center' }} />}
           />
         </ShellItem>
@@ -438,64 +305,30 @@ export function StudentsPage() {
                     headerMenu={headerMenu}
                     columns={columns}
                     classesQuery={classesQuery}
+                    dormsQuery={dormsQuery}
                     pagination={pg.pagination}
-                    search={search}
-                    setSearch={setSearch}
-                    status={status}
-                    setStatus={setStatus}
-                    gender={gender}
-                    setGender={setGender}
-                    classId={classId}
-                    setClassId={setClassId}
-                    tag={tag}
-                    setTag={setTag}
-                    sortBy={sortBy}
-                    setSortBy={setSortBy}
-                    missing={missing}
-                    setMissing={setMissing}
-                    pointMode={pointMode}
-                    setPointMode={setPointMode}
-                    showAdvanced={showAdvanced}
-                    setShowAdvanced={setShowAdvanced}
-                    selectedIds={selectedIds}
-                    setSelectedIds={setSelectedIds}
                     privacy={privacy}
-                    togglePrivacy={togglePrivacy}
                     searchInputRef={searchInputRef}
-                    resetPage={resetPage}
-                    clearAllFilters={clearAllFilters}
-                    advFilterCount={advFilterCount}
-                    filterChips={filterChips}
-                    tagOptions={tagOptions}
                     allStudents={allStudents}
                     rows={rows}
                     paginatedRows={paginatedRows}
                     totalActive={totalActive}
                     isTruncated={isTruncated}
                     canWrite={canWrite}
+                    canDelete={canDelete}
                     noPinCount={noPinCount}
-                    toggleGender={toggleGender}
-                    togglePointMode={togglePointMode}
-                    toggleMissing={toggleMissing}
-                    handleWorstClass={handleWorstClass}
-                    handleWorstCompleteness={handleWorstCompleteness}
-                    handleRefresh={handleRefresh}
-                    handleTableChange={handleTableChange}
-                    selectedStudents={selectedStudents}
-                    selectedIdSet={selectedIdSet}
-                    alreadyPinned={alreadyPinned}
+                    noWafaCount={noWafaCount}
                     setCardStudents={setCardStudents}
                     setMoveOpen={setMoveOpen}
                     setGraduateOpen={setGraduateOpen}
                     setWaOpen={setWaOpen}
                     setScanOpen={setScanOpen}
-                    openCreate={openCreate}
-                    openImport={openImport}
-                    openExport={openExport}
-                    bulkArchive={bulkArchive}
-                    bulkGeneratePins={bulkGeneratePins}
-                    bulkDeleteMutation={bulkDeleteMutation}
-                    generatePinsMutation={generatePinsMutation}
+                    bulkDeleteMutation={actions.mutations.bulkDelete}
+                    generatePinsMutation={actions.mutations.generatePins}
+                    filters={{ search, setSearch, status, setStatus, gender, setGender, classId, setClassId, dormId, setDormId, tag, setTag, sortBy, setSortBy, missing, setMissing, pointMode, setPointMode, wafaMode, setWafaMode, showAdvanced, setShowAdvanced, clearAllFilters, advFilterCount, filterChips, tagOptions }}
+                    views={{ view, savedViews, setSaveViewOpen, applyQuery, removeView }}
+                    selection={{ selectedIds, setSelectedIds, selectedStudents, selectedIdSet, alreadyPinned, toggleSelectAll, allFilteredSelected }}
+                    actions={{ togglePrivacy: actions.togglePrivacy, toggleGender, togglePointMode, toggleMissing, toggleWafa, handleWorstClass, handleWorstCompleteness, handleRefresh: actions.handleRefresh, handleTableChange, openCreate: actions.openCreate, openImport: actions.openImport, openExport: actions.openExport, bulkArchive: actions.bulkArchive, bulkGeneratePins: actions.bulkGeneratePins, cardActions: { onDetail: openDetail, onCard: (s: Student) => setCardStudents([s]), onEdit: actions.openEdit, onDelete: actions.handleDelete } }}
                   />
                 ) : t.key === 'archive' ? (
                   <ArchivePage active={tab === 'archive'} />
@@ -510,57 +343,10 @@ export function StudentsPage() {
       </ShellStagger>
 
       <StudentModals
-        formOpen={formOpen}
-        setFormOpen={setFormOpen}
-        editing={editing}
-        submitting={createMutation.isPending || updateMutation.isPending}
-        onSubmit={handleSubmit}
-        importOpen={importOpen}
-        setImportOpen={setImportOpen}
-        exportOpen={exportOpen}
-        setExportOpen={setExportOpen}
-        exportFilters={{
-          search: debouncedSearch || undefined,
-          classId,
-          gender,
-          status: status || undefined,
-          sortBy,
-          missing,
-          pointMode,
-        }}
-        selectedIds={selectedIds}
-        setSelectedIds={setSelectedIds}
-        exportScope={exportScope}
-        filteredCount={rows.length}
-        moveOpen={moveOpen}
-        setMoveOpen={setMoveOpen}
-        graduateOpen={graduateOpen}
-        setGraduateOpen={setGraduateOpen}
-        waOpen={waOpen}
-        setWaOpen={setWaOpen}
-        selectedStudents={selectedStudents}
-        classes={classesQuery.data ?? []}
-        waSettingsOpen={waSettingsOpen}
-        setWaSettingsOpen={setWaSettingsOpen}
-        cardStudents={cardStudents}
-        setCardStudents={setCardStudents}
-        bulkCardOpen={bulkCardOpen}
-        setBulkCardOpen={setBulkCardOpen}
-        allStudents={allStudents}
-        rows={rows}
-        resetOpen={resetOpen}
-        setResetOpen={setResetOpen}
-        classId={classId}
-        bulkPhotoOpen={bulkPhotoOpen}
-        setBulkPhotoOpen={setBulkPhotoOpen}
-        scanOpen={scanOpen}
-        setScanOpen={setScanOpen}
-        openDetail={openDetail}
-        detail={detail}
-        privacy={privacy}
-        closeDetail={closeDetail}
-        openEdit={openEdit}
-        shortcuts={shortcuts}
+        form={{ formOpen, setFormOpen, editing, submitting: actions.mutations.create.isPending || actions.mutations.update.isPending, onSubmit: actions.handleSubmit }}
+        modals={{ importOpen, setImportOpen, exportOpen, setExportOpen, exportFilters: { search: debouncedSearch || undefined, classId, gender, status: status || undefined, sortBy, missing, pointMode }, selectedIds, setSelectedIds, exportScope, filteredCount: rows.length, moveOpen, setMoveOpen, graduateOpen, setGraduateOpen, waOpen, setWaOpen, selectedStudents, classes: classesQuery.data ?? [], cardStudents, setCardStudents, bulkCardOpen, setBulkCardOpen, allStudents, rows, resetOpen, setResetOpen, classId, bulkPhotoOpen, setBulkPhotoOpen, scanOpen, setScanOpen }}
+        profile={{ openDetail, detail, privacy, closeDetail, openEdit: actions.openEdit, shortcuts }}
+        views={{ view, savedViews, saveViewOpen, setSaveViewOpen, onSaveView: saveView }}
       />
 
       <PromoteModal open={promoteOpen} onClose={() => setPromoteOpen(false)} />

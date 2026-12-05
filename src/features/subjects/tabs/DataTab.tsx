@@ -32,9 +32,13 @@ import Papa from 'papaparse'
 import { useTabActions } from '../../../shared/components/ActionsSlot'
 import { ShortcutsModal } from '../../../shared/components/ShortcutsModal'
 import { StatChip } from '../../../shared/components/StatChip'
-import { useDebounce } from '../../../shared/hooks/useDebounce'
 import { useShortcuts, type ShortcutItem } from '../../../shared/hooks/useShortcuts'
-import { usePermissions } from '../../../shared/hooks/useProfile'
+import { usePermissions, useProfile } from '../../../shared/hooks/useProfile'
+import { useUrlView, useSearchField } from '../../../shared/view/useUrlView'
+import { useSavedViews } from '../../../shared/view/savedViews'
+import { ViewActions } from '../../../shared/view/ViewActions'
+import { SaveViewModal } from '../../../shared/view/SaveViewModal'
+import { SUBJECT_CODEC, SUBJECT_VIEW_PARAMS, describeSubjectView, parseSubjectView, serializeSubjectView } from '../subjectView'
 import { useTablePagination } from '../../../shared/hooks/useTablePagination'
 import {
   useCreateSubject,
@@ -57,12 +61,23 @@ export function DataTab({ active }: DataTabProps) {
   const { message } = App.useApp()
   const { canWrite, canDelete } = usePermissions()
 
-  const [search, setSearch] = useState('')
-  const debouncedSearch = useDebounce(search, 300)
-  const [category, setCategory] = useState<string | undefined>(undefined)
-  const [curriculumGroup, setCurriculumGroup] = useState<string | undefined>(undefined)
-  const [phase, setPhase] = useState<string | undefined>(undefined)
-  const [activeFilter, setActiveFilter] = useState<ActiveFilter>('')
+  const { view, setView, applyQuery, clearView } = useUrlView(SUBJECT_CODEC, {
+    persistKey: 'subjects_view',
+    ownedParams: SUBJECT_VIEW_PARAMS,
+  })
+  const { search, setSearch } = useSearchField(view.search, (patch) => setView({ ...patch, page: 1 }))
+  const { profile } = useProfile()
+  const { views: savedViews, saveOpen: saveViewOpen, setSaveOpen: setSaveViewOpen, save: saveView, remove: removeView } =
+    useSavedViews('subjects', profile?.id)
+  const debouncedSearch = search.trim()
+  const category = view.category
+  const curriculumGroup = view.curriculumGroup
+  const phase = view.phase
+  const activeFilter = view.activeFilter
+  const setCategory = (v: string | undefined) => setView({ category: v, page: 1 })
+  const setCurriculumGroup = (v: string | undefined) => setView({ curriculumGroup: v, page: 1 })
+  const setPhase = (v: string | undefined) => setView({ phase: v, page: 1 })
+  const setActiveFilter = (v: ActiveFilter) => setView({ activeFilter: v, page: 1 })
 
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<Subject | null>(null)
@@ -96,7 +111,11 @@ export function DataTab({ active }: DataTabProps) {
     })
   }, [allSubjects, debouncedSearch, category, curriculumGroup, phase, activeFilter])
 
-  const pg = useTablePagination(rows.length, { label: 'mapel' })
+  const pg = useTablePagination(rows.length, {
+    label: 'mapel',
+    page: view.page,
+    onPageChange: (page) => setView({ page }),
+  })
 
   const paginatedRows = useMemo(
     () => rows.slice((pg.page - 1) * pg.pageSize, pg.page * pg.pageSize),
@@ -105,14 +124,10 @@ export function DataTab({ active }: DataTabProps) {
 
   const resetFilters = () => {
     setSearch('')
-    setCategory(undefined)
-    setCurriculumGroup(undefined)
-    setPhase(undefined)
-    setActiveFilter('')
-    pg.setPage(1)
+    clearView()
   }
 
-  const hasActiveFilters = Boolean(debouncedSearch || category || curriculumGroup || phase || activeFilter)
+  const hasActiveFilters = Boolean(search.trim() || category || curriculumGroup || phase || activeFilter)
 
   const openCreate = () => {
     setEditing(null)
@@ -472,10 +487,7 @@ export function DataTab({ active }: DataTabProps) {
             prefix={<SearchOutlined />}
             allowClear
             value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              pg.setPage(1)
-            }}
+            onChange={(e) => setSearch(e.target.value)}
             style={{ flex: '1 1 240px', minWidth: 220 }}
           />
           <Select
@@ -483,11 +495,8 @@ export function DataTab({ active }: DataTabProps) {
             allowClear
             options={categoryOptions}
             value={category}
-            onChange={(v) => {
-              setCategory(v)
-              pg.setPage(1)
-            }}
-            style={{ minWidth: 150 }}
+            onChange={setCategory}
+            style={{ flex: '1 1 0', minWidth: 120 }}
           />
           <Select
             placeholder="KurMer"
@@ -497,25 +506,27 @@ export function DataTab({ active }: DataTabProps) {
               { value: 'B', label: 'Kelompok B (Pilihan)' },
             ]}
             value={curriculumGroup}
-            onChange={(v) => {
-              setCurriculumGroup(v)
-              pg.setPage(1)
-            }}
-            style={{ minWidth: 130 }}
+            onChange={setCurriculumGroup}
+            style={{ flex: '1 1 0', minWidth: 120 }}
           />
           <Select
             placeholder="Fase"
             allowClear
             options={PHASE_OPTIONS}
             value={phase}
-            onChange={(v) => {
-              setPhase(v)
-              pg.setPage(1)
-            }}
-            style={{ minWidth: 130 }}
+            onChange={setPhase}
+            style={{ flex: '1 1 0', minWidth: 110 }}
+          />
+          <ViewActions
+            savedViews={savedViews}
+            onOpenSave={() => setSaveViewOpen(true)}
+            onApply={applyQuery}
+            onRemove={removeView}
+            canSave={rows.length > 0}
+            describe={(query) => describeSubjectView(parseSubjectView(new URLSearchParams(query)))}
           />
           {hasActiveFilters && (
-            <Button icon={<UndoOutlined />} onClick={resetFilters}>
+            <Button icon={<UndoOutlined />} onClick={resetFilters} style={{ marginLeft: 'auto' }}>
               Reset
             </Button>
           )}
@@ -554,6 +565,14 @@ export function DataTab({ active }: DataTabProps) {
         )}
         onCancel={() => setFormOpen(false)}
         onSubmit={handleSubmit}
+      />
+
+      <SaveViewModal
+        open={saveViewOpen}
+        onClose={() => setSaveViewOpen(false)}
+        summary={describeSubjectView(view)}
+        savedViews={savedViews}
+        onSave={(name) => saveView(name, serializeSubjectView(view).toString())}
       />
 
       <ShortcutsModal open={shortcuts.isOpen} onClose={shortcuts.close} sections={shortcuts.sections} />

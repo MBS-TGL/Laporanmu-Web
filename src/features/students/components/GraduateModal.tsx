@@ -39,11 +39,11 @@ export function GraduateModal({ open, onClose, students, onGraduated }: Graduate
       { ids: students.map((s) => s.id), graduationYear },
       {
         onSuccess: () => {
-          message.success(`${students.length} siswa diluluskan pada tahun ${graduationYear}`)
+          message.success(`${students.length} santri diluluskan pada tahun ${graduationYear}`)
           onGraduated()
           onClose()
         },
-        onError: (err: Error) => message.error(err.message || 'Gagal meluluskan siswa'),
+        onError: (err: Error) => message.error(err.message || 'Gagal meluluskan santri'),
       },
     )
   }
@@ -54,7 +54,7 @@ export function GraduateModal({ open, onClose, students, onGraduated }: Graduate
       onCancel={onClose}
       width={520}
       title="Luluskan Santri"
-      subtitle={`${students.length} siswa terpilih, status akan menjadi Lulus`}
+      subtitle={`${students.length} santri terpilih, status akan menjadi Lulus`}
       icon={<SafetyCertificateOutlined />}
       okText={`Luluskan (${students.length})`}
       okButtonProps={{ disabled: !graduationYear, loading: graduateMutation.isPending }}
@@ -89,14 +89,14 @@ export function GraduateModal({ open, onClose, students, onGraduated }: Graduate
           </div>
         </div>
 
-        <ModalNotice tone="warning" title="Kelas & asrama siswa akan dikosongkan">
-          Santri pindah ke daftar Alumni dengan kelas terakhir tercatat. Riwayat poin, raport, dan log gerbang tetap tersimpan. Arsip asrama/kelas otomatis bersih.
+        <ModalNotice tone="warning" title="Kelas & asrama santri akan dikosongkan">
+          Santri pindah ke daftar Alumni dengan kelas terakhir tercatat. Riwayat poin, rapor, dan log gerbang tetap tersimpan. Arsip asrama/kelas otomatis bersih.
         </ModalNotice>
 
         {alreadyGraduated > 0 && (
           <ModalNotice
             tone="info"
-            title={`${alreadyGraduated} siswa sudah berstatus Lulus, tahun & tanggal kelulusannya akan diperbarui.`}
+            title={`${alreadyGraduated} santri sudah berstatus Lulus, tahun & tanggal kelulusannya akan diperbarui.`}
           />
         )}
       </Space>

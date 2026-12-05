@@ -211,9 +211,9 @@ export function CardModal({ open, onClose, students }: CardModalProps) {
         <div style={{ marginBottom: 12 }}>
           <ModalNotice
             tone="info"
-            title={`Menampilkan ${MAX_CARDS} kartu pertama dari ${students.length} siswa`}
+            title={`Menampilkan ${MAX_CARDS} kartu pertama dari ${students.length} santri`}
           >
-            Pilih lebih sedikit siswa untuk mencetak semuanya.
+            Pilih lebih sedikit santri untuk mencetak semuanya.
           </ModalNotice>
         </div>
       )}
@@ -250,7 +250,7 @@ export function CardModal({ open, onClose, students }: CardModalProps) {
         <div style={{ marginBottom: 12 }}>
           <ModalNotice
             tone="warning"
-            title={`${missingPin} siswa belum memiliki PIN`}
+            title={`${missingPin} santri belum memiliki PIN`}
             action={
               <Button
                 size="small"
@@ -260,7 +260,7 @@ export function CardModal({ open, onClose, students }: CardModalProps) {
                 loading={generatePins.isPending}
                 onClick={() => handleGenerate(missingPinStudents)}
               >
-                Buat PIN untuk {missingPin} siswa
+                Buat PIN untuk {missingPin} santri
               </Button>
             }
           >

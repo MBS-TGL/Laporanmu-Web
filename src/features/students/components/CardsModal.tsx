@@ -68,7 +68,7 @@ export function CardsModal({
     return (
       <span>
         {label}
-        {count !== null ? <Text type="secondary"> · {count} siswa</Text> : null}
+        {count !== null ? <Text type="secondary"> · {count} santri</Text> : null}
       </span>
     )
   }
@@ -79,13 +79,13 @@ export function CardsModal({
       onCancel={onClose}
       width={480}
       title="Cetak Kartu Massal"
-      subtitle="Pilih cakupan siswa, lalu tinjau kartu sebelum dicetak"
+      subtitle="Pilih cakupan santri, lalu tinjau kartu sebelum dicetak"
       icon={<IdcardOutlined />}
       footer={
         <ModalFooter
           left={
             <Text type="secondary" style={{ fontSize: 12 }}>
-              {list.length > 0 ? `${list.length} kartu siap ditinjau` : 'Belum ada siswa pada cakupan ini'}
+              {list.length > 0 ? `${list.length} kartu siap ditinjau` : 'Belum ada santri pada cakupan ini'}
             </Text>
           }
           onCancel={onClose}
@@ -104,7 +104,7 @@ export function CardsModal({
         style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
       >
         <Radio value="filter">{scopeLabel('filter', 'Sesuai filter saat ini')}</Radio>
-        <Radio value="active">{scopeLabel('active', 'Semua siswa aktif')}</Radio>
+        <Radio value="active">{scopeLabel('active', 'Semua santri aktif')}</Radio>
         <Radio value="class">
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             {scopeLabel('class', 'Per kelas')}
@@ -129,7 +129,7 @@ export function CardsModal({
         <div style={{ marginTop: 14 }}>
           <ModalNotice
             tone="warning"
-            title={`${missingPin} dari ${list.length} siswa belum memiliki PIN`}
+            title={`${missingPin} dari ${list.length} santri belum memiliki PIN`}
           >
             PIN bisa dibuat otomatis di layar kartu sebelum dibagikan.
           </ModalNotice>

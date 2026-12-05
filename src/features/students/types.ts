@@ -25,6 +25,27 @@ export const WAFA_LEVEL_ORDER: WafaLevel[] = [
   'gharib',
 ]
 
+/**
+ * Satu baris riwayat ujian Wafa (tabel `wafa_progress`, migrasi 0077).
+ * Setiap baris satu ujian; `level` tingkat yang dicapai pada ujian itu.
+ */
+export interface WafaProgress {
+  id: string
+  student_id: string
+  level: WafaLevel
+  exam_date: string
+  notes: string | null
+  deleted_at: string | null
+  created_at: string
+}
+
+export interface WafaProgressFormValues {
+  student_id: string
+  level: WafaLevel
+  exam_date: string
+  notes?: string
+}
+
 /** Snapshot jejak kelulusan — dipakai untuk undo pembatalan kelulusan massal */
 export type GraduationSnapshot = Pick<
   Student,
@@ -166,8 +187,13 @@ export type SortOption =
   | 'year_desc'
   | 'year_asc'
 
-export type MissingField = 'photo' | 'phone' | 'nisn' | 'pin' | 'any'
+export type MissingField = 'photo' | 'phone' | 'nisn' | 'pin' | 'class' | 'dorm' | 'any'
 export type PointMode = 'negative' | 'positive'
+export type WafaMode = 'unexamined'
+
+export const WAFA_OPTIONS: { value: WafaMode; label: string }[] = [
+  { value: 'unexamined', label: 'Belum Ujian Wafa' },
+]
 
 export interface StudentFilters {
   search?: string
@@ -179,6 +205,7 @@ export interface StudentFilters {
   sortBy?: SortOption
   missing?: MissingField
   pointMode?: PointMode
+  wafaMode?: WafaMode
   /** filter khusus alumni (halaman Alumni) */
   graduationYear?: number
   lastClassId?: string
@@ -248,4 +275,24 @@ export interface PromotionClassBrief {
 export interface PromotionMove {
   studentId: string
   classId: string
+}
+
+/**
+ * Riwayat kelas satu santri per tahun ajaran (tabel `student_enrollments`,
+ * migrasi 0086). Sumber kebenaran arsip: kelas saat data periode dibuat.
+ */
+export interface StudentEnrollment {
+  id: string
+  student_id: string
+  academic_year_id: string
+  class_id: string | null
+  dorm_id: string | null
+  status: 'active' | 'promoted' | 'graduated' | 'transferred' | 'left'
+  started_at: string | null
+  ended_at: string | null
+  notes: string | null
+  deleted_at?: string | null
+  created_at?: string
+  academic_year?: { name: string } | null
+  classes?: { name: string } | null
 }

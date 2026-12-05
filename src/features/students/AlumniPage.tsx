@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { App, Button, type InputRef } from 'antd'
+import { SearchOutlined } from '@ant-design/icons'
 import { ShortcutsModal } from '../../shared/components/ShortcutsModal'
 import { useShortcuts } from '../../shared/hooks/useShortcuts'
 import { useDebounce } from '../../shared/hooks/useDebounce'
@@ -28,10 +29,14 @@ import { ExportModal } from './components/ExportModal'
 import { AlumniForm } from './components/AlumniForm'
 import { AlumniImport } from './components/AlumniImport'
 import { useAlumniColumns, type AlumniSort } from './components/AlumniColumns'
-import { AlumniTab, alumniShortcuts } from './tabs/AlumniTab'
+import { AlumniTab } from './tabs/AlumniTab'
+import { alumniShortcuts } from './tabs/AlumniShortcuts'
 import type { Gender, GraduationSnapshot, Student } from './types'
 
-/** Jejak siswa yang telah graduated: daftar alumni + profil + edit + pembatalan kelulusan */
+const EMPTY_HISTORY_IDS = new Set<string>()
+
+/** Jejak siswa yang telah graduated
+: daftar alumni + profil + edit + pembatalan kelulusan */
 export function AlumniPage({ active }: { active: boolean }) {
   const { message } = App.useApp()
   const { canWrite, canDelete } = usePermissions()
@@ -50,7 +55,7 @@ export function AlumniPage({ active }: { active: boolean }) {
   const [exportScope, setExportScope] = useState<'filtered' | 'selected'>('filtered')
   const [editing, setEditing] = useState<Student | null>(null)
   const [detail, setDetail] = useState<Student | null>(null)
-  const [pointsHistoryIds, setPointsHistoryIds] = useState<Set<string>>(new Set())
+  const [fetchedHistoryIds, setFetchedHistoryIds] = useState<Set<string>>(new Set())
 
   const searchInputRef = useRef<InputRef>(null)
 
@@ -68,16 +73,15 @@ export function AlumniPage({ active }: { active: boolean }) {
   const updateAlumniMutation = useUpdateAlumni()
 
   const allAlumni = useMemo(() => alumniQuery.data?.data ?? [], [alumniQuery.data])
+  const pointsHistoryIds = allAlumni.length === 0 ? EMPTY_HISTORY_IDS : fetchedHistoryIds
   // Total dari server — untuk mendeteksi daftar terpotong batas 1000
   const totalAlumni = alumniQuery.data?.total ?? 0
   const isTruncated = totalAlumni > allAlumni.length
 
+
   // Identifikasi alumni yang memiliki riwayat laporan poin
   useEffect(() => {
-    if (allAlumni.length === 0) {
-      setPointsHistoryIds(new Set())
-      return
-    }
+    if (allAlumni.length === 0) return
 
     // Alumni dengan total_points !== 0 sudah pasti punya riwayat
     const nonZeroIds = allAlumni.filter((s) => (s.total_points ?? 0) !== 0).map((s) => s.id)
@@ -87,7 +91,7 @@ export function AlumniPage({ active }: { active: boolean }) {
     void fetchAlumniWithPointsHistory(zeroIds).then((historyZeroSet) => {
       if (cancelled) return
       const combined = new Set([...nonZeroIds, ...historyZeroSet])
-      setPointsHistoryIds(combined)
+      setFetchedHistoryIds(combined)
     })
 
     return () => {
@@ -188,14 +192,14 @@ export function AlumniPage({ active }: { active: boolean }) {
     const next = !privacy
     setPrivacy(next)
     message.info(
-      next ? 'Mode privasi diaktifkan — Data sensitif disembunyikan' : 'Mode privasi dinonaktifkan',
+      next ? 'Mode privasi diaktifkan, data sensitif disembunyikan' : 'Mode privasi dinonaktifkan',
     )
   }
 
   const handleRevert = (student: Student) => {
     revertMutation.mutate(student.id, {
       onSuccess: () => {
-        message.success(`${formatDisplayName(student.name)} dikembalikan menjadi siswa aktif`)
+        message.success(`${formatDisplayName(student.name)} dikembalikan menjadi santri aktif`)
         setSelectedIds((prev) => prev.filter((id) => id !== student.id))
         setDetail((current) => (current?.id === student.id ? null : current))
       },
@@ -250,7 +254,7 @@ export function AlumniPage({ active }: { active: boolean }) {
       content: (
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <span>
-            {count === 1 ? '1 alumni dikembalikan' : `${count} alumni dikembalikan menjadi siswa aktif`}
+            {count === 1 ? '1 alumni dikembalikan' : `${count} alumni dikembalikan menjadi santri aktif`}
           </span>
           <Button
             size="small"
@@ -390,16 +394,24 @@ export function AlumniPage({ active }: { active: boolean }) {
 
   const isBlocked = !active || exportOpen || detail !== null || formOpen
 
-  const shortcutItems = alumniShortcuts({
-    searchInputRef,
-    setShowAdvanced,
-    clearAllFilters,
-    toggleSelectAll,
-    openExport,
-    togglePrivacy,
-    refetchAlumni: alumniQuery.refetch,
-    toggleShortcuts: () => shortcuts.toggle(),
-  })
+  const shortcutItems = [
+    {
+      keys: ['Ctrl', 'K'],
+      label: 'Fokus ke pencarian',
+      group: 'Navigasi',
+      icon: <SearchOutlined />,
+      run: () => searchInputRef.current?.focus(),
+    },
+    ...alumniShortcuts({
+      setShowAdvanced,
+      clearAllFilters,
+      toggleSelectAll,
+      openExport,
+      togglePrivacy,
+      refetchAlumni: alumniQuery.refetch,
+      toggleShortcuts: () => shortcuts.toggle(),
+    }),
+  ]
 
   const shortcuts = useShortcuts({ items: shortcutItems, isBlocked })
 
@@ -448,6 +460,7 @@ export function AlumniPage({ active }: { active: boolean }) {
         bulkRevertMutation={bulkRevertMutation}
         bulkDeleteMutation={bulkDeleteMutation}
         shortcuts={shortcuts}
+        rowActions={{ onDetail: setDetail, onRevert: handleRevert, onDelete: handleDelete }}
       />
 
       <AlumniForm

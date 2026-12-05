@@ -105,7 +105,6 @@ export function LogModal({ open, onClose, onSuccess }: LogModalProps) {
   const { token } = theme.useToken()
 
   const [fileList, setFileList] = useState<File[]>([])
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- setter dipakai di alur proses, nilai belum ditampilkan di UI
   const [, setLoading] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [progress, setProgress] = useState(0)

@@ -63,11 +63,11 @@ export function MoveModal({ open, onClose, students, classes, onMoved }: MoveMod
       { ids: students.map((s) => s.id), classId: targetClassId },
       {
         onSuccess: () => {
-          message.success(`${students.length} siswa dipindahkan ke ${target?.name ?? 'kelas tujuan'}`)
+          message.success(`${students.length} santri dipindahkan ke ${target?.name ?? 'kelas tujuan'}`)
           onMoved()
           onClose()
         },
-        onError: (err: Error) => message.error(err.message || 'Gagal memindahkan siswa'),
+        onError: (err: Error) => message.error(err.message || 'Gagal memindahkan santri'),
       },
     )
   }
@@ -78,7 +78,7 @@ export function MoveModal({ open, onClose, students, classes, onMoved }: MoveMod
       onCancel={onClose}
       width={520}
       title="Pindah Kelas Massal"
-      subtitle={`${students.length} siswa terpilih, pindahkan ke satu kelas tujuan`}
+      subtitle={`${students.length} santri terpilih, pindahkan ke satu kelas tujuan`}
       icon={<SwapOutlined />}
       okText="Pindahkan"
       okButtonProps={{ disabled: !targetClassId, loading: moveMutation.isPending }}
@@ -118,9 +118,9 @@ export function MoveModal({ open, onClose, students, classes, onMoved }: MoveMod
             tone={levelComparison.down > 0 ? 'warning' : 'info'}
             title={
               levelComparison.down > 0
-                ? `${levelComparison.down} siswa akan turun level kelas`
+                ? `${levelComparison.down} santri akan turun level kelas`
                 : levelComparison.same === levelComparison.comparable
-                  ? `Semua siswa tinggal di level ${levelComparison.targetLevel}`
+                  ? `Semua santri tinggal di level ${levelComparison.targetLevel}`
                   : `Naik ke level ${levelComparison.targetLevel}`
             }
           >

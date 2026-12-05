@@ -6,6 +6,7 @@ import {
   Card,
   Dropdown,
   Empty,
+  Grid,
   Input,
   Segmented,
   Select,
@@ -19,14 +20,12 @@ import {
   type TableProps,
 } from 'antd'
 import {
-  CameraOutlined,
   CheckSquareOutlined,
   CloseOutlined,
   EyeInvisibleOutlined,
   EyeOutlined,
   ExportOutlined,
   FileExcelOutlined,
-  HistoryOutlined,
   IdcardOutlined,
   InboxOutlined,
   ManOutlined,
@@ -39,7 +38,6 @@ import {
   SlidersOutlined,
   SwapOutlined,
   SyncOutlined,
-  ThunderboltOutlined,
   WhatsAppOutlined,
   WomanOutlined,
 } from '@ant-design/icons'
@@ -48,9 +46,15 @@ import { FilterChips, type FilterChip } from '../../../shared/components/FilterC
 import { useTabActions } from '../../../shared/components/ActionsSlot'
 import { RISK_THRESHOLD } from '../api'
 import { StatsRow } from '../components/StatsRow'
-import type { useShortcuts, ShortcutItem } from '../../../shared/hooks/useShortcuts'
+import { ViewActions } from '../components/ViewActions'
+import { ActiveCards } from '../components/ActiveCards'
+import type { ListView } from '../listView'
+import type { SavedView } from '../savedViews'
+import type { useShortcuts } from '../../../shared/hooks/useShortcuts'
+import { SORT_OPTIONS, MISSING_OPTIONS, POINT_OPTIONS } from './StudentOptions'
 import type {
   useClassesBrief,
+  useDormsBrief,
   useBulkDeleteStudents,
   useGenerateStudentPins,
   useStudents,
@@ -63,7 +67,9 @@ import type {
   Student,
   StudentStats,
   StudentStatus,
+  WafaMode,
 } from '../types'
+import { WAFA_OPTIONS } from '../types'
 
 // Alumni (graduated) tidak termasuk — dikelola di AlumniPage; tab Arsip punya pintunya sendiri
 const STATUS_OPTIONS = [
@@ -78,182 +84,6 @@ const GENDER_TABS = [
   { label: 'Putri', value: 'P', icon: <WomanOutlined /> },
 ]
 
-export const SORT_OPTIONS: { value: SortOption; label: string }[] = [
-  { value: 'name_asc', label: 'Nama A–Z' },
-  { value: 'name_desc', label: 'Nama Z–A' },
-  { value: 'class_asc', label: 'Kelas A–Z' },
-  { value: 'class_desc', label: 'Kelas Z–A' },
-  { value: 'status_asc', label: 'Status A–Z' },
-  { value: 'status_desc', label: 'Status Z–A' },
-  { value: 'points_desc', label: 'Poin tertinggi' },
-  { value: 'points_asc', label: 'Poin terendah' },
-  { value: 'updated_desc', label: 'Terbaru diperbarui' },
-]
-
-export const MISSING_OPTIONS: { value: MissingField; label: string }[] = [
-  { value: 'any', label: 'Data inti belum lengkap' },
-  { value: 'photo', label: 'Tanpa foto' },
-  { value: 'pin', label: 'Tanpa PIN' },
-  { value: 'phone', label: 'Tanpa nomor telepon' },
-  { value: 'nisn', label: 'Tanpa NISN' },
-]
-
-export const POINT_OPTIONS: { value: PointMode; label: string }[] = [
-  { value: 'negative', label: 'Poin negatif' },
-  { value: 'positive', label: 'Poin positif' },
-]
-
-interface StudentShortcutsDeps {
-  searchInputRef: RefObject<InputRef | null>
-  setShowAdvanced: Dispatch<SetStateAction<boolean>>
-  clearAllFilters: () => void
-  toggleSelectAll: () => void
-  openExport: (scope: 'filtered' | 'selected') => void
-  openCreate: () => void
-  setImportOpen: Dispatch<SetStateAction<boolean>>
-  setBulkPhotoOpen: Dispatch<SetStateAction<boolean>>
-  setScanOpen: Dispatch<SetStateAction<boolean>>
-  setBulkCardOpen: Dispatch<SetStateAction<boolean>>
-  setWaSettingsOpen: Dispatch<SetStateAction<boolean>>
-  onNavigateTab: (tab: string) => void
-  togglePrivacy: () => void
-  handleRefresh: () => void
-  toggleShortcuts: () => void
-  canWrite: boolean
-}
-
-/** Shortcut keyboard tab Santri Aktif (juga menjadi isi palet "?") */
-export function studentShortcuts({
-  searchInputRef,
-  setShowAdvanced,
-  clearAllFilters,
-  toggleSelectAll,
-  openExport,
-  openCreate,
-  setImportOpen,
-  setBulkPhotoOpen,
-  setScanOpen,
-  setBulkCardOpen,
-  setWaSettingsOpen,
-  onNavigateTab,
-  togglePrivacy,
-  handleRefresh,
-  toggleShortcuts,
-  canWrite,
-}: StudentShortcutsDeps): ShortcutItem[] {
-  return [
-    {
-      keys: ['Ctrl', 'K'],
-      label: 'Fokus ke search',
-      group: 'Navigasi',
-      icon: <SearchOutlined />,
-      run: () => searchInputRef.current?.focus(),
-    },
-    {
-      keys: ['Ctrl', 'F'],
-      label: 'Toggle filter lanjutan',
-      group: 'Navigasi',
-      icon: <SlidersOutlined />,
-      run: () => setShowAdvanced((v) => !v),
-    },
-    {
-      keys: ['Esc'],
-      label: 'Tutup / clear / deselect',
-      group: 'Navigasi',
-      icon: <CloseOutlined />,
-      run: clearAllFilters,
-    },
-    {
-      keys: ['N'],
-      label: 'Tambah siswa baru',
-      group: 'Aksi',
-      icon: <PlusOutlined />,
-      when: canWrite,
-      run: openCreate,
-    },
-    {
-      keys: ['Ctrl', 'A'],
-      label: 'Pilih semua / deselect',
-      group: 'Aksi',
-      icon: <CheckSquareOutlined />,
-      run: toggleSelectAll,
-    },
-    {
-      keys: ['Ctrl', 'E'],
-      label: 'Buka ekspor',
-      group: 'Aksi',
-      icon: <ExportOutlined />,
-      run: () => openExport('filtered'),
-    },
-    {
-      keys: ['I'],
-      label: 'Impor data',
-      group: 'Aksi',
-      icon: <FileExcelOutlined />,
-      when: canWrite,
-      run: () => setImportOpen(true),
-    },
-    {
-      keys: ['B'],
-      label: 'Bulk foto via NISN',
-      group: 'Aksi',
-      icon: <CameraOutlined />,
-      when: canWrite,
-      run: () => setBulkPhotoOpen(true),
-    },
-    {
-      keys: ['S'],
-      label: 'Scan kartu santri',
-      group: 'Aksi',
-      icon: <QrcodeOutlined />,
-      run: () => setScanOpen(true),
-    },
-    {
-      keys: ['C'],
-      label: 'Cetak kartu massal',
-      group: 'Aksi',
-      icon: <IdcardOutlined />,
-      run: () => setBulkCardOpen(true),
-    },
-    {
-      keys: ['W'],
-      label: 'Pengaturan WA',
-      group: 'Aksi',
-      icon: <WhatsAppOutlined />,
-      when: canWrite,
-      run: () => setWaSettingsOpen(true),
-    },
-    {
-      keys: ['A'],
-      label: 'Buka arsip siswa',
-      group: 'Aksi',
-      icon: <HistoryOutlined />,
-      run: () => onNavigateTab('archive'),
-    },
-    {
-      keys: ['P'],
-      label: 'Mode privasi',
-      group: 'Tampilan',
-      icon: <EyeInvisibleOutlined />,
-      run: togglePrivacy,
-    },
-    {
-      keys: ['R'],
-      label: 'Muat ulang data',
-      group: 'Tampilan',
-      icon: <SyncOutlined />,
-      run: handleRefresh,
-    },
-    {
-      keys: ['?'],
-      label: 'Toggle palet shortcut',
-      group: 'Tampilan',
-      icon: <ThunderboltOutlined />,
-      run: () => toggleShortcuts(),
-    },
-  ]
-}
-
 interface ActiveTabProps {
   /** true saat tab ini aktif — wajib untuk gate portal aksi tab bar */
   active: boolean
@@ -265,140 +95,90 @@ interface ActiveTabProps {
   headerMenu: MenuProps
   columns: TableColumnsType<Student>
   classesQuery: ReturnType<typeof useClassesBrief>
+  dormsQuery: ReturnType<typeof useDormsBrief>
   pagination: TableProps<Student>['pagination']
-  // Filter state
-  search: string
-  setSearch: Dispatch<SetStateAction<string>>
-  status: StudentStatus | ''
-  setStatus: Dispatch<SetStateAction<StudentStatus | ''>>
-  gender: Gender | undefined
-  setGender: Dispatch<SetStateAction<Gender | undefined>>
-  classId: string | undefined
-  setClassId: Dispatch<SetStateAction<string | undefined>>
-  tag: string | undefined
-  setTag: Dispatch<SetStateAction<string | undefined>>
-  sortBy: SortOption | undefined
-  setSortBy: Dispatch<SetStateAction<SortOption | undefined>>
-  missing: MissingField | undefined
-  setMissing: Dispatch<SetStateAction<MissingField | undefined>>
-  pointMode: PointMode | undefined
-  setPointMode: Dispatch<SetStateAction<PointMode | undefined>>
-  showAdvanced: boolean
-  setShowAdvanced: Dispatch<SetStateAction<boolean>>
-  selectedIds: string[]
-  setSelectedIds: Dispatch<SetStateAction<string[]>>
   privacy: boolean
-  togglePrivacy: () => void
   searchInputRef: RefObject<InputRef | null>
-  resetPage: () => void
-  clearAllFilters: () => void
-  advFilterCount: number
-  filterChips: FilterChip[]
-  tagOptions: { value: string; label: string }[]
-  // Data turunan
   allStudents: Student[]
   rows: Student[]
   paginatedRows: Student[]
   totalActive: number
   isTruncated: boolean
   canWrite: boolean
+  canDelete: boolean
   noPinCount: number
-  toggleGender: (g: Gender) => void
-  togglePointMode: (m: PointMode) => void
-  toggleMissing: (m: MissingField) => void
-  handleWorstClass: (id: string) => void
-  handleWorstCompleteness: (id: string) => void
-  handleRefresh: () => void
-  handleTableChange: TableProps<Student>['onChange']
-  // Seleksi massal
-  selectedStudents: Student[]
-  selectedIdSet: Set<string>
-  alreadyPinned: number
+  noWafaCount: number
   setCardStudents: Dispatch<SetStateAction<Student[] | null>>
   setMoveOpen: Dispatch<SetStateAction<boolean>>
   setGraduateOpen: Dispatch<SetStateAction<boolean>>
   setWaOpen: Dispatch<SetStateAction<boolean>>
   setScanOpen: Dispatch<SetStateAction<boolean>>
-  openCreate: () => void
-  openImport: () => void
-  openExport: (scope: 'filtered' | 'selected') => void
-  bulkArchive: (ids: string[]) => void
-  bulkGeneratePins: (ids: string[]) => void
   bulkDeleteMutation: ReturnType<typeof useBulkDeleteStudents>
   generatePinsMutation: ReturnType<typeof useGenerateStudentPins>
+  filters: {
+    // Setter menerima nilai langsung: filter hidup di URL, bukan di useState dengan updater.
+    search: string; setSearch: (v: string) => void
+    status: StudentStatus | ''; setStatus: (v: StudentStatus | '') => void
+    gender: Gender | undefined; setGender: (v: Gender | undefined) => void
+    classId: string | undefined; setClassId: (v: string | undefined) => void
+    dormId: string | undefined; setDormId: (v: string | undefined) => void
+    tag: string | undefined; setTag: (v: string | undefined) => void
+    sortBy: SortOption | undefined; setSortBy: (v: SortOption | undefined) => void
+    missing: MissingField | undefined; setMissing: (v: MissingField | undefined) => void
+    pointMode: PointMode | undefined; setPointMode: (v: PointMode | undefined) => void
+    wafaMode: WafaMode | undefined; setWafaMode: (v: WafaMode | undefined) => void
+    showAdvanced: boolean; setShowAdvanced: Dispatch<SetStateAction<boolean>>
+    clearAllFilters: () => void
+    advFilterCount: number; filterChips: FilterChip[]; tagOptions: { value: string; label: string }[]
+  }
+  /** Tampilan daftar berbasis URL + tampilan tersimpan milik pengguna. */
+  views: {
+    view: ListView
+    savedViews: SavedView[]
+    setSaveViewOpen: Dispatch<SetStateAction<boolean>>
+    applyQuery: (query: string) => void
+    removeView: (id: string) => void
+  }
+  selection: {
+    selectedIds: string[]; setSelectedIds: Dispatch<SetStateAction<string[]>>
+    selectedStudents: Student[]; selectedIdSet: Set<string>; alreadyPinned: number
+    toggleSelectAll: () => void; allFilteredSelected: boolean
+  }
+  actions: {
+    togglePrivacy: () => void; toggleGender: (g: Gender) => void; togglePointMode: (m: PointMode) => void
+    toggleMissing: (m: MissingField) => void; toggleWafa: (m: WafaMode) => void
+    handleWorstClass: (id: string) => void; handleWorstCompleteness: (id: string) => void
+    handleRefresh: () => void; handleTableChange: TableProps<Student>['onChange']
+    openCreate: () => void; openImport: () => void; openExport: (scope: 'filtered' | 'selected') => void
+    bulkArchive: (ids: string[]) => void; bulkGeneratePins: (ids: string[]) => void
+    cardActions: { onDetail: (s: Student) => void; onCard: (s: Student) => void; onEdit: (s: Student) => void; onDelete: (id: string) => void }
+  }
 }
 
 /** Toolbar, chip statistik, tabel, dan bar aksi massal tab Santri Aktif — state & query tetap di StudentsPage */
 export function ActiveTab({
-  active,
-  studentsQuery,
-  stats,
-  statsPending,
-  isRefreshing,
-  shortcuts,
-  headerMenu,
-  columns,
-  classesQuery,
-  pagination,
-  search,
-  setSearch,
-  status,
-  setStatus,
-  gender,
-  setGender,
-  classId,
-  setClassId,
-  tag,
-  setTag,
-  sortBy,
-  setSortBy,
-  missing,
-  setMissing,
-  pointMode,
-  setPointMode,
-  showAdvanced,
-  setShowAdvanced,
-  selectedIds,
-  setSelectedIds,
-  privacy,
-  togglePrivacy,
-  searchInputRef,
-  resetPage,
-  clearAllFilters,
-  advFilterCount,
-  filterChips,
-  tagOptions,
-  allStudents,
-  rows,
-  paginatedRows,
-  totalActive,
-  isTruncated,
-  canWrite,
-  noPinCount,
-  toggleGender,
-  togglePointMode,
-  toggleMissing,
-  handleWorstClass,
-  handleWorstCompleteness,
-  handleRefresh,
-  handleTableChange,
-  selectedStudents,
-  selectedIdSet,
-  alreadyPinned,
-  setCardStudents,
-  setMoveOpen,
-  setGraduateOpen,
-  setWaOpen,
-  setScanOpen,
-  openCreate,
-  openImport,
-  openExport,
-  bulkArchive,
-  bulkGeneratePins,
-  bulkDeleteMutation,
-  generatePinsMutation,
+  active, studentsQuery, stats, statsPending, isRefreshing, shortcuts, headerMenu, columns,
+  classesQuery, dormsQuery, pagination, privacy, searchInputRef, allStudents, rows, paginatedRows,
+  totalActive, isTruncated, canWrite, canDelete, noPinCount, noWafaCount, setCardStudents,
+  setMoveOpen, setGraduateOpen, setWaOpen, setScanOpen, bulkDeleteMutation, generatePinsMutation,
+  filters, selection, actions, views,
 }: ActiveTabProps) {
+  const {
+    search, setSearch, status, setStatus, gender, setGender, classId, setClassId, dormId, setDormId,
+    tag, setTag, sortBy, setSortBy, missing, setMissing, pointMode, setPointMode, wafaMode, setWafaMode,
+    showAdvanced, setShowAdvanced, clearAllFilters, advFilterCount, filterChips, tagOptions,
+  } = filters
+  const { savedViews, setSaveViewOpen, applyQuery, removeView } = views
+  const {
+    selectedIds, setSelectedIds, selectedStudents, selectedIdSet, alreadyPinned, toggleSelectAll, allFilteredSelected,
+  } = selection
+  const {
+    togglePrivacy, toggleGender, togglePointMode, toggleMissing, toggleWafa, handleWorstClass,
+    handleWorstCompleteness, handleRefresh, handleTableChange, openCreate, openImport, openExport,
+    bulkArchive, bulkGeneratePins, cardActions,
+  } = actions
   const { token } = theme.useToken()
+  const screens = Grid.useBreakpoint()
 
   // Aksi halaman di ujung kanan tab bar (judul & subtitle ada di shell, di atas tab bar)
   const tabActions = useTabActions(
@@ -409,13 +189,6 @@ export function ActiveTab({
           aria-label="Muat ulang data"
           icon={<SyncOutlined spin={isRefreshing} />}
           onClick={handleRefresh}
-        />
-      </Tooltip>
-      <Tooltip title="Ekspor data (Ctrl+E)">
-        <Button
-          aria-label="Ekspor data"
-          icon={<ExportOutlined />}
-          onClick={() => openExport('filtered')}
         />
       </Tooltip>
       <Dropdown
@@ -440,7 +213,7 @@ export function ActiveTab({
       </Tooltip>
       <Tooltip title="Mode privasi (P)">
         <Button
-          aria-label="Toggle mode privasi"
+          aria-label="Ubah mode privasi"
           icon={privacy ? <EyeInvisibleOutlined /> : <EyeOutlined />}
           onClick={togglePrivacy}
           style={
@@ -471,10 +244,13 @@ export function ActiveTab({
         gender={gender}
         pointMode={pointMode}
         missing={missing}
+        wafaMode={wafaMode}
         noPinCount={noPinCount}
+        noWafaCount={noWafaCount}
         onGenderToggle={toggleGender}
         onPointMode={togglePointMode}
         onMissing={toggleMissing}
+        onWafaMode={toggleWafa}
         onWorstClass={handleWorstClass}
         onWorstCompleteness={handleWorstCompleteness}
       />
@@ -493,18 +269,12 @@ export function ActiveTab({
           <Segmented
             options={STATUS_OPTIONS}
             value={status}
-            onChange={(v) => {
-              setStatus(v as StudentStatus | '')
-              resetPage()
-            }}
+            onChange={(v) => setStatus(v as StudentStatus | '')}
           />
           <Segmented
             options={GENDER_TABS}
             value={gender ?? ''}
-            onChange={(v) => {
-              setGender(v === '' ? undefined : (v as Gender))
-              resetPage()
-            }}
+            onChange={(v) => setGender(v === '' ? undefined : (v as Gender))}
           />
           <Input
             ref={searchInputRef}
@@ -512,12 +282,14 @@ export function ActiveTab({
             prefix={<SearchOutlined />}
             allowClear
             value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              resetPage()
-            }}
+            onChange={(e) => setSearch(e.target.value)}
             style={{ flex: '1 1 160px', minWidth: 150 }}
           />
+          <Tooltip title="Pilih semua hasil filter atau batal (Ctrl+A)">
+            <Button icon={<CheckSquareOutlined />} type={allFilteredSelected ? 'primary' : 'default'} onClick={toggleSelectAll}>
+              {selectedIds.length > 0 ? `${selectedIds.length} Terpilih` : 'Pilih'}
+            </Button>
+          </Tooltip>
           <Badge count={advFilterCount} size="small" offset={[-6, 6]}>
             <Button
               icon={<SlidersOutlined />}
@@ -527,72 +299,92 @@ export function ActiveTab({
               Lainnya
             </Button>
           </Badge>
+          {/* Aksi atas filter, bukan aksi halaman: karena itu duduk di baris filter,
+              bukan di header bersama "Tambah Santri". */}
+          <ViewActions
+            savedViews={savedViews}
+            onOpenSave={() => setSaveViewOpen(true)}
+            onApply={applyQuery}
+            onRemove={removeView}
+            canSave={rows.length > 0}
+          />
         </div>
 
         {showAdvanced && (
-          <div style={{ marginTop: 12, marginBottom: 14 }}>
-            <Space wrap size="middle">
-              <Select
-                placeholder="Kelas"
-                allowClear
-                style={{ minWidth: 170 }}
-                value={classId}
-                onChange={(v) => {
-                  setClassId(v)
-                  resetPage()
-                }}
-                loading={classesQuery.isPending}
-                options={(classesQuery.data ?? []).map((c) => ({ value: c.id, label: c.name }))}
-              />
-              <Select
-                placeholder="Urutkan"
-                allowClear
-                style={{ minWidth: 180 }}
-                value={sortBy}
-                onChange={(v) => {
-                  setSortBy(v)
-                  resetPage()
-                }}
-                options={SORT_OPTIONS}
-              />
-              <Select
-                placeholder="Kelengkapan data"
-                allowClear
-                style={{ minWidth: 190 }}
-                value={missing}
-                onChange={(v) => {
-                  setMissing(v)
-                  resetPage()
-                }}
-                options={MISSING_OPTIONS}
-              />
-              <Select
-                placeholder="Label / Tag"
-                allowClear
-                showSearch
-                style={{ minWidth: 160 }}
-                value={tag}
-                onChange={(v) => {
-                  setTag(v)
-                  resetPage()
-                }}
-                options={tagOptions}
-              />
-              <Select
-                placeholder="Filter poin"
-                allowClear
-                style={{ minWidth: 150 }}
-                value={pointMode}
-                onChange={(v) => {
-                  setPointMode(v)
-                  resetPage()
-                }}
-                options={POINT_OPTIONS}
-              />
-              <Button icon={<CloseOutlined />} onClick={clearAllFilters}>
-                Reset semua
-              </Button>
-            </Space>
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              gap: 8,
+              marginTop: 12,
+              marginBottom: 12,
+            }}
+          >
+            <Select
+              placeholder="Kelas"
+              allowClear
+              style={{ flex: '1 1 0', minWidth: 110 }}
+              value={classId}
+              onChange={setClassId}
+              loading={classesQuery.isPending}
+              options={(classesQuery.data ?? []).map((c) => ({ value: c.id, label: c.name }))}
+            />
+            <Select
+              placeholder="Asrama"
+              allowClear
+              showSearch
+              style={{ flex: '1 1 0', minWidth: 110 }}
+              value={dormId}
+              onChange={setDormId}
+              loading={dormsQuery.isPending}
+              options={(dormsQuery.data ?? []).map((d) => ({ value: d.id, label: d.name }))}
+            />
+            <Select
+              placeholder="Urutkan"
+              allowClear
+              style={{ flex: '1 1 0', minWidth: 110 }}
+              value={sortBy}
+              onChange={setSortBy}
+              options={SORT_OPTIONS}
+            />
+            <Select
+              placeholder="Kelengkapan data"
+              allowClear
+              style={{ flex: '1 1 0', minWidth: 110 }}
+              value={missing}
+              onChange={setMissing}
+              options={MISSING_OPTIONS}
+            />
+            <Select
+              placeholder="Label / Tag"
+              allowClear
+              showSearch
+              style={{ flex: '1 1 0', minWidth: 110 }}
+              value={tag}
+              onChange={setTag}
+              options={tagOptions}
+            />
+            <Select
+              placeholder="Filter poin"
+              allowClear
+              style={{ flex: '1 1 0', minWidth: 110 }}
+              value={pointMode}
+              onChange={setPointMode}
+              options={POINT_OPTIONS}
+            />
+            <Select
+              placeholder="Status Wafa"
+              allowClear
+              style={{ flex: '1 1 0', minWidth: 110 }}
+              value={wafaMode}
+              onChange={setWafaMode}
+              options={WAFA_OPTIONS}
+            />
+            {/* Reset menempel di ujung baris yang sama, bukan terlempar ke baris baru */}
+            <Button icon={<CloseOutlined />} onClick={clearAllFilters} style={{ marginLeft: 'auto' }}>
+              Reset
+            </Button>
           </div>
         )}
 
@@ -603,7 +395,7 @@ export function ActiveTab({
             type="error"
             showIcon
             style={{ marginBottom: 12, borderRadius: 10 }}
-            message="Gagal memuat data siswa"
+            message="Gagal memuat data santri"
             description={studentsQuery.error?.message}
             action={
               <Button size="small" danger onClick={() => void studentsQuery.refetch()}>
@@ -618,11 +410,12 @@ export function ActiveTab({
             type="warning"
             showIcon
             style={{ marginBottom: 12, borderRadius: 10 }}
-            message={`Menampilkan ${allStudents.length.toLocaleString('id')} dari ${totalActive.toLocaleString('id')} siswa`}
-            description="Daftar dibatasi 1.000 siswa — gunakan filter atau pencarian untuk melihat siswa lainnya. Ekspor tetap mencakup seluruh data yang cocok."
+            message={`Menampilkan ${allStudents.length.toLocaleString('id')} dari ${totalActive.toLocaleString('id')} santri`}
+            description="Daftar dibatasi 1.000 santri. Gunakan filter atau pencarian untuk melihat santri lainnya. Ekspor tetap mencakup seluruh data yang cocok."
           />
         )}
 
+        {screens.md === false ? <ActiveCards rows={paginatedRows} loading={studentsQuery.isPending} privacy={privacy} selectedIds={selectedIds} setSelectedIds={setSelectedIds} canWrite={canWrite} canDelete={canDelete} actions={cardActions} /> : (
         <Table<Student>
           rowKey="id"
           className="students-table"
@@ -636,7 +429,7 @@ export function ActiveTab({
             emptyText: (
               <Empty
                 image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description={allStudents.length > 0 ? 'Tidak ada siswa yang cocok dengan filter' : 'Belum ada siswa'}
+                description={allStudents.length > 0 ? 'Tidak ada santri yang cocok dengan filter' : 'Belum ada santri'}
               >
                 {allStudents.length === 0 && !studentsQuery.isPending && (
                   <Space>
@@ -644,7 +437,7 @@ export function ActiveTab({
                       Tambah Santri
                     </Button>
                     <Button icon={<FileExcelOutlined />} onClick={openImport}>
-                      Import Data
+                      Impor Data
                     </Button>
                   </Space>
                 )}
@@ -659,7 +452,7 @@ export function ActiveTab({
                   selections: [
                     {
                       key: 'all-filtered',
-                      text: `Pilih semua hasil filter (${rows.length} siswa)`,
+                      text: `Pilih semua hasil filter (${rows.length} santri)`,
                       onSelect: () => setSelectedIds(rows.map((r) => r.id)),
                     },
                     Table.SELECTION_INVERT,
@@ -675,6 +468,7 @@ export function ActiveTab({
           pagination={pagination}
           scroll={{ x: true }}
         />
+        )}
       </Card>
 
       {/* Bar aksi massal — muncul saat ada siswa yang dipilih */}
@@ -691,10 +485,10 @@ export function ActiveTab({
             hidden: !canWrite,
             loading: generatePinsMutation.isPending,
             confirm: {
-              title: `Buat PIN untuk ${selectedIds.length} siswa terpilih?`,
+              title: `Buat PIN untuk ${selectedIds.length} santri terpilih?`,
               description:
                 alreadyPinned > 0
-                  ? `PIN 6 digit akan dibuat otomatis. ${alreadyPinned} siswa yang sudah punya PIN akan diganti, kartu yang sudah tercetak harus dicetak ulang.`
+                  ? `PIN 6 digit akan dibuat otomatis. ${alreadyPinned} santri yang sudah punya PIN akan diganti, kartu yang sudah tercetak harus dicetak ulang.`
                   : 'PIN 6 digit akan dibuat otomatis untuk masuk portal wali.',
               okText: 'Ya, Buat PIN',
             },

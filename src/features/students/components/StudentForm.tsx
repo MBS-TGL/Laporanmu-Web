@@ -214,7 +214,7 @@ export function StudentForm({ open, student, submitting, onCancel, onSubmit }: S
         </Col>
         <Col span={24}>
           <Form.Item name={[...name('address')]} label="Alamat">
-            <Input.TextArea rows={2} placeholder="Kosongkan bila sama dengan alamat siswa" maxLength={300} />
+            <Input.TextArea rows={2} placeholder="Kosongkan bila sama dengan alamat santri" maxLength={300} />
           </Form.Item>
         </Col>
       </Row>
@@ -248,7 +248,7 @@ export function StudentForm({ open, student, submitting, onCancel, onSubmit }: S
               label="Nama Lengkap"
               rules={[{ required: true, message: 'Nama wajib diisi' }]}
             >
-              <Input placeholder="Nama siswa" maxLength={120} />
+              <Input placeholder="Nama santri" maxLength={120} />
             </Form.Item>
           </Col>
 
@@ -272,7 +272,7 @@ export function StudentForm({ open, student, submitting, onCancel, onSubmit }: S
                     const codes = existingCodesQuery.data ?? []
                     const isOwn = student ? value === student.registration_code : false
                     if (!isOwn && codes.includes(value)) {
-                      return Promise.reject(new Error('Kode sudah digunakan siswa lain'))
+                      return Promise.reject(new Error('Kode sudah digunakan santri lain'))
                     }
                     return Promise.resolve()
                   },

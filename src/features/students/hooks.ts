@@ -10,9 +10,9 @@ import {
   fetchExistingAlumniKeys,
   fetchExistingStudentCodes,
   fetchStudentGuardians,
+  fetchStudentEnrollments,
   fetchStudentStats,
   fetchStudents,
-  fetchWaSettingsStatus,
   generateStudentPins,
   resetStudentPin,
   graduateStudentsBulk,
@@ -28,19 +28,26 @@ import {
   revertGraduation,
   revertGraduationsBulk,
   saveStudentGuardians,
-  sendWaBroadcast,
   softDeleteStudent,
   undoPromotion,
   updateAlumni,
   updateStudent,
   updateStudentPhoto,
-  updateWaSettings,
   fetchStudentPhotos,
+  createWafaProgress,
+  deleteWafaProgress,
+  fetchWafaProgress,
   type AlumniFormValues,
   type ImportAlumniRowPayload,
-  type WaRecipient,
 } from './api'
-import type { GraduationSnapshot, PromotionMove, StudentFilters, StudentFormValues, StudentGuardianInput } from './types'
+import type {
+  GraduationSnapshot,
+  PromotionMove,
+  StudentFilters,
+  StudentFormValues,
+  StudentGuardianInput,
+  WafaProgressFormValues,
+} from './types'
 
 export interface ClassBrief {
   id: string
@@ -144,6 +151,15 @@ export function useStudents(filters: StudentFilters, options?: { enabled?: boole
     queryFn: () => fetchStudents(filters),
     enabled: options?.enabled ?? true,
     staleTime: 1000 * 60 * 30, // A7: 30 menit
+  })
+}
+
+/** Riwayat kelas per tahun ajaran (drawer detail) — arsip periode. */
+export function useStudentEnrollments(studentId: string | undefined) {
+  return useQuery({
+    queryKey: ['students', 'enrollments', studentId],
+    queryFn: () => fetchStudentEnrollments(studentId as string),
+    enabled: Boolean(studentId),
   })
 }
 
@@ -567,63 +583,62 @@ export function useSaveStudentGuardians() {
 // WhatsApp broadcast (Fonnte via Edge Function)
 // ------------------------------------------------------------
 
-export function useWaSettingsStatus() {
+// Hooks WA dipindah ke shared; re-export menjaga pemanggil lama (BroadcastModal).
+export {
+  useWaSettingsStatus,
+  useUpdateWaSettings,
+  useSendWaBroadcast,
+} from '../../shared/hooks/useWaSettings'
+
+// ─── Riwayat ujian Wafa ───────────────────────────────────────────────────────
+
+export function useWafaProgress(studentId: string | null | undefined) {
   return useQuery({
-    queryKey: ['wa-settings', 'status'],
-    queryFn: fetchWaSettingsStatus,
+    queryKey: ['wafa-progress', studentId],
+    queryFn: () => fetchWafaProgress(studentId as string),
+    enabled: Boolean(studentId),
+    staleTime: 60_000,
   })
 }
 
-export function useUpdateWaSettings() {
+/** Tingkat yang tampil di kartu santri ikut riwayat terbaru, jadi invalidasi
+ *  menyangkut daftar, detail, dan layar yang menampilkan tag Wafa. */
+function invalidateWafa(qc: QueryClient, studentId: string) {
+  void qc.invalidateQueries({ queryKey: ['wafa-progress'] })
+  invalidateStudents(qc, { list: true, detailId: studentId, cross: true })
+  void qc.invalidateQueries({ queryKey: ['halaqah'] })
+}
+
+export function useCreateWafaProgress() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({
-      token,
-      senderName,
-      autoViolation,
-      autoBk,
-      autoSavings,
-      autoSpp,
-      autoCbt,
-      autoAbsenMapel,
-      autoRohani,
-    }: {
-      token: string
-      senderName: string
-      autoViolation?: boolean
-      autoBk?: boolean
-      autoSavings?: boolean
-      autoSpp?: boolean
-      autoCbt?: boolean
-      autoAbsenMapel?: boolean
-      autoRohani?: boolean
-    }) =>
-      updateWaSettings(
-        token,
-        senderName,
-        autoViolation,
-        autoBk,
-        autoSavings,
-        autoSpp,
-        autoCbt,
-        autoAbsenMapel,
-        autoRohani,
-      ),
-    onSuccess: () => {
-      // Token tidak di-log — kredensial akun Fonnte
-      void logAudit({ action: 'UPDATE', source: 'MASTER', tableName: 'wa_settings', newData: { updated: true } })
-      void qc.invalidateQueries({ queryKey: ['wa-settings'] })
+    mutationFn: (values: WafaProgressFormValues) => createWafaProgress(values),
+    onSuccess: (row) => {
+      void logAudit({
+        action: 'INSERT',
+        source: 'MASTER',
+        tableName: 'wafa_progress',
+        recordId: row.id,
+        newData: { student_id: row.student_id, level: row.level, exam_date: row.exam_date },
+      })
+      invalidateWafa(qc, row.student_id)
     },
   })
 }
 
-export function useSendWaBroadcast() {
+export function useDeleteWafaProgress() {
+  const qc = useQueryClient()
   return useMutation({
-    mutationFn: (recipients: WaRecipient[]) => sendWaBroadcast(recipients),
-    onSuccess: (result, recipients) => {
-      if (result.ok) {
-        void logAudit({ action: 'BROADCAST', source: 'OPERATIONAL', tableName: 'students', newData: { broadcast_wa: recipients.length, via: 'fonnte' } })
-      }
+    mutationFn: (id: string) => deleteWafaProgress(id),
+    onSuccess: (studentId, id) => {
+      void logAudit({
+        action: 'DELETE',
+        source: 'MASTER',
+        tableName: 'wafa_progress',
+        recordId: id,
+        newData: { student_id: studentId, soft_deleted: true },
+      })
+      invalidateWafa(qc, studentId)
     },
   })
 }

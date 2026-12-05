@@ -1,8 +1,22 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import type { FilterChip } from '../../../shared/components/FilterChips'
-import { useDebounce } from '../../../shared/hooks/useDebounce'
 import { useTablePagination } from '../../../shared/hooks/useTablePagination'
 import { matchesStudentList } from '../filterStudents'
+import {
+  countFilters,
+  defaultView,
+  parseListView,
+  serializeListView,
+  VIEW_PARAMS,
+  type ListView,
+} from '../listView'
+import {
+  deleteSavedView,
+  loadSavedViews,
+  saveSavedView,
+} from '../savedViews'
+import { useProfile } from '../../../shared/hooks/useProfile'
 import {
   useClassesBrief,
   useStudentPhotos,
@@ -11,7 +25,8 @@ import {
   useDormsBrief as useDorms,
 } from '../hooks'
 import { STUDENT_STATUS_META } from '../status'
-import { SORT_OPTIONS, MISSING_OPTIONS, POINT_OPTIONS } from '../tabs/ActiveTab'
+import { SORT_OPTIONS, MISSING_OPTIONS, POINT_OPTIONS } from '../tabs/StudentOptions'
+import { WAFA_OPTIONS } from '../types'
 import type {
   Gender,
   MissingField,
@@ -19,33 +34,116 @@ import type {
   SortOption,
   Student,
   StudentStatus,
+  WafaMode,
 } from '../types'
+
+/** Filter terakhir daftar Santri, dipulihkan saat halaman dibuka tanpa query. */
+const STUDENT_VIEW_STORAGE_KEY = 'students_view'
 
 /**
  * State, query, dan memo turunan tab Santri Aktif.
  * Handler UI & mutasi tetap di StudentsPage — hook ini hanya data + turunannya.
+ *
+ * Sumber kebenaran filter adalah query URL (`?q=&classId=&sort=&page=`), bukan
+ * state lokal: refresh, bookmark, dan tautan yang dibagikan menghasilkan daftar
+ * yang sama. Nilai yang tidak dikenal diabaikan oleh `parseListView`.
  */
-export function useStudentPageState({
-  initialClassId,
-  initialDormId,
-}: {
-  /** Deep-link dari halaman lain (mis. ClassDrawer "Kelola santri"), dibaca sekali saat mount */
-  initialClassId?: string
-  /** Deep-link asrama dari halaman lain (mis. DetailDrawer asrama), dibaca sekali saat mount */
-  initialDormId?: string
-} = {}) {
-  const [search, setSearch] = useState('')
-  const debouncedSearch = useDebounce(search, 350)
-  const [classId, setClassId] = useState<string | undefined>(initialClassId)
-  const [dormId, setDormId] = useState<string | undefined>(initialDormId)
-  const [tag, setTag] = useState<string | undefined>()
-  const [gender, setGender] = useState<Gender | undefined>()
-  // Default hanya aktif — lulus/pindah/keluar tetap bisa dilihat lewat tab "Semua"
-  const [status, setStatus] = useState<StudentStatus | ''>('active')
-  const [sortBy, setSortBy] = useState<SortOption | undefined>()
-  const [missing, setMissing] = useState<MissingField | undefined>()
-  const [pointMode, setPointMode] = useState<PointMode | undefined>()
-  const [showAdvanced, setShowAdvanced] = useState(false)
+export function useStudentPageState() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const view = useMemo(() => parseListView(searchParams), [searchParams])
+
+  // Satu pintu tulis. Bentuk fungsi dipakai agar tulisan selalu dibangun dari
+  // parameter TERBARU: dua tulisan dalam satu event (mis. "kelas terendah"
+  // menyetel kelas + kelengkapan) bertumpuk, bukan saling menimpa.
+  const setView = useCallback(
+    (patch: Partial<ListView>) => {
+      setSearchParams(
+        (prev) => serializeListView({ ...parseListView(prev), ...patch }, prev),
+        { replace: true, preventScrollReset: true },
+      )
+    },
+    [setSearchParams],
+  )
+
+  // Pulihkan filter terakhir HANYA saat URL polos: tautan yang membawa filter
+  // selalu menang, jadi URL yang dibagikan tetap menghasilkan daftar yang sama.
+  // URL "polos" = tanpa satu pun parameter milik daftar ini.
+  useEffect(() => {
+    if (VIEW_PARAMS.some((key) => searchParams.has(key))) return
+    let raw: string | null
+    try {
+      raw = localStorage.getItem(STUDENT_VIEW_STORAGE_KEY)
+    } catch {
+      return
+    }
+    if (!raw) return
+    const next = serializeListView(parseListView(new URLSearchParams(raw)), searchParams)
+    if (next.toString() === searchParams.toString()) return
+    setSearchParams(next, { replace: true, preventScrollReset: true })
+  }, [searchParams, setSearchParams])
+
+  // Simpan tampilan aktif supaya kunjungan berikutnya membuka filter yang sama.
+  // Bentuk kanonik hasil serialize, bukan query mentah.
+  useEffect(() => {
+    if (!VIEW_PARAMS.some((key) => searchParams.has(key))) return
+    try {
+      localStorage.setItem(
+        STUDENT_VIEW_STORAGE_KEY,
+        serializeListView(parseListView(searchParams)).toString(),
+      )
+    } catch {
+      // penyimpanan penuh/tidak tersedia: filter tetap berlaku untuk sesi ini
+    }
+  }, [searchParams])
+
+  // Pencarian: input punya state sendiri, URL menyusul setelah jeda.
+  // Kalau nilai input diambil langsung dari URL, setiap navigasi (async)
+  // menimpa karakter yang baru diketik — terbukti dengan mengetik cepat:
+  // "budi santoso" berubah balik jadi 1 karakter. Jadi input adalah sumber
+  // kebenaran saat mengetik, dan URL hanya menyimpan hasil akhirnya.
+  const [search, setSearch] = useState(view.search)
+  const [syncedUrlSearch, setSyncedUrlSearch] = useState(view.search)
+  // URL berubah dari luar (tombol kembali, tampilan tersimpan, chip) — adopsi.
+  if (view.search !== syncedUrlSearch) {
+    setSyncedUrlSearch(view.search)
+    if (view.search !== search) setSearch(view.search)
+  }
+  useEffect(() => {
+    if (search === view.search) return
+    const timer = setTimeout(() => setView({ search, page: 1 }), 250)
+    return () => clearTimeout(timer)
+  }, [search, view.search, setView])
+  const debouncedSearch = search.trim()
+
+  // Setter lama dipertahankan sebagai pembungkus supaya ActiveTab tidak berubah bentuk.
+  const setClassId = useCallback((v: string | undefined) => setView({ classId: v, page: 1 }), [setView])
+  const setDormId = useCallback((v: string | undefined) => setView({ dormId: v, page: 1 }), [setView])
+  const setTag = useCallback((v: string | undefined) => setView({ tag: v, page: 1 }), [setView])
+  const setGender = useCallback((v: Gender | undefined) => setView({ gender: v, page: 1 }), [setView])
+  const setStatus = useCallback((v: StudentStatus | '') => setView({ status: v || 'active', page: 1 }), [setView])
+  const setSortBy = useCallback((v: SortOption | undefined) => setView({ sortBy: v, page: 1 }), [setView])
+  const setMissing = useCallback((v: MissingField | undefined) => setView({ missing: v, page: 1 }), [setView])
+  const setPointMode = useCallback((v: PointMode | undefined) => setView({ pointMode: v, page: 1 }), [setView])
+  const setWafaMode = useCallback((v: WafaMode | undefined) => setView({ wafaMode: v, page: 1 }), [setView])
+
+  // Dua filter sekaligus dalam SATU tulisan — dua panggilan setView berturut-turut
+  // akan saling menimpa karena keduanya membaca parameter render yang sama.
+  const setClassAndMissing = useCallback(
+    (classId: string, missing: MissingField | undefined) => setView({ classId, missing, page: 1 }),
+    [setView],
+  )
+
+  const classId = view.classId
+  const dormId = view.dormId
+  const tag = view.tag
+  const gender = view.gender
+  const status: StudentStatus | '' = view.status
+  const sortBy = view.sortBy
+  const missing = view.missing
+  const pointMode = view.pointMode
+  const wafaMode = view.wafaMode
+
+  const [showAdvanced, setShowAdvanced] = useState(() => countFilters(view) > 0)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [privacy, setPrivacy] = useState(false)
 
@@ -58,7 +156,6 @@ export function useStudentPageState({
   const [moveOpen, setMoveOpen] = useState(false)
   const [graduateOpen, setGraduateOpen] = useState(false)
   const [waOpen, setWaOpen] = useState(false)
-  const [waSettingsOpen, setWaSettingsOpen] = useState(false)
   /** 'selection' = kartu untuk semua siswa terpilih; Student = kartu satu siswa dari aksi baris */
   const [cardStudents, setCardStudents] = useState<Student[] | null>(null)
   const [bulkCardOpen, setBulkCardOpen] = useState(false)
@@ -103,6 +200,12 @@ export function useStudentPageState({
     [allStudents],
   )
 
+  // Jumlah santri aktif yang belum pernah dicatat ujian Wafa
+  const noWafaCount = useMemo(
+    () => allStudents.filter((s) => s.status === 'active' && !s.wafa_level).length,
+    [allStudents],
+  )
+
   const rows = useMemo(() => {
     const data = allStudents.filter((s) =>
       matchesStudentList(s, {
@@ -114,6 +217,7 @@ export function useStudentPageState({
         status: status || undefined,
         missing,
         pointMode,
+        wafaMode,
       }),
     )
 
@@ -150,9 +254,46 @@ export function useStudentPageState({
       year_asc: (a, b) => (a.graduation_year ?? 0) - (b.graduation_year ?? 0) || cmpName(a, b),
     }
     return [...data].sort(comparators[sortBy ?? 'name_asc'])
-  }, [allStudents, debouncedSearch, classId, dormId, tag, gender, status, missing, pointMode, sortBy])
+  }, [allStudents, debouncedSearch, classId, dormId, tag, gender, status, missing, pointMode, wafaMode, sortBy])
 
-  const pg = useTablePagination(rows.length, { label: 'siswa' })
+  // ── Tampilan tersimpan (localStorage per pengguna) ────────────────────────
+  const { profile } = useProfile()
+  const userId = profile?.id
+  const [savedViews, setSavedViews] = useState(() => loadSavedViews(userId))
+  // Profil datang async: saat id berubah, muat ulang daftar. Disesuaikan saat
+  // render (pola resmi React), bukan lewat effect, agar tidak ada render ganda.
+  const [viewsOwner, setViewsOwner] = useState(userId)
+  if (viewsOwner !== userId) {
+    setViewsOwner(userId)
+    setSavedViews(loadSavedViews(userId))
+  }
+  const [saveViewOpen, setSaveViewOpen] = useState(false)
+
+  const saveView = useCallback(
+    (name: string) => {
+      if (!userId) return
+      setSavedViews(saveSavedView(userId, name, serializeListView(view).toString()))
+      setSaveViewOpen(false)
+    },
+    [userId, view],
+  )
+  const removeView = useCallback(
+    (id: string) => {
+      if (!userId) return
+      setSavedViews(deleteSavedView(userId, id))
+    },
+    [userId],
+  )
+
+  // Pagination mengikuti URL: `resetPage` tidak lagi dipanggil terpisah karena
+  // setiap setter filter sudah menyetel `page: 1` dalam satu tulisan.
+  const handlePageChange = useCallback((page: number) => setView({ page }), [setView])
+
+  const pg = useTablePagination(rows.length, {
+    label: 'santri',
+    page: view.page,
+    onPageChange: handlePageChange,
+  })
 
   // Pagination client-side — slice dari hasil filter+sort di memori
   const paginatedRows = useMemo(
@@ -165,35 +306,27 @@ export function useStudentPageState({
   const photosQuery = useStudentPhotos(visibleIds)
   const photos = photosQuery.data ?? {}
 
-  const resetPage = pg.reset
-
   // Jumlah filter lanjutan aktif — badge di tombol "Lainnya"
-  const advFilterCount = useMemo(
-    () => [classId, dormId, tag, sortBy, missing, pointMode].filter(Boolean).length,
-    [classId, dormId, tag, sortBy, missing, pointMode],
-  )
+  const advFilterCount = useMemo(() => countFilters(view), [view])
 
-  // Chip filter aktif — bisa dihapus satu per satu
+  const clearSearch = useCallback(() => setSearch(''), [setSearch])
+
+  // Chip memakai nilai input, bukan URL, agar chip hilang seketika saat dihapus
+  // (URL baru menyusul setelah jeda).
   const filterChips = useMemo<FilterChip[]>(() => {
     const chips: { key: string; label: string; onClear: () => void }[] = []
-    if (debouncedSearch.trim())
+    if (search.trim())
       chips.push({
         key: 'search',
-        label: `Cari: "${debouncedSearch.trim()}"`,
-        onClear: () => {
-          setSearch('')
-          resetPage()
-        },
+        label: `Cari: "${search.trim()}"`,
+        onClear: clearSearch,
       })
     if (classId) {
       const name = classesQuery.data?.find((c) => c.id === classId)?.name
       chips.push({
         key: 'class',
         label: `Kelas: ${name ?? classId}`,
-        onClear: () => {
-          setClassId(undefined)
-          resetPage()
-        },
+        onClear: () => setClassId(undefined),
       })
     }
     if (dormId) {
@@ -201,20 +334,14 @@ export function useStudentPageState({
       chips.push({
         key: 'dorm',
         label: `Asrama: ${name ?? dormId}`,
-        onClear: () => {
-          setDormId(undefined)
-          resetPage()
-        },
+        onClear: () => setDormId(undefined),
       })
     }
     if (tag) {
       chips.push({
         key: 'tag',
         label: `Label: ${tag}`,
-        onClear: () => {
-          setTag(undefined)
-          resetPage()
-        },
+        onClear: () => setTag(undefined),
       })
     }
     if (sortBy) {
@@ -222,32 +349,63 @@ export function useStudentPageState({
       chips.push({
         key: 'sort',
         label: `Urut: ${label ?? sortBy}`,
-        onClear: () => {
-          setSortBy(undefined)
-          resetPage()
-        },
+        onClear: () => setSortBy(undefined),
       })
     }
     if (missing)
       chips.push({
         key: 'missing',
         label: MISSING_OPTIONS.find((o) => o.value === missing)?.label ?? '',
-        onClear: () => {
-          setMissing(undefined)
-          resetPage()
-        },
+        onClear: () => setMissing(undefined),
       })
     if (pointMode)
       chips.push({
         key: 'points',
         label: POINT_OPTIONS.find((o) => o.value === pointMode)?.label ?? '',
-        onClear: () => {
-          setPointMode(undefined)
-          resetPage()
-        },
+        onClear: () => setPointMode(undefined),
+      })
+    if (wafaMode)
+      chips.push({
+        key: 'wafa',
+        label: WAFA_OPTIONS.find((o) => o.value === wafaMode)?.label ?? '',
+        onClear: () => setWafaMode(undefined),
+      })
+    if (status !== 'active')
+      chips.push({
+        key: 'status',
+        label: `Status: ${STUDENT_STATUS_META[status].label}`,
+        onClear: () => setStatus('active'),
       })
     return chips
-  }, [debouncedSearch, classId, dormId, tag, sortBy, missing, pointMode, classesQuery.data, dormsQuery.data])
+  }, [
+    search, classId, dormId, tag, sortBy, missing, pointMode, wafaMode, status,
+    classesQuery.data, dormsQuery.data, clearSearch, setClassId, setDormId, setTag, setSortBy,
+    setMissing, setPointMode, setWafaMode, setStatus,
+  ])
+
+  // Kembalikan semua filter ke awal, pertahankan `tab`/`student` di URL.
+  const clearFilters = useCallback(() => {
+    try {
+      localStorage.removeItem(STUDENT_VIEW_STORAGE_KEY)
+    } catch {
+      // abaikan: URL tetap dibersihkan di bawah
+    }
+    setSearchParams(serializeListView(defaultView(), searchParams), {
+      replace: true,
+      preventScrollReset: true,
+    })
+  }, [searchParams, setSearchParams])
+
+  // Terapkan tampilan tersimpan: query-nya sudah berbentuk parameter daftar ini.
+  const applyQuery = useCallback(
+    (query: string) => {
+      setSearchParams(serializeListView(parseListView(new URLSearchParams(query)), searchParams), {
+        replace: true,
+        preventScrollReset: true,
+      })
+    },
+    [searchParams, setSearchParams],
+  )
 
   // Sinkron dengan toggleSelectAll & dropdown pilihan tabel: semua baris hasil filter
   const allFilteredSelected = useMemo(
@@ -261,21 +419,26 @@ export function useStudentPageState({
     classId, setClassId, dormId, setDormId, tag, setTag,
     gender, setGender, status, setStatus,
     sortBy, setSortBy, missing, setMissing, pointMode, setPointMode,
+    wafaMode, setWafaMode,
+    setClassAndMissing,
     showAdvanced, setShowAdvanced, selectedIds, setSelectedIds, privacy, setPrivacy,
+    // Tampilan berbasis URL (dipakai untuk simpan/terapkan tampilan)
+    view, applyQuery, clearFilters,
+    savedViews, saveViewOpen, setSaveViewOpen, saveView, removeView,
     // Modal & seleksi
     formOpen, setFormOpen, importOpen, setImportOpen,
     resetOpen, setResetOpen, bulkPhotoOpen, setBulkPhotoOpen,
     exportOpen, setExportOpen, exportScope, setExportScope,
     moveOpen, setMoveOpen, graduateOpen, setGraduateOpen,
-    waOpen, setWaOpen, waSettingsOpen, setWaSettingsOpen,
+    waOpen, setWaOpen,
     cardStudents, setCardStudents, bulkCardOpen, setBulkCardOpen,
     scanOpen, setScanOpen, editing, setEditing, detail, setDetail,
     // Query
-    classesQuery, statsQuery, studentsQuery,
+    classesQuery, dormsQuery, statsQuery, studentsQuery,
     // Data turunan
     allStudents, isRefreshing, totalActive, isTruncated,
     selectedIdSet, selectedStudents, alreadyPinned,
-    tagOptions, noPinCount, rows, pg, paginatedRows, photos,
-    resetPage, advFilterCount, filterChips, allFilteredSelected,
+    tagOptions, noPinCount, noWafaCount, rows, pg, paginatedRows, photos,
+    advFilterCount, filterChips, allFilteredSelected,
   }
 }

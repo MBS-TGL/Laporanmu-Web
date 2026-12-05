@@ -60,8 +60,8 @@ export function useHeaderMenu({
           children: [
             menuItem('import', <FileExcelOutlined />, 'Impor Data', 'Unggah dari Excel atau Google Sheets', ['I'], { disabled: !canWrite, onClick: onImport }),
             menuItem('export', <ExportOutlined />, 'Ekspor Data', 'Cadangkan seluruh database', ['Ctrl', 'E'], { onClick: onExport }),
-            menuItem('bulk-photo', <CameraOutlined />, 'Bulk Foto', 'Update foto siswa secara masal via NISN', ['B'], { disabled: !canWrite, onClick: onBulkPhoto }),
-            menuItem('wa-settings', <WhatsAppOutlined />, 'Pengaturan WA', 'Token Fonnte untuk broadcast wali santri', ['W'], { disabled: !canWrite, onClick: onWaSettings }),
+            menuItem('bulk-photo', <CameraOutlined />, 'Bulk Foto', 'Perbarui foto santri massal berdasarkan NISN', ['B'], { disabled: !canWrite, onClick: onBulkPhoto }),
+            menuItem('wa-settings', <WhatsAppOutlined />, 'Pengaturan Notifikasi', 'Pesan otomatis dan perangkat WhatsApp untuk wali', ['W'], { disabled: !canWrite, onClick: onWaSettings }),
           ],
         },
         {

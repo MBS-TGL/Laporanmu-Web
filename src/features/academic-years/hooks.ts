@@ -8,10 +8,12 @@ import {
   fetchAcademicYears,
   fetchRooms,
   fetchTimeSlots,
+  lockAcademicYear,
   setActiveAcademicYear,
   softDeleteAcademicYear,
   softDeleteRoom,
   softDeleteTimeSlot,
+  unlockAcademicYear,
   updateAcademicYear,
   updateTimeSlot,
   updateRoom,
@@ -98,8 +100,41 @@ export function useSetActiveAcademicYear() {
   })
 }
 
-// ─── Slot Jam (time_slots) ──────────────────────────────────────────────────
+export function useLockAcademicYear() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => lockAcademicYear(id),
+    onSuccess: (_void, id) => {
+      void qc.invalidateQueries({ queryKey: ['academic-years'] })
+      void logAudit({
+        action: 'UPDATE',
+        source: 'MASTER',
+        tableName: 'academic_years',
+        recordId: id,
+        newData: { is_locked: true },
+      })
+    },
+  })
+}
 
+export function useUnlockAcademicYear() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => unlockAcademicYear(id),
+    onSuccess: (_void, id) => {
+      void qc.invalidateQueries({ queryKey: ['academic-years'] })
+      void logAudit({
+        action: 'UPDATE',
+        source: 'MASTER',
+        tableName: 'academic_years',
+        recordId: id,
+        newData: { is_locked: false },
+      })
+    },
+  })
+}
+
+// ─── Slot Jam (time_slots) ──────────────────────────────────────────────────
 export function useTimeSlots(academicYearId: string | undefined) {
   return useQuery({
     queryKey: ['time-slots', academicYearId],

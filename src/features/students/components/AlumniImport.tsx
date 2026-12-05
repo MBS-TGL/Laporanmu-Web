@@ -513,7 +513,7 @@ export function AlumniImport({ open, onClose }: Props) {
 
   return (
     <AppModal
-      title="Import Data Alumni"
+      title="Impor Data Alumni"
       subtitle="Dari Excel/CSV: hasil masuk ke daftar alumni, bukan langsung tersimpan"
       icon={<ImportOutlined />}
       open={open}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import {
   App,
   Badge,
@@ -37,13 +37,25 @@ import { PageHeader } from '../../shared/components/PageHeader'
 import { StatChip } from '../../shared/components/StatChip'
 import { FilterChips, type FilterChip } from '../../shared/components/FilterChips'
 import { ActionBar } from '../../shared/components/ActionBar'
+import { ShellItem, ShellStagger } from '../../shared/components/ShellMotion'
 import { Kbd, ShortcutsModal } from '../../shared/components/ShortcutsModal'
 import { useShortcuts, type ShortcutItem } from '../../shared/hooks/useShortcuts'
-import { useDebounce } from '../../shared/hooks/useDebounce'
-import { usePermissions } from '../../shared/hooks/useProfile'
+import { usePermissions, useProfile } from '../../shared/hooks/useProfile'
 import { useTablePagination } from '../../shared/hooks/useTablePagination'
 import { useUrlTab } from '../../shared/hooks/useUrlTab'
+import { useUrlView, useSearchField } from '../../shared/view/useUrlView'
+import { useSavedViews } from '../../shared/view/savedViews'
+import { ViewActions } from '../../shared/view/ViewActions'
+import { SaveViewModal } from '../../shared/view/SaveViewModal'
 import { sortByFromTableChange } from '../../shared/utils/tableSort'
+import {
+  CLASS_CODEC,
+  CLASS_VIEW_PARAMS,
+  countClassFilters,
+  describeClassView,
+  parseClassView,
+  serializeClassView,
+} from './classView'
 import {
   useAcademicYearsBrief,
   useAllClasses,
@@ -72,27 +84,7 @@ const SORT_OPTIONS: { value: ClassSort; label: string }[] = [
   { value: 'count_asc', label: 'Santri tersedikit' },
 ]
 
-// Persistensi filter aktif — kelas dibiarkan tersaring saat kembali ke halaman ini
-// (ukuran halaman dipersist useTablePagination via storageKey)
-const LS_FILTERS = 'classes_filters'
-
-type StoredFilters = {
-  academicYearId?: string
-  grade?: string
-  noHomeroom?: boolean
-  emptyClass?: boolean
-  sortBy?: ClassSort
-}
-
-function loadStoredFilters(): StoredFilters {
-  try {
-    const raw = JSON.parse(localStorage.getItem(LS_FILTERS) ?? '{}') as StoredFilters
-    // sortBy lama/rusak diabaikan agar comparator tidak crash
-    return { ...raw, sortBy: SORT_OPTIONS.some((o) => o.value === raw.sortBy) ? raw.sortBy : undefined }
-  } catch {
-    return {}
-  }
-}
+// Persistensi filter aktif kini lewat query URL + `useUrlView` (lihat classView.ts).
 
 // ─── Shell: satu halaman Kelas bertab (pola ?tab= — SKILLS.md §Skill 2) ─────
 const CLASS_TAB_ITEMS = [
@@ -110,15 +102,29 @@ export function ClassesPage() {
   const { message, modal } = App.useApp()
   const { token } = theme.useToken()
   const { canWrite, canDelete } = usePermissions()
-  const [search, setSearch] = useState('')
-  const debouncedSearch = useDebounce(search, 350)
-  const [stored] = useState(loadStoredFilters)
-  const [academicYearId, setAcademicYearId] = useState<string | undefined>(stored.academicYearId)
-  const [grade, setGrade] = useState<string | undefined>(stored.grade)
-  const [noHomeroom, setNoHomeroom] = useState(stored.noHomeroom ?? false)
-  const [emptyClass, setEmptyClass] = useState(stored.emptyClass ?? false)
-  const [sortBy, setSortBy] = useState<ClassSort | undefined>(stored.sortBy)
-  const [showAdvanced, setShowAdvanced] = useState(false)
+  const { view, setView, applyQuery, clearView } = useUrlView(CLASS_CODEC, {
+    persistKey: 'classes_view',
+    ownedParams: CLASS_VIEW_PARAMS,
+  })
+  const { search, setSearch } = useSearchField(view.search, (patch) => setView({ ...patch, page: 1 }))
+  const { profile } = useProfile()
+  const { views: savedViews, saveOpen: saveViewOpen, setSaveOpen: setSaveViewOpen, save: saveView, remove: removeView } =
+    useSavedViews('classes', profile?.id)
+  const debouncedSearch = search.trim()
+  const academicYearId = view.academicYearId
+  const grade = view.grade
+  const major = view.major
+  const noHomeroom = view.noHomeroom
+  const emptyClass = view.emptyClass
+  const sortBy = view.sortBy
+  // Setter stabil: satu tulisan per event, reset halaman menyatu.
+  const setAcademicYearId = useCallback((v: string | undefined) => setView({ academicYearId: v, page: 1 }), [setView])
+  const setGrade = useCallback((v: string | undefined) => setView({ grade: v, page: 1 }), [setView])
+  const setMajor = useCallback((v: string | undefined) => setView({ major: v, page: 1 }), [setView])
+  const setNoHomeroom = useCallback((v: boolean) => setView({ noHomeroom: v, page: 1 }), [setView])
+  const setEmptyClass = useCallback((v: boolean) => setView({ emptyClass: v, page: 1 }), [setView])
+  const setSortBy = useCallback((v: ClassSort | undefined) => setView({ sortBy: v, page: 1 }), [setView])
+  const [showAdvanced, setShowAdvanced] = useState(countClassFilters(view) > 0)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<ClassRow | null>(null)
@@ -165,6 +171,14 @@ export function ClassesPage() {
     [allClasses],
   )
 
+  const majorOptions = useMemo(
+    () =>
+      [...new Set(allClasses.map((c) => c.major).filter((m): m is string => !!m))]
+        .sort((a, b) => a.localeCompare(b, 'id'))
+        .map((m) => ({ value: m, label: m })),
+    [allClasses],
+  )
+
   const countOf = (row: ClassRow) => countsMap.get(row.id)?.total ?? 0
 
   const rows = useMemo(() => {
@@ -174,6 +188,7 @@ export function ClassesPage() {
         return false
       if (academicYearId && c.academic_year_id !== academicYearId) return false
       if (grade && c.grade !== grade) return false
+      if (major && c.major !== major) return false
       if (noHomeroom && c.homeroom_teacher_id) return false
       if (emptyClass && countOf(c) > 0) return false
       return true
@@ -195,26 +210,17 @@ export function ClassesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allClasses, debouncedSearch, academicYearId, grade, noHomeroom, emptyClass, sortBy, countsMap])
 
-  const pg = useTablePagination(rows.length, { label: 'kelas', storageKey: 'classes_page_size' })
+  const pg = useTablePagination(rows.length, {
+    label: 'kelas',
+    storageKey: 'classes_page_size',
+    page: view.page,
+    onPageChange: (page) => setView({ page }),
+  })
 
   const paginatedRows = useMemo(
     () => rows.slice((pg.page - 1) * pg.pageSize, pg.page * pg.pageSize),
     [rows, pg.page, pg.pageSize],
   )
-
-  const resetPage = pg.reset
-
-  // Persistensi filter aktif + ukuran halaman (write error tidak fatal)
-  useEffect(() => {
-    try {
-      localStorage.setItem(
-        LS_FILTERS,
-        JSON.stringify({ academicYearId, grade, noHomeroom, emptyClass, sortBy }),
-      )
-    } catch {
-      /* kuota penuh — abaikan */
-    }
-  }, [academicYearId, grade, noHomeroom, emptyClass, sortBy])
 
   const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds])
 
@@ -233,76 +239,63 @@ export function ClassesPage() {
 
   const clearAllFilters = () => {
     setSearch('')
-    setAcademicYearId(undefined)
-    setGrade(undefined)
-    setNoHomeroom(false)
-    setEmptyClass(false)
-    setSortBy(undefined)
+    clearView()
     setSelectedIds([])
-    resetPage()
   }
 
-  // Chip filter aktif — bisa dihapus satu per satu
+  // Chip filter aktif — bisa dihapus satu per satu. Setter sudah mereset halaman
+  // dalam satu tulisan, jadi chip tidak memanggil resetPage lagi.
   const filterChips = useMemo<FilterChip[]>(() => {
     const chips: FilterChip[] = []
-    if (debouncedSearch.trim())
+    if (search.trim())
       chips.push({
         key: 'search',
-        label: `Cari: "${debouncedSearch.trim()}"`,
-        onClear: () => {
-          setSearch('')
-          resetPage()
-        },
+        label: `Cari: "${search.trim()}"`,
+        onClear: () => setSearch(''),
       })
     if (academicYearId) {
       const name = yearsQuery.data?.find((y) => y.id === academicYearId)?.name
       chips.push({
         key: 'year',
         label: `TA: ${name ?? academicYearId}`,
-        onClear: () => {
-          setAcademicYearId(undefined)
-          resetPage()
-        },
+        onClear: () => setAcademicYearId(undefined),
       })
     }
     if (grade)
       chips.push({
         key: 'grade',
         label: `Tingkat: ${grade}`,
-        onClear: () => {
-          setGrade(undefined)
-          resetPage()
-        },
+        onClear: () => setGrade(undefined),
+      })
+    if (major)
+      chips.push({
+        key: 'major',
+        label: `Jurusan: ${major}`,
+        onClear: () => setMajor(undefined),
       })
     if (noHomeroom)
       chips.push({
         key: 'noHomeroom',
         label: 'Tanpa wali kelas',
-        onClear: () => {
-          setNoHomeroom(false)
-          resetPage()
-        },
+        onClear: () => setNoHomeroom(false),
       })
     if (emptyClass)
       chips.push({
         key: 'emptyClass',
         label: 'Kelas kosong',
-        onClear: () => {
-          setEmptyClass(false)
-          resetPage()
-        },
+        onClear: () => setEmptyClass(false),
       })
     if (sortBy)
       chips.push({
         key: 'sort',
         label: `Urut: ${SORT_OPTIONS.find((o) => o.value === sortBy)?.label ?? sortBy}`,
-        onClear: () => {
-          setSortBy(undefined)
-          resetPage()
-        },
+        onClear: () => setSortBy(undefined),
       })
     return chips
-  }, [debouncedSearch, academicYearId, grade, noHomeroom, emptyClass, sortBy, yearsQuery.data, resetPage])
+  }, [
+    search, academicYearId, grade, major, noHomeroom, emptyClass, sortBy, yearsQuery.data,
+    setAcademicYearId, setGrade, setMajor, setNoHomeroom, setEmptyClass, setSortBy, setSearch,
+  ])
 
   const openCreate = () => {
     setEditing(null)
@@ -432,7 +425,6 @@ export function ClassesPage() {
         }
         if (search) {
           setSearch('')
-          resetPage()
           return
         }
         clearAllFilters()
@@ -524,7 +516,6 @@ export function ClassesPage() {
     if (extra.action !== 'sort') return
     const s = Array.isArray(sorter) ? sorter[0] : sorter
     setSortBy(sortByFromTableChange(s, SORT_PAIRS))
-    resetPage()
   }
 
   const columns = useClassColumns({
@@ -550,234 +541,248 @@ export function ClassesPage() {
   const meta = CLASS_TAB_META[tab] ?? CLASS_TAB_META.active
 
   return (
-    <div>
-      <PageHeader
-        title={meta.title}
-        subtitle={
-          tab === 'active'
-            ? `Struktur ${allClasses.length} kelas · ${stats.totalStudents} santri aktif`
-            : meta.subtitle
-        }
-        extra={
-          <Space wrap>
-            <Tooltip title="Muat ulang (R)">
-              <Button
-                aria-label="Muat ulang data"
-                icon={<ReloadOutlined spin={isRefreshing} />}
-                onClick={() => {
-                  void classesQuery.refetch()
-                  void genderCountsQuery.refetch()
-                }}
-              />
-            </Tooltip>
-            <Dropdown menu={headerMenu} trigger={['click']} placement="bottomRight" overlayStyle={{ minWidth: 240 }}>
-              <Tooltip title="Menu lainnya">
-                <Button aria-label="Menu lainnya" icon={<MoreOutlined />} />
+    <ShellStagger>
+      <ShellItem>
+        <PageHeader
+          title={meta.title}
+          subtitle={
+            tab === 'active'
+              ? `Struktur ${allClasses.length} kelas · ${stats.totalStudents} santri aktif`
+              : meta.subtitle
+          }
+          extra={
+            <Space wrap>
+              <Tooltip title="Muat ulang (R)">
+                <Button
+                  aria-label="Muat ulang data"
+                  icon={<ReloadOutlined spin={isRefreshing} />}
+                  onClick={() => {
+                    void classesQuery.refetch()
+                    void genderCountsQuery.refetch()
+                  }}
+                />
               </Tooltip>
-            </Dropdown>
-            <Tooltip title="Shortcut keyboard (?)">
-              <Button aria-label="Palet shortcut" icon={<QuestionCircleOutlined />} onClick={shortcuts.open} />
-            </Tooltip>
-            {canWrite && (
-              <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-                Tambah Kelas
-              </Button>
-            )}
-          </Space>
-        }
-      />
+              <Dropdown menu={headerMenu} trigger={['click']} placement="bottomRight" overlayStyle={{ minWidth: 240 }}>
+                <Tooltip title="Menu lainnya">
+                  <Button aria-label="Menu lainnya" icon={<MoreOutlined />} />
+                </Tooltip>
+              </Dropdown>
+              <Tooltip title="Shortcut keyboard (?)">
+                <Button aria-label="Palet shortcut" icon={<QuestionCircleOutlined />} onClick={shortcuts.open} />
+              </Tooltip>
+              {canWrite && (
+                <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+                  Tambah Kelas
+                </Button>
+              )}
+            </Space>
+          }
+        />
+      </ShellItem>
 
-      <Tabs activeKey={tab} onChange={setTab} items={CLASS_TAB_ITEMS} />
+      <ShellItem>
+        <Tabs activeKey={tab} onChange={setTab} items={CLASS_TAB_ITEMS} />
+      </ShellItem>
 
       {tab === 'active' && (
       <>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
-        <StatChip
-          icon={<TeamOutlined />}
-          label="Total Kelas"
-          value={allClasses.length}
-          color="indigo"
-          loading={classesQuery.isPending}
-        />
-        <StatChip
-          icon={<TeamOutlined />}
-          label="Total Santri"
-          value={stats.totalStudents}
-          color="emerald"
-          loading={genderCountsQuery.isPending}
-        />
-        <StatChip
-          icon={<UserOutlined />}
-          label="Tanpa Wali"
-          value={stats.noHomeroomCount}
-          color="amber"
-          loading={classesQuery.isPending}
-          active={noHomeroom}
-          hideIfZero
-          onClick={() => {
-            setNoHomeroom((v) => !v)
-            resetPage()
-          }}
-        />
-        <StatChip
-          icon={<TeamOutlined />}
-          label="Kelas Kosong"
-          value={stats.emptyCount}
-          color="rose"
-          loading={genderCountsQuery.isPending}
-          active={emptyClass}
-          hideIfZero
-          onClick={() => {
-            setEmptyClass((v) => !v)
-            resetPage()
-          }}
-        />
-        <StatChip
-          icon={<TeamOutlined />}
-          label="Rata-rata Isi"
-          value={stats.avg}
-          color="purple"
-          loading={genderCountsQuery.isPending}
-        />
-      </div>
-
-      <Card>
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: 16,
-            marginBottom: 14,
-            paddingBottom: 14,
-            borderBottom: `1px dashed ${token.colorBorderSecondary}`,
-          }}
-        >
-          <Input
-            ref={searchInputRef}
-            placeholder="Cari nama kelas / wali…"
-            prefix={<SearchOutlined />}
-            allowClear
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              resetPage()
-            }}
-            style={{ flex: '1 1 240px', minWidth: 220 }}
+      <ShellItem>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
+          <StatChip
+            icon={<TeamOutlined />}
+            label="Total Kelas"
+            value={allClasses.length}
+            color="indigo"
+            loading={classesQuery.isPending}
           />
-          <Select
-            placeholder="Tahun Akademik"
-            allowClear
-            style={{ minWidth: 190 }}
-            value={academicYearId}
-            onChange={(v) => {
-              setAcademicYearId(v)
-              resetPage()
-            }}
-            loading={yearsQuery.isPending}
-            options={(yearsQuery.data ?? []).map((y) => ({ value: y.id, label: y.name }))}
+          <StatChip
+            icon={<TeamOutlined />}
+            label="Total Santri"
+            value={stats.totalStudents}
+            color="emerald"
+            loading={genderCountsQuery.isPending}
           />
-          <Tooltip title="Pilih semua hasil filter (Ctrl+A)">
-            <Button
-              icon={<CheckSquareOutlined />}
-              type={allFilteredSelected ? 'primary' : 'default'}
-              onClick={toggleSelectAll}
-            >
-              {selectedIds.length > 0 ? `${selectedIds.length} Terpilih` : 'Pilih'}
-            </Button>
-          </Tooltip>
-          <Badge count={[grade, sortBy, noHomeroom, emptyClass].filter(Boolean).length} size="small" offset={[-6, 6]}>
-            <Button
-              icon={<SlidersOutlined />}
-              type={showAdvanced ? 'primary' : 'default'}
-              onClick={() => setShowAdvanced((v) => !v)}
-            >
-              Lainnya
-            </Button>
-          </Badge>
+          <StatChip
+            icon={<UserOutlined />}
+            label="Tanpa Wali"
+            value={stats.noHomeroomCount}
+            color="amber"
+            loading={classesQuery.isPending}
+            active={noHomeroom}
+            hideIfZero
+            onClick={() => setNoHomeroom(!noHomeroom)}
+          />
+          <StatChip
+            icon={<TeamOutlined />}
+            label="Kelas Kosong"
+            value={stats.emptyCount}
+            color="rose"
+            loading={genderCountsQuery.isPending}
+            active={emptyClass}
+            hideIfZero
+            onClick={() => setEmptyClass(!emptyClass)}
+          />
+          <StatChip
+            icon={<TeamOutlined />}
+            label="Rata-rata Isi"
+            value={stats.avg}
+            color="purple"
+            loading={genderCountsQuery.isPending}
+          />
         </div>
+      </ShellItem>
 
-        {showAdvanced && (
-          <div style={{ marginTop: 12, marginBottom: 14 }}>
-            <Space wrap size="middle">
+      <ShellItem>
+        <Card>
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 16,
+              marginBottom: 14,
+              paddingBottom: 14,
+              borderBottom: `1px dashed ${token.colorBorderSecondary}`,
+            }}
+          >
+            <Input
+              ref={searchInputRef}
+              placeholder="Cari nama kelas / wali…"
+              prefix={<SearchOutlined />}
+              allowClear
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              style={{ flex: '1 1 240px', minWidth: 220 }}
+            />
+            <Select
+              placeholder="Tahun Akademik"
+              allowClear
+              style={{ minWidth: 190 }}
+              value={academicYearId}
+              onChange={setAcademicYearId}
+              loading={yearsQuery.isPending}
+              options={(yearsQuery.data ?? []).map((y) => ({ value: y.id, label: y.name }))}
+            />
+            <Tooltip title="Pilih semua hasil filter (Ctrl+A)">
+              <Button
+                icon={<CheckSquareOutlined />}
+                type={allFilteredSelected ? 'primary' : 'default'}
+                onClick={toggleSelectAll}
+              >
+                {selectedIds.length > 0 ? `${selectedIds.length} Terpilih` : 'Pilih'}
+              </Button>
+            </Tooltip>
+            <Badge count={countClassFilters(view)} size="small" offset={[-6, 6]}>
+              <Button
+                icon={<SlidersOutlined />}
+                type={showAdvanced ? 'primary' : 'default'}
+                onClick={() => setShowAdvanced((v) => !v)}
+              >
+                Lainnya
+              </Button>
+            </Badge>
+            <ViewActions
+              savedViews={savedViews}
+              onOpenSave={() => setSaveViewOpen(true)}
+              onApply={applyQuery}
+              onRemove={removeView}
+              canSave={rows.length > 0}
+              describe={(query) => describeClassView(parseClassView(new URLSearchParams(query)))}
+            />
+          </div>
+
+          {showAdvanced && (
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                gap: 8,
+                marginTop: 12,
+                marginBottom: 12,
+              }}
+            >
               <Select
                 placeholder="Tingkat"
                 allowClear
-                style={{ minWidth: 140 }}
+                style={{ flex: '1 1 0', minWidth: 110 }}
                 value={grade}
-                onChange={(v) => {
-                  setGrade(v)
-                  resetPage()
-                }}
+                onChange={setGrade}
                 options={gradeOptions}
+              />
+              <Select
+                placeholder="Jurusan"
+                allowClear
+                style={{ flex: '1 1 0', minWidth: 110 }}
+                value={major}
+                onChange={setMajor}
+                options={majorOptions}
               />
               <Select
                 placeholder="Urutkan"
                 allowClear
-                style={{ minWidth: 190 }}
+                style={{ flex: '1 1 0', minWidth: 110 }}
                 value={sortBy}
-                onChange={(v) => {
-                  setSortBy(v)
-                  resetPage()
-                }}
+                onChange={setSortBy}
                 options={SORT_OPTIONS}
               />
-              <Button icon={<CloseOutlined />} onClick={clearAllFilters}>
-                Reset semua
+              {/* Reset menempel di ujung baris yang sama, bukan terlempar ke baris baru */}
+              <Button icon={<CloseOutlined />} onClick={clearAllFilters} style={{ marginLeft: 'auto' }}>
+                Reset
               </Button>
-            </Space>
-          </div>
-        )}
+            </div>
+          )}
 
-        <FilterChips chips={filterChips} marginTop={showAdvanced ? 0 : 12} />
+          <FilterChips chips={filterChips} marginTop={showAdvanced ? 0 : 12} />
 
-        <Table<ClassRow>
-          rowKey="id"
-          columns={columns}
-          dataSource={paginatedRows}
-          loading={classesQuery.isPending}
-          onChange={handleTableChange}
-          showSorterTooltip={false}
-          locale={{
-            emptyText:
-              allClasses.length === 0 ? (
-                <Empty
-                  image={Empty.PRESENTED_IMAGE_SIMPLE}
-                  description="Belum ada kelas — mulai dari kelas pertama"
-                >
-                  {canWrite && (
-                    <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-                      Tambah Kelas Pertama
-                    </Button>
-                  )}
-                </Empty>
-              ) : (
-                <Empty
-                  image={Empty.PRESENTED_IMAGE_SIMPLE}
-                  description="Tidak ada kelas yang cocok dengan filter"
-                />
-              ),
-          }}
-          rowSelection={{
-            selectedRowKeys: selectedIds,
-            onChange: (keys) => setSelectedIds(keys as string[]),
-            selections: [
-              {
-                key: 'all-filtered',
-                text: `Pilih semua hasil filter (${rows.length} kelas)`,
-                onSelect: () => setSelectedIds(rows.map((r) => r.id)),
-              },
-              Table.SELECTION_INVERT,
-              {
-                key: 'none',
-                text: 'Kosongkan pilihan',
-                onSelect: () => setSelectedIds([]),
-              },
-            ],
-          }}
-          pagination={pg.pagination}
-          scroll={{ x: true }}
-        />
-      </Card>
+          <Table<ClassRow>
+            rowKey="id"
+            columns={columns}
+            dataSource={paginatedRows}
+            loading={classesQuery.isPending}
+            onChange={handleTableChange}
+            showSorterTooltip={false}
+            locale={{
+              emptyText:
+                allClasses.length === 0 ? (
+                  <Empty
+                    image={Empty.PRESENTED_IMAGE_SIMPLE}
+                    description="Belum ada kelas — mulai dari kelas pertama"
+                  >
+                    {canWrite && (
+                      <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+                        Tambah Kelas Pertama
+                      </Button>
+                    )}
+                  </Empty>
+                ) : (
+                  <Empty
+                    image={Empty.PRESENTED_IMAGE_SIMPLE}
+                    description="Tidak ada kelas yang cocok dengan filter"
+                  />
+                ),
+            }}
+            rowSelection={{
+              selectedRowKeys: selectedIds,
+              onChange: (keys) => setSelectedIds(keys as string[]),
+              selections: [
+                {
+                  key: 'all-filtered',
+                  text: `Pilih semua hasil filter (${rows.length} kelas)`,
+                  onSelect: () => setSelectedIds(rows.map((r) => r.id)),
+                },
+                Table.SELECTION_INVERT,
+                {
+                  key: 'none',
+                  text: 'Kosongkan pilihan',
+                  onSelect: () => setSelectedIds([]),
+                },
+              ],
+            }}
+            pagination={pg.pagination}
+            scroll={{ x: true }}
+          />
+        </Card>
+      </ShellItem>
 
       <ActionBar
         count={selectedIds.length}
@@ -805,6 +810,7 @@ export function ClassesPage() {
       )}
 
       {tab === 'archive' && <ArchiveTab active />}
+
 
       <ClassForm
         open={formOpen}
@@ -845,7 +851,15 @@ export function ClassesPage() {
         />
       )}
 
+      <SaveViewModal
+        open={saveViewOpen}
+        onClose={() => setSaveViewOpen(false)}
+        summary={describeClassView(view)}
+        savedViews={savedViews}
+        onSave={(name) => saveView(name, serializeClassView(view).toString())}
+      />
+
       <ShortcutsModal open={shortcuts.isOpen} onClose={shortcuts.close} sections={shortcuts.sections} />
-    </div>
+    </ShellStagger>
   )
 }

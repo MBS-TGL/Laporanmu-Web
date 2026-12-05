@@ -7,6 +7,7 @@ import {
   Card,
   Dropdown,
   Empty,
+  Grid,
   Input,
   Segmented,
   Select,
@@ -33,19 +34,19 @@ import {
   SearchOutlined,
   SlidersOutlined,
   TeamOutlined,
-  ThunderboltOutlined,
   TrophyOutlined,
   UndoOutlined,
   WomanOutlined,
   QuestionCircleOutlined,
 } from '@ant-design/icons'
 import { StatChip } from '../../../shared/components/StatChip'
+import { AlumniCards } from '../components/AlumniCards'
 import { useTabActions } from '../../../shared/components/ActionsSlot'
 import { FilterChips, type FilterChip } from '../../../shared/components/FilterChips'
 import { ActionBar } from '../../../shared/components/ActionBar'
 import { actionMenuLabel } from '../../../shared/components/ActionMenu'
 import { sortByFromTableChange } from '../../../shared/utils/tableSort'
-import type { ShortcutItem, useShortcuts } from '../../../shared/hooks/useShortcuts'
+import type { useShortcuts } from '../../../shared/hooks/useShortcuts'
 import type { useAlumni, useBulkDeleteStudents, useBulkRevertGraduation } from '../hooks'
 import { SORT_PAIRS, type AlumniSort } from '../components/AlumniColumns'
 import type { Gender, Student } from '../types'
@@ -66,88 +67,6 @@ const SORT_OPTIONS: { value: AlumniSort; label: string }[] = [
   { value: 'points_desc', label: 'Poin tertinggi' },
   { value: 'points_asc', label: 'Poin terendah' },
 ]
-
-interface AlumniShortcutDeps {
-  searchInputRef: RefObject<InputRef | null>
-  setShowAdvanced: Dispatch<SetStateAction<boolean>>
-  clearAllFilters: () => void
-  toggleSelectAll: () => void
-  openExport: (scope: 'filtered' | 'selected') => void
-  togglePrivacy: () => void
-  refetchAlumni: () => void | Promise<unknown>
-  toggleShortcuts: () => void
-}
-
-/** Item shortcut tab Alumni — dipakai AlumniPage via useShortcuts */
-export function alumniShortcuts({
-  searchInputRef,
-  setShowAdvanced,
-  clearAllFilters,
-  toggleSelectAll,
-  openExport,
-  togglePrivacy,
-  refetchAlumni,
-  toggleShortcuts,
-}: AlumniShortcutDeps): ShortcutItem[] {
-  return [
-    {
-      keys: ['Ctrl', 'K'],
-      label: 'Fokus ke search',
-      group: 'Navigasi',
-      icon: <SearchOutlined />,
-      run: () => searchInputRef.current?.focus(),
-    },
-    {
-      keys: ['Ctrl', 'F'],
-      label: 'Toggle filter lanjutan',
-      group: 'Navigasi',
-      icon: <SearchOutlined />,
-      run: () => setShowAdvanced((v) => !v),
-    },
-    {
-      keys: ['Esc'],
-      label: 'Tutup / clear / deselect',
-      group: 'Navigasi',
-      icon: <CloseOutlined />,
-      run: clearAllFilters,
-    },
-    {
-      keys: ['Ctrl', 'A'],
-      label: 'Pilih semua / deselect',
-      group: 'Aksi',
-      icon: <CheckSquareOutlined />,
-      run: toggleSelectAll,
-    },
-    {
-      keys: ['Ctrl', 'E'],
-      label: 'Buka export',
-      group: 'Aksi',
-      icon: <ExportOutlined />,
-      run: () => openExport('filtered'),
-    },
-    {
-      keys: ['P'],
-      label: 'Mode privasi',
-      group: 'Tampilan',
-      icon: <EyeInvisibleOutlined />,
-      run: togglePrivacy,
-    },
-    {
-      keys: ['R'],
-      label: 'Muat ulang data',
-      group: 'Tampilan',
-      icon: <ReloadOutlined />,
-      run: () => void refetchAlumni(),
-    },
-    {
-      keys: ['?'],
-      label: 'Toggle palet shortcut',
-      group: 'Tampilan',
-      icon: <ThunderboltOutlined />,
-      run: () => toggleShortcuts(),
-    },
-  ]
-}
 
 interface AlumniTabProps {
   active: boolean
@@ -192,6 +111,7 @@ interface AlumniTabProps {
   bulkRevertMutation: ReturnType<typeof useBulkRevertGraduation>
   bulkDeleteMutation: ReturnType<typeof useBulkDeleteStudents>
   shortcuts: ReturnType<typeof useShortcuts>
+  rowActions: { onDetail: (s: Student) => void; onRevert: (s: Student) => void; onDelete: (s: Student) => void }
 }
 
 /** Toolbar, chip statistik, tabel, dan bar aksi massal tab Alumni — state & query tetap di AlumniPage */
@@ -238,8 +158,10 @@ export function AlumniTab({
   bulkRevertMutation,
   bulkDeleteMutation,
   shortcuts,
+  rowActions,
 }: AlumniTabProps) {
   const { token } = theme.useToken()
+  const screens = Grid.useBreakpoint()
 
   // Tahun & kelas terakhir yang ada di data — untuk dropdown filter
   const yearOptions = useMemo(
@@ -331,7 +253,7 @@ export function AlumniTab({
           {
             key: 'import',
             icon: <ImportOutlined />,
-            label: actionMenuLabel('Import Alumni', 'Unggah template Excel / CSV'),
+            label: actionMenuLabel('Impor Alumni', 'Unggah template Excel / CSV'),
             onClick: openImport,
           },
           { type: 'divider' as const },
@@ -340,7 +262,7 @@ export function AlumniTab({
     {
       key: 'export',
       icon: <ExportOutlined />,
-      label: actionMenuLabel('Export Data', 'Cadangkan data alumni', ['Ctrl', 'E']),
+      label: actionMenuLabel('Ekspor Data', 'Cadangkan data alumni', ['Ctrl', 'E']),
       onClick: () => openExport('filtered'),
     },
   ]
@@ -374,7 +296,7 @@ export function AlumniTab({
       </Tooltip>
       <Tooltip title="Mode privasi (P)">
         <Button
-          aria-label="Toggle mode privasi"
+          aria-label="Ubah mode privasi"
           icon={privacy ? <EyeInvisibleOutlined /> : <EyeOutlined />}
           onClick={togglePrivacy}
           style={
@@ -547,10 +469,11 @@ export function AlumniTab({
             showIcon
             style={{ marginBottom: 12, borderRadius: 10 }}
             message={`Menampilkan ${allAlumni.length.toLocaleString('id')} dari ${totalAlumni.toLocaleString('id')} alumni`}
-            description="Daftar dibatasi 1.000 alumni — gunakan filter atau pencarian untuk melihat alumni lainnya. Ekspor tetap mencakup seluruh data yang cocok."
+            description="Daftar dibatasi 1.000 alumni. Gunakan filter atau pencarian untuk melihat alumni lainnya. Ekspor tetap mencakup seluruh data yang cocok."
           />
         )}
 
+        {screens.md === false ? <AlumniCards rows={paginatedRows} loading={alumniQuery.isPending} privacy={privacy} selectedIds={selectedIds} setSelectedIds={setSelectedIds} canWrite={canWrite} canDelete={canDelete} actions={rowActions} /> : (
         <Table<Student>
           rowKey="id"
           columns={columns}
@@ -577,7 +500,7 @@ export function AlumniTab({
                             Tambah Alumni
                           </Button>
                           <Button size="small" icon={<ImportOutlined />} onClick={openImport}>
-                            Import Alumni
+                            Impor Alumni
                           </Button>
                         </Space>
                       )}
@@ -607,6 +530,7 @@ export function AlumniTab({
           pagination={pagination}
           scroll={{ x: true }}
         />
+        )}
       </Card>
 
       {/* Bar aksi massal — muncul saat ada alumni yang dipilih */}
@@ -622,8 +546,8 @@ export function AlumniTab({
             hidden: !canWrite,
             loading: bulkRevertMutation.isPending,
             confirm: {
-              title: `Kembalikan ${selectedIds.length} alumni menjadi siswa aktif?`,
-              description: 'Jejak kelulusan (tanggal & tahun lulus) akan dihapus dan siswa kembali aktif. Bisa dibatalkan sesaat setelah selesai.',
+              title: `Kembalikan ${selectedIds.length} alumni menjadi santri aktif?`,
+              description: 'Jejak kelulusan (tanggal & tahun lulus) akan dihapus dan santri kembali aktif. Bisa dibatalkan sesaat setelah selesai.',
               okText: 'Ya, Kembalikan',
             },
             onClick: bulkRevert,

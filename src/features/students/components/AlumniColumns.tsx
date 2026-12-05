@@ -123,7 +123,7 @@ export function useAlumniColumns({
           title: 'Kelas Terakhir',
           key: 'last_class',
           responsive: ['md'],
-          render: (_, row) => row.last_class?.name ?? row.classes?.name ?? '—',
+          render: (_, row) => row.last_class?.name ?? row.classes?.name ?? '-',
         },
         {
           title: 'Tahun Lulus',
@@ -133,7 +133,7 @@ export function useAlumniColumns({
           sorter: true,
           sortIcon,
           sortOrder: columnSortOrder(sortBy, 'graduation_year', SORT_PAIRS),
-          render: (v: number | null) => (v != null ? <strong>{v}</strong> : '—'),
+          render: (v: number | null) => (v != null ? <strong>{v}</strong> : '-'),
         },
         {
           title: 'Tanggal Lulus',
@@ -144,7 +144,7 @@ export function useAlumniColumns({
           sortIcon,
           sortOrder: columnSortOrder(sortBy, 'graduated_at', SORT_PAIRS),
           responsive: ['lg'],
-          render: (v: string | null) => (v ? new Date(v).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'),
+          render: (v: string | null) => (v ? new Date(v).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-'),
         },
         {
           title: 'Poin',
@@ -158,7 +158,7 @@ export function useAlumniColumns({
           responsive: ['md'],
           render: (v: number, row) => {
             const hasHistory = pointsHistoryIds.has(row.id)
-            if (!hasHistory) return '—'
+            if (!hasHistory) return '-'
             return <strong>{v > 0 ? `+${v}` : v}</strong>
           },
         },
@@ -172,10 +172,10 @@ export function useAlumniColumns({
                 <Button type="text" icon={<IdcardOutlined />} onClick={() => onDetail(row)} />
               </Tooltip>
               {canWrite && (
-                <Tooltip title="Kembalikan menjadi siswa aktif">
+                <Tooltip title="Kembalikan menjadi santri aktif">
                   <Popconfirm
                     title="Batalkan kelulusan?"
-                    description={`${formatDisplayName(row.name)} akan kembali menjadi siswa aktif tanpa jejak kelulusan.`}
+                    description={`${formatDisplayName(row.name)} akan kembali menjadi santri aktif tanpa jejak kelulusan.`}
                     okText="Ya, Batalkan"
                     cancelText="Batal"
                     onConfirm={() => onRevert(row)}

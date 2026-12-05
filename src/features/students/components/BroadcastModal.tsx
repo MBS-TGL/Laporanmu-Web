@@ -16,10 +16,10 @@ const MAX_PREVIEW = 15
 /** Pesan ramah untuk reason gagal dari Edge Function / Fonnte */
 function waErrorText(reason: string): string {
   const r = reason.toLowerCase()
-  if (r.includes('token invalid')) return 'Token Fonnte tidak valid, periksa Pengaturan WA'
-  if (r.includes('belum diatur')) return 'Token Fonnte belum diatur, atur di menu Lainnya → Pengaturan WA'
+  if (r.includes('token invalid')) return 'Token WhatsApp tidak valid, periksa Pengaturan, tab Notifikasi'
+  if (r.includes('belum diatur')) return 'Token WhatsApp belum diatur. Buka Pengaturan, tab Notifikasi'
   if (r.includes('quota')) return 'Kuota Fonnte habis, cek paket di dashboard fonnte.com'
-  if (r.includes('target invalid')) return 'Ada nomor telepon tidak valid, periksa data siswa'
+  if (r.includes('target invalid')) return 'Ada nomor telepon tidak valid, periksa data santri'
   if (r.includes('disconnect')) return 'Device WhatsApp disconnected, buka fonnte.com dan scan ulang QR'
   return reason
 }
@@ -153,7 +153,7 @@ export function BroadcastModal({ open, onClose, students }: BroadcastModalProps)
         )}
 
         {noPhoneCount > 0 && (
-          <ModalNotice tone="warning" title={`${noPhoneCount} siswa terpilih tanpa nomor telepon, dilewati`} />
+          <ModalNotice tone="warning" title={`${noPhoneCount} santri terpilih tanpa nomor telepon, dilewati`} />
         )}
 
         <div>
@@ -200,7 +200,7 @@ export function BroadcastModal({ open, onClose, students }: BroadcastModalProps)
             ))}
             {recipients.length === 0 && (
               <Typography.Text type="secondary" style={{ fontSize: 13 }}>
-                Tidak ada siswa terpilih dengan nomor telepon.
+                Tidak ada santri terpilih dengan nomor telepon.
               </Typography.Text>
             )}
           </Space>

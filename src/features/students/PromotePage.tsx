@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import {
   App,
   Button,
@@ -97,7 +97,7 @@ export function PromoteModal({ open, onClose }: PromoteModalProps) {
   const activeYear = (yearsQuery.data ?? []).find((y) => y.is_active)
 
   const classesQuery = useClassesForPromotion()
-  const allClasses = classesQuery.data ?? []
+  const allClasses = useMemo(() => classesQuery.data ?? [], [classesQuery.data])
 
   // Ambil seluruh siswa aktif (fetch 1000)
   const studentsQuery = useStudents({ page: 1, pageSize: 1000, status: 'active' })
@@ -108,7 +108,7 @@ export function PromoteModal({ open, onClose }: PromoteModalProps) {
   const undoMutation = useUndoPromotion()
 
   // Heuristik saran kelas tujuan untuk kelas asal
-  const suggestTarget = (
+  const suggestTarget = useCallback((
     sourceName: string,
     sourceGrade: number | null,
     sourceMajor: string | null,
@@ -149,7 +149,7 @@ export function PromoteModal({ open, onClose }: PromoteModalProps) {
 
     // 3. Kelas pertama di level tersebut
     return { type: 'class', classId: candidates[0]!.id }
-  }
+  }, [allClasses])
 
   // Kelompokkan siswa aktif berdasarkan kelas asal
   const sourceRows: SourceRow[] = useMemo(() => {
@@ -201,7 +201,7 @@ export function PromoteModal({ open, onClose }: PromoteModalProps) {
       if (b.key === '__no_class__') return -1
       return (a.grade ?? 0) - (b.grade ?? 0) || a.className.localeCompare(b.className, 'id', { numeric: true })
     })
-  }, [allStudents, allClasses, mappingOverrides])
+  }, [allStudents, allClasses, mappingOverrides, suggestTarget])
 
   // Ringkasan aksi untuk konfirmasi
   const summary = useMemo(() => {
@@ -249,7 +249,7 @@ export function PromoteModal({ open, onClose }: PromoteModalProps) {
 
   const handleExecute = async () => {
     if (summary.promoteMoves.length === 0 && summary.graduateIds.length === 0) {
-      message.warning('Tidak ada siswa yang dipilih untuk dinaikkan atau diluluskan')
+      message.warning('Tidak ada santri yang dipilih untuk dinaikkan atau diluluskan')
       return
     }
 
@@ -331,7 +331,7 @@ export function PromoteModal({ open, onClose }: PromoteModalProps) {
       dataIndex: 'grade',
       key: 'grade',
       width: 90,
-      render: (v) => (v ? <Tag>Kelas {v}</Tag> : '—'),
+      render: (v) => (v ? <Tag>Kelas {v}</Tag> : '-'),
     },
     {
       title: 'Jumlah',
@@ -429,7 +429,7 @@ export function PromoteModal({ open, onClose }: PromoteModalProps) {
               pagination={false}
               loading={studentsQuery.isPending || classesQuery.isPending}
               locale={{
-                emptyText: <Empty description="Tidak ada siswa aktif yang perlu dinaikkan" />,
+                emptyText: <Empty description="Tidak ada santri aktif yang perlu dinaikkan" />,
               }}
             />
 
@@ -490,7 +490,7 @@ export function PromoteModal({ open, onClose }: PromoteModalProps) {
           </Row>
 
           <div style={{ marginTop: 20 }}>
-            <ModalNotice tone="warning" title="Tindakan ini mengubah data siswa secara massal">
+            <ModalNotice tone="warning" title="Tindakan ini mengubah data santri secara massal">
               Kenaikan kelas akan dicatat dengan ID batch sehingga dapat dibatalkan (undo) jika terjadi kesalahan. Santri yang diluluskan akan kehilangan kelas dan asramanya, serta pindah ke halaman Alumni.
             </ModalNotice>
           </div>

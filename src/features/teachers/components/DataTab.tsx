@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   Alert,
@@ -62,9 +62,20 @@ import { ShortcutsModal } from '../../../shared/components/ShortcutsModal'
 import { actionMenuLabel } from '../../../shared/components/ActionMenu'
 import { useTabActions } from '../../../shared/components/ActionsSlot'
 import { useShortcuts, type ShortcutItem } from '../../../shared/hooks/useShortcuts'
-import { useDebounce } from '../../../shared/hooks/useDebounce'
-import { usePermissions } from '../../../shared/hooks/useProfile'
+import { usePermissions, useProfile } from '../../../shared/hooks/useProfile'
 import { useTablePagination } from '../../../shared/hooks/useTablePagination'
+import { useUrlView, useSearchField } from '../../../shared/view/useUrlView'
+import { useSavedViews } from '../../../shared/view/savedViews'
+import { ViewActions } from '../../../shared/view/ViewActions'
+import { SaveViewModal } from '../../../shared/view/SaveViewModal'
+import {
+  TEACHER_CODEC,
+  TEACHER_VIEW_PARAMS,
+  countTeacherFilters,
+  describeTeacherView,
+  parseTeacherView,
+  serializeTeacherView,
+} from '../teacherView'
 import {
   useBulkDeleteTeachers,
   useBulkRestoreTeachers,
@@ -97,35 +108,6 @@ import { TEACHER_TYPE_LABEL } from '../types'
 const MASK = '••••••'
 
 const COLUMNS_STORAGE_KEY = 'teachers_columns'
-const FILTERS_STORAGE_KEY = 'teachers_filters'
-
-// Filter yang diingat antar-sesi. Nilai divalidasi agar localStorage usang
-// atau rusak tidak mengunci daftar ke status/urutan yang tak dikenal.
-interface PersistedFilters {
-  status: TeacherStatus | ''
-  gender?: Gender
-  subject?: string
-  type?: TeacherType
-  sortBy?: TeacherSort
-}
-
-function loadPersistedFilters(): PersistedFilters {
-  const fallback: PersistedFilters = { status: '' }
-  try {
-    const f = JSON.parse(localStorage.getItem(FILTERS_STORAGE_KEY) ?? '{}') as Record<string, unknown>
-    return {
-      status: ['', 'active', 'inactive', 'on_leave'].includes(f.status as string)
-        ? (f.status as TeacherStatus | '')
-        : '',
-      gender: f.gender === 'L' || f.gender === 'P' ? (f.gender as Gender) : undefined,
-      subject: typeof f.subject === 'string' && f.subject ? f.subject : undefined,
-      type: typeof f.type === 'string' && f.type in TEACHER_TYPE_LABEL ? (f.type as TeacherType) : undefined,
-      sortBy: SORT_OPTIONS.some((o) => o.value === f.sortBy) ? (f.sortBy as TeacherSort) : undefined,
-    }
-  } catch {
-    return fallback
-  }
-}
 
 // Default semua kolom opsional tampil — reset dari popover kolom juga pakai ini
 const DEFAULT_COLUMNS: ColumnVisibility = { nbm: true, subject: true, phone: true, status: true, join_date: true }
@@ -178,16 +160,29 @@ export function DataTab({ active, onNavigateTab }: DataTabProps) {
   const { message } = App.useApp()
   const { token } = theme.useToken()
   const { canWrite, canDelete } = usePermissions()
-  // Filter terakhir sesi sebelumnya — dibaca sekali saat mount (pola V1 LS_FILTERS)
-  const [persisted] = useState(loadPersistedFilters)
-  const [search, setSearch] = useState('')
-  const debouncedSearch = useDebounce(search, 350)
-  const [status, setStatus] = useState<TeacherStatus | ''>(persisted.status)
-  const [gender, setGender] = useState<Gender | undefined>(persisted.gender)
-  const [subject, setSubject] = useState<string | undefined>(persisted.subject)
-  const [type, setType] = useState<TeacherType | undefined>(persisted.type)
-  const [missingWa, setMissingWa] = useState(false)
-  const [sortBy, setSortBy] = useState<TeacherSort | undefined>(persisted.sortBy)
+  const { view, setView, applyQuery, clearView } = useUrlView(TEACHER_CODEC, {
+    persistKey: 'teachers_view',
+    ownedParams: TEACHER_VIEW_PARAMS,
+  })
+  const { search, setSearch } = useSearchField(view.search, (patch) => setView({ ...patch, page: 1 }))
+  const { profile } = useProfile()
+  const { views: savedViews, saveOpen: saveViewOpen, setSaveOpen: setSaveViewOpen, save: saveView, remove: removeView } =
+    useSavedViews('teachers', profile?.id)
+  const debouncedSearch = search.trim()
+  const status = view.status
+  const gender = view.gender
+  const subject = view.subject
+  const type = view.type
+  const missingWa = view.missingWa
+  const sortBy = view.sortBy
+  // Satu tulisan per event: setter selalu menyertakan reset halaman sekaligus.
+  // Identitasnya distabilkan karena dipakai sebagai dependency useMemo chip.
+  const setStatus = useCallback((v: TeacherStatus | '') => setView({ status: v, page: 1 }), [setView])
+  const setGender = useCallback((v: Gender | undefined) => setView({ gender: v, page: 1 }), [setView])
+  const setSubject = useCallback((v: string | undefined) => setView({ subject: v, page: 1 }), [setView])
+  const setType = useCallback((v: TeacherType | undefined) => setView({ type: v, page: 1 }), [setView])
+  const setMissingWa = useCallback((v: boolean) => setView({ missingWa: v, page: 1 }), [setView])
+  const setSortBy = useCallback((v: TeacherSort | undefined) => setView({ sortBy: v, page: 1 }), [setView])
   const [showAdvanced, setShowAdvanced] = useState(false)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [privacy, setPrivacy] = useState(false)
@@ -297,22 +292,18 @@ export function DataTab({ active, onNavigateTab }: DataTabProps) {
   }, [allTeachers, debouncedSearch, status, gender, subject, type, missingWa, sortBy])
 
   // Pagination client-side — slice dari hasil filter+sort di memori
-  const pg = useTablePagination(rows.length, { label: 'guru', storageKey: 'teachers_page_size' })
+  const pg = useTablePagination(rows.length, {
+    label: 'guru',
+    storageKey: 'teachers_page_size',
+    page: view.page,
+    onPageChange: (page) => setView({ page }),
+  })
   const paginatedRows = useMemo(
     () => rows.slice((pg.page - 1) * pg.pageSize, pg.page * pg.pageSize),
     [rows, pg.page, pg.pageSize],
   )
 
   const resetPage = pg.reset
-
-  // Ingat filter antar-sesi: halaman ini dibuka harian dengan filter yang sama
-  useEffect(() => {
-    try {
-      localStorage.setItem(FILTERS_STORAGE_KEY, JSON.stringify({ status, gender, subject, type, sortBy }))
-    } catch {
-      // penyimpanan penuh/tidak tersedia — filter tetap berlaku untuk sesi ini
-    }
-  }, [status, gender, subject, type, sortBy])
 
   // Realtime: perubahan guru dari pengguna lain langsung menyegarkan daftar
   // & ringkasan (pewaris channel postgres_changes V1, kini via invalidateQueries)
@@ -332,87 +323,61 @@ export function DataTab({ active, onNavigateTab }: DataTabProps) {
 
   const clearAllFilters = () => {
     setSearch('')
-    setStatus('')
-    setGender(undefined)
-    setSubject(undefined)
-    setType(undefined)
-    setMissingWa(false)
-    setSortBy(undefined)
+    clearView()
     setSelectedIds([])
-    resetPage()
   }
 
   // Jumlah filter lanjutan aktif — badge di tombol "Lainnya"
-  const advFilterCount = [subject, sortBy, type].filter(Boolean).length + (missingWa ? 1 : 0)
+  const advFilterCount = countTeacherFilters(view)
 
-  // Chip filter aktif — bisa dihapus satu per satu
+  // Chip filter aktif — bisa dihapus satu per satu. Setter sudah mereset
+  // halaman dalam satu tulisan, jadi chip tidak memanggil resetPage lagi.
   const filterChips = useMemo<FilterChip[]>(() => {
     const chips: FilterChip[] = []
-    if (debouncedSearch.trim())
+    if (search.trim())
       chips.push({
         key: 'search',
-        label: `Cari: "${debouncedSearch.trim()}"`,
-        onClear: () => {
-          setSearch('')
-          resetPage()
-        },
+        label: `Cari: "${search.trim()}"`,
+        onClear: () => setSearch(''),
       })
     if (status)
       chips.push({
         key: 'status',
         label: `Status: ${TEACHER_STATUS_META[status].label}`,
-        onClear: () => {
-          setStatus('')
-          resetPage()
-        },
+        onClear: () => setStatus(''),
       })
     if (gender)
       chips.push({
         key: 'gender',
         label: GENDER_LABEL[gender],
-        onClear: () => {
-          setGender(undefined)
-          resetPage()
-        },
+        onClear: () => setGender(undefined),
       })
     if (subject)
       chips.push({
         key: 'subject',
         label: `Mapel: ${subject}`,
-        onClear: () => {
-          setSubject(undefined)
-          resetPage()
-        },
+        onClear: () => setSubject(undefined),
       })
     if (type)
       chips.push({
         key: 'type',
         label: `Jenis: ${TEACHER_TYPE_LABEL[type]}`,
-        onClear: () => {
-          setType(undefined)
-          resetPage()
-        },
+        onClear: () => setType(undefined),
       })
     if (missingWa)
       chips.push({
         key: 'missing-wa',
         label: 'Tanpa WA',
-        onClear: () => {
-          setMissingWa(false)
-          resetPage()
-        },
+        onClear: () => setMissingWa(false),
       })
     if (sortBy)
       chips.push({
         key: 'sort',
         label: `Urut: ${SORT_OPTIONS.find((o) => o.value === sortBy)?.label ?? sortBy}`,
-        onClear: () => {
-          setSortBy(undefined)
-          resetPage()
-        },
+        onClear: () => setSortBy(undefined),
       })
     return chips
-  }, [debouncedSearch, status, gender, subject, type, missingWa, sortBy, resetPage])
+  }, [search, status, gender, subject, type, missingWa, sortBy, setStatus, setGender, setSubject, setType, setMissingWa, setSortBy, setSearch])
 
   const toggleSelectAll = () => {
     // Memilih semua baris HASIL FILTER (lintas halaman) — bukan hanya halaman aktif
@@ -1074,18 +1039,12 @@ export function DataTab({ active, onNavigateTab }: DataTabProps) {
           <Segmented
             options={STATUS_OPTIONS}
             value={status}
-            onChange={(v) => {
-              setStatus(v as TeacherStatus | '')
-              resetPage()
-            }}
+            onChange={(v) => setStatus(v as TeacherStatus | '')}
           />
           <Segmented
             options={GENDER_TABS}
             value={gender ?? ''}
-            onChange={(v) => {
-              setGender(v === '' ? undefined : (v as Gender))
-              resetPage()
-            }}
+            onChange={(v) => setGender(v === '' ? undefined : (v as Gender))}
           />
           <Input
             ref={searchInputRef}
@@ -1093,10 +1052,7 @@ export function DataTab({ active, onNavigateTab }: DataTabProps) {
             prefix={<SearchOutlined />}
             allowClear
             value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              resetPage()
-            }}
+            onChange={(e) => setSearch(e.target.value)}
             style={{ flex: '1 1 160px', minWidth: 150 }}
           />
           <Tooltip title="Pilih semua hasil filter / batal (Ctrl+A)">
@@ -1117,51 +1073,58 @@ export function DataTab({ active, onNavigateTab }: DataTabProps) {
               Lainnya
             </Button>
           </Badge>
+          <ViewActions
+            savedViews={savedViews}
+            onOpenSave={() => setSaveViewOpen(true)}
+            onApply={applyQuery}
+            onRemove={removeView}
+            canSave={rows.length > 0}
+            describe={(query) => describeTeacherView(parseTeacherView(new URLSearchParams(query)))}
+          />
         </div>
 
         {showAdvanced && (
-          <div style={{ marginTop: 12, marginBottom: 14 }}>
-            <Space wrap size="middle">
-              <Select
-                placeholder="Jenis tugas"
-                allowClear
-                style={{ minWidth: 150 }}
-                value={type}
-                onChange={(v) => {
-                  setType(v)
-                  resetPage()
-                }}
-                options={TYPE_OPTIONS}
-              />
-              <Select
-                placeholder="Mata pelajaran"
-                allowClear
-                showSearch
-                optionFilterProp="label"
-                style={{ minWidth: 190 }}
-                value={subject}
-                onChange={(v) => {
-                  setSubject(v)
-                  resetPage()
-                }}
-                options={subjectOptions}
-              />
-              <Select
-                placeholder="Urutkan"
-                allowClear
-                style={{ minWidth: 190 }}
-                value={sortBy}
-                onChange={(v) => {
-                  setSortBy(v)
-                  resetPage()
-                }}
-                options={SORT_OPTIONS}
-              />
-              <ColumnSettings value={columnVis} onChange={handleColumns} />
-              <Button icon={<CloseOutlined />} onClick={clearAllFilters}>
-                Reset semua
-              </Button>
-            </Space>
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              gap: 8,
+              marginTop: 12,
+              marginBottom: 12,
+            }}
+          >
+            <Select
+              placeholder="Jenis tugas"
+              allowClear
+              style={{ flex: '1 1 0', minWidth: 120 }}
+              value={type}
+              onChange={setType}
+              options={TYPE_OPTIONS}
+            />
+            <Select
+              placeholder="Mata pelajaran"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ flex: '1 1 0', minWidth: 140 }}
+              value={subject}
+              onChange={setSubject}
+              options={subjectOptions}
+            />
+            <Select
+              placeholder="Urutkan"
+              allowClear
+              style={{ flex: '1 1 0', minWidth: 120 }}
+              value={sortBy}
+              onChange={setSortBy}
+              options={SORT_OPTIONS}
+            />
+            <ColumnSettings value={columnVis} onChange={handleColumns} />
+            {/* Reset menempel di ujung baris yang sama, bukan terlempar ke baris baru */}
+            <Button icon={<CloseOutlined />} onClick={clearAllFilters} style={{ marginLeft: 'auto' }}>
+              Reset
+            </Button>
           </div>
         )}
 
@@ -1302,6 +1265,14 @@ export function DataTab({ active, onNavigateTab }: DataTabProps) {
         isPrivacyMode={privacy}
         onClose={() => setDetail(null)}
         onEdit={canWrite ? openEdit : undefined}
+      />
+
+      <SaveViewModal
+        open={saveViewOpen}
+        onClose={() => setSaveViewOpen(false)}
+        summary={describeTeacherView(view)}
+        savedViews={savedViews}
+        onSave={(name) => saveView(name, serializeTeacherView(view).toString())}
       />
 
       <ShortcutsModal open={shortcuts.isOpen} onClose={shortcuts.close} sections={shortcuts.sections} />

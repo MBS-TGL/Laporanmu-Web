@@ -8,6 +8,8 @@ export interface AcademicYear {
   end_date: string | null
   is_active: boolean | null
   is_locked: boolean | null
+  locked_at?: string | null
+  locked_by?: string | null
   curriculum: string | null
   description: string | null
   notes: string | null

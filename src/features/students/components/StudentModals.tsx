@@ -1,4 +1,5 @@
 import { lazy, Suspense, type Dispatch, type SetStateAction } from 'react'
+import { Skeleton } from 'antd'
 import { ShortcutsModal } from '../../../shared/components/ShortcutsModal'
 import type { useShortcuts } from '../../../shared/hooks/useShortcuts'
 import { StudentForm } from './StudentForm'
@@ -10,117 +11,66 @@ import { ExportModal } from './ExportModal'
 import { MoveModal } from './MoveModal'
 import { GraduateModal } from './GraduateModal'
 import { BroadcastModal } from './BroadcastModal'
-import { GatewayModal } from './GatewayModal'
 import { CardModal } from './CardModal'
 import { CardsModal } from './CardsModal'
 import { ResetModal } from './ResetModal'
 import { PhotoModal } from './PhotoModal'
 import { ScanModal } from './ScanModal'
+import { SaveViewModal } from './SaveViewModal'
 import type { ClassBrief } from '../hooks'
+import type { ListView } from '../listView'
+import type { SavedView } from '../savedViews'
 import type { Student, StudentFilters, StudentFormValues } from '../types'
 
 interface StudentModalsProps {
-  // StudentForm
-  formOpen: boolean
-  setFormOpen: Dispatch<SetStateAction<boolean>>
-  editing: Student | null
-  submitting: boolean
-  onSubmit: (values: StudentFormValues) => void
-  // ImportModal
-  importOpen: boolean
-  setImportOpen: Dispatch<SetStateAction<boolean>>
-  // ExportModal
-  exportOpen: boolean
-  setExportOpen: Dispatch<SetStateAction<boolean>>
-  exportFilters: Omit<StudentFilters, 'page' | 'pageSize'>
-  selectedIds: string[]
-  setSelectedIds: Dispatch<SetStateAction<string[]>>
-  exportScope: 'filtered' | 'selected'
-  filteredCount: number
-  // MoveModal / GraduateModal / BroadcastModal
-  moveOpen: boolean
-  setMoveOpen: Dispatch<SetStateAction<boolean>>
-  graduateOpen: boolean
-  setGraduateOpen: Dispatch<SetStateAction<boolean>>
-  waOpen: boolean
-  setWaOpen: Dispatch<SetStateAction<boolean>>
-  selectedStudents: Student[]
-  classes: ClassBrief[]
-  // GatewayModal
-  waSettingsOpen: boolean
-  setWaSettingsOpen: Dispatch<SetStateAction<boolean>>
-  // CardModal
-  cardStudents: Student[] | null
-  setCardStudents: Dispatch<SetStateAction<Student[] | null>>
-  // CardsModal
-  bulkCardOpen: boolean
-  setBulkCardOpen: Dispatch<SetStateAction<boolean>>
-  allStudents: Student[]
-  rows: Student[]
-  // ResetModal / PhotoModal / ScanModal
-  resetOpen: boolean
-  setResetOpen: Dispatch<SetStateAction<boolean>>
-  classId: string | undefined
-  bulkPhotoOpen: boolean
-  setBulkPhotoOpen: Dispatch<SetStateAction<boolean>>
-  scanOpen: boolean
-  setScanOpen: Dispatch<SetStateAction<boolean>>
-  openDetail: (student: Student) => void
-  // DetailDrawer
-  detail: Student | null
-  privacy: boolean
-  closeDetail: () => void
-  openEdit: (student: Student) => void
-  // ShortcutsModal
-  shortcuts: ReturnType<typeof useShortcuts>
+  form: {
+    formOpen: boolean; setFormOpen: Dispatch<SetStateAction<boolean>>; editing: Student | null
+    submitting: boolean; onSubmit: (values: StudentFormValues) => void
+  }
+  modals: {
+    importOpen: boolean; setImportOpen: Dispatch<SetStateAction<boolean>>
+    exportOpen: boolean; setExportOpen: Dispatch<SetStateAction<boolean>>
+    exportFilters: Omit<StudentFilters, 'page' | 'pageSize'>
+    selectedIds: string[]; setSelectedIds: Dispatch<SetStateAction<string[]>>
+    exportScope: 'filtered' | 'selected'; filteredCount: number
+    moveOpen: boolean; setMoveOpen: Dispatch<SetStateAction<boolean>>
+    graduateOpen: boolean; setGraduateOpen: Dispatch<SetStateAction<boolean>>
+    waOpen: boolean; setWaOpen: Dispatch<SetStateAction<boolean>>
+    selectedStudents: Student[]; classes: ClassBrief[]
+    cardStudents: Student[] | null; setCardStudents: Dispatch<SetStateAction<Student[] | null>>
+    bulkCardOpen: boolean; setBulkCardOpen: Dispatch<SetStateAction<boolean>>
+    allStudents: Student[]; rows: Student[]
+    resetOpen: boolean; setResetOpen: Dispatch<SetStateAction<boolean>>
+    classId: string | undefined
+    bulkPhotoOpen: boolean; setBulkPhotoOpen: Dispatch<SetStateAction<boolean>>
+    scanOpen: boolean; setScanOpen: Dispatch<SetStateAction<boolean>>
+  }
+  views: {
+    view: ListView
+    savedViews: SavedView[]
+    saveViewOpen: boolean
+    setSaveViewOpen: Dispatch<SetStateAction<boolean>>
+    onSaveView: (name: string) => void
+  }
+  profile: {
+    openDetail: (student: Student) => void; detail: Student | null; privacy: boolean
+    closeDetail: () => void; openEdit: (student: Student) => void
+    shortcuts: ReturnType<typeof useShortcuts>
+  }
 }
 
 /** Cluster modal & drawer tab Santri Aktif — state & handler tetap di StudentsPage */
-export function StudentModals({
-  formOpen,
-  setFormOpen,
-  editing,
-  submitting,
-  onSubmit,
-  importOpen,
-  setImportOpen,
-  exportOpen,
-  setExportOpen,
-  exportFilters,
-  selectedIds,
-  setSelectedIds,
-  exportScope,
-  filteredCount,
-  moveOpen,
-  setMoveOpen,
-  graduateOpen,
-  setGraduateOpen,
-  waOpen,
-  setWaOpen,
-  selectedStudents,
-  classes,
-  waSettingsOpen,
-  setWaSettingsOpen,
-  cardStudents,
-  setCardStudents,
-  bulkCardOpen,
-  setBulkCardOpen,
-  allStudents,
-  rows,
-  resetOpen,
-  setResetOpen,
-  classId,
-  bulkPhotoOpen,
-  setBulkPhotoOpen,
-  scanOpen,
-  setScanOpen,
-  openDetail,
-  detail,
-  privacy,
-  closeDetail,
-  openEdit,
-  shortcuts,
-}: StudentModalsProps) {
+export function StudentModals({ form, modals, views, profile }: StudentModalsProps) {
+  const { formOpen, setFormOpen, editing, submitting, onSubmit } = form
+  const {
+    importOpen, setImportOpen, exportOpen, setExportOpen, exportFilters, selectedIds, setSelectedIds,
+    exportScope, filteredCount, moveOpen, setMoveOpen, graduateOpen, setGraduateOpen, waOpen, setWaOpen,
+    selectedStudents, classes, cardStudents, setCardStudents,
+    bulkCardOpen, setBulkCardOpen, allStudents, rows, resetOpen, setResetOpen, classId,
+    bulkPhotoOpen, setBulkPhotoOpen, scanOpen, setScanOpen,
+  } = modals
+  const { openDetail, detail, privacy, closeDetail, openEdit, shortcuts } = profile
+  const { view, savedViews, saveViewOpen, setSaveViewOpen, onSaveView } = views
   return (
     <>
       <StudentForm
@@ -159,8 +109,6 @@ export function StudentModals({
 
       <BroadcastModal open={waOpen} onClose={() => setWaOpen(false)} students={selectedStudents} />
 
-      <GatewayModal open={waSettingsOpen} onClose={() => setWaSettingsOpen(false)} />
-
       <CardModal
         open={cardStudents !== null}
         onClose={() => setCardStudents(null)}
@@ -190,8 +138,16 @@ export function StudentModals({
         onSelectStudent={openDetail}
       />
 
+      <SaveViewModal
+        open={saveViewOpen}
+        onClose={() => setSaveViewOpen(false)}
+        view={view}
+        savedViews={savedViews}
+        onSave={onSaveView}
+      />
+
       {detail !== null && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<div style={{ padding: 16 }}><Skeleton active paragraph={{ rows: 6 }} /></div>}>
           <DetailDrawer
             open={!!detail}
             student={detail}

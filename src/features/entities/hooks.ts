@@ -29,6 +29,13 @@ function setEntityHeader(id: string | null) {
   else headers.delete(ENTITY_HEADER)
 }
 
+// Pasang header dari pilihan terakhir sebelum query pertama berjalan, supaya
+// reload pada entity non-default tidak sempat membaca entity default.
+if (typeof localStorage !== 'undefined') {
+  const stored = localStorage.getItem(ENTITY_STORAGE_KEY)
+  if (stored) setEntityHeader(stored)
+}
+
 export function useEntityScope() {
   const qc = useQueryClient()
   const entitiesQuery = useEntities()

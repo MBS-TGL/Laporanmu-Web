@@ -1,6 +1,5 @@
-import { FunctionsHttpError } from '@supabase/supabase-js'
 import { supabase } from '../../lib/supabase'
-import { hardDelete, hardDeleteMany } from '../../shared/api/crud'
+import { hardDelete, hardDeleteMany, softDelete } from '../../shared/api/crud'
 import { isIncomplete, type CompletenessFields } from './completeness'
 import { matchesStudentList } from './filterStudents'
 import type {
@@ -10,11 +9,15 @@ import type {
   SortOption,
   Student,
   StudentBrief,
+  StudentEnrollment,
   StudentFilters,
   StudentFormValues,
   StudentGuardian,
   StudentGuardianInput,
   StudentStats,
+  WafaLevel,
+  WafaProgress,
+  WafaProgressFormValues,
 } from './types'
 
 const RELATIONS =
@@ -722,6 +725,20 @@ export async function undoPromotion(batchId: string): Promise<number> {
   return (data as number) ?? 0
 }
 
+/** Riwayat kelas per tahun ajaran (arsip) — urut terbaru dulu. */
+export async function fetchStudentEnrollments(studentId: string): Promise<StudentEnrollment[]> {
+  const { data, error } = await supabase
+    .from('student_enrollments')
+    .select(
+      'id, student_id, academic_year_id, class_id, dorm_id, status, started_at, ended_at, notes, deleted_at, created_at, academic_year:academic_years(name), classes:classes!student_enrollments_class_id_fkey(name)',
+    )
+    .eq('student_id', studentId)
+    .is('deleted_at', null)
+    .order('academic_year_id', { ascending: false })
+  if (error) throw error
+  return (data ?? []) as unknown as StudentEnrollment[]
+}
+
 // ------------------------------------------------------------
 // Kelulusan massal (RPC di supabase/migrations/0018_kelulusan.sql)
 // ------------------------------------------------------------
@@ -1043,100 +1060,16 @@ export async function resetStudentPin(studentId: string): Promise<string> {
   return data as string
 }
 
-// ------------------------------------------------------------
-// Broadcast WhatsApp via Fonnte — diproxy Edge Function
-// `wa-broadcast` karena API Fonnte tanpa header CORS dan token
-// device tidak boleh pernah sampai ke browser.
-// Lihat supabase/functions/wa-broadcast/index.ts & 0017_wa_broadcast.sql
-// ------------------------------------------------------------
-
-export interface WaSettingsStatus {
-  configured: boolean
-  sender_name: string | null
-  /** WA otomatis saat pelanggaran dicatat (migration 0026) */
-  auto_violation_wa: boolean
-  /** WA otomatis saat surat resmi BK diterbitkan (migration 0039) */
-  auto_bk_wa: boolean
-  /** WA otomatis saat mutasi tabungan (migration 0039) */
-  auto_savings_wa: boolean
-  /** WA otomatis saat pembayaran SPP dicatat (migration 0046) */
-  auto_spp_wa: boolean
-  /** WA otomatis skor ujian CBT (migration 0048) */
-  auto_cbt_wa: boolean
-  /** WA otomatis alpa jam pelajaran (migration 0054) */
-  auto_absen_mapel_wa: boolean
-  /** WA otomatis kemahiran ibadah (migration 0055) */
-  auto_rohani_wa: boolean
-  updated_at: string | null
-}
-
-export async function fetchWaSettingsStatus(): Promise<WaSettingsStatus> {
-  const { data, error } = await supabase.rpc('wa_settings_status')
-  if (error) throw error
-  const res = data as unknown as WaSettingsStatus | { error: string } | null
-  if (res && 'error' in res) throw new Error(res.error)
-  return res ?? { configured: false, sender_name: null, auto_violation_wa: false, auto_bk_wa: false, auto_savings_wa: false, auto_spp_wa: false, auto_cbt_wa: false, auto_absen_mapel_wa: false, auto_rohani_wa: false, updated_at: null }
-}
-
-export async function updateWaSettings(
-  token: string,
-  senderName: string,
-  autoViolation?: boolean,
-  autoBk?: boolean,
-  autoSavings?: boolean,
-  autoSpp?: boolean,
-  autoCbt?: boolean,
-  autoAbsenMapel?: boolean,
-  autoRohani?: boolean,
-): Promise<void> {
-  const { data, error } = await supabase.rpc('update_wa_settings', {
-    p_token: token,
-    p_sender_name: senderName,
-    // null = biarkan nilai lama (pola sama dengan token)
-    p_auto_violation: autoViolation ?? null,
-    p_auto_bk: autoBk ?? null,
-    p_auto_savings: autoSavings ?? null,
-    p_auto_spp: autoSpp ?? null,
-    p_auto_cbt: autoCbt ?? null,
-    p_auto_absen_mapel: autoAbsenMapel ?? null,
-    p_auto_rohani: autoRohani ?? null,
-  })
-  if (error) throw error
-  const res = data as unknown as { ok?: boolean; error?: string } | null
-  if (res?.error) throw new Error(res.error)
-}
-
-export interface WaRecipient {
-  target: string
-  message: string
-}
-
-export interface WaBroadcastResult {
-  ok: boolean
-  reason?: string
-  detail?: string
-  sent?: number
-}
-
-export async function sendWaBroadcast(recipients: WaRecipient[]): Promise<WaBroadcastResult> {
-  const { data, error } = await supabase.functions.invoke('wa-broadcast', {
-    body: { recipients },
-  })
-  if (error) {
-    // Function selalu balik HTTP 200 dengan { ok:false, reason } — kecuali
-    // 401/403 (auth/role). Baca reason bila responsenya JSON.
-    if (error instanceof FunctionsHttpError && error.context instanceof Response) {
-      try {
-        const body = (await error.context.json()) as WaBroadcastResult
-        if (body.reason) return body
-      } catch {
-        /* jatuh ke pesan generik */
-      }
-    }
-    return { ok: false, reason: 'Gagal menghubungi server — periksa koneksi & login ulang' }
-  }
-  return (data ?? { ok: false, reason: 'Response kosong dari server' }) as WaBroadcastResult
-}
+// Implementasi WA dipindah ke shared agar halaman Pengaturan dan 8 waAuto.ts
+// memakai satu sumber. Re-export menjaga import lama tetap jalan.
+export {
+  fetchWaSettingsStatus,
+  updateWaSettings,
+  sendWaBroadcast,
+  type WaSettingsStatus,
+  type WaRecipient,
+  type WaBroadcastResult,
+} from '../../shared/api/wa'
 
 // ─── Hub Wali (agregat student_guardians + anak) ────────────────────────────
 
@@ -1206,4 +1139,73 @@ export async function fetchGuardianFamilies(): Promise<GuardianFamilyRow[]> {
         : null,
     }
   })
+}
+
+// ─── Riwayat ujian Wafa (migrasi 0077) ───────────────────────────────────────
+
+import { latestWafaLevel } from './wafaLevel'
+
+const WAFA_COLUMNS = 'id, student_id, level, exam_date, notes, deleted_at, created_at'
+
+export async function fetchWafaProgress(studentId: string): Promise<WafaProgress[]> {
+  const { data, error } = await supabase
+    .from('wafa_progress')
+    .select(WAFA_COLUMNS)
+    .eq('student_id', studentId)
+    .is('deleted_at', null)
+    .order('exam_date', { ascending: false })
+    .order('created_at', { ascending: false })
+  if (error) throw error
+  return (data ?? []) as unknown as WafaProgress[]
+}
+
+/**
+ * Salin tingkat terbaru dari riwayat ke `students.wafa_level`.
+ * Satu-satunya aturan yang menyinkirkan dua tabel, dipakai oleh simpan & hapus
+ * supaya angka yang tampil di kartu santri tidak mungkin beda dengan riwayat.
+ * Tingkat = pencapaian tertinggi, bukan ujian bertanggal terakhir, supaya
+ * remedial tingkat rendah tidak menurunkan badge santri.
+ */
+async function syncWafaLevel(studentId: string): Promise<void> {
+  const point = latestWafaLevel(await fetchWafaProgress(studentId))
+  const level: WafaLevel | null = point?.level ?? null
+  const { error } = await supabase
+    .from('students')
+    .update({
+      wafa_level: level,
+      wafa_level_updated_at: point?.at ?? null,
+    })
+    .eq('id', studentId)
+  if (error) throw error
+}
+
+export async function createWafaProgress(values: WafaProgressFormValues): Promise<WafaProgress> {
+  const { data, error } = await supabase
+    .from('wafa_progress')
+    .insert({
+      student_id: values.student_id,
+      level: values.level,
+      exam_date: values.exam_date,
+      notes: values.notes?.trim() || null,
+    })
+    .select(WAFA_COLUMNS)
+    .single()
+  if (error) throw error
+
+  await syncWafaLevel(values.student_id)
+  return data as unknown as WafaProgress
+}
+
+/** Hapus satu ujian (soft delete) lalu samakan lagi tingkat santri. */
+export async function deleteWafaProgress(id: string): Promise<string> {
+  const { data: row, error } = await supabase
+    .from('wafa_progress')
+    .select('student_id')
+    .eq('id', id)
+    .single()
+  if (error) throw error
+
+  await softDelete('wafa_progress', id)
+  await syncWafaLevel(row.student_id as string)
+  return row.student_id as string
 }

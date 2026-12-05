@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { App, Button, Card, Empty, Input, Space, Table, Tag, Tooltip, theme, type InputRef, type TableColumnsType } from 'antd'
+import { App, Button, Card, Empty, Grid, Input, Space, Table, Tag, Tooltip, theme, type InputRef, type TableColumnsType } from 'antd'
 import {
   CopyOutlined,
   ExclamationCircleOutlined,
@@ -16,6 +16,7 @@ import { StatChip } from '../../../shared/components/StatChip'
 import { StudentName } from '../../../shared/components/StudentName'
 import { ClassChip } from '../../../shared/components/ClassChip'
 import { WhatsAppButton } from '../../../shared/components/WhatsAppButton'
+import { WaliCards } from '../components/WaliCards'
 import { ShortcutsModal } from '../../../shared/components/ShortcutsModal'
 import { useTabActions } from '../../../shared/components/ActionsSlot'
 import { useShortcuts, type ShortcutItem } from '../../../shared/hooks/useShortcuts'
@@ -89,6 +90,7 @@ function guardianIssues(f: FamilyGroup): string[] {
 export function WaliTab({ active }: { active: boolean }) {
   const { message } = App.useApp()
   const { token } = theme.useToken()
+  const screens = Grid.useBreakpoint()
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebounce(search, 350)
   const searchInputRef = useRef<InputRef>(null)
@@ -133,7 +135,7 @@ export function WaliTab({ active }: { active: boolean }) {
   const shortcutItems: ShortcutItem[] = [
     {
       keys: ['Ctrl', 'K'],
-      label: 'Fokus ke search',
+      label: 'Fokus ke pencarian',
       group: 'Navigasi',
       icon: <SearchOutlined />,
       run: () => searchInputRef.current?.focus(),
@@ -147,7 +149,7 @@ export function WaliTab({ active }: { active: boolean }) {
     },
     {
       keys: ['?'],
-      label: 'Toggle palet shortcut',
+      label: 'Buka palet pintasan',
       group: 'Tampilan',
       icon: <ThunderboltOutlined />,
       run: () => shortcuts.toggle(),
@@ -164,7 +166,7 @@ export function WaliTab({ active }: { active: boolean }) {
     key: 'occupation',
     width: 150,
     responsive: ['lg'],
-    render: (v: string | null) => v || '—',
+    render: (v: string | null) => v || '-',
   }
 
   const columns: TableColumnsType<FamilyGroup> = [
@@ -215,7 +217,7 @@ export function WaliTab({ active }: { active: boolean }) {
       render: (_, row) => {
         return (
           <Space size={0}>
-            <span>{row.phone ?? <span style={{ color: token.colorTextQuaternary }}>—</span>}</span>
+            <span>{row.phone ?? <span style={{ color: token.colorTextQuaternary }}>-</span>}</span>
             {row.phone && (
               <Tooltip title="Salin nomor">
                 <Button type="text" size="small" icon={<CopyOutlined />} onClick={() => copyPhone(row.phone!)} />
@@ -243,7 +245,7 @@ export function WaliTab({ active }: { active: boolean }) {
             ))}
           </Space>
         ) : (
-          <span style={{ color: token.colorTextQuaternary }}>—</span>
+          <span style={{ color: token.colorTextQuaternary }}>-</span>
         ),
     },
     {
@@ -253,7 +255,7 @@ export function WaliTab({ active }: { active: boolean }) {
       responsive: ['md'],
       render: (_, row) => {
         const firstStudent = row.students[0]
-        if (!firstStudent) return <span style={{ color: token.colorTextQuaternary }}>—</span>
+        if (!firstStudent) return <span style={{ color: token.colorTextQuaternary }}>-</span>
         return (
           <Tooltip title={`Buka detail ${formatDisplayName(firstStudent.name)}`}>
             <Button
@@ -337,6 +339,7 @@ export function WaliTab({ active }: { active: boolean }) {
           />
         </div>
 
+        {screens.md === false ? <WaliCards rows={paginatedRows} loading={familiesQuery.isPending} isError={familiesQuery.isError} onDetail={openStudentDetail} onCopyPhone={copyPhone} /> : (
         <Table<FamilyGroup>
           rowKey="key"
           columns={columns}
@@ -351,7 +354,7 @@ export function WaliTab({ active }: { active: boolean }) {
                     ? 'Gagal memuat data wali (periksa koneksi / hak akses)'
                     : families.length > 0
                       ? 'Tidak ada wali yang cocok dengan filter'
-                      : 'Belum ada data wali — isi data ayah/ibu/wali di form siswa'
+                      : 'Belum ada data wali. Isi data ayah/ibu/wali di form santri'
                 }
               />
             ),
@@ -359,6 +362,7 @@ export function WaliTab({ active }: { active: boolean }) {
           pagination={pg.pagination}
           scroll={{ x: true }}
         />
+        )}
       </Card>
 
       <ShortcutsModal open={shortcuts.isOpen} onClose={shortcuts.close} sections={shortcuts.sections} />

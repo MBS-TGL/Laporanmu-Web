@@ -78,10 +78,10 @@ export function LoadPage({ active }: { active: boolean }) {
   const [assignTeacher, setAssignTeacher] = useState<Teacher | null>(null)
 
   const csQuery = useClassSubjectsByYear(effectiveYearId)
-  const classSubjects = csQuery.data ?? []
+  const classSubjects = useMemo(() => csQuery.data ?? [], [csQuery.data])
 
   const teachersQuery = useTeachers({ page: 1, pageSize: 1000 })
-  const allTeachers = teachersQuery.data?.data ?? []
+  const allTeachers = useMemo(() => teachersQuery.data?.data ?? [], [teachersQuery.data])
 
   // Agregasi Per Guru
   const teacherRows: TeacherLoadRow[] = useMemo(() => {

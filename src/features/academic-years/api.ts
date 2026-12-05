@@ -78,6 +78,16 @@ export async function softDeleteAcademicYear(id: string): Promise<void> {
   if (error) throw error
 }
 
+export async function lockAcademicYear(id: string): Promise<void> {
+  const { error } = await supabase.rpc('lock_academic_year', { p_id: id })
+  if (error) throw error
+}
+
+export async function unlockAcademicYear(id: string): Promise<void> {
+  const { error } = await supabase.rpc('unlock_academic_year', { p_id: id })
+  if (error) throw error
+}
+
 /** Nonaktifkan semua tahun lain, lalu aktifkan target (urutan sama seperti legacy). */
 export async function setActiveAcademicYear(id: string): Promise<void> {
   const deactivate = await supabase

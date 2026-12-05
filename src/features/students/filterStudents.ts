@@ -44,9 +44,12 @@ export function matchesStudentFilters(s: Student, f: StudentCriteria): boolean {
   if (f.missing === 'phone' && s.phone) return false
   if (f.missing === 'nisn' && s.nisn) return false
   if (f.missing === 'pin' && s.has_pin) return false
+  if (f.missing === 'class' && s.class_id) return false
+  if (f.missing === 'dorm' && s.dorm_id) return false
   if (f.missing === 'any' && !isIncomplete(completenessOf(s))) return false
   if (f.pointMode === 'negative' && s.total_points >= 0) return false
   if (f.pointMode === 'positive' && s.total_points <= 0) return false
+  if (f.wafaMode === 'unexamined' && s.wafa_level) return false
   return true
 }
 

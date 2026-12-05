@@ -5,8 +5,6 @@ import {
   Button,
   Card,
   Empty,
-  Input,
-  Select,
   Space,
   Table,
   Tooltip,
@@ -15,9 +13,7 @@ import {
   type TableProps,
 } from 'antd'
 import {
-  CheckSquareOutlined,
   ClockCircleOutlined,
-  CloseOutlined,
   DeleteOutlined,
   DownloadOutlined,
   InboxOutlined,
@@ -30,20 +26,19 @@ import {
 import dayjs from 'dayjs'
 import { hardDeleteErrorMessage } from '../../shared/api/crud'
 import { ActionBar } from '../../shared/components/ActionBar'
-import { FilterChips, type FilterChip } from '../../shared/components/FilterChips'
+import type { FilterChip } from '../../shared/components/FilterChips'
 import { StatChip } from '../../shared/components/StatChip'
-import { SortIcon } from '../../shared/components/SortIcon'
-import { StudentName } from '../../shared/components/StudentName'
-import { ClassChip } from '../../shared/components/ClassChip'
 import { ShortcutsModal } from '../../shared/components/ShortcutsModal'
 import { useTabActions } from '../../shared/components/ActionsSlot'
 import { useDebounce } from '../../shared/hooks/useDebounce'
 import { usePermissions } from '../../shared/hooks/useProfile'
 import { useShortcuts, type ShortcutItem } from '../../shared/hooks/useShortcuts'
 import { useTablePagination } from '../../shared/hooks/useTablePagination'
-import { columnSortOrder, sortByFromTableChange } from '../../shared/utils/tableSort'
+import { sortByFromTableChange } from '../../shared/utils/tableSort'
 import { formatDisplayName } from '../../shared/utils/displayName'
 import { ArchiveExport } from './components/ArchiveExport'
+import { ArchiveToolbar } from './components/ArchiveToolbar'
+import { buildArchiveColumns } from './components/ArchiveColumns'
 import { DetailDrawer } from './components/DetailDrawer'
 import {
   useArchivedStudents,
@@ -111,7 +106,7 @@ export function ArchivePage({ active }: { active: boolean }) {
   const debouncedSearch = useDebounce(search)
   const archivedQuery = useArchivedStudents()
   const classesQuery = useClassesBrief()
-  const archived = archivedQuery.data ?? []
+  const archived = useMemo(() => archivedQuery.data ?? [], [archivedQuery.data])
 
   const restoreMutation = useRestoreStudent()
   const bulkRestoreMutation = useBulkRestoreStudents()
@@ -121,7 +116,7 @@ export function ArchivePage({ active }: { active: boolean }) {
   const shortcutItems: ShortcutItem[] = [
     {
       keys: ['Ctrl', 'K'],
-      label: 'Fokus ke search',
+      label: 'Fokus ke pencarian',
       group: 'Navigasi',
       icon: <SearchOutlined />,
       run: () => searchInputRef.current?.focus(),
@@ -135,7 +130,7 @@ export function ArchivePage({ active }: { active: boolean }) {
     },
     {
       keys: ['?'],
-      label: 'Toggle palet shortcut',
+      label: 'Buka palet pintasan',
       group: 'Tampilan',
       icon: <ThunderboltOutlined />,
       run: () => shortcuts.toggle(),
@@ -259,7 +254,7 @@ export function ArchivePage({ active }: { active: boolean }) {
   const handleRestore = (student: Student) => {
     restoreMutation.mutate(student.id, {
       onSuccess: () => message.success(`${formatDisplayName(student.name)} dipulihkan`),
-      onError: (err: Error) => message.error(err.message || 'Gagal memulihkan siswa'),
+      onError: (err: Error) => message.error(err.message || 'Gagal memulihkan santri'),
     })
   }
 
@@ -305,16 +300,16 @@ export function ArchivePage({ active }: { active: boolean }) {
   const bulkRestore = () =>
     bulkRestoreMutation.mutate(selectedIds, {
       onSuccess: () => {
-        message.success(`${selectedIds.length} siswa dipulihkan`)
+        message.success(`${selectedIds.length} santri dipulihkan`)
         setSelectedIds([])
       },
-      onError: (err: Error) => message.error(err.message || 'Gagal memulihkan siswa'),
+      onError: (err: Error) => message.error(err.message || 'Gagal memulihkan santri'),
     })
 
   const bulkHardDelete = (ids: string[]) =>
     bulkHardDeleteMutation.mutate(ids, {
       onSuccess: () => {
-        message.success(`${ids.length} siswa dihapus permanen`)
+        message.success(`${ids.length} santri dihapus permanen`)
         setSelectedIds([])
       },
       onError: (err: unknown) => message.error(hardDeleteErrorMessage(err)),
@@ -336,85 +331,19 @@ export function ArchivePage({ active }: { active: boolean }) {
     </Space>,
   )
 
-  // antd memanggil sortIcon sebagai fungsi biasa, jadi komponennya dibungkus
-  const sortIcon = ({ sortOrder }: { sortOrder?: 'ascend' | 'descend' | null }) => (
-    <SortIcon sortOrder={sortOrder} />
-  )
-
-  const columns: TableProps<Student>['columns'] = [
-    {
-      title: 'Santri',
-      key: 'name',
-      sorter: true,
-      sortOrder: columnSortOrder(sortBy, 'name', SORT_PAIRS),
-      sortIcon,
-      render: (_, row) => (
-        <div>
-          <StudentName name={row.name} size={13.5} onClick={() => setDetail(row)} />
-          <div style={{ fontSize: 12, color: token.colorTextTertiary }}>{row.registration_code}</div>
-        </div>
-      ),
-    },
-    {
-      title: 'Kelas',
-      key: 'class',
-      render: (_, row) => (row.classes?.name ? <ClassChip name={row.classes.name} /> : '-'),
-    },
-    {
-      title: 'Diarsipkan',
-      dataIndex: 'deleted_at',
-      key: 'deleted_at',
-      width: 170,
-      sorter: true,
-      sortOrder: columnSortOrder(sortBy, 'deleted_at', SORT_PAIRS),
-      sortIcon,
-      render: (v: string | null) => (v ? dayjs(v).format('DD MMM YYYY HH:mm') : '-'),
-    },
-    {
-      title: 'Lama Arsip',
-      key: 'age',
-      width: 110,
-      render: (_, row) => {
-        const days = archiveDays(row.deleted_at)
-        return (
-          <span style={{ fontVariantNumeric: 'tabular-nums', color: token.colorTextSecondary }}>
-            {days == null ? '-' : `${days} hari`}
-          </span>
-        )
-      },
-    },
-    {
-      title: '',
-      key: 'action',
-      width: 110,
-      align: 'right',
-      render: (_, row) => (
-        <Space size={4}>
-          <Tooltip title="Pulihkan">
-            <Button
-              type="text"
-              aria-label={`Pulihkan ${formatDisplayName(row.name)}`}
-              icon={<ReloadOutlined />}
-              loading={restoreMutation.isPending && restoreMutation.variables === row.id}
-              onClick={() => confirmRestore(row)}
-            />
-          </Tooltip>
-          {canDelete && (
-            <Tooltip title="Hapus permanen">
-              <Button
-                type="text"
-                danger
-                icon={<DeleteOutlined />}
-                aria-label={`Hapus permanen ${formatDisplayName(row.name)}`}
-                loading={hardDeleteMutation.isPending && hardDeleteMutation.variables === row.id}
-                onClick={() => confirmHardDelete(row)}
-              />
-            </Tooltip>
-          )}
-        </Space>
-      ),
-    },
-  ]
+  const columns = buildArchiveColumns({
+    sortBy,
+    sortPairs: SORT_PAIRS,
+    onDetail: setDetail,
+    onRestore: confirmRestore,
+    onHardDelete: confirmHardDelete,
+    restorePendingId: restoreMutation.isPending ? (restoreMutation.variables ?? null) : null,
+    hardDeletePendingId: hardDeleteMutation.isPending ? (hardDeleteMutation.variables ?? null) : null,
+    canDelete,
+    archiveDays,
+    textSecondary: token.colorTextSecondary,
+    textTertiary: token.colorTextTertiary,
+  })
 
   return (
     <div>
@@ -462,7 +391,7 @@ export function ArchivePage({ active }: { active: boolean }) {
           type="error"
           showIcon
           style={{ marginBottom: 12, borderRadius: 10 }}
-          message="Gagal memuat arsip siswa"
+          message="Gagal memuat arsip santri"
           description={
             <Space direction="vertical" size={4}>
               <span>{archivedQuery.error.message}</span>
@@ -479,8 +408,8 @@ export function ArchivePage({ active }: { active: boolean }) {
           type="warning"
           showIcon
           style={{ marginBottom: 12, borderRadius: 10 }}
-          message={`${old30.length} siswa terarsip lebih dari 30 hari`}
-          description="Semakin lama di arsip, data semakin mudah terlewat. Pulihkan siswa yang masih dibutuhkan, atau hapus permanen bila datanya sudah tidak dipakai lagi."
+          message={`${old30.length} santri terarsip lebih dari 30 hari`}
+          description="Semakin lama di arsip, data semakin mudah terlewat. Pulihkan santri yang masih dibutuhkan, atau hapus permanen bila datanya sudah tidak dipakai lagi."
           action={
             <Space>
               <Button
@@ -514,70 +443,24 @@ export function ArchivePage({ active }: { active: boolean }) {
       )}
 
       <Card>
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: 12,
-            marginBottom: 14,
-            paddingBottom: 14,
-            borderBottom: `1px dashed ${token.colorBorderSecondary}`,
-          }}
-        >
-          <Input
-            ref={searchInputRef}
-            placeholder="Cari nama / kode / NISN"
-            prefix={<SearchOutlined />}
-            allowClear
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              resetPage()
-            }}
-            style={{ flex: '1 1 200px', minWidth: 180, maxWidth: 360 }}
-          />
-          <Select
-            placeholder="Kelas"
-            allowClear
-            showSearch
-            optionFilterProp="label"
-            style={{ minWidth: 160 }}
-            value={classId}
-            options={classOptions}
-            onChange={(v) => {
-              setClassId(v)
-              resetPage()
-            }}
-          />
-          <Select
-            placeholder="Periode diarsipkan"
-            style={{ minWidth: 180 }}
-            value={range}
-            options={RANGE_OPTIONS}
-            onChange={(v) => {
-              setRange(v as RangeKey)
-              resetPage()
-            }}
-          />
-          {canWrite && (
-            <Tooltip title="Pilih semua hasil filter / batal">
-              <Button
-                icon={<CheckSquareOutlined />}
-                type={allFilteredSelected ? 'primary' : 'default'}
-                onClick={toggleSelectAll}
-              >
-                {selectedIds.length > 0 ? `${selectedIds.length} Terpilih` : 'Pilih'}
-              </Button>
-            </Tooltip>
-          )}
-          {(search || classId || range !== 'all' || sortBy !== 'date_desc') && (
-            <Button icon={<CloseOutlined />} onClick={clearAllFilters}>
-              Reset
-            </Button>
-          )}
-        </div>
-
-        <FilterChips chips={filterChips} />
+        <ArchiveToolbar
+          searchInputRef={searchInputRef}
+          search={search}
+          onSearch={(v) => { setSearch(v); resetPage() }}
+          classId={classId}
+          onClass={(v) => { setClassId(v); resetPage() }}
+          classOptions={classOptions}
+          range={range}
+          onRange={(v) => { setRange(v); resetPage() }}
+          rangeOptions={RANGE_OPTIONS}
+          canWrite={canWrite}
+          allFilteredSelected={allFilteredSelected}
+          selectedCount={selectedIds.length}
+          onToggleAll={toggleSelectAll}
+          showReset={search !== '' || classId !== undefined || range !== 'all' || sortBy !== 'date_desc'}
+          onReset={clearAllFilters}
+          filterChips={filterChips}
+        />
 
         <Table<Student>
           rowKey="id"
@@ -602,10 +485,10 @@ export function ArchivePage({ active }: { active: boolean }) {
                 image={Empty.PRESENTED_IMAGE_SIMPLE}
                 description={
                   archived.length > 0 ? (
-                    'Tidak ada siswa yang cocok dengan filter'
+                    'Tidak ada santri yang cocok dengan filter'
                   ) : (
                     <div>
-                      <div>Belum ada siswa di arsip</div>
+                      <div>Belum ada santri di arsip</div>
                       <div style={{ fontSize: 12, color: token.colorTextTertiary }}>
                         Santri yang diarsipkan dari tab Santri Aktif akan muncul di sini
                       </div>
@@ -629,8 +512,8 @@ export function ArchivePage({ active }: { active: boolean }) {
             hidden: !canWrite,
             loading: bulkRestoreMutation.isPending,
             confirm: {
-              title: `Pulihkan ${selectedIds.length} siswa terpilih?`,
-              description: 'Semua data siswa terpilih akan aktif kembali.',
+              title: `Pulihkan ${selectedIds.length} santri terpilih?`,
+              description: 'Semua data santri terpilih akan aktif kembali.',
               okText: 'Ya, Pulihkan',
             },
             onClick: bulkRestore,
@@ -659,7 +542,7 @@ export function ArchivePage({ active }: { active: boolean }) {
               showIcon
               style={{ borderRadius: 0, paddingInline: 24 }}
               message={`Terarsip sejak ${dayjs(detail.deleted_at).format('DD MMM YYYY HH:mm')} (${archiveDays(detail.deleted_at)} hari)`}
-              description="Data siswa ini sedang diarsipkan. Pulihkan dulu bila ingin mengubah datanya."
+              description="Data santri ini sedang diarsipkan. Pulihkan dulu bila ingin mengubah datanya."
             />
           ) : undefined
         }

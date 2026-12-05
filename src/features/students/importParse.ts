@@ -59,8 +59,8 @@ export type Mapping = Partial<Record<FieldKey, number>>
 
 // Keterangan per kolom untuk sheet "Petunjuk" di template Excel
 const FIELD_NOTES: Partial<Record<FieldKey, string>> = {
-  name: 'Nama lengkap siswa.',
-  registration_code: 'Harus unik. Tidak boleh sama dengan kode siswa lain yang sudah terdaftar.',
+  name: 'Nama lengkap santri.',
+  registration_code: 'Harus unik. Tidak boleh sama dengan kode santri lain yang sudah terdaftar.',
   class_name:
     'Harus sama persis dengan daftar kelas valid (lihat bawah). Boleh kosong jika memilih kelas default saat impor.',
   dorm_name: 'Nama asrama yang terdaftar (lihat bawah). Boleh kosong.',
@@ -72,7 +72,7 @@ const FIELD_NOTES: Partial<Record<FieldKey, string>> = {
   phone: 'Nomor HP/WA, contoh 081234567890.',
   photo_url: 'Tautan foto, diawali http:// atau https://.',
   tags: 'Pisahkan dengan titik koma, contoh Beasiswa;Yatim.',
-  guardian_name: 'Nama orang tua / wali siswa.',
+  guardian_name: 'Nama orang tua / wali santri.',
   guardian_relation: 'Contoh: Ayah, Ibu, Wali.',
   birth_place: 'Kota atau kabupaten tempat lahir.',
   religion: 'Contoh: Islam.',
@@ -209,7 +209,7 @@ export function downloadTemplate(refs?: { classes?: string[]; dorms?: string[] }
     const classes = [...(refs?.classes ?? [])].sort(byNaturalOrder)
     const dorms = [...(refs?.dorms ?? [])].sort(byNaturalOrder)
     const guide: string[][] = [
-      ['PENTING: hapus 2 baris contoh (Ahmad Fulan & Siti Fulanah) di sheet "Siswa" sebelum mengisi data Anda.'],
+      ['PENTING: hapus 2 baris contoh (Ahmad Fulan & Siti Fulanah) di sheet "Santri" sebelum mengisi data Anda.'],
       [],
       ['Kolom', 'Wajib', 'Keterangan'],
       ...FIELDS.map((f) => [
@@ -227,9 +227,9 @@ export function downloadTemplate(refs?: { classes?: string[]; dorms?: string[] }
     wsGuide['!cols'] = [{ wch: 24 }, { wch: 24 }, { wch: 80 }]
 
     const wb = XLSX.utils.book_new()
-    XLSX.utils.book_append_sheet(wb, ws, 'Siswa')
+    XLSX.utils.book_append_sheet(wb, ws, 'Santri')
     XLSX.utils.book_append_sheet(wb, wsGuide, 'Petunjuk')
-    XLSX.writeFile(wb, 'Template-Impor-Siswa.xlsx')
+    XLSX.writeFile(wb, 'Template-Impor-Santri.xlsx')
   })
 }
 

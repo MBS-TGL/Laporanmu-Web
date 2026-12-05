@@ -30,6 +30,7 @@ import {
   SearchOutlined,
   SlidersOutlined,
   ThunderboltOutlined,
+  UnlockOutlined,
   QuestionCircleOutlined,
 } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
@@ -48,7 +49,9 @@ import {
   useAcademicYears,
   useCreateAcademicYear,
   useDeleteAcademicYear,
+  useLockAcademicYear,
   useSetActiveAcademicYear,
+  useUnlockAcademicYear,
   useUpdateAcademicYear,
 } from '../hooks'
 import { YearForm } from '../components/YearForm'
@@ -99,6 +102,8 @@ export function YearsTab({ active }: { active: boolean }) {
   const updateMutation = useUpdateAcademicYear()
   const deleteMutation = useDeleteAcademicYear()
   const setActiveMutation = useSetActiveAcademicYear()
+  const lockMutation = useLockAcademicYear()
+  const unlockMutation = useUnlockAcademicYear()
 
   // Jumlah kelas per tahun akademik — untuk kolom "Dipakai" + proteksi hapus
   const classCountsQuery = useQuery({
@@ -215,7 +220,7 @@ export function YearsTab({ active }: { active: boolean }) {
         },
       })
     return chips
-  }, [debouncedSearch, curriculum, onlyActive, onlyLocked, sortBy])
+  }, [debouncedSearch, curriculum, onlyActive, onlyLocked, sortBy, resetPage])
 
   const openCreate = () => {
     setEditing(null)
@@ -271,6 +276,20 @@ export function YearsTab({ active }: { active: boolean }) {
     setActiveMutation.mutate(id, {
       onSuccess: () => message.success('Tahun akademik diaktifkan'),
       onError: (err: Error) => message.error(err.message || 'Gagal mengaktifkan'),
+    })
+  }
+
+  const handleLock = (year: AcademicYear) => {
+    lockMutation.mutate(year.id, {
+      onSuccess: () => message.success(`"${year.name}" dikunci — data periode ini tidak dapat diubah`),
+      onError: (err: Error) => message.error(err.message || 'Gagal mengunci tahun akademik'),
+    })
+  }
+
+  const handleUnlock = (year: AcademicYear) => {
+    unlockMutation.mutate(year.id, {
+      onSuccess: () => message.success(`"${year.name}" dibuka kembali`),
+      onError: (err: Error) => message.error(err.message || 'Gagal membuka tahun akademik'),
     })
   }
 
@@ -448,7 +467,7 @@ export function YearsTab({ active }: { active: boolean }) {
     {
       title: 'Aksi',
       key: 'actions',
-      width: 170,
+      width: 210,
       render: (_, row) =>
         canWrite || canDelete ? (
           <Space size={0}>
@@ -461,6 +480,37 @@ export function YearsTab({ active }: { active: boolean }) {
               >
                 <Tooltip title="Set sebagai periode aktif">
                   <Button type="text" icon={<CheckCircleOutlined />} loading={setActiveMutation.isPending && setActiveMutation.variables === row.id} />
+                </Tooltip>
+              </Popconfirm>
+            )}
+            {canDelete && !row.is_locked && (
+              <Popconfirm
+                title={`Kunci "${row.name}"?`}
+                description="Data rapor, absensi, nilai, dan keuangan periode ini tidak dapat diubah sampai dibuka kembali."
+                okText="Kunci"
+                okButtonProps={{ danger: true, loading: lockMutation.isPending && lockMutation.variables === row.id }}
+                cancelText="Batal"
+                onConfirm={() => handleLock(row)}
+              >
+                <Tooltip title="Kunci periode (arsip)">
+                  <Button type="text" icon={<LockOutlined />} />
+                </Tooltip>
+              </Popconfirm>
+            )}
+            {canDelete && row.is_locked && (
+              <Popconfirm
+                title={`Buka kunci "${row.name}"?`}
+                description="Periode ini akan bisa diedit lagi."
+                okText="Buka Kunci"
+                cancelText="Batal"
+                onConfirm={() => handleUnlock(row)}
+              >
+                <Tooltip title="Buka kunci periode">
+                  <Button
+                    type="text"
+                    icon={<UnlockOutlined />}
+                    loading={unlockMutation.isPending && unlockMutation.variables === row.id}
+                  />
                 </Tooltip>
               </Popconfirm>
             )}
@@ -595,34 +645,36 @@ export function YearsTab({ active }: { active: boolean }) {
         </div>
 
         {showAdvanced && (
-          <div style={{ marginTop: 12, marginBottom: 14 }}>
-            <Space wrap size="middle">
-              <Select
-                placeholder="Kurikulum"
-                allowClear
-                style={{ minWidth: 150 }}
-                value={curriculum}
-                onChange={(v) => {
-                  setCurriculum(v)
-                  resetPage()
-                }}
-                options={CURRICULUM_OPTIONS}
-              />
-              <Select
-                placeholder="Urutkan"
-                allowClear
-                style={{ minWidth: 180 }}
-                value={sortBy}
-                onChange={(v) => {
-                  setSortBy(v)
-                  resetPage()
-                }}
-                options={SORT_OPTIONS}
-              />
-              <Button icon={<CloseOutlined />} onClick={clearAllFilters}>
-                Reset semua
-              </Button>
-            </Space>
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              gap: 8,
+              marginTop: 12,
+              marginBottom: 12,
+            }}
+          >
+            <Select
+              placeholder="Kurikulum"
+              allowClear
+              style={{ flex: '1 1 0', minWidth: 140 }}
+              value={curriculum}
+              onChange={setCurriculum}
+              options={CURRICULUM_OPTIONS}
+            />
+            <Select
+              placeholder="Urutkan"
+              allowClear
+              style={{ flex: '1 1 0', minWidth: 140 }}
+              value={sortBy}
+              onChange={setSortBy}
+              options={SORT_OPTIONS}
+            />
+            {/* Reset menempel di ujung baris yang sama, bukan terlempar ke baris baru */}
+            <Button icon={<CloseOutlined />} onClick={clearAllFilters} style={{ marginLeft: 'auto' }}>
+              Reset
+            </Button>
           </div>
         )}
 

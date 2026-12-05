@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   App,
   Button,
@@ -6,14 +6,11 @@ import {
   Drawer,
   Grid,
   List,
-  Popover,
   Progress,
-  Select,
   Spin,
   Tag,
   Timeline,
 } from 'antd'
-import { useQueryClient } from '@tanstack/react-query'
 import dayjs from 'dayjs'
 import { motion } from 'motion/react'
 import { pageShellItemVariants, shellTransition } from '../../../shared/motion'
@@ -25,23 +22,26 @@ import {
   IdcardOutlined,
   LoginOutlined,
   LogoutOutlined,
-  TagsOutlined,
+  SwapOutlined,
+  TrophyOutlined,
 } from '@ant-design/icons'
 import { usePermissions } from '../../../shared/hooks/useProfile'
-import { updateStudentTags } from '../api'
 import { useStudentOverview } from '../useStudentOverview'
 import { completenessPercent, missingFieldsOf } from '../completeness'
-import { useStudentGuardians, useStudentPhotos, useUpdateStudentPhoto } from '../hooks'
+import { useStudentEnrollments, useStudentGuardians, useStudentPhotos, useUpdateStudentPhoto } from '../hooks'
 import { WA_TEMPLATES, renderWaMessage, waLink } from '../wa'
 import type { Student } from '../types'
 import { compressImage } from '../../../shared/utils/imageCompress'
 import { DetailHeader } from './DetailHeader'
 import { DetailInfoTab } from './DetailInfoTab'
 import { DetailBehaviorTab, TabEmpty, type PointFilter } from './DetailBehaviorTab'
+import { DetailWafaTab } from './DetailWafaTab'
+import { DetailEnrollmentTab } from './DetailEnrollmentTab'
+import { LabelPopover } from './LabelPopover'
 
 const MONTHS_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 
-type ProfileTab = 'info' | 'perilaku' | 'report-card' | 'gerbang' | 'audit'
+type ProfileTab = 'info' | 'kelas' | 'wafa' | 'perilaku' | 'report-card' | 'gerbang' | 'audit'
 
 const SCORE_KEYS = [
   { key: 'character_score', label: 'Akhlak', color: '#f59e0b' },
@@ -57,66 +57,6 @@ function auditActionMeta(action: string): { label: string; color: string; bg: st
   if (a === 'UPDATE') return { label: 'Ubah', color: '#d97706', bg: '#fffbeb' }
   if (a === 'DELETE') return { label: 'Hapus', color: '#dc2626', bg: '#fef2f2' }
   return { label: a, color: '#64748b', bg: '#f1f5f9' }
-}
-
-// ------------------------------------------------------------
-// Popover Label: edit tags cepat tanpa buka form edit
-// ------------------------------------------------------------
-
-function LabelPopover({ student, tags, onSaved }: { student: Student; tags: string[]; onSaved: (tags: string[]) => void }) {
-  const [open, setOpen] = useState(false)
-  const [value, setValue] = useState<string[]>(tags)
-  const [saving, setSaving] = useState(false)
-  const { message } = App.useApp()
-  const queryClient = useQueryClient()
-
-  useEffect(() => {
-    if (open) setValue(tags)
-  }, [open, tags])
-
-  const save = async () => {
-    setSaving(true)
-    try {
-      await updateStudentTags(student.id, value)
-      onSaved(value)
-      queryClient.invalidateQueries({ queryKey: ['students', 'list'] })
-      queryClient.invalidateQueries({ queryKey: ['students', 'detail', student.id] })
-      queryClient.invalidateQueries({ queryKey: ['student-stats'] })
-      message.success('Label berhasil disimpan')
-      setOpen(false)
-    } catch {
-      message.error('Gagal menyimpan label')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  return (
-    <Popover
-      open={open}
-      onOpenChange={setOpen}
-      trigger="click"
-      placement="topLeft"
-      content={
-        <div style={{ width: 240 }}>
-          <Select
-            mode="tags"
-            value={value}
-            onChange={setValue}
-            placeholder="Ketik tag lalu Enter"
-            tokenSeparators={[',']}
-            style={{ width: '100%' }}
-            size="small"
-          />
-          <Button type="primary" size="small" block loading={saving} onClick={save} style={{ marginTop: 8 }}>
-            Simpan Label
-          </Button>
-        </div>
-      }
-    >
-      <Button icon={<TagsOutlined />}>Label</Button>
-    </Popover>
-  )
 }
 
 // ------------------------------------------------------------
@@ -150,12 +90,14 @@ export function DetailDrawer({ open, student, onClose, onEdit, isPrivacyMode = f
 
   const studentId = student?.id ?? null
 
-  useEffect(() => {
+  const [prevStudentId, setPrevStudentId] = useState(studentId)
+  if (studentId !== prevStudentId) {
+    setPrevStudentId(studentId)
     setTab('info')
     setVisibleLogs(8)
     setPointFilter('all')
     setTagsOverride(null)
-  }, [studentId])
+  }
 
   // A1: Foto lazy untuk drawer
   const photosQuery = useStudentPhotos(open && studentId ? [studentId] : [])
@@ -199,12 +141,14 @@ export function DetailDrawer({ open, student, onClose, onEdit, isPrivacyMode = f
   // Data ayah/ibu/wali (student_guardians, 0020) — RLS hanya admin/pengurus;
   // bila query gagal (mis. role guru) section ini saja yang disembunyikan
   const guardiansQuery = useStudentGuardians(studentId, open)
+  const enrollmentsQuery = useStudentEnrollments(studentId ?? undefined)
 
-  const reports = reportsQuery.data ?? []
+  const reports = useMemo(() => reportsQuery.data ?? [], [reportsQuery.data])
   const reportCardRows = reportCardQuery.data ?? []
   const gateLogs = gateQuery.data ?? []
   const auditLogs = auditQuery.data?.data ?? []
   const guardians = guardiansQuery.data ?? []
+  const enrollments = enrollmentsQuery.data ?? []
 
   const chartData = useMemo(() => {
     const months = Array.from({ length: 6 }, (_, i) => {
@@ -275,10 +219,12 @@ END:VCARD`
 
   const railItems: { id: ProfileTab; label: string; icon: ReactNode; count?: number }[] = [
     { id: 'info', label: 'Info', icon: <IdcardOutlined /> },
+    { id: 'kelas', label: 'Riwayat Kelas', icon: <SwapOutlined />, count: enrollments.length },
+    { id: 'wafa', label: 'Wafa', icon: <TrophyOutlined /> },
     { id: 'perilaku', label: 'Perilaku', icon: <HistoryOutlined />, count: reports.length },
     { id: 'report-card', label: 'Rapor', icon: <FileDoneOutlined />, count: reportCardRows.length },
     { id: 'gerbang', label: 'Gerbang', icon: <LoginOutlined />, count: gateLogs.length },
-    { id: 'audit', label: 'Audit', icon: <AuditOutlined />, count: auditLogs.length },
+    { id: 'audit', label: 'Jejak Audit', icon: <AuditOutlined />, count: auditLogs.length },
   ]
 
   return (
@@ -428,6 +374,20 @@ END:VCARD`
             />
           )}
 
+          {/* ── RIWAYAT KELAS ── */}
+          {tab === 'kelas' && (
+            <DetailEnrollmentTab enrollments={enrollments} loading={enrollmentsQuery.isPending} />
+          )}
+
+          {/* ── WAFA ── */}
+          {tab === 'wafa' && (
+            <DetailWafaTab
+              studentId={student.id}
+              currentLevel={student.wafa_level}
+              updatedAt={student.wafa_level_updated_at}
+            />
+          )}
+
           {/* ── PERILAKU ── */}
           {tab === 'perilaku' && (
             <DetailBehaviorTab
@@ -450,7 +410,7 @@ END:VCARD`
                 <Spin />
               </div>
             ) : reportCardRows.length === 0 ? (
-              <TabEmpty title="Arsip raport kosong" description="Data raport bulanan untuk siswa ini belum tersedia." />
+              <TabEmpty title="Arsip rapor kosong" description="Data evaluasi harian untuk santri ini belum tersedia." />
             ) : (
               reportCardRows.map((r) => {
                 const values = SCORE_KEYS.map((k) => r[k.key]).filter((v): v is number => v != null)
@@ -466,7 +426,7 @@ END:VCARD`
                         <Tag color="geekblue" style={{ borderRadius: 6, marginInlineEnd: 0 }}>
                           Bln {r.month}
                         </Tag>
-                        <span style={{ fontSize: 14.5 }}>Rapor Bulanan {r.year}</span>
+                        <span style={{ fontSize: 14.5 }}>Evaluasi Harian Santri {r.year}</span>
                         <span style={{ fontSize: 12.5, fontWeight: 400, color: '#94a3b8' }}>{r.musyrif_name ?? ''}</span>
                       </span>
                     }
@@ -551,7 +511,7 @@ END:VCARD`
                 <Spin />
               </div>
             ) : auditLogs.length === 0 ? (
-              <TabEmpty title="Belum ada riwayat audit" description="Perubahan data siswa ini akan tercatat di sini." />
+              <TabEmpty title="Belum ada jejak audit" description="Perubahan data santri ini akan tercatat di sini." />
             ) : (
               <Timeline
                 style={{ marginTop: 20 }}

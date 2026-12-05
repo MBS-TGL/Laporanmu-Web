@@ -389,7 +389,7 @@ export function ImportModal({ open, onClose, initialSource = 'file' }: ImportMod
         setStep(3)
         message.warning('Koneksi terputus di tengah impor. Baris yang sudah terkirim ditampilkan di hasil.')
       } else {
-        message.error(err instanceof Error ? err.message : 'Gagal mengimpor siswa')
+        message.error(err instanceof Error ? err.message : 'Gagal mengimpor santri')
       }
     } finally {
       setSubmitting(false)
@@ -762,7 +762,7 @@ export function ImportModal({ open, onClose, initialSource = 'file' }: ImportMod
   return (
     <WizardModal
       title="Impor Santri"
-      subtitle="Unggah data siswa secara masal dari file Excel, CSV, atau Google Sheets. Sistem akan memvalidasi data secara otomatis."
+      subtitle="Unggah data santri secara massal dari file Excel, CSV, atau Google Sheets. Sistem akan memvalidasi data secara otomatis."
       icon={<ImportOutlined />}
       open={open}
       onCancel={handleClose}

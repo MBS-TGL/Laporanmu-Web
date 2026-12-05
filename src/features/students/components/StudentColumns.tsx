@@ -9,7 +9,8 @@ import { StudentActions } from './StudentActions'
 import { columnSortOrder } from '../../../shared/utils/tableSort'
 import { photoThumb } from '../../../shared/utils/photoThumb'
 import { STUDENT_STATUS_META, GENDER_LABEL } from '../status'
-import type { SortOption, Student, StudentStatus } from '../types'
+import { WAFA_LEVEL_LABEL } from '../types'
+import type { SortOption, Student, StudentStatus, WafaLevel } from '../types'
 
 const MASK = '••••••'
 
@@ -29,8 +30,6 @@ interface StudentColumnsDeps {
   privacy: boolean
   photos: Record<string, string>
   sortBy: SortOption | undefined
-  /** Baris hasil filter — dipakai menyembunyikan kolom yang seragam */
-  rows: Student[]
   canWrite: boolean
   canDelete: boolean
   onDetail: (student: Student) => void
@@ -41,12 +40,11 @@ interface StudentColumnsDeps {
   onTagClick: (tag: string) => void
 }
 
-/** Kolom tabel siswa — Siswa (foto & nama tersamar saat mode privasi), Kelas, Status, Poin, Aksi */
+/** Kolom tabel siswa — Santri, Kelas, Status, Poin, Wafa, Wali, Aksi */
 export function useStudentColumns({
   privacy,
   photos,
   sortBy,
-  rows,
   canWrite,
   canDelete,
   onDetail,
@@ -56,9 +54,6 @@ export function useStudentColumns({
   onTagClick,
 }: StudentColumnsDeps): TableColumnsType<Student> {
   const { token } = theme.useToken()
-  // Kolom Status/Poin tidak memberi informasi saat semua baris hasil filter bernilai sama.
-  const hideStatus = rows.length > 1 && rows.every((r) => r.status === rows[0].status)
-  const hidePoints = rows.length > 1 && rows.every((r) => r.total_points === rows[0].total_points)
 
   return useMemo<TableColumnsType<Student>>(
     () => {
@@ -194,6 +189,44 @@ export function useStudentColumns({
           responsive: ['md'],
         },
         {
+          title: 'Wafa',
+          key: 'wafa',
+          width: 104,
+          render: (_, row) => {
+            if (privacy) return <Typography.Text type="secondary">{MASK}</Typography.Text>
+            const level = row.wafa_level as WafaLevel | null | undefined
+            if (!level) return <Typography.Text type="secondary">-</Typography.Text>
+            return (
+              <Tag
+                style={{
+                  borderRadius: 6,
+                  fontWeight: 500,
+                  background: token.colorFillTertiary,
+                  color: token.colorTextSecondary,
+                  border: 'none',
+                }}
+              >
+                {WAFA_LEVEL_LABEL[level]}
+              </Tag>
+            )
+          },
+          responsive: ['lg'],
+        },
+        {
+          title: 'Wali',
+          key: 'guardian',
+          render: (_, row) => {
+            if (privacy) return <Typography.Text type="secondary">{MASK}</Typography.Text>
+            if (!row.guardian_name) return <Typography.Text type="secondary">-</Typography.Text>
+            return (
+              <Typography.Text ellipsis style={{ display: 'block', maxWidth: 180 }}>
+                {row.guardian_name}
+              </Typography.Text>
+            )
+          },
+          responsive: ['xl'],
+        },
+        {
           title: 'Aksi',
           key: 'actions',
           width: 170,
@@ -210,11 +243,8 @@ export function useStudentColumns({
           ),
         },
       ]
-      return cols.filter(
-        (col) =>
-          !(hideStatus && col.key === 'status') && !(hidePoints && col.key === 'total_points'),
-      )
+      return cols
     },
-    [sortBy, privacy, photos, canWrite, canDelete, token, onDetail, onCard, onEdit, onDelete, onTagClick, hideStatus, hidePoints],
+    [sortBy, privacy, photos, canWrite, canDelete, token, onDetail, onCard, onEdit, onDelete, onTagClick],
   )
 }

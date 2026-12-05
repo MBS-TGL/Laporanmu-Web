@@ -232,7 +232,7 @@ export function PhotoModal({ open, onClose }: PhotoModalProps) {
         )
       case 'duplicate':
         return (
-          <Tooltip title="Siswa sama dengan foto lain di daftar: foto pertama yang dipakai">
+          <Tooltip title="Santri sama dengan foto lain di daftar: foto pertama yang dipakai">
             <Tag color="red" icon={<WarningOutlined />} style={{ borderRadius: 999, marginInlineEnd: 0 }}>
               Duplikat
             </Tag>
@@ -279,7 +279,7 @@ export function PhotoModal({ open, onClose }: PhotoModalProps) {
       width={720}
       icon={<CameraOutlined />}
       title="Bulk Foto"
-      subtitle="Update foto siswa secara massal via NISN"
+      subtitle="Perbarui foto santri secara massal berdasarkan NISN"
       footer={
         <ModalFooter
           left={<Text type="secondary" style={{ fontSize: 12 }}>{footerSummary()}</Text>}
@@ -300,7 +300,7 @@ export function PhotoModal({ open, onClose }: PhotoModalProps) {
             accept="image/*"
             disabled={uploading}
             title="Klik atau seret foto ke sini"
-            hint="Nama file dicocokkan otomatis ke NISN, NIS, kode registrasi, atau nama siswa, contoh: 0086230011.jpg atau Ahmad Fauzi.jpg"
+            hint="Nama file dicocokkan otomatis ke NISN, NIS, kode registrasi, atau nama santri, contoh: 0086230011.jpg atau Ahmad Fauzi.jpg"
             beforeUpload={(file) => {
               handleBeforeUpload(file)
               return false
@@ -461,7 +461,7 @@ export function PhotoModal({ open, onClose }: PhotoModalProps) {
                   size="small"
                   showSearch
                   allowClear
-                  placeholder="Pilih siswa"
+                  placeholder="Pilih santri"
                   optionFilterProp="label"
                   style={{ width: '100%' }}
                   value={entry.studentId}
@@ -504,7 +504,7 @@ export function PhotoModal({ open, onClose }: PhotoModalProps) {
             <UserOutlined style={{ fontSize: 26, display: 'block', marginBottom: 8 }} />
             <div style={{ fontSize: 13, fontWeight: 500 }}>Belum ada foto yang dipilih</div>
             <div style={{ marginTop: 4, fontSize: 12.5 }}>
-              Pilih foto untuk mulai memetakan ke NISN siswa. JPG atau PNG, dikompres otomatis di bawah 450 KB.
+              Pilih foto untuk mulai memetakan ke NISN santri. JPG atau PNG, dikompres otomatis di bawah 450 KB.
             </div>
           </div>
         )}

@@ -60,7 +60,7 @@ export function StudentSubjectRecap({ studentId }: { studentId: string }) {
             <div style={{ marginTop: 10, display: 'grid', gap: 4 }}>
               {absences.map((e, i) => (
                 <Typography.Text key={`${e.schedule_id}-${e.date}-${i}`} type="secondary" style={{ fontSize: 12 }}>
-                  {dayjs(e.date).format('DD MMM')} · {e.subject ?? 'Tanpa mapel'} —{' '}
+                  {dayjs(e.date).format('DD MMM')} · {e.subject ?? 'Tanpa mapel'}:{' '}
                   {e.status === 'S' ? 'Sakit' : e.status === 'I' ? 'Izin' : 'Alpa'}
                 </Typography.Text>
               ))}

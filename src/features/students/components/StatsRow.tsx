@@ -1,6 +1,7 @@
 import { memo } from 'react'
 import { Popover, theme } from 'antd'
 import {
+  BookOutlined,
   CrownFilled,
   ExclamationCircleOutlined,
   FallOutlined,
@@ -16,7 +17,7 @@ import {
 } from '@ant-design/icons'
 import { StatChip } from '../../../shared/components/StatChip'
 import { StudentName } from '../../../shared/components/StudentName'
-import type { Gender, MissingField, PointMode, StudentStats } from '../types'
+import type { Gender, MissingField, PointMode, StudentStats, WafaMode } from '../types'
 
 interface StatsRowProps {
   stats: StudentStats | undefined
@@ -24,10 +25,13 @@ interface StatsRowProps {
   gender?: Gender
   pointMode?: PointMode
   missing?: MissingField
+  wafaMode?: WafaMode
   noPinCount?: number
+  noWafaCount?: number
   onGenderToggle: (g: Gender) => void
   onPointMode: (m: PointMode) => void
   onMissing: (m: MissingField) => void
+  onWafaMode: (m: WafaMode) => void
   /** klik kelas terendah → filter kelas tersebut */
   onWorstClass: (classId: string) => void
   /** klik kelas dengan kelengkapan terendah → filter kelas + "belum lengkap" */
@@ -41,10 +45,13 @@ export const StatsRow = memo(function StatsRow({
   gender,
   pointMode,
   missing,
+  wafaMode,
   noPinCount,
+  noWafaCount,
   onGenderToggle,
   onPointMode,
   onMissing,
+  onWafaMode,
   onWorstClass,
   onWorstCompleteness,
 }: StatsRowProps) {
@@ -130,6 +137,17 @@ export const StatsRow = memo(function StatsRow({
             onClick={() => onMissing('pin')}
           />
         )}
+        {noWafaCount !== undefined && (
+          <StatChip
+            icon={<BookOutlined />}
+            label="Belum Ujian Wafa"
+            value={noWafaCount}
+            color="amber"
+            loading={loading}
+            active={wafaMode === 'unexamined'}
+            onClick={() => onWafaMode('unexamined')}
+          />
+        )}
         {trend !== null && trend !== undefined && trend !== 0 && (
           <StatChip
             icon={trend < 0 ? <FallOutlined /> : <RiseOutlined />}
@@ -178,7 +196,7 @@ export const StatsRow = memo(function StatsRow({
               minHeight: 44,
               cursor: 'pointer',
             }}
-            title={`Filter siswa kelas ${worst.name}`}
+            title={`Filter santri kelas ${worst.name}`}
           >
             <WarningOutlined style={{ color: token.colorError }} />
             <span style={{ color: token.colorTextSecondary }}>Terendah:</span>
@@ -277,7 +295,7 @@ export const StatsRow = memo(function StatsRow({
                     )
                   })}
                 <div style={{ marginTop: 6, paddingInline: 6, fontSize: 11, color: token.colorTextTertiary }}>
-                  Urut dari kelengkapan terendah, klik kelas untuk memfilter siswa yang belum lengkap
+                  Urut dari kelengkapan terendah, klik kelas untuk memfilter santri yang belum lengkap
                 </div>
               </div>
             }

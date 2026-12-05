@@ -19,7 +19,7 @@ export const WA_TEMPLATES: WaTemplate[] = [
   {
     id: 'report',
     label: 'Laporan Perilaku',
-    description: 'Ringkasan poin & kelas siswa',
+    description: 'Ringkasan poin & kelas santri',
     body:
       "Assalamu'alaikum Bpk/Ibu {wali},\n\n" +
       'Laporan perkembangan {nama} (kelas {kelas}): ' +
@@ -51,7 +51,7 @@ export const WA_MERGE_TAGS = ['{nama}', '{kelas}', '{poin}', '{wali}', '{kode}',
 export function waMergeFields(student: Student): Record<string, string> {
   return {
     nama: student.name,
-    kelas: student.classes?.name ?? '—',
+    kelas: student.classes?.name ?? '-',
     poin: student.total_points > 0 ? `+${student.total_points}` : String(student.total_points),
     wali: student.guardian_name ?? 'Bpk/Ibu',
     kode: student.registration_code,

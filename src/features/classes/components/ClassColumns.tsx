@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
-import { Button, Popconfirm, Space, Tag, Tooltip, theme, type TableColumnsType } from 'antd'
-import { DeleteOutlined, EditOutlined, IdcardOutlined, WarningOutlined } from '@ant-design/icons'
+import { App, Button, Popconfirm, Space, Tag, Tooltip, theme, type TableColumnsType } from 'antd'
+import { CopyOutlined, DeleteOutlined, EditOutlined, IdcardOutlined, WarningOutlined } from '@ant-design/icons'
 import { SortIcon } from '../../../shared/components/SortIcon'
 import { columnSortOrder } from '../../../shared/utils/tableSort'
 import type { ClassRow, ClassSort } from '../types'
@@ -34,6 +34,7 @@ export function useClassColumns({
   onDelete,
 }: ClassColumnsDeps): TableColumnsType<ClassRow> {
   const { token } = theme.useToken()
+  const { message } = App.useApp()
 
   return useMemo<TableColumnsType<ClassRow>>(() => {
     // Ikon sorter gaya Esceha.id — template di shared/components/SortIcon.
@@ -43,6 +44,11 @@ export function useClassColumns({
       <SortIcon sortOrder={sortOrder} />
     )
     const sortOrderOf = (key: keyof typeof SORT_PAIRS) => columnSortOrder(sortBy, key, SORT_PAIRS)
+
+    const handleCopy = (name: string) => {
+      void navigator.clipboard.writeText(name)
+      message.success(`Nama kelas ${name} disalin`)
+    }
 
     return [
       {
@@ -78,21 +84,23 @@ export function useClassColumns({
         title: 'Tingkat',
         dataIndex: 'grade',
         key: 'grade',
-        width: 110,
+        width: 100,
         sorter: true,
         sortIcon,
         sortOrder: sortOrderOf('grade'),
+        responsive: ['sm'],
         render: (v: string | null) => (v ? <Tag>{v}</Tag> : '-'),
       },
       {
         title: 'Tahun Akademik',
         key: 'year',
-        responsive: ['md'],
+        responsive: ['lg'],
         render: (_, row) => row.academic_year?.name || '-',
       },
       {
         title: 'Wali Kelas',
         key: 'homeroom',
+        responsive: ['md'],
         render: (_, row) => row.homeroom_teacher?.name || <Tag color="warning">Belum ada</Tag>,
       },
       {
@@ -102,7 +110,7 @@ export function useClassColumns({
         sorter: true,
         sortIcon,
         sortOrder: sortOrderOf('count'),
-        responsive: ['md'],
+        responsive: ['sm'],
         render: (_, row) => {
           const g = countsMap.get(row.id)
           return (
@@ -120,7 +128,7 @@ export function useClassColumns({
       {
         title: 'Aksi',
         key: 'actions',
-        width: 140,
+        width: 160,
         render: (_, row) => (
           <Space size={0}>
             <Tooltip title="Lihat detail">
@@ -129,6 +137,14 @@ export function useClassColumns({
                 aria-label="Lihat detail kelas"
                 icon={<IdcardOutlined />}
                 onClick={() => onDetail(row)}
+              />
+            </Tooltip>
+            <Tooltip title="Salin nama">
+              <Button
+                type="text"
+                aria-label="Salin nama kelas"
+                icon={<CopyOutlined />}
+                onClick={() => handleCopy(row.name)}
               />
             </Tooltip>
             {canWrite && (
@@ -158,5 +174,5 @@ export function useClassColumns({
         ),
       },
     ]
-  }, [sortBy, canWrite, canDelete, countsMap, token, onDetail, onEdit, onDelete])
+  }, [sortBy, canWrite, canDelete, countsMap, token, onDetail, onEdit, onDelete, message])
 }

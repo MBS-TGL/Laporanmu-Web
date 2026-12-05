@@ -50,7 +50,7 @@ export function ResetModal({ open, onClose, defaultClassId }: ResetModalProps) {
   const handleReset = () => {
     resetMutation.mutate(classId, {
       onSuccess: (count) => {
-        message.success(`Poin ${count} siswa berhasil direset`)
+        message.success(`Poin ${count} santri berhasil direset`)
         onClose()
       },
       onError: (err: Error) => message.error(err.message || 'Gagal mereset poin'),
@@ -81,11 +81,11 @@ export function ResetModal({ open, onClose, defaultClassId }: ResetModalProps) {
         <ModalNotice tone="warning" title="Tindakan ini tidak dapat dibatalkan">
           {affectedCount !== undefined ? (
             <span>
-              Poin <Text strong>{affectedCount} siswa</Text> pada <Text strong>{scopeLabel}</Text> akan
+              Poin <Text strong>{affectedCount} santri</Text> pada <Text strong>{scopeLabel}</Text> akan
               diubah menjadi 0. Riwayat laporan perilaku tidak ikut dihapus.
             </span>
           ) : (
-            'Semua poin siswa pada cakupan yang dipilih akan diubah menjadi 0. Riwayat laporan perilaku tidak ikut dihapus.'
+            'Semua poin santri pada cakupan yang dipilih akan diubah menjadi 0. Riwayat laporan perilaku tidak ikut dihapus.'
           )}
         </ModalNotice>
 
