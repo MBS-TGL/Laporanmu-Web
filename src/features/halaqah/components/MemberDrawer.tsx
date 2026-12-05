@@ -8,8 +8,6 @@ import {
   List,
   Popconfirm,
   Select,
-  Tag,
-  Tooltip,
   Typography,
   theme,
 } from 'antd'
@@ -30,6 +28,7 @@ import {
 } from '../types'
 import { WAFA_LEVEL_LABEL } from '../../students/types'
 import { useStudentDetail } from '../../students/useStudentDetail'
+import { findWafaCandidates } from '../wafaCandidates'
 
 interface MemberDrawerProps {
   open: boolean
@@ -42,7 +41,7 @@ interface MemberDrawerProps {
 /** Urutan bagian per peran, mengikuti susunan kelompok di lapangan. */
 const SECTIONS: { role: HalaqahMemberRole; hint: string }[] = [
   { role: 'mudabbir', hint: 'Santri senior, membantu menerima setoran' },
-  { role: 'munaqosyah', hint: 'Santri yang sudah lulus Munaqosyah Wafa' },
+  { role: 'munaqosyah', hint: 'Santri yang sudah lulus ujian Munaqosyah (Gharib)' },
   { role: 'student', hint: 'Anggota kelompok' },
 ]
 
@@ -73,6 +72,7 @@ export function MemberDrawer({ open, group, canManage = false, onClose }: Member
 
   const members = membersQuery.data ?? []
   const byRole = (role: HalaqahMemberRole) => members.filter((m) => (m.role ?? 'student') === role)
+  const wafaCandidates = findWafaCandidates(members)
 
   const handleAdd = (role: HalaqahMemberRole) => {
     const ids = picked[role]
@@ -113,8 +113,26 @@ export function MemberDrawer({ open, group, canManage = false, onClose }: Member
     })
   }
 
-  const renderMember = (m: HalaqahMember) => (
-    <List.Item
+  const renderMember = (m: HalaqahMember) => {
+    const shortInfo = [
+      m.students?.registration_code,
+      m.students?.classes?.name,
+      m.students?.wafa_level ? WAFA_LEVEL_LABEL[m.students.wafa_level] : null,
+      dayjs(m.joined_at).format('DD MMM YY'),
+    ]
+      .filter(Boolean)
+      .join(' · ')
+    const fullInfo = [
+      m.students?.registration_code,
+      m.students?.classes?.name,
+      m.students?.wafa_level ? WAFA_LEVEL_LABEL[m.students.wafa_level] : null,
+      `Anggota sejak ${dayjs(m.joined_at).format('DD MMMM YYYY')}`,
+    ]
+      .filter(Boolean)
+      .join(' · ')
+
+    return (
+      <List.Item
       actions={
         canManage
           ? [
@@ -176,52 +194,18 @@ export function MemberDrawer({ open, group, canManage = false, onClose }: Member
           </button>
         }
         description={
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              whiteSpace: 'nowrap',
-              minWidth: 0,
-            }}
+          <Typography.Text
+            type="secondary"
+            ellipsis={{ tooltip: fullInfo }}
+            style={{ display: 'block', fontSize: 12, minWidth: 0 }}
           >
-            <Tooltip title={m.students?.registration_code}>
-              <span
-                style={{
-                  fontSize: 12,
-                  color: token.colorTextTertiary,
-                  minWidth: 0,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  flexShrink: 1,
-                }}
-              >
-                {m.students?.registration_code}
-              </span>
-            </Tooltip>
-            {m.students?.classes?.name && (
-              <Tag style={{ borderRadius: 6, fontSize: 11, marginInlineEnd: 0, flexShrink: 0 }}>
-                {m.students.classes.name}
-              </Tag>
-            )}
-            {m.students?.wafa_level && (
-              <Tag
-                color="green"
-                style={{ borderRadius: 6, fontSize: 11, marginInlineEnd: 0, flexShrink: 0 }}
-              >
-                {WAFA_LEVEL_LABEL[m.students.wafa_level]}
-              </Tag>
-            )}
-            <Tooltip title={`Anggota sejak ${dayjs(m.joined_at).format('DD MMMM YYYY')}`}>
-              <span style={{ fontSize: 12, color: token.colorTextQuaternary, flexShrink: 0 }}>
-                {dayjs(m.joined_at).format('DD MMM YYYY')}
-              </span>
-            </Tooltip>
-          </div>
+            {shortInfo}
+          </Typography.Text>
         }
       />
     </List.Item>
-  )
+    )
+  }
 
   return (
     <Drawer
@@ -233,7 +217,7 @@ export function MemberDrawer({ open, group, canManage = false, onClose }: Member
       }
       open={open}
       onClose={onClose}
-      size="min(560px, 94vw)"
+      size="min(720px, 96vw)"
       destroyOnHidden
     >
       {group?.musyrif_id && (
@@ -287,6 +271,14 @@ export function MemberDrawer({ open, group, canManage = false, onClose }: Member
                   Tambah
                 </Button>
               </div>
+            )}
+
+            {role === 'munaqosyah' && (
+              <Typography.Text type="secondary" style={{ fontSize: 11.5, display: 'block', marginBottom: 8 }}>
+                {wafaCandidates.length > 0
+                  ? `Sudah mencapai Gharib: ${wafaCandidates.map((m) => m.students?.name ?? '-').join(', ')}`
+                  : 'Belum ada anggota berlevel Gharib di kelompok ini.'}
+              </Typography.Text>
             )}
 
             {list.length > 0 ? (

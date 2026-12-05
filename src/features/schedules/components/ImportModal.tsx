@@ -639,7 +639,7 @@ export function ImportModal({ open, existing, onClose }: ImportModalProps) {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <Segmented
               value={reviewFilter}
-              onChange={(v) => setReviewFilter(v as any)}
+              onChange={(v) => setReviewFilter(v as 'all' | 'ok' | 'error' | 'conflict')}
               options={[
                 { label: `Semua (${parsedRows.length})`, value: 'all' },
                 { label: `Siap (${validRows.length})`, value: 'ok' },

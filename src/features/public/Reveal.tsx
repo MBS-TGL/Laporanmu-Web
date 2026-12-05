@@ -17,15 +17,14 @@ interface RevealProps {
  */
 export function Reveal({ children, delay = 0, style }: RevealProps) {
   const ref = useRef<HTMLDivElement>(null)
-  const [shown, setShown] = useState(false)
+  const [shown, setShown] = useState(
+    () => prefersReducedMotion() || typeof IntersectionObserver === 'undefined',
+  )
 
   useEffect(() => {
+    if (shown) return
     const el = ref.current
     if (!el) return
-    if (prefersReducedMotion() || typeof IntersectionObserver === 'undefined') {
-      setShown(true)
-      return
-    }
     const io = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) {
@@ -37,7 +36,7 @@ export function Reveal({ children, delay = 0, style }: RevealProps) {
     )
     io.observe(el)
     return () => io.disconnect()
-  }, [])
+  }, [shown])
 
   return (
     <div

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { useStudentDetail } from '../../students/useStudentDetail'
 import {
   App,
@@ -6,7 +6,10 @@ import {
   Card,
   DatePicker,
   Empty,
+  Grid,
   Input,
+  List,
+  Pagination,
   Popconfirm,
   Segmented,
   Select,
@@ -35,6 +38,8 @@ import { useTabActions } from '../../../shared/components/ActionsSlot'
 import { ShortcutsModal } from '../../../shared/components/ShortcutsModal'
 import { StatChip } from '../../../shared/components/StatChip'
 import { StatusTag } from '../../../shared/components/StatusTag'
+import { YearSelect } from '../../../shared/components/YearSelect'
+import { useActiveYear } from '../../../shared/hooks/useActiveYear'
 import { useDebounce } from '../../../shared/hooks/useDebounce'
 import { useShortcuts, type ShortcutItem } from '../../../shared/hooks/useShortcuts'
 import { usePermissions } from '../../../shared/hooks/useProfile'
@@ -49,24 +54,17 @@ import {
 } from '../hooks'
 import { useScopedHalaqah } from '../useHalaqahScope'
 import { TahfidzForm } from '../components/TahfidzForm'
+import { RecordList } from '../components/RecordList'
 import { fetchTahfidz } from '../api'
+import { KIND_META, QUALITY_META } from '../types'
 import type { TahfidzKindFilter, TahfidzQuality, TahfidzRecord, TahfidzFilters } from '../types'
-
-const KIND_META: Record<string, { label: string; color: string }> = {
-  ziyadah: { label: 'Ziyadah', color: 'green' },
-  murojaah: { label: 'Murojaah', color: 'blue' },
-}
-
-const QUALITY_META: Record<TahfidzQuality, { label: string; color: string }> = {
-  excellent: { label: 'Sangat Baik', color: 'green' },
-  good: { label: 'Baik', color: 'blue' },
-  needs_work: { label: 'Perlu Perbaikan', color: 'orange' },
-}
 
 /** Tab Setoran: catatan setoran hafalan santri — ziyadah & murojaah. */
 export function SetoranTab({ active }: { active: boolean }) {
   const { open: openStudentDetail } = useStudentDetail()
   const { message } = App.useApp()
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const { canWrite: canWriteRole, canDelete: canDeleteRole } = usePermissions()
   const scope = useScopedHalaqah()
   // Scope musyrif: catatan dibatasi santri anggota kelompok guru tsb
@@ -86,6 +84,7 @@ export function SetoranTab({ active }: { active: boolean }) {
   const canDelete = canDeleteRole || scoped
 
   const [search, setSearch] = useState('')
+  const { year, years, setYear } = useActiveYear()
   const debouncedSearch = useDebounce(search, 350)
   const [kind, setKind] = useState<TahfidzKindFilter>('')
   const [quality, setQuality] = useState<TahfidzQuality | ''>('')
@@ -103,13 +102,14 @@ export function SetoranTab({ active }: { active: boolean }) {
       search: debouncedSearch || undefined,
       kind,
       quality: quality || undefined,
+      academicYearId: year?.id,
       from: range[0],
       to: range[1],
       studentIds: scoped ? memberStudentIds : undefined,
       page: pg.page,
       pageSize: pg.pageSize,
     }),
-    [debouncedSearch, kind, quality, range, scoped, memberStudentIds, pg.page, pg.pageSize],
+    [debouncedSearch, kind, quality, year?.id, range, scoped, memberStudentIds, pg.page, pg.pageSize],
   )
 
   const recordsQuery = useTahfidz(filters)
@@ -119,13 +119,14 @@ export function SetoranTab({ active }: { active: boolean }) {
   const deleteMutation = useDeleteTahfidz()
   const stats = statsQuery.data
 
-  const resetFilters = () => {
+  const { setPage } = pg
+  const resetFilters = useCallback(() => {
     setSearch('')
     setKind('')
     setQuality('')
     setRange([undefined, undefined])
-    pg.setPage(1)
-  }
+    setPage(1)
+  }, [setPage])
 
   const hasActiveFilters = Boolean(debouncedSearch || kind || quality || range[0] || range[1])
 
@@ -230,7 +231,7 @@ export function SetoranTab({ active }: { active: boolean }) {
         when: hasActiveFilters,
       },
     ],
-    [canWrite, hasActiveFilters],
+    [canWrite, hasActiveFilters, resetFilters],
   )
 
   const shortcuts = useShortcuts({
@@ -379,6 +380,15 @@ export function SetoranTab({ active }: { active: boolean }) {
     },
   ]
 
+  const emptyText =
+    scoped && memberStudentIds.length === 0
+      ? 'Kelompokmu belum punya anggota santri.'
+      : hasActiveFilters
+        ? 'Tidak ada setoran yang cocok dengan filter'
+        : 'Belum ada setoran hafalan'
+
+  const rows = recordsQuery.data?.data ?? []
+
   return (
     <div>
       {tabActions}
@@ -495,6 +505,14 @@ export function SetoranTab({ active }: { active: boolean }) {
             }}
             style={{ minWidth: 230 }}
           />
+          <YearSelect
+            years={years}
+            value={year?.id}
+            onChange={(id) => {
+              setYear(id)
+              pg.setPage(1)
+            }}
+          />
           {hasActiveFilters && (
             <Button icon={<UndoOutlined />} onClick={resetFilters}>
               Reset
@@ -504,29 +522,40 @@ export function SetoranTab({ active }: { active: boolean }) {
       </Card>
 
       <Card>
-        <Table<TahfidzRecord>
-          rowKey="id"
-          columns={columns}
-          dataSource={recordsQuery.data?.data ?? []}
-          loading={recordsQuery.isPending}
-          onChange={handleTableChange}
-          locale={{
-            emptyText: (
-              <Empty
-                image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description={
-                  scoped && memberStudentIds.length === 0
-                    ? 'Kelompokmu belum punya anggota santri.'
-                    : hasActiveFilters
-                      ? 'Tidak ada setoran yang cocok dengan filter'
-                      : 'Belum ada setoran hafalan'
-                }
+        {isMobile ? (
+          // Ponsel: daftar kartu (tabel 7 kolom tidak muat), pagination di bawah.
+          recordsQuery.isPending ? (
+            <List loading />
+          ) : rows.length === 0 ? (
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={emptyText} />
+          ) : (
+            <>
+              <RecordList
+                rows={rows}
+                canWrite={canWrite}
+                canDelete={canDelete}
+                deletingId={deleteMutation.isPending ? deleteMutation.variables : null}
+                onOpenStudent={openStudentDetail}
+                onEdit={openEdit}
+                onDelete={(row) => handleDelete(row.id)}
               />
-            ),
-          }}
-          pagination={{ ...pg.pagination, total: recordsQuery.data?.total ?? 0 }}
-          scroll={{ x: true }}
-        />
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 14 }}>
+                <Pagination {...pg.pagination} total={recordsQuery.data?.total ?? 0} />
+              </div>
+            </>
+          )
+        ) : (
+          <Table<TahfidzRecord>
+            rowKey="id"
+            columns={columns}
+            dataSource={rows}
+            loading={recordsQuery.isPending}
+            onChange={handleTableChange}
+            locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={emptyText} /> }}
+            pagination={{ ...pg.pagination, total: recordsQuery.data?.total ?? 0 }}
+            scroll={{ x: true }}
+          />
+        )}
       </Card>
 
       <TahfidzForm

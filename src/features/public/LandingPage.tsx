@@ -1,1076 +1,1147 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Button, Card, Collapse, Drawer, Segmented, Tag, Typography } from 'antd'
 import {
-  ArrowRightOutlined,
+  Button,
+  Card,
+  Collapse,
+  ConfigProvider,
+  Drawer,
+  Grid,
+  Input,
+  Segmented,
+  Tag,
+  Typography,
+} from 'antd'
+import {
   AuditOutlined,
-  CarOutlined,
-  CheckCircleOutlined,
-  CheckSquareOutlined,
-  CloseCircleOutlined,
-  EditOutlined,
+  CalendarOutlined,
+  CheckCircleFilled,
   FileDoneOutlined,
   FileProtectOutlined,
-  MedicineBoxOutlined,
+  KeyOutlined,
   MenuOutlined,
-  MobileOutlined,
-  NotificationOutlined,
-  SafetyCertificateOutlined,
-  SettingOutlined,
-  ThunderboltOutlined,
-  TrophyOutlined,
+  PlusCircleFilled,
+  MinusCircleFilled,
+  QrcodeOutlined,
+  RightOutlined,
+  SearchOutlined,
+  SecurityScanOutlined,
+  TeamOutlined,
   UserOutlined,
+  WalletOutlined,
 } from '@ant-design/icons'
-import { CATEGORY_COLORS } from '../announcements/types'
-import { usePublicAnnouncements } from '../announcements/hooks'
-import { IconBox } from '../../shared/components/IconBox'
-import { useSession } from '../../shared/hooks/useProfile'
-import { Reveal } from './Reveal'
-import { useCountUp, useInView, useScrollSpy } from './hooks'
 
-const FEATURES = [
-  {
-    icon: <FileProtectOutlined />,
-    title: 'Poin Perilaku',
-    desc: 'Pelanggaran dan prestasi santri tercatat otomatis dengan poin yang konsisten.',
-  },
-  {
-    icon: <FileDoneOutlined />,
-    title: 'Rapor Bulanan',
-    desc: 'Input, cetak, dan arsipkan raport bulanan asrama tanpa repot.',
-  },
-  {
-    icon: <AuditOutlined />,
-    title: 'Skorsing & Pembinaan',
-    desc: 'Checklist pembinaan harian di rumah diisi wali, dipantau pembina.',
-  },
-  {
-    icon: <CheckSquareOutlined />,
-    title: 'Kehadiran',
-    desc: 'Absensi harian santri terekam rapi untuk ditinjau kapan saja.',
-  },
-  {
-    icon: <MedicineBoxOutlined />,
-    title: 'Kesehatan & BK',
-    desc: 'Kunjungan kesehatan dan konseling tersusun sebagai riwayat lengkap.',
-  },
-  {
-    icon: <CarOutlined />,
-    title: 'Izin Keluar',
-    desc: 'Surat izin keluar pondok digital lengkap dengan QR verifikasi.',
-  },
-  {
-    icon: <NotificationOutlined />,
-    title: 'Pengumuman',
-    desc: 'Informasi penting tersampaikan ke wali santri lewat portal publik.',
-  },
-  {
-    icon: <SafetyCertificateOutlined />,
-    title: 'Verifikasi Rapor',
-    desc: 'Keaslian dokumen rapor bisa diperiksa siapa pun lewat ID santri.',
-  },
-]
+const FONT_FAMILY =
+  "'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
 
-const STEPS = [
-  {
-    icon: <SettingOutlined />,
-    title: 'Sekolah menyiapkan data',
-    desc: 'Admin mengatur aturan poin, kelas, asrama, dan akun staf sekali di awal.',
+const landingTheme = {
+  token: {
+    colorPrimary: '#4f46e5',
+    colorSuccess: '#16a34a',
+    colorError: '#dc2626',
+    colorTextHeading: '#0f172a',
+    colorText: '#1e293b',
+    colorTextSecondary: '#64748b',
+    colorBgBase: '#ffffff',
+    colorBorderSecondary: '#e2e8f0',
+    borderRadius: 8,
+    borderRadiusLG: 12,
+    fontFamily: FONT_FAMILY,
   },
-  {
-    icon: <EditOutlined />,
-    title: 'Guru mencatat kejadian',
-    desc: 'Pelanggaran dan prestasi dicatat dari dashboard dalam hitungan detik.',
-  },
-  {
-    icon: <ThunderboltOutlined />,
-    title: 'Sistem mengolah otomatis',
-    desc: 'Poin terakumulasi; raport bulanan dan rekap kehadiran tersusun sendiri.',
-  },
-  {
-    icon: <MobileOutlined />,
-    title: 'Wali memantau real-time',
-    desc: 'Orang tua cek perkembangan anak dari HP kapan saja — tanpa perlu akun.',
-  },
-]
+}
+
+/**
+ * Logo Icon SVG Vektor Resmi (Opsi 5: Isometric Monogram L & Verification Spark)
+ */
+function LogoIcon({ size = 32 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 512 512"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      style={{ display: 'block', flexShrink: 0 }}
+      aria-hidden="true"
+    >
+      <rect width="512" height="512" rx="128" ry="128" fill="#4f46e5" />
+      <path
+        d="M160 352 L352 352 C369.67 352 384 337.67 384 320 C384 302.33 369.67 288 352 288 L232 288 C214.33 288 200 273.67 200 256 L200 160 C200 142.33 185.67 128 168 128 C150.33 128 136 142.33 136 160 L136 328 C136 341.25 146.75 352 160 352 Z"
+        fill="#ffffff"
+        fillOpacity="0.22"
+      />
+      <path d="M168 128 L232 176 L232 320 L168 352 Z" fill="#ffffff" />
+      <path d="M232 256 L376 256 L344 320 L168 352 Z" fill="#e0e7ff" />
+      <polygon points="168,128 232,176 200,192 148,148" fill="#c7d2fe" />
+      <circle cx="376" cy="208" r="28" fill="#38bdf8" stroke="#ffffff" strokeWidth="8" />
+      <path
+        d="M366 208 L374 216 L388 198"
+        fill="none"
+        stroke="#ffffff"
+        strokeWidth="6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+function BrandLogo({ size = 28 }: { size?: number }) {
+  return (
+    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
+      <LogoIcon size={size} />
+      <span
+        style={{
+          fontSize: 19,
+          fontWeight: 800,
+          letterSpacing: '-0.02em',
+          color: '#0f172a',
+          fontFamily: FONT_FAMILY,
+          lineHeight: 1,
+        }}
+      >
+        Laporan<span style={{ color: '#4f46e5' }}>mu</span>
+      </span>
+    </div>
+  )
+}
 
 const FAQ_ITEMS = [
   {
     key: '1',
-    label: 'Apakah wali santri perlu membuat akun?',
+    label: 'Apakah wali santri perlu membuat akun untuk melihat data?',
     children:
-      'Tidak perlu. Wali cukup membuka halaman Cek Wali Santri lalu memasukkan kode registrasi dan PIN rahasia santri — tanpa registrasi maupun login.',
+      'Tidak perlu. Wali cukup mengakses halaman Cek Poin Anak lalu memasukkan kode registrasi santri dan PIN 4-digit yang diberikan pihak sekolah. Tidak ada proses pendaftaran atau verifikasi email yang merepotkan.',
   },
   {
     key: '2',
-    label: 'Bagaimana jika lupa PIN santri?',
+    label: 'Bagaimana bila wali santri lupa PIN rahasia santri?',
     children:
-      'PIN hanya diketahui oleh wali dan pihak sekolah. Bila lupa, hubungi musyrif atau pengasuhan melalui kontak resmi sekolah untuk mengatur ulang PIN.',
+      'PIN disimpan secara terenkripsi dan terikat pada kartu data santri. Wali murid dapat menghubungi bagian kesantrian, wali asrama (musyrif), atau tata usaha sekolah untuk penerbitan ulang PIN.',
   },
   {
     key: '3',
-    label: 'Apakah data perilaku santri aman?',
+    label: 'Bagaimana keabsahan dokumen dan rapor digital dipastikan?',
     children:
-      'Aman. Data hanya bisa dibuka dengan kombinasi kode registrasi + PIN pribadi, server membatasi percobaan gagal secara otomatis, dan setiap perubahan data tercatat pada audit log sekolah.',
+      'Setiap lembar rapor dan surat resmi mencantumkan ID verifikasi unik dan QR Code. Siapa pun dapat memvalidasi keaslian berkas di halaman Verifikasi Dokumen tanpa login, yang langsung mencocokkannya dengan arsip database sekolah.',
   },
   {
     key: '4',
-    label: 'Siapa yang boleh menginput poin perilaku?',
+    label: 'Siapa saja yang memiliki hak akses untuk mencatat poin santri?',
     children:
-      'Hanya staf resmi yang memiliki akun — guru, pengurus, dan administrator. Setiap pencatatan terekam siapa pelakunya, sehingga tidak ada input yang tidak dapat dilacak.',
+      'Hanya tenaga pendidik dan pengasuh asrama yang terdaftar (memiliki akun staf) yang dapat mencatat pelanggaran atau prestasi. Setiap pencatatan menyimpan riwayat pencatat, waktu, dan alasan secara otomatis di jejak audit.',
   },
   {
     key: '5',
-    label: 'Apakah bisa dibuka dari HP?',
+    label: 'Apakah sistem dapat dibuka dengan lancar dari ponsel?',
     children:
-      'Bisa. Semua halaman — termasuk portal wali dan verifikasi rapor — dirancang responsif untuk ponsel, tablet, maupun komputer.',
-  },
-  {
-    key: '6',
-    label: 'Bagaimana cara memastikan rapor yang diterima asli?',
-    children:
-      'Setiap rapor bulanan bisa diverifikasi publik melalui halaman Verifikasi Rapor. Cukup tempel ID santri yang tertera pada QR/dokumen rapor, dan sistem mencocokkannya dengan arsip resmi sekolah.',
+      'Ya, seluruh antarmuka dirancang responsif, ringan, dan cepat diakses melalui web browser ponsel pintar mana pun tanpa harus mengunduh aplikasi berukuran besar.',
   },
 ]
 
-// Predikat nilai bulanan — salinan ringan agar landing tetap mandiri
-function predicate(score: number | null): string {
-  if (score === null) return '—'
-  if (score >= 90) return 'A'
-  if (score >= 85) return 'B+'
-  if (score >= 80) return 'B'
-  if (score >= 75) return 'C+'
-  return 'C'
-}
-
-// Mockup kecil ala aplikasi untuk visual hero — dekoratif, tanpa data nyata
-function HeroPreview() {
-  return (
-    <div style={{ position: 'relative' }}>
-      {/* kartu di belakang untuk kesan kedalaman */}
-      <div
-        aria-hidden
-        style={{
-          position: 'absolute',
-          inset: '16px -12px -12px 16px',
-          borderRadius: 20,
-          background: 'linear-gradient(160deg, #eef2ff, #e0e7ff)',
-          transform: 'rotate(2.5deg)',
-        }}
-      />
-      <Card
-        style={{
-          position: 'relative',
-          borderRadius: 18,
-          boxShadow: '0 24px 60px rgba(79, 70, 229, 0.16)',
-          border: '1px solid #eef2f7',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
-          <img src="/logo-icon.png" alt="" width={22} height={22} />
-          <Typography.Text strong style={{ fontSize: 13 }}>
-            Portal Wali Santri
-          </Typography.Text>
-        </div>
-        <div style={{ display: 'flex', gap: 10 }}>
-          {(
-            [
-              ['Total Poin', '−5', '#dc2626'],
-              ['Pelanggaran', '3', '#0f172a'],
-              ['Prestasi', '2', '#16a34a'],
-            ] as const
-          ).map(([label, value, color]) => (
-            <div
-              key={label}
-              style={{ flex: 1, background: '#f8fafc', borderRadius: 10, padding: '10px 12px' }}
-            >
-              <div style={{ fontSize: 11, color: '#64748b' }}>{label}</div>
-              <div style={{ fontSize: 18, fontWeight: 700, color, fontVariantNumeric: 'tabular-nums' }}>
-                {value}
-              </div>
-            </div>
-          ))}
-        </div>
-        <div style={{ display: 'grid', gap: 8, marginTop: 12 }}>
-          {(
-            [
-              ['Terlambat kembali ke asrama', '−5', '#fff1f0', 'red'],
-              ['Hafalan terbaik pekan ini', '+10', '#f0fdf4', 'green'],
-            ] as const
-          ).map(([label, point, bg, tagColor]) => (
-            <div
-              key={label}
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: 8,
-                padding: '8px 12px',
-                borderRadius: 8,
-                background: bg,
-              }}
-            >
-              <Typography.Text strong style={{ fontSize: 12.5 }}>
-                {label}
-              </Typography.Text>
-              <Tag color={tagColor} style={{ marginInlineEnd: 0 }}>
-                {point}
-              </Tag>
-            </div>
-          ))}
-        </div>
-      </Card>
-
-      <div className="land-chip land-float" style={{ position: 'absolute', top: -18, right: -14 }}>
-        <Card size="small" style={{ borderRadius: 12, boxShadow: '0 10px 30px rgba(15,23,42,0.12)' }}>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 12.5 }}>
-            <TrophyOutlined style={{ color: '#10b981' }} />
-            <b>+5 Prestasi</b>
-          </span>
-        </Card>
-      </div>
-      <div
-        className="land-chip land-float"
-        style={{ position: 'absolute', bottom: -20, left: -16, animationDelay: '1.4s' }}
-      >
-        <Card size="small" style={{ borderRadius: 12, boxShadow: '0 10px 30px rgba(15,23,42,0.12)' }}>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 12.5 }}>
-            <FileDoneOutlined style={{ color: '#4f46e5' }} />
-            <b>Rapor Tersedia</b>
-          </span>
-        </Card>
-      </div>
-    </div>
-  )
-}
-
-// --- Mock demo interaktif (data ilustrasi, meniru tampilan portal wali) ---
-
-function MockStatBox({ label, value, color }: { label: string; value: string; color: string }) {
-  return (
-    <div style={{ flex: 1, background: '#f8fafc', borderRadius: 10, padding: '10px 12px' }}>
-      <div style={{ fontSize: 11, color: '#64748b' }}>{label}</div>
-      <div style={{ fontSize: 18, fontWeight: 700, color, fontVariantNumeric: 'tabular-nums' }}>{value}</div>
-    </div>
-  )
-}
-
-function MockRow({ label, point, bg, tagColor }: { label: string; point: string; bg: string; tagColor: string }) {
-  return (
-    <div
-      style={{
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        gap: 8,
-        padding: '9px 12px',
-        borderRadius: 8,
-        background: bg,
-      }}
-    >
-      <Typography.Text strong style={{ fontSize: 12.5 }}>
-        {label}
-      </Typography.Text>
-      <Tag color={tagColor} style={{ marginInlineEnd: 0 }}>
-        {point}
-      </Tag>
-    </div>
-  )
-}
-
-function DemoPoin() {
-  return (
-    <div style={{ display: 'grid', gap: 12 }}>
-      <div style={{ display: 'flex', gap: 10 }}>
-        <MockStatBox label="Total Poin" value="+7" color="#16a34a" />
-        <MockStatBox label="Pelanggaran" value="2" color="#0f172a" />
-        <MockStatBox label="Prestasi" value="2" color="#16a34a" />
-      </div>
-      <MockRow label="Terlambat kembali ke asrama" point="−5" bg="#fff1f0" tagColor="red" />
-      <MockRow label="Melempar sampah sembarangan" point="−3" bg="#fff1f0" tagColor="red" />
-      <MockRow label="Membantu teman mengulang pelajaran" point="+5" bg="#f0fdf4" tagColor="green" />
-      <MockRow label="Hafalan terbaik pekan ini" point="+10" bg="#f0fdf4" tagColor="green" />
-    </div>
-  )
-}
-
-function DemoRaport() {
-  const aspects = [
-    { label: 'Akhlak', score: 88 },
-    { label: 'Ibadah', score: 92 },
-    { label: 'Kebersihan', score: 85 },
-    { label: "Al-Qur'an", score: 90 },
-    { label: 'Bahasa', score: 78 },
-  ]
-  return (
-    <div style={{ display: 'grid', gap: 10 }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Typography.Text strong>November 2026</Typography.Text>
-        <Tag color="green">Terbaru</Tag>
-      </div>
-      {aspects.map((a) => (
-        <div key={a.label} style={{ display: 'grid', gap: 4 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5 }}>
-            <Typography.Text>{a.label}</Typography.Text>
-            <span>
-              <b style={{ fontVariantNumeric: 'tabular-nums' }}>{a.score}</b>{' '}
-              <span style={{ color: '#64748b', fontSize: 11.5 }}>· {predicate(a.score)}</span>
-            </span>
-          </div>
-          <div style={{ height: 7, borderRadius: 99, background: '#f1f5f9', overflow: 'hidden' }}>
-            <div
-              style={{
-                height: '100%',
-                width: `${a.score}%`,
-                borderRadius: 99,
-                background: a.score >= 85 ? '#10b981' : a.score >= 80 ? '#f59e0b' : '#f97316',
-              }}
-            />
-          </div>
-        </div>
-      ))}
-      <Typography.Paragraph type="secondary" italic style={{ fontSize: 12, margin: '6px 0 0' }}>
-        “Alhamdulillah, hafalan meningkat. Perlu peningkatan kedisiplinan waktu tidur.”
-      </Typography.Paragraph>
-    </div>
-  )
-}
-
-function DemoSkorsing() {
-  const items = [
-    { label: 'Tahajud & sholat subuh berjamaah', done: true },
-    { label: 'Mengerjakan tugas sekolah harian', done: true },
-    { label: 'Membantu pekerjaan orang tua', done: true },
-    { label: 'Tahfiz 5 halaman', done: false },
-  ]
-  return (
-    <div style={{ display: 'grid', gap: 12 }}>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: 8,
-          flexWrap: 'wrap',
-          padding: '10px 12px',
-          borderRadius: 10,
-          background: '#fff1f0',
-          border: '1px solid #fecaca',
-        }}
-      >
-        <Typography.Text strong style={{ fontSize: 13 }}>
-          Skorsing SMP · 10–14 Nov 2026
-        </Typography.Text>
-        <Tag color="red" style={{ marginInlineEnd: 0 }}>
-          Aktif
-        </Tag>
-      </div>
-      {items.map((it) => (
-        <div
-          key={it.label}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-            padding: '9px 12px',
-            borderRadius: 8,
-            background: it.done ? '#f0fdf4' : '#fffbeb',
-          }}
-        >
-          {it.done ? (
-            <CheckCircleOutlined style={{ color: '#16a34a' }} />
-          ) : (
-            <CloseCircleOutlined style={{ color: '#f59e0b' }} />
-          )}
-          <Typography.Text style={{ fontSize: 12.5 }}>{it.label}</Typography.Text>
-          <Typography.Text
-            type="secondary"
-            style={{ fontSize: 11, marginLeft: 'auto' }}
-          >
-            {it.done ? 'Dilaporkan wali' : 'Menunggu laporan'}
-          </Typography.Text>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-const DEMO_TABS = [
-  { label: 'Poin & Prestasi', value: 'poin' },
-  { label: 'Rapor Bulanan', value: 'raport' },
-  { label: 'Skorsing', value: 'skorsing' },
-]
-
-function SectionHeader({
-  eyebrow,
-  title,
-  subtitle,
-}: {
-  eyebrow: string
-  title: string
-  subtitle: string
-}) {
-  return (
-    <div style={{ textAlign: 'center', marginBottom: 36 }}>
-      <div
-        style={{
-          fontSize: 12,
-          fontWeight: 700,
-          letterSpacing: '0.08em',
-          color: '#4f46e5',
-          marginBottom: 8,
-        }}
-      >
-        {eyebrow}
-      </div>
-      <Typography.Title level={2} style={{ margin: 0, letterSpacing: '-0.03em', fontSize: 30 }}>
-        {title}
-      </Typography.Title>
-      <Typography.Paragraph type="secondary" style={{ marginTop: 8, marginBottom: 0, fontSize: 15 }}>
-        {subtitle}
-      </Typography.Paragraph>
-    </div>
-  )
-}
-
-// Strip statistik dengan angka count-up saat masuk viewport
-function StatsStrip() {
-  const { ref, inView } = useInView<HTMLDivElement>(0.4)
-  const modul = useCountUp(8, inView)
-  const aspek = useCountUp(5, inView)
-  const jam = useCountUp(24, inView)
-  const audit = useCountUp(100, inView)
-
-  const items = [
-    { value: String(modul), suffix: '', label: 'Modul terpadu' },
-    { value: String(aspek), suffix: '', label: 'Aspek penilaian raport' },
-    { value: String(jam), suffix: '/7', label: 'Akses portal wali' },
-    { value: String(audit), suffix: '%', label: 'Perubahan terekam audit' },
-  ]
-
-  return (
-    <div
-      ref={ref}
-      style={{
-        borderTop: '1px solid #e8edf3',
-        borderBottom: '1px solid #e8edf3',
-        background: '#fff',
-        padding: '30px 24px',
-      }}
-    >
-      <div
-        style={{
-          maxWidth: 960,
-          margin: '0 auto',
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
-          gap: 24,
-        }}
-      >
-        {items.map((it) => (
-          <div key={it.label} style={{ textAlign: 'center' }}>
-            <div
-              style={{
-                fontSize: 36,
-                fontWeight: 800,
-                color: '#4f46e5',
-                letterSpacing: '-0.03em',
-                fontVariantNumeric: 'tabular-nums',
-                lineHeight: 1.1,
-              }}
-            >
-              {it.value}
-              <span style={{ fontSize: 22 }}>{it.suffix}</span>
-            </div>
-            <div style={{ fontSize: 12.5, color: '#64748b', marginTop: 4 }}>{it.label}</div>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
+type SimTab = 'poin' | 'eval' | 'presensi' | 'spp'
 
 export function LandingPage() {
-  const sessionQuery = useSession()
-  const isLoggedIn = !!sessionQuery.data?.user
-  const { data: announcements = [] } = usePublicAnnouncements(3)
-  const [menuOpen, setMenuOpen] = useState(false)
-  const [demoTab, setDemoTab] = useState<'poin' | 'raport' | 'skorsing'>('poin')
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [simActiveTab, setSimActiveTab] = useState<SimTab>('poin')
+  const screens = Grid.useBreakpoint()
+  const isMobile = screens.md === false
 
-  const spyIds = ['fitur', 'alur', 'demo', 'portal', 'faq']
-  const activeSection = useScrollSpy(spyIds)
-
-  useEffect(() => {
-    document.title = 'Laporanmu — Sistem Manajemen Perilaku Santri'
-  }, [])
-
-  // Structured data untuk mesin pencari
-  useEffect(() => {
-    const el = document.createElement('script')
-    el.type = 'application/ld+json'
-    el.text = JSON.stringify({
-      '@context': 'https://schema.org',
-      '@type': 'WebSite',
-      name: 'Laporanmu',
-      alternateName: 'Laporanmu — Sistem Manajemen Perilaku Santri',
-      url: window.location.origin + '/',
-      inLanguage: 'id',
-      description:
-        'Sistem manajemen perilaku santri untuk madrasah dan pesantren: poin perilaku, raport bulanan, kehadiran, dan portal wali santri.',
-    })
-    document.head.appendChild(el)
-    return () => {
-      el.remove()
-    }
-  }, [])
-
-  const scrollTo = (id: string) =>
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-
-  const loginHref = isLoggedIn ? '/dashboard' : '/login'
-  const loginLabel = isLoggedIn ? 'Buka Dashboard' : 'Masuk ke Aplikasi'
-
-  const navItems = [
-    { id: 'fitur', label: 'Fitur' },
-    { id: 'alur', label: 'Cara Kerja' },
-    { id: 'demo', label: 'Demo' },
-    { id: 'faq', label: 'FAQ' },
-  ]
-
-  const menuContent = (
-    <div style={{ display: 'grid', gap: 4, paddingTop: 4 }}>
-      {navItems.map((n) => (
-        <a
-          key={n.id}
-          href={`#${n.id}`}
-          onClick={(e) => {
-            e.preventDefault()
-            setMenuOpen(false)
-            scrollTo(n.id)
-          }}
-          style={{ padding: '11px 4px', color: '#334155', fontSize: 14.5, fontWeight: 500 }}
-        >
-          {n.label}
-        </a>
-      ))}
-      <a
-        href="#portal"
-        onClick={(e) => {
-          e.preventDefault()
-          setMenuOpen(false)
-          scrollTo('portal')
-        }}
-        style={{ padding: '11px 4px', color: '#334155', fontSize: 14.5, fontWeight: 500 }}
-      >
-        Portal Wali
-      </a>
-      <Link to={loginHref} onClick={() => setMenuOpen(false)} style={{ marginTop: 10 }}>
-        <Button type="primary" block size="large">
-          {loginLabel}
-        </Button>
-      </Link>
-    </div>
-  )
+  const closeMenu = () => setMobileMenuOpen(false)
 
   return (
-    <div style={{ minHeight: '100dvh', background: '#fff' }}>
-      {/* Navbar */}
-      <header className="land-nav">
-        <div
-          style={{
-            maxWidth: 1120,
-            margin: '0 auto',
-            padding: '12px 24px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 20,
-          }}
-        >
-          <Link to="/" style={{ display: 'inline-flex', alignItems: 'center' }}>
-            <img src="/logo-laporanmu.png" alt="Laporanmu" style={{ height: 34, width: 'auto' }} />
-          </Link>
-          <nav
-            className="land-nav-links"
-            style={{ marginLeft: 'auto', display: 'flex', gap: 24, alignItems: 'center' }}
-          >
-            {navItems.map((n) => (
-              <a
-                key={n.id}
-                href={`#${n.id}`}
-                onClick={(e) => {
-                  e.preventDefault()
-                  scrollTo(n.id)
-                }}
-                className={`land-nav-a${activeSection === n.id ? ' land-nav-a-active' : ''}`}
-              >
-                {n.label}
-              </a>
-            ))}
-          </nav>
-          <Link to={loginHref}>
-            <Button type="primary" style={{ marginLeft: isLoggedIn ? 'auto' : 0 }}>
-              {isLoggedIn ? 'Buka Dashboard' : 'Masuk'}
-            </Button>
-          </Link>
-          <Button
-            className="land-menu-btn"
-            icon={<MenuOutlined />}
-            onClick={() => setMenuOpen(true)}
-            aria-label="Buka menu"
-          />
-        </div>
-      </header>
-
-      <Drawer
-        open={menuOpen}
-        onClose={() => setMenuOpen(false)}
-        placement="right"
-        size="min(280px, 84vw)"
-        title={
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-            <img src="/logo-icon.png" alt="" width={22} height={22} /> Laporanmu
-          </span>
+    <ConfigProvider theme={landingTheme}>
+      <style>{`
+        body {
+          margin: 0;
+          background-color: #ffffff;
+          font-family: ${FONT_FAMILY};
+          color: #1e293b;
+          -webkit-font-smoothing: antialiased;
         }
-      >
-        {menuContent}
-      </Drawer>
+        .clean-nav-link {
+          color: #475569;
+          text-decoration: none;
+          font-size: 13.5px;
+          font-weight: 600;
+          transition: color 0.15s ease;
+        }
+        .clean-nav-link:hover {
+          color: #4f46e5;
+        }
+        .clean-card-border {
+          border: 1px solid #e2e8f0;
+          box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.04), 0 4px 12px -2px rgba(15, 23, 42, 0.02);
+          border-radius: 12px;
+          background: #ffffff;
+        }
+        .hero-pattern-bg {
+          background-color: #fafbfc;
+          background-image:
+            linear-gradient(to right, rgba(226, 232, 240, 0.45) 1px, transparent 1px),
+            linear-gradient(to bottom, rgba(226, 232, 240, 0.45) 1px, transparent 1px);
+          background-size: 32px 32px;
+        }
+        /* Mengatasi awkward word-wrap di layar sempit */
+        .balanced-text {
+          text-wrap: balance;
+        }
+        .text-truncate-single {
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+      `}</style>
 
-      {/* Hero */}
-      <section
-        style={{
-          padding: '72px 24px 84px',
-          backgroundImage:
-            'radial-gradient(620px 320px at 10% -4%, rgba(199,210,254,0.55), transparent 70%), radial-gradient(560px 300px at 92% 55%, rgba(167,243,208,0.45), transparent 70%)',
-        }}
-      >
-        <div
+      <div style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
+        {/* Navigation Bar */}
+        <header
           style={{
-            maxWidth: 1120,
-            margin: '0 auto',
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            gap: 48,
-            position: 'relative',
+            position: 'sticky',
+            top: 0,
+            zIndex: 100,
+            background: 'rgba(255, 255, 255, 0.94)',
+            backdropFilter: 'blur(10px)',
+            borderBottom: '1px solid #e2e8f0',
+            padding: isMobile ? '10px 16px' : '12px 20px',
           }}
         >
-          <div className="land-fade-up" style={{ flex: '1 1 380px' }}>
-            <span
+          <div
+            style={{
+              maxWidth: 1140,
+              margin: '0 auto',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}
+          >
+            <Link to="/" style={{ textDecoration: 'none' }} aria-label="Beranda Laporanmu">
+              <BrandLogo size={isMobile ? 26 : 28} />
+            </Link>
+
+            <nav
               style={{
-                display: 'inline-block',
-                padding: '5px 14px',
-                borderRadius: 999,
-                background: '#eef2ff',
-                color: '#4f46e5',
-                fontSize: 12.5,
-                fontWeight: 600,
-                marginBottom: 18,
+                display: isMobile ? 'none' : 'flex',
+                alignItems: 'center',
+                gap: 24,
               }}
             >
-              Sistem Manajemen Perilaku Santri
-            </span>
-            <Typography.Title
-              level={1}
-              style={{ margin: 0, fontSize: 'clamp(30px, 4.4vw, 46px)', letterSpacing: '-0.03em', lineHeight: 1.15 }}
-            >
-              Pembinaan santri yang tercatat,{' '}
-              <span style={{ color: '#4f46e5' }}>terpantau</span>, dan transparan.
-            </Typography.Title>
-            <Typography.Paragraph
-              type="secondary"
-              style={{ marginTop: 16, fontSize: 16, maxWidth: 520, lineHeight: 1.65 }}
-            >
-              Laporanmu membantu madrasah dan pesantren mencatat poin perilaku, raport bulanan,
-              kesehatan, hingga izin keluar — semuanya terhubung dengan wali santri dalam satu
-              aplikasi.
-            </Typography.Paragraph>
-            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 28 }}>
-              <Link to={loginHref}>
-                <Button type="primary" size="large">
-                  {loginLabel}
+              <a href="#fitur" className="clean-nav-link">
+                Fitur Peran
+              </a>
+              <a href="#simulasi" className="clean-nav-link">
+                Simulasi Portal
+              </a>
+              <a href="#verifikasi" className="clean-nav-link">
+                Keabsahan Dokumen
+              </a>
+              <a href="#faq" className="clean-nav-link">
+                FAQ
+              </a>
+            </nav>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              {!isMobile ? (
+                <>
+                  <Link to="/check">
+                    <Button
+                      style={{
+                        height: 38,
+                        borderRadius: 7,
+                        fontWeight: 600,
+                        fontSize: 13,
+                        borderColor: '#cbd5e1',
+                        color: '#334155',
+                      }}
+                    >
+                      Cek Poin Anak
+                    </Button>
+                  </Link>
+                  <Link to="/login">
+                    <Button
+                      type="primary"
+                      style={{
+                        height: 38,
+                        borderRadius: 7,
+                        fontWeight: 600,
+                        fontSize: 13,
+                        background: '#4f46e5',
+                      }}
+                    >
+                      Masuk Staf
+                    </Button>
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <Link to="/check">
+                    <Button
+                      size="small"
+                      style={{
+                        height: 32,
+                        borderRadius: 6,
+                        fontWeight: 600,
+                        fontSize: 12,
+                        borderColor: '#cbd5e1',
+                        color: '#334155',
+                      }}
+                    >
+                      Cek Poin
+                    </Button>
+                  </Link>
+                  <Button
+                    icon={<MenuOutlined />}
+                    onClick={() => setMobileMenuOpen(true)}
+                    aria-label="Menu"
+                    size="small"
+                    style={{ height: 32, width: 34, borderRadius: 6 }}
+                  />
+                </>
+              )}
+            </div>
+          </div>
+        </header>
+
+        {/* Mobile Drawer */}
+        <Drawer
+          title={<BrandLogo size={24} />}
+          placement="right"
+          open={mobileMenuOpen}
+          onClose={closeMenu}
+          styles={{ body: { padding: 20 } }}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <a href="#fitur" onClick={closeMenu} className="clean-nav-link" style={{ fontSize: 15 }}>
+              Fitur Peran
+            </a>
+            <a href="#simulasi" onClick={closeMenu} className="clean-nav-link" style={{ fontSize: 15 }}>
+              Simulasi Portal
+            </a>
+            <a href="#verifikasi" onClick={closeMenu} className="clean-nav-link" style={{ fontSize: 15 }}>
+              Keabsahan Dokumen
+            </a>
+            <a href="#faq" onClick={closeMenu} className="clean-nav-link" style={{ fontSize: 15 }}>
+              FAQ
+            </a>
+            <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: 16, marginTop: 8, display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <Link to="/check" onClick={closeMenu}>
+                <Button block size="large" style={{ borderRadius: 8, fontWeight: 600 }}>
+                  Cek Poin Anak
                 </Button>
               </Link>
-              <Link to="/check">
-                <Button size="large" icon={<ArrowRightOutlined />}>
-                  Cek Wali Santri
+              <Link to="/login" onClick={closeMenu}>
+                <Button block type="primary" size="large" style={{ borderRadius: 8, fontWeight: 600, background: '#4f46e5' }}>
+                  Masuk Staf
                 </Button>
               </Link>
             </div>
           </div>
-          <div className="land-fade-up" style={{ flex: '1 1 320px', animationDelay: '0.15s' }}>
-            <HeroPreview />
-          </div>
-        </div>
-      </section>
+        </Drawer>
 
-      <StatsStrip />
-
-      {/* Fitur */}
-      <section id="fitur" style={{ padding: '64px 24px', scrollMarginTop: 76, background: '#f8fafc' }}>
-        <div style={{ maxWidth: 1120, margin: '0 auto' }}>
-          <Reveal>
-            <SectionHeader
-              eyebrow="FITUR"
-              title="Semua kebutuhan pembinaan dalam satu tempat"
-              subtitle="Dari pencatatan poin harian sampai laporan bulanan — tanpa berpindah-pindah aplikasi."
-            />
-          </Reveal>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16 }}>
-            {FEATURES.map((f, i) => (
-              <Reveal key={f.title} delay={(i % 4) * 70}>
-                <Card
-                  className="land-card-hover"
-                  style={{ borderRadius: 14, border: '1px solid #eef2f7', height: '100%' }}
-                >
-                  <IconBox icon={f.icon} />
-                  <Typography.Text strong style={{ display: 'block', marginTop: 14, fontSize: 15 }}>
-                    {f.title}
-                  </Typography.Text>
-                  <Typography.Paragraph
-                    type="secondary"
-                    style={{ marginTop: 6, marginBottom: 0, fontSize: 13, lineHeight: 1.6 }}
-                  >
-                    {f.desc}
-                  </Typography.Paragraph>
-                </Card>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Cara kerja */}
-      <section id="alur" style={{ padding: '64px 24px', scrollMarginTop: 76 }}>
-        <div style={{ maxWidth: 1120, margin: '0 auto' }}>
-          <Reveal>
-            <SectionHeader
-              eyebrow="CARA KERJA"
-              title="Empat langkah, dari pencatatan sampai laporan"
-              subtitle="Alur sederhana yang bisa langsung dijalankan oleh sekolah tanpa pelatihan khusus."
-            />
-          </Reveal>
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-              gap: 16,
-              maxWidth: 980,
-              margin: '0 auto',
-            }}
-          >
-            {STEPS.map((s, i) => (
-              <Reveal key={s.title} delay={i * 90}>
+        <main style={{ flex: 1 }}>
+          {/* Hero Section */}
+          <section className="hero-pattern-bg" style={{ padding: isMobile ? '32px 16px 40px' : '64px 20px', borderBottom: '1px solid #e2e8f0' }}>
+            <div
+              style={{
+                maxWidth: 1140,
+                margin: '0 auto',
+                display: 'grid',
+                gridTemplateColumns: isMobile ? '1fr' : '1.1fr 0.9fr',
+                gap: isMobile ? 28 : 48,
+                alignItems: 'center',
+              }}
+            >
+              <div>
                 <div
                   style={{
-                    textAlign: 'center',
-                    padding: '24px 16px',
-                    borderRadius: 16,
-                    border: '1px solid #eef2f7',
-                    background: '#fff',
-                    height: '100%',
-                    position: 'relative',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '3px 9px',
+                    borderRadius: 6,
+                    background: '#eef2ff',
+                    border: '1px solid #e0e7ff',
+                    color: '#4f46e5',
+                    fontSize: 11.5,
+                    fontWeight: 700,
+                    marginBottom: 14,
+                    letterSpacing: '0.04em',
                   }}
                 >
-                  <div
-                    style={{
-                      width: 44,
-                      height: 44,
-                      borderRadius: 999,
-                      background: '#eef2ff',
-                      color: '#4f46e5',
-                      display: 'grid',
-                      placeItems: 'center',
-                      fontSize: 18,
-                      margin: '0 auto',
-                    }}
-                  >
-                    {s.icon}
-                  </div>
-                  <div
-                    style={{
-                      marginTop: 12,
-                      fontSize: 11,
-                      fontWeight: 700,
-                      color: '#94a3b8',
-                      letterSpacing: '0.08em',
-                    }}
-                  >
-                    LANGKAH {i + 1}
-                  </div>
-                  <Typography.Text strong style={{ display: 'block', marginTop: 4, fontSize: 14.5 }}>
-                    {s.title}
-                  </Typography.Text>
-                  <Typography.Paragraph
-                    type="secondary"
-                    style={{ marginTop: 6, marginBottom: 0, fontSize: 12.5, lineHeight: 1.6 }}
-                  >
-                    {s.desc}
-                  </Typography.Paragraph>
+                  <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#4f46e5' }} />
+                  MANAJEMEN KESANTRIAN & AKADEMIK
                 </div>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-      </section>
 
-      {/* Demo interaktif */}
-      <section id="demo" style={{ padding: '64px 24px', scrollMarginTop: 76, background: '#f8fafc' }}>
-        <div style={{ maxWidth: 1120, margin: '0 auto' }}>
-          <Reveal>
-            <SectionHeader
-              eyebrow="LIHAT SENDIRI"
-              title="Coba lihat tampilan portal wali"
-              subtitle="Pindahkan pilihan di bawah untuk melihat contoh tampilan yang diterima orang tua — data ilustrasi."
-            />
-          </Reveal>
-          <Reveal delay={80}>
-            <div style={{ maxWidth: 640, margin: '0 auto' }}>
-              <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 20 }}>
-                <Segmented
-                  options={DEMO_TABS}
-                  value={demoTab}
-                  onChange={(v) => setDemoTab(v as typeof demoTab)}
-                  size="large"
-                />
-              </div>
-              <Card style={{ borderRadius: 16, border: '1px solid #eef2f7', minHeight: 320 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
-                  <img src="/logo-icon.png" alt="" width={20} height={20} />
-                  <Typography.Text strong style={{ fontSize: 12.5, color: '#64748b' }}>
-                    Portal Wali Santri — contoh tampilan
-                  </Typography.Text>
+                <Typography.Title
+                  level={1}
+                  className="balanced-text"
+                  style={{
+                    fontSize: isMobile ? 24 : 38,
+                    fontWeight: 800,
+                    lineHeight: isMobile ? 1.35 : 1.25,
+                    letterSpacing: '-0.015em',
+                    color: '#0f172a',
+                    margin: '0 0 14px',
+                  }}
+                >
+                  Pembinaan santri yang objektif, transparan, dan tercatat rapi.
+                </Typography.Title>
+
+                <Typography.Paragraph
+                  style={{
+                    fontSize: isMobile ? 13.5 : 15.5,
+                    color: '#475569',
+                    lineHeight: 1.65,
+                    marginBottom: 20,
+                    maxWidth: 520,
+                  }}
+                >
+                  Laporanmu menghubungkan madrasah dan asrama dengan wali santri. Pantau poin kedisiplinan, absensi halaqah, dan evaluasi harian langsung dari ponsel tanpa repot registrasi akun.
+                </Typography.Paragraph>
+
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 20 }}>
+                  <Link to="/check" style={{ flex: isMobile ? '1 1 100%' : 'none' }}>
+                    <Button
+                      type="primary"
+                      size="large"
+                      block={isMobile}
+                      icon={<SearchOutlined />}
+                      style={{
+                        height: 42,
+                        padding: '0 18px',
+                        borderRadius: 8,
+                        fontWeight: 600,
+                        fontSize: 13.5,
+                        background: '#4f46e5',
+                      }}
+                    >
+                      Cek Poin Anak
+                    </Button>
+                  </Link>
+                  <Link to="/login" style={{ flex: isMobile ? '1 1 100%' : 'none' }}>
+                    <Button
+                      size="large"
+                      block={isMobile}
+                      icon={<UserOutlined />}
+                      style={{
+                        height: 42,
+                        padding: '0 18px',
+                        borderRadius: 8,
+                        fontWeight: 600,
+                        fontSize: 13.5,
+                        borderColor: '#cbd5e1',
+                        color: '#1e293b',
+                      }}
+                    >
+                      Masuk Staf
+                    </Button>
+                  </Link>
                 </div>
-                {demoTab === 'poin' && <DemoPoin />}
-                {demoTab === 'raport' && <DemoRaport />}
-                {demoTab === 'skorsing' && <DemoSkorsing />}
+
+                <div style={{ display: 'flex', gap: '10px 18px', flexWrap: 'wrap', fontSize: 12, color: '#64748b' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                    <CheckCircleFilled style={{ color: '#16a34a' }} /> Tanpa akun wali
+                  </span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                    <CheckCircleFilled style={{ color: '#16a34a' }} /> Jejak audit resmi
+                  </span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                    <CheckCircleFilled style={{ color: '#16a34a' }} /> Responsif mobile
+                  </span>
+                </div>
+              </div>
+
+              {/* Mockup Card Hero (Dibersihkan dari awkward wrap & overtypography) */}
+              <div>
+                <Card
+                  className="clean-card-border"
+                  styles={{ body: { padding: 0 } }}
+                  style={{ overflow: 'hidden' }}
+                >
+                  <div
+                    style={{
+                      padding: isMobile ? '14px 16px' : '16px 20px',
+                      background: '#ffffff',
+                      borderBottom: '1px solid #f1f5f9',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 10,
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                      <div
+                        style={{
+                          width: 38,
+                          height: 38,
+                          borderRadius: 8,
+                          background: '#4f46e5',
+                          color: '#ffffff',
+                          display: 'grid',
+                          placeItems: 'center',
+                          fontWeight: 700,
+                          fontSize: 14,
+                          flexShrink: 0,
+                        }}
+                      >
+                        AZ
+                      </div>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <span style={{ fontWeight: 700, fontSize: 13.5, color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            Ahmad Zaki Fauzan
+                          </span>
+                          <Tag color="green" style={{ margin: 0, fontSize: 10, borderRadius: 4, flexShrink: 0 }}>
+                            Contoh
+                          </Tag>
+                        </div>
+                        <div style={{ fontSize: 11.5, color: '#64748b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          Kelas 8B · Asrama Abu Bakar
+                        </div>
+                      </div>
+                    </div>
+                    <span
+                      style={{
+                        fontSize: 10.5,
+                        padding: '3px 7px',
+                        background: '#f1f5f9',
+                        borderRadius: 6,
+                        color: '#475569',
+                        fontWeight: 600,
+                        flexShrink: 0,
+                      }}
+                    >
+                      CONTOH-2026-SMP4
+                    </span>
+                  </div>
+
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(4, 1fr)',
+                      background: '#f8fafc',
+                      borderBottom: '1px solid #f1f5f9',
+                      textAlign: 'center',
+                      padding: '10px 4px',
+                    }}
+                  >
+                    <div style={{ borderRight: '1px solid #f1f5f9' }}>
+                      <div style={{ fontSize: 10.5, color: '#64748b' }}>Poin Disiplin</div>
+                      <div style={{ fontSize: 15, fontWeight: 800, color: '#16a34a', marginTop: 2 }}>
+                        +12
+                      </div>
+                    </div>
+                    <div style={{ borderRight: '1px solid #f1f5f9' }}>
+                      <div style={{ fontSize: 10.5, color: '#64748b' }}>Rata-rata</div>
+                      <div style={{ fontSize: 15, fontWeight: 800, color: '#0f172a', marginTop: 2 }}>
+                        88.4
+                      </div>
+                    </div>
+                    <div style={{ borderRight: '1px solid #f1f5f9' }}>
+                      <div style={{ fontSize: 10.5, color: '#64748b' }}>Absensi</div>
+                      <div style={{ fontSize: 15, fontWeight: 800, color: '#0f172a', marginTop: 2 }}>
+                        96.5%
+                      </div>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 10.5, color: '#64748b' }}>Status SPP</div>
+                      <div style={{ fontSize: 14, fontWeight: 800, color: '#16a34a', marginTop: 2 }}>
+                        Lunas
+                      </div>
+                    </div>
+                  </div>
+
+                  <div style={{ padding: isMobile ? '14px 16px' : '16px 20px' }}>
+                    <div
+                      style={{
+                        fontSize: 10.5,
+                        fontWeight: 700,
+                        color: '#64748b',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.04em',
+                        marginBottom: 10,
+                      }}
+                    >
+                      Riwayat Catatan Terakhir
+                    </div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          padding: '9px 12px',
+                          background: '#f0fdf4',
+                          border: '1px solid #dcfce7',
+                          borderRadius: 8,
+                          gap: 8,
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                          <PlusCircleFilled style={{ color: '#16a34a', fontSize: 13, flexShrink: 0 }} />
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontSize: 12, fontWeight: 600, color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              Juara 1 Musabaqah Tahfidz Juz 30
+                            </div>
+                            <div style={{ fontSize: 10.5, color: '#64748b' }}>
+                              Ust. Abdullah · Kemarin 16:30
+                            </div>
+                          </div>
+                        </div>
+                        <Tag color="green" style={{ margin: 0, fontWeight: 700, borderRadius: 4, flexShrink: 0, whiteSpace: 'nowrap' }}>
+                          +10 Poin
+                        </Tag>
+                      </div>
+
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          padding: '9px 12px',
+                          background: '#fef2f2',
+                          border: '1px solid #fee2e2',
+                          borderRadius: 8,
+                          gap: 8,
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                          <MinusCircleFilled style={{ color: '#dc2626', fontSize: 13, flexShrink: 0 }} />
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontSize: 12, fontWeight: 600, color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              Terlambat sholat Subuh berjamaah
+                            </div>
+                            <div style={{ fontSize: 10.5, color: '#64748b' }}>
+                              Musyrif Ridwan · 3 hari lalu
+                            </div>
+                          </div>
+                        </div>
+                        <Tag color="red" style={{ margin: 0, fontWeight: 700, borderRadius: 4, flexShrink: 0, whiteSpace: 'nowrap' }}>
+                          -3 Poin
+                        </Tag>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div
+                    style={{
+                      background: '#f8fafc',
+                      borderTop: '1px solid #f1f5f9',
+                      padding: '10px 16px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      fontSize: 11.5,
+                    }}
+                  >
+                    <span style={{ color: '#64748b' }}>Data contoh untuk simulasi</span>
+                    <Link to="/check" style={{ color: '#4f46e5', fontWeight: 600, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                      Coba Portal Wali <RightOutlined style={{ fontSize: 9 }} />
+                    </Link>
+                  </div>
+                </Card>
+              </div>
+            </div>
+          </section>
+
+          {/* Fitur Peran */}
+          <section id="fitur" style={{ padding: isMobile ? '36px 16px' : '64px 20px', background: '#ffffff', borderBottom: '1px solid #e2e8f0' }}>
+            <div style={{ maxWidth: 1140, margin: '0 auto' }}>
+              <div style={{ textAlign: isMobile ? 'left' : 'center', marginBottom: isMobile ? 24 : 40 }}>
+                <span style={{ fontSize: 11, fontWeight: 700, color: '#4f46e5', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                  ARSITEKTUR BERBASIS PERAN
+                </span>
+                <Typography.Title level={2} className="balanced-text" style={{ fontSize: isMobile ? 21 : 28, fontWeight: 800, margin: '6px 0 8px', letterSpacing: '-0.015em', lineHeight: 1.3 }}>
+                  Didesain spesifik untuk tata kelola madrasah, asrama, dan transparansi wali.
+                </Typography.Title>
+                <Typography.Paragraph style={{ color: '#64748b', fontSize: isMobile ? 13 : 14.5, maxWidth: 620, margin: isMobile ? '0' : '0 auto', lineHeight: 1.6 }}>
+                  Menghubungkan orang tua yang berada di luar kota, musyrif asrama, dan pimpinan madrasah dalam satu alur teratur.
+                </Typography.Paragraph>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, 1fr)', gap: 16 }}>
+                <Card className="clean-card-border" styles={{ body: { padding: isMobile ? 18 : 22 } }}>
+                  <div style={{ width: 36, height: 36, borderRadius: 8, background: '#eef2ff', color: '#4f46e5', display: 'grid', placeItems: 'center', fontSize: 17, marginBottom: 12 }}>
+                    <TeamOutlined />
+                  </div>
+                  <Typography.Title level={4} style={{ fontSize: 15.5, fontWeight: 700, margin: '0 0 6px' }}>
+                    Untuk Wali Santri
+                  </Typography.Title>
+                  <Typography.Paragraph style={{ fontSize: 12.5, color: '#64748b', lineHeight: 1.55, marginBottom: 14 }}>
+                    Akses instan dengan kombinasi NISN & PIN rahasia. Tanpa kewajiban mengunduh aplikasi tambahan, riwayat poin langsung dari browser ponsel.
+                  </Typography.Paragraph>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 7, fontSize: 12, color: '#334155' }}>
+                    <span style={{ display: 'flex', gap: 7 }}><CheckCircleFilled style={{ color: '#16a34a', marginTop: 2, flexShrink: 0 }} /> Notifikasi progres real-time via web link</span>
+                    <span style={{ display: 'flex', gap: 7 }}><CheckCircleFilled style={{ color: '#16a34a', marginTop: 2, flexShrink: 0 }} /> Pantauan SPP dan riwayat pelanggaran transparan</span>
+                  </div>
+                </Card>
+
+                <Card className="clean-card-border" styles={{ body: { padding: isMobile ? 18 : 22 } }}>
+                  <div style={{ width: 36, height: 36, borderRadius: 8, background: '#eef2ff', color: '#4f46e5', display: 'grid', placeItems: 'center', fontSize: 17, marginBottom: 12 }}>
+                    <AuditOutlined />
+                  </div>
+                  <Typography.Title level={4} style={{ fontSize: 15.5, fontWeight: 700, margin: '0 0 6px' }}>
+                    Untuk Musyrif & Asatidz
+                  </Typography.Title>
+                  <Typography.Paragraph style={{ fontSize: 12.5, color: '#64748b', lineHeight: 1.55, marginBottom: 14 }}>
+                    Pencatatan cepat di lapangan. Cukup 3 ketukan untuk checklist absensi halaqah subuh dan input insiden pelanggaran atau apresiasi prestasi.
+                  </Typography.Paragraph>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 7, fontSize: 12, color: '#334155' }}>
+                    <span style={{ display: 'flex', gap: 7 }}><CheckCircleFilled style={{ color: '#16a34a', marginTop: 2, flexShrink: 0 }} /> Katalog pelanggaran terstandarisasi</span>
+                    <span style={{ display: 'flex', gap: 7 }}><CheckCircleFilled style={{ color: '#16a34a', marginTop: 2, flexShrink: 0 }} /> Cepat input dari ponsel saat patroli asrama</span>
+                  </div>
+                </Card>
+
+                <Card className="clean-card-border" styles={{ body: { padding: isMobile ? 18 : 22 } }}>
+                  <div style={{ width: 36, height: 36, borderRadius: 8, background: '#eef2ff', color: '#4f46e5', display: 'grid', placeItems: 'center', fontSize: 17, marginBottom: 12 }}>
+                    <SecurityScanOutlined />
+                  </div>
+                  <Typography.Title level={4} style={{ fontSize: 15.5, fontWeight: 700, margin: '0 0 6px' }}>
+                    Untuk Pimpinan & Mudir
+                  </Typography.Title>
+                  <Typography.Paragraph style={{ fontSize: 12.5, color: '#64748b', lineHeight: 1.55, marginBottom: 14 }}>
+                    Kendali menyeluruh lewat dashboard analitik. Rekap tren kedisiplinan per asrama, penerbitan SKBB resmi ber-QR, serta log audit yang akuntabel.
+                  </Typography.Paragraph>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 7, fontSize: 12, color: '#334155' }}>
+                    <span style={{ display: 'flex', gap: 7 }}><CheckCircleFilled style={{ color: '#16a34a', marginTop: 2, flexShrink: 0 }} /> SKBB terverifikasi digital otomatis</span>
+                    <span style={{ display: 'flex', gap: 7 }}><CheckCircleFilled style={{ color: '#16a34a', marginTop: 2, flexShrink: 0 }} /> Rekapitulasi poin berkala untuk sidang evaluasi</span>
+                  </div>
+                </Card>
+              </div>
+            </div>
+          </section>
+
+          {/* Interactive Simulation Section */}
+          <section id="simulasi" style={{ padding: isMobile ? '36px 16px' : '64px 20px', background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
+            <div style={{ maxWidth: 960, margin: '0 auto' }}>
+              <div style={{ textAlign: isMobile ? 'left' : 'center', marginBottom: isMobile ? 22 : 32 }}>
+                <span style={{ fontSize: 11, fontWeight: 700, color: '#4f46e5', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                  INTERAKTIF
+                </span>
+                <Typography.Title level={2} className="balanced-text" style={{ fontSize: isMobile ? 21 : 28, fontWeight: 800, margin: '6px 0 8px', letterSpacing: '-0.015em', lineHeight: 1.3 }}>
+                  Coba Simulasi Portal Wali Santri
+                </Typography.Title>
+                <Typography.Paragraph style={{ color: '#64748b', fontSize: isMobile ? 13 : 14.5, maxWidth: 600, margin: isMobile ? '0' : '0 auto', lineHeight: 1.6 }}>
+                  Lihat bagaimana antarmuka ramah mobile mempermudah wali santri memonitor putra-putrinya.
+                </Typography.Paragraph>
+              </div>
+
+              <Card className="clean-card-border" styles={{ body: { padding: isMobile ? 14 : 22 } }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                    paddingBottom: 14,
+                    borderBottom: '1px solid #f1f5f9',
+                  }}
+                >
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', width: isMobile ? '100%' : 'auto' }}>
+                    <div style={{ flex: isMobile ? '1 1 55%' : 'none' }}>
+                      <div style={{ fontSize: 10.5, fontWeight: 600, color: '#64748b', marginBottom: 3 }}>
+                        Kode Akses Santri
+                      </div>
+                      <Input
+                        readOnly
+                        value="CONTOH-2026-SMP4"
+                        prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
+                        style={{ width: isMobile ? '100%' : 180, background: '#f8fafc', fontWeight: 600, borderRadius: 6, fontSize: 12 }}
+                      />
+                    </div>
+                    <div style={{ flex: isMobile ? '1 1 35%' : 'none' }}>
+                      <div style={{ fontSize: 10.5, fontWeight: 600, color: '#64748b', marginBottom: 3 }}>
+                        PIN Rahasia
+                      </div>
+                      <Input
+                        readOnly
+                        value="••••"
+                        prefix={<KeyOutlined style={{ color: '#94a3b8' }} />}
+                        style={{ width: isMobile ? '100%' : 100, background: '#f8fafc', fontWeight: 600, borderRadius: 6, fontSize: 12 }}
+                      />
+                    </div>
+                  </div>
+
+                  <Tag color="processing" style={{ borderRadius: 20, padding: '2px 8px', fontSize: 11, margin: 0 }}>
+                    ● Mode Simulasi
+                  </Tag>
+                </div>
+
+                <div style={{ marginTop: 14 }}>
+                  <Segmented
+                    block
+                    value={simActiveTab}
+                    onChange={(v) => setSimActiveTab(v as SimTab)}
+                    options={[
+                      { label: isMobile ? 'Poin' : 'Poin & Prestasi', value: 'poin', icon: <FileProtectOutlined /> },
+                      { label: isMobile ? 'Evaluasi' : 'Evaluasi Harian', value: 'eval', icon: <FileDoneOutlined /> },
+                      { label: isMobile ? 'Presensi' : 'Rekap Presensi', value: 'presensi', icon: <CalendarOutlined /> },
+                      { label: isMobile ? 'SPP' : 'Status SPP', value: 'spp', icon: <WalletOutlined /> },
+                    ]}
+                    style={{ background: '#f1f5f9', padding: 2, borderRadius: 8, marginBottom: 16, fontWeight: 600, fontSize: isMobile ? 12 : 13 }}
+                  />
+
+                  {simActiveTab === 'poin' && (
+                    <div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, flexWrap: 'wrap', gap: 6 }}>
+                        <div>
+                          <span style={{ fontWeight: 700, fontSize: 13, color: '#0f172a' }}>
+                            Catatan Poin Semester Berjalan
+                          </span>
+                          <div style={{ fontSize: 11, color: '#64748b' }}>
+                            Ambang batas Surat Peringatan di bawah 0 poin.
+                          </div>
+                        </div>
+                        <Tag color="green" style={{ fontSize: 11, padding: '2px 7px', borderRadius: 4, margin: 0 }}>
+                          Status: +12 Poin (Predikat A)
+                        </Tag>
+                      </div>
+
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+                        {[
+                          { date: '14 Okt', cat: 'Tahfidz', title: 'Juara 1 Musabaqah Tahfidz Juz 30', author: 'Ust. Mansyur', pts: '+10', type: 'good' },
+                          { date: '12 Okt', cat: 'Kedisiplinan', title: 'Terlambat sholat Subuh berjamaah', author: 'Musyrif Kamar 04', pts: '-3', type: 'bad' },
+                          { date: '08 Okt', cat: 'Kebersihan', title: 'Piket Kebersihan Kelas Teladan', author: 'Wali Kelas 8B', pts: '+5', type: 'good' },
+                        ].map((row, idx) => (
+                          <div
+                            key={idx}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              padding: '9px 12px',
+                              borderRadius: 8,
+                              background: row.type === 'good' ? '#f0fdf4' : '#fff1f0',
+                              border: `1px solid ${row.type === 'good' ? '#dcfce7' : '#fee2e2'}`,
+                              gap: 8,
+                            }}
+                          >
+                            <div style={{ minWidth: 0 }}>
+                              <div style={{ fontSize: 12.5, fontWeight: 600, color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                {row.title}
+                              </div>
+                              <div style={{ fontSize: 10.5, color: '#64748b', marginTop: 1 }}>
+                                {row.date} · {row.cat} · {row.author}
+                              </div>
+                            </div>
+                            <span style={{ fontWeight: 700, fontSize: 13, color: row.type === 'good' ? '#16a34a' : '#dc2626', flexShrink: 0, whiteSpace: 'nowrap' }}>
+                              {row.pts}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {simActiveTab === 'eval' && (
+                    <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, 1fr)', gap: 10 }}>
+                      <div style={{ padding: 12, borderRadius: 8, background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                        <div style={{ fontSize: 11, color: '#64748b', fontWeight: 600 }}>Adab & Akhlak Harian</div>
+                        <div style={{ fontSize: 18, fontWeight: 800, color: '#0f172a', margin: '3px 0' }}>92 / 100</div>
+                        <div style={{ fontSize: 11, color: '#16a34a', fontWeight: 600 }}>Sangat Baik (Predikat A)</div>
+                      </div>
+                      <div style={{ padding: 12, borderRadius: 8, background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                        <div style={{ fontSize: 11, color: '#64748b', fontWeight: 600 }}>Sholat & Ibadah</div>
+                        <div style={{ fontSize: 18, fontWeight: 800, color: '#0f172a', margin: '3px 0' }}>86 / 100</div>
+                        <div style={{ fontSize: 11, color: '#4f46e5', fontWeight: 600 }}>Baik (Predikat B+)</div>
+                      </div>
+                      <div style={{ padding: 12, borderRadius: 8, background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                        <div style={{ fontSize: 11, color: '#64748b', fontWeight: 600 }}>Hafalan Al-Qur'an</div>
+                        <div style={{ fontSize: 18, fontWeight: 800, color: '#0f172a', margin: '3px 0' }}>Juz 28</div>
+                        <div style={{ fontSize: 11, color: '#16a34a', fontWeight: 600 }}>Ziyadah 2 Halaman/Pekan</div>
+                      </div>
+                    </div>
+                  )}
+
+                  {simActiveTab === 'presensi' && (
+                    <div style={{ padding: 12, borderRadius: 8, background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                      <div style={{ fontSize: 12.5, fontWeight: 700, color: '#0f172a', marginBottom: 8 }}>
+                        Rekap Kehadiran Halaqah & Kelas (30 Hari Terakhir)
+                      </div>
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        <Tag color="green" style={{ fontSize: 11.5, padding: '3px 8px', borderRadius: 4 }}>Hadir: 86 (96.5%)</Tag>
+                        <Tag color="orange" style={{ fontSize: 11.5, padding: '3px 8px', borderRadius: 4 }}>Sakit: 2</Tag>
+                        <Tag color="blue" style={{ fontSize: 11.5, padding: '3px 8px', borderRadius: 4 }}>Izin: 1</Tag>
+                        <Tag color="red" style={{ fontSize: 11.5, padding: '3px 8px', borderRadius: 4 }}>Alpa: 0</Tag>
+                      </div>
+                    </div>
+                  )}
+
+                  {simActiveTab === 'spp' && (
+                    <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 10 }}>
+                      <div style={{ padding: 12, borderRadius: 8, background: '#f0fdf4', border: '1px solid #dcfce7' }}>
+                        <div style={{ fontSize: 11, color: '#16a34a', fontWeight: 700 }}>Tagihan SPP Asrama</div>
+                        <div style={{ fontSize: 18, fontWeight: 800, color: '#0f172a', margin: '3px 0' }}>Rp 0 (Lunas)</div>
+                        <div style={{ fontSize: 11, color: '#64748b' }}>Bulan berjalan telah lunas terverifikasi.</div>
+                      </div>
+                      <div style={{ padding: 12, borderRadius: 8, background: '#eef2ff', border: '1px solid #e0e7ff' }}>
+                        <div style={{ fontSize: 11, color: '#4f46e5', fontWeight: 700 }}>Saldo Tabungan Uang Saku</div>
+                        <div style={{ fontSize: 18, fontWeight: 800, color: '#0f172a', margin: '3px 0' }}>Rp 350.000</div>
+                        <div style={{ fontSize: 11, color: '#64748b' }}>Dikelola pengasuh, dapat dicairkan santri.</div>
+                      </div>
+                    </div>
+                  )}
+                </div>
               </Card>
             </div>
-          </Reveal>
-        </div>
-      </section>
+          </section>
 
-      {/* Portal Wali */}
-      <section id="portal" style={{ padding: '64px 24px', scrollMarginTop: 76 }}>
-        <div style={{ maxWidth: 1120, margin: '0 auto' }}>
-          <Reveal>
-            <SectionHeader
-              eyebrow="PORTAL WALI SANTRI"
-              title="Akses cepat untuk orang tua"
-              subtitle="Putra/putri Anda di asrama? Pantau pembinaannya langsung dari perangkat Anda — tanpa perlu akun."
-            />
-          </Reveal>
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-              gap: 20,
-              maxWidth: 860,
-              margin: '0 auto',
-            }}
-          >
-            <Reveal>
-              <Card className="land-card-hover" style={{ borderRadius: 16, border: '1px solid #eef2f7', height: '100%' }}>
-                <IconBox icon={<UserOutlined />} size={46} />
-                <Typography.Title level={4} style={{ marginTop: 16, marginBottom: 6, letterSpacing: '-0.02em' }}>
-                  Cek Wali Santri
-                </Typography.Title>
-                <Typography.Paragraph type="secondary" style={{ fontSize: 13.5, lineHeight: 1.65 }}>
-                  Masukkan kode registrasi dan PIN rahasia santri untuk memantau poin perilaku,
-                  catatan pelanggaran/prestasi, raport bulanan, kehadiran, hingga status skorsing —
-                  kapan saja.
-                </Typography.Paragraph>
-                <Link to="/check" style={{ fontWeight: 600, fontSize: 13.5 }}>
-                  Buka Cek Wali Santri <ArrowRightOutlined />
-                </Link>
-              </Card>
-            </Reveal>
-            <Reveal delay={90}>
-              <Card className="land-card-hover" style={{ borderRadius: 16, border: '1px solid #eef2f7', height: '100%' }}>
-                <IconBox icon={<SafetyCertificateOutlined />} size={46} />
-                <Typography.Title level={4} style={{ marginTop: 16, marginBottom: 6, letterSpacing: '-0.02em' }}>
-                  Verifikasi Rapor
-                </Typography.Title>
-                <Typography.Paragraph type="secondary" style={{ fontSize: 13.5, lineHeight: 1.65 }}>
-                  Menerima rapor bulanan dari sekolah? Periksa keasliannya lewat ID santri yang
-                  tertera pada dokumen atau QR code rapor.
-                </Typography.Paragraph>
-                <Link to="/verify" style={{ fontWeight: 600, fontSize: 13.5 }}>
-                  Verifikasi Rapor <ArrowRightOutlined />
-                </Link>
-              </Card>
-            </Reveal>
-          </div>
-        </div>
-      </section>
-
-      {/* FAQ */}
-      <section id="faq" style={{ padding: '64px 24px', scrollMarginTop: 76, background: '#f8fafc' }}>
-        <div style={{ maxWidth: 780, margin: '0 auto' }}>
-          <Reveal>
-            <SectionHeader
-              eyebrow="TANYA JAWAB"
-              title="Pertanyaan yang sering diajukan"
-              subtitle="Belum menemukan jawaban? Hubungi pihak sekolah melalui kontak resmi."
-            />
-          </Reveal>
-          <Reveal delay={80}>
-            <Collapse
-              items={FAQ_ITEMS}
-              ghost
-              expandIconPosition="end"
-              style={{ background: '#fff', borderRadius: 16, padding: '4px 20px', border: '1px solid #eef2f7' }}
-              defaultActiveKey={['1']}
-            />
-          </Reveal>
-        </div>
-      </section>
-
-      {/* Pengumuman publik */}
-      {announcements.length > 0 && (
-        <section style={{ padding: '64px 24px' }}>
-          <div style={{ maxWidth: 860, margin: '0 auto' }}>
-            <Reveal>
-              <Card style={{ borderRadius: 16, border: '1px solid #eef2f7' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
-                  <NotificationOutlined style={{ color: '#4f46e5' }} />
-                  <Typography.Text strong style={{ fontSize: 14.5 }}>
-                    Pengumuman Terbaru
-                  </Typography.Text>
-                </div>
-                <div style={{ display: 'grid', gap: 16 }}>
-                  {announcements.map((a) => (
-                    <div key={a.id}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                        <Typography.Text strong style={{ fontSize: 13.5 }}>
-                          {a.title}
-                        </Typography.Text>
-                        <Tag color={CATEGORY_COLORS[a.category as keyof typeof CATEGORY_COLORS] ?? 'default'}>
-                          {a.category}
-                        </Tag>
-                        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                          {new Date(a.published_at).toLocaleDateString('id-ID', {
-                            day: '2-digit',
-                            month: 'short',
-                            year: 'numeric',
-                          })}
-                        </Typography.Text>
-                      </div>
-                      <Typography.Paragraph
-                        style={{ whiteSpace: 'pre-line', fontSize: 13, marginBottom: 0, marginTop: 4 }}
-                      >
-                        {a.body}
-                      </Typography.Paragraph>
-                    </div>
-                  ))}
-                </div>
-              </Card>
-            </Reveal>
-          </div>
-        </section>
-      )}
-
-      {/* CTA band */}
-      <section style={{ padding: announcements.length > 0 ? '8px 24px 72px' : '8px 24px 72px' }}>
-        <div style={{ maxWidth: 1120, margin: '0 auto' }}>
-          <Reveal>
+          {/* Verifikasi Dokumen Rapor */}
+          <section id="verifikasi" style={{ padding: isMobile ? '36px 16px' : '64px 20px', background: '#ffffff', borderBottom: '1px solid #e2e8f0' }}>
             <div
-              className="land-cta-band"
               style={{
-                borderRadius: 20,
-                padding: '48px 32px',
-                textAlign: 'center',
-                position: 'relative',
-                overflow: 'hidden',
+                maxWidth: 1140,
+                margin: '0 auto',
+                display: 'grid',
+                gridTemplateColumns: isMobile ? '1fr' : '1.1fr 0.9fr',
+                gap: 28,
+                alignItems: 'center',
               }}
             >
-              <Typography.Title level={2} style={{ color: '#fff', margin: 0, letterSpacing: '-0.03em' }}>
-                Siap mentransformasikan pembinaan di sekolah Anda?
-              </Typography.Title>
-              <Typography.Paragraph style={{ color: 'rgba(255,255,255,0.85)', marginTop: 10, fontSize: 15 }}>
-                Mulai kelola poin perilaku, raport, dan komunikasi wali santri hari ini.
-              </Typography.Paragraph>
-              <Link to={loginHref}>
-                <Button
-                  size="large"
-                  icon={<ArrowRightOutlined />}
-                  style={{ marginTop: 10, background: '#fff', color: '#4f46e5', fontWeight: 600, border: 'none' }}
-                >
-                  {isLoggedIn ? 'Buka Dashboard' : 'Masuk Sekarang'}
-                </Button>
-              </Link>
-            </div>
-          </Reveal>
-        </div>
-      </section>
+              <div>
+                <span style={{ fontSize: 11, fontWeight: 700, color: '#4f46e5', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                  OTENTIKASI RESMI
+                </span>
+                <Typography.Title level={2} className="balanced-text" style={{ fontSize: isMobile ? 21 : 28, fontWeight: 800, margin: '6px 0 10px', letterSpacing: '-0.015em', lineHeight: 1.3 }}>
+                  Keabsahan dokumen resmi bergaransi verifikasi kriptografis.
+                </Typography.Title>
+                <Typography.Paragraph style={{ color: '#64748b', fontSize: isMobile ? 13 : 14.5, lineHeight: 1.6, marginBottom: 16 }}>
+                  Mencegah pemalsuan surat keterangan kelakuan baik untuk pendaftaran jenjang lanjutan dengan pemindaian barcode langsung.
+                </Typography.Paragraph>
 
-      {/* Footer */}
-      <footer style={{ borderTop: '1px solid #e8edf3', background: '#fff', padding: '44px 24px 26px' }}>
-        <div style={{ maxWidth: 1120, margin: '0 auto' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 10, marginBottom: 16 }}>
+                  <div style={{ padding: '10px 12px', borderRadius: 8, background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                    <div style={{ fontWeight: 700, fontSize: 12.5, color: '#0f172a' }}>Verifikasi Tanpa Login</div>
+                    <div style={{ fontSize: 11, color: '#64748b', marginTop: 1 }}>
+                      Cukup scan QR Code atau salin ID verifikasi berkas.
+                    </div>
+                  </div>
+                  <div style={{ padding: '10px 12px', borderRadius: 8, background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                    <div style={{ fontWeight: 700, fontSize: 12.5, color: '#0f172a' }}>Jejak Audit Penerbitan</div>
+                    <div style={{ fontSize: 11, color: '#64748b', marginTop: 1 }}>
+                      Mencatat rilis resmi dan penanggung jawab madrasah.
+                    </div>
+                  </div>
+                </div>
+
+                <Link to="/verify">
+                  <Button size="large" block={isMobile} icon={<QrcodeOutlined />} style={{ borderRadius: 8, fontWeight: 600, fontSize: 13 }}>
+                    Periksa Keabsahan Mandiri di Sini
+                  </Button>
+                </Link>
+              </div>
+
+              <div>
+                <Card className="clean-card-border" styles={{ body: { padding: isMobile ? 16 : 20 } }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #f1f5f9', paddingBottom: 8, marginBottom: 10 }}>
+                    <span style={{ fontSize: 11.5, fontWeight: 700, color: '#16a34a', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                      <CheckCircleFilled /> SURAT RESMI MADRASAH
+                    </span>
+                    <span style={{ fontSize: 10.5, color: '#64748b' }}>No: 421.3/SKBB/LP-MU/2026</span>
+                  </div>
+
+                  <div style={{ fontSize: 13.5, fontWeight: 700, color: '#0f172a', marginBottom: 10 }}>
+                    Surat Keterangan Berkelakuan Baik
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '100px 1fr', gap: '5px 10px', fontSize: 12, background: '#f8fafc', padding: 10, borderRadius: 8, marginBottom: 12 }}>
+                    <span style={{ color: '#64748b' }}>Nama Santri:</span>
+                    <span style={{ fontWeight: 700 }}>Ahmad Zaki Fauzan</span>
+                    <span style={{ color: '#64748b' }}>NISN / ID:</span>
+                    <span>3108920199</span>
+                    <span style={{ color: '#64748b' }}>Status Poin:</span>
+                    <span style={{ color: '#16a34a', fontWeight: 600 }}>+12 (Predikat A)</span>
+                    <span style={{ color: '#64748b' }}>Verifikasi:</span>
+                    <span style={{ color: '#4f46e5', fontWeight: 600 }}>Sah & Aktif</span>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 10px', borderRadius: 8, background: '#f1f5f9' }}>
+                    <div>
+                      <div style={{ fontSize: 10, color: '#64748b' }}>Kode Dokumen:</div>
+                      <div style={{ fontSize: 11.5, fontWeight: 700, color: '#0f172a' }}>SKBB-2026-SMP4-098</div>
+                    </div>
+                    <Link to="/verify">
+                      <Button size="small" type="primary" style={{ background: '#4f46e5', borderRadius: 6, fontWeight: 600, fontSize: 11 }}>
+                        Periksa
+                      </Button>
+                    </Link>
+                  </div>
+                </Card>
+              </div>
+            </div>
+          </section>
+
+          {/* FAQ Section */}
+          <section id="faq" style={{ padding: isMobile ? '36px 16px' : '64px 20px', background: '#fafbfc' }}>
+            <div style={{ maxWidth: 760, margin: '0 auto' }}>
+              <div style={{ textAlign: isMobile ? 'left' : 'center', marginBottom: isMobile ? 20 : 32 }}>
+                <span style={{ fontSize: 11, fontWeight: 700, color: '#4f46e5', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                  TANYA JAWAB
+                </span>
+                <Typography.Title level={2} className="balanced-text" style={{ fontSize: isMobile ? 21 : 28, fontWeight: 800, margin: '6px 0 6px', letterSpacing: '-0.015em', lineHeight: 1.3 }}>
+                  Pertanyaan Umum Seputar Laporanmu
+                </Typography.Title>
+                <Typography.Paragraph style={{ color: '#64748b', fontSize: isMobile ? 12.5 : 14, margin: 0 }}>
+                  Informasi teknis dan praktis seputar penggunaan portal.
+                </Typography.Paragraph>
+              </div>
+
+              <Collapse
+                items={FAQ_ITEMS}
+                ghost
+                expandIconPlacement="end"
+                defaultActiveKey={['1']}
+                style={{
+                  background: '#ffffff',
+                  borderRadius: 12,
+                  border: '1px solid #e2e8f0',
+                  padding: isMobile ? '4px 8px' : '6px 14px',
+                }}
+              />
+            </div>
+          </section>
+
+          {/* Call to Action Band */}
+          <section style={{ padding: isMobile ? '28px 16px' : '48px 20px', background: '#ffffff', borderTop: '1px solid #e2e8f0' }}>
+            <div
+              style={{
+                maxWidth: 1140,
+                margin: '0 auto',
+                background: '#4f46e5',
+                borderRadius: 14,
+                padding: isMobile ? '24px 18px' : '36px 40px',
+                color: '#ffffff',
+                display: 'flex',
+                flexDirection: isMobile ? 'column' : 'row',
+                alignItems: isMobile ? 'flex-start' : 'center',
+                justifyContent: 'space-between',
+                gap: 18,
+              }}
+            >
+              <div>
+                <Typography.Title level={3} className="balanced-text" style={{ color: '#ffffff', margin: '0 0 6px', fontSize: isMobile ? 19 : 24, fontWeight: 800, lineHeight: 1.3 }}>
+                  Tingkatkan disiplin dan kepercayaan wali santri hari ini.
+                </Typography.Title>
+                <div style={{ color: '#e0e7ff', fontSize: isMobile ? 12.5 : 13.5, maxWidth: 520, lineHeight: 1.55 }}>
+                  Mulai digitalisasi sistem pelaporan asrama dan madrasah Anda dengan solusi terpadu dan tanpa friksi.
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', width: isMobile ? '100%' : 'auto' }}>
+                <Link to="/check" style={{ flex: isMobile ? '1 1 100%' : 'none' }}>
+                  <Button
+                    size="large"
+                    block={isMobile}
+                    style={{
+                      height: 42,
+                      borderRadius: 8,
+                      fontWeight: 700,
+                      fontSize: 13,
+                      color: '#4f46e5',
+                      background: '#ffffff',
+                      border: 'none',
+                    }}
+                  >
+                    Cek Poin Anak Sekarang →
+                  </Button>
+                </Link>
+                <Link to="/login" style={{ flex: isMobile ? '1 1 100%' : 'none' }}>
+                  <Button
+                    size="large"
+                    ghost
+                    block={isMobile}
+                    style={{
+                      height: 42,
+                      borderRadius: 8,
+                      fontWeight: 600,
+                      fontSize: 13,
+                      borderColor: 'rgba(255, 255, 255, 0.6)',
+                      color: '#ffffff',
+                    }}
+                  >
+                    Hubungi Tim Konsultan
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          </section>
+        </main>
+
+        {/* Footer */}
+        <footer style={{ background: '#f8fafc', borderTop: '1px solid #e2e8f0', padding: isMobile ? '28px 16px 20px' : '36px 20px 24px' }}>
           <div
             style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: '20px 48px',
-              justifyContent: 'space-between',
-              alignItems: 'flex-start',
+              maxWidth: 1140,
+              margin: '0 auto',
+              display: 'grid',
+              gridTemplateColumns: isMobile ? '1fr' : '1.4fr 1fr 1fr',
+              gap: isMobile ? 24 : 32,
+              marginBottom: 24,
             }}
           >
-            <div style={{ maxWidth: 340 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-                <img src="/logo-icon.png" alt="" width={26} height={26} />
-                <span style={{ color: '#0f172a', fontWeight: 700, fontSize: 15.5 }}>Laporanmu</span>
-              </div>
-              <Typography.Paragraph type="secondary" style={{ fontSize: 13, marginTop: 10, lineHeight: 1.65 }}>
-                Sistem manajemen perilaku santri yang transparan untuk madrasah dan pesantren.
+            <div>
+              <BrandLogo size={24} />
+              <Typography.Paragraph style={{ fontSize: 12.5, color: '#64748b', marginTop: 10, maxWidth: 320, lineHeight: 1.55 }}>
+                Platform resmi tata kelola administrasi kesantrian, evaluasi poin kedisiplinan, dan transparansi wali murid madrasah.
               </Typography.Paragraph>
             </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px 48px', paddingTop: 4 }}>
-              <div>
-                <div style={{ color: '#334155', fontWeight: 600, fontSize: 12, letterSpacing: '0.06em', marginBottom: 10 }}>
-                  PORTAL WALI
-                </div>
-                <div style={{ display: 'grid', gap: 8, fontSize: 13 }}>
-                  <Link to="/check" style={{ color: '#64748b' }}>
-                    Cek Wali Santri
-                  </Link>
-                  <Link to="/verify" style={{ color: '#64748b' }}>
-                    Verifikasi Rapor
-                  </Link>
-                </div>
+
+            <div>
+              <div style={{ fontSize: 11.5, fontWeight: 700, color: '#0f172a', letterSpacing: '0.04em', textTransform: 'uppercase', marginBottom: 10 }}>
+                Layanan Publik
               </div>
-              <div>
-                <div style={{ color: '#334155', fontWeight: 600, fontSize: 12, letterSpacing: '0.06em', marginBottom: 10 }}>
-                  SEKOLAH
-                </div>
-                <div style={{ display: 'grid', gap: 8, fontSize: 13 }}>
-                  <Link to="/login" style={{ color: '#64748b' }}>
-                    Masuk Staf
-                  </Link>
-                  <Link to="/" style={{ color: '#64748b' }}>
-                    Beranda
-                  </Link>
-                </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 7, fontSize: 12.5 }}>
+                <Link to="/check" style={{ color: '#64748b', textDecoration: 'none' }}>
+                  Portal Wali Santri (Cek Poin)
+                </Link>
+                <Link to="/verify" style={{ color: '#64748b', textDecoration: 'none' }}>
+                  Verifikasi Dokumen Rapor
+                </Link>
+                <a href="#simulasi" style={{ color: '#64748b', textDecoration: 'none' }}>
+                  Panduan Sistem
+                </a>
+              </div>
+            </div>
+
+            <div>
+              <div style={{ fontSize: 11.5, fontWeight: 700, color: '#0f172a', letterSpacing: '0.04em', textTransform: 'uppercase', marginBottom: 10 }}>
+                Akses Internal
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 7, fontSize: 12.5 }}>
+                <Link to="/login" style={{ color: '#64748b', textDecoration: 'none' }}>
+                  Masuk Staf Lembaga
+                </Link>
+                <a href="#faq" style={{ color: '#64748b', textDecoration: 'none' }}>
+                  Pusat Bantuan & SOP
+                </a>
               </div>
             </div>
           </div>
+
           <div
             style={{
-              borderTop: '1px solid #eef2f7',
-              marginTop: 30,
+              maxWidth: 1140,
+              margin: '0 auto',
+              borderTop: '1px solid #e2e8f0',
               paddingTop: 16,
-              color: '#94a3b8',
-              fontSize: 12,
               display: 'flex',
-              flexWrap: 'wrap',
-              gap: 6,
+              flexDirection: isMobile ? 'column' : 'row',
+              alignItems: isMobile ? 'flex-start' : 'center',
               justifyContent: 'space-between',
+              gap: 8,
+              fontSize: 11.5,
+              color: '#94a3b8',
             }}
           >
-            <span>© {new Date().getFullYear()} Laporanmu</span>
-            <span>Semua hak dilindungi</span>
+            <span>© {new Date().getFullYear()} Laporanmu. Sistem Pelaporan & Perilaku Santri Terpadu.</span>
+            <span>Standar Kemenag & EMIS Ready</span>
           </div>
-        </div>
-      </footer>
-    </div>
+        </footer>
+      </div>
+    </ConfigProvider>
   )
 }
+
+export default LandingPage

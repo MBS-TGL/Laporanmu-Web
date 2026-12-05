@@ -32,7 +32,7 @@ export function ReceiptModal({ open, payment, outstandingAfter, onClose }: Recei
   return (
     <AppModal
       open={open}
-      title="Kwitansi Pembayaran SPP"
+      title="Kwitansi Pembayaran"
       subtitle="Bukti pembayaran siap cetak"
       icon={<PrinterOutlined />}
       onCancel={onClose}

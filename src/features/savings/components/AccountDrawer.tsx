@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { Avatar, Button, Drawer, Empty, List, Space, Tag, Typography, theme } from 'antd'
 import { FallOutlined, PrinterOutlined, RiseOutlined } from '@ant-design/icons'
 import dayjs from 'dayjs'
+import { YearSelect } from '../../../shared/components/YearSelect'
+import { useActiveYear } from '../../../shared/hooks/useActiveYear'
 import { formatRupiah } from '../api'
 import { useSavingsTxns } from '../hooks'
 import { PrintModal } from './PrintModal'
@@ -18,7 +20,8 @@ interface AccountDrawerProps {
 export function AccountDrawer({ open, account, onClose, onDeposit, onWithdraw }: AccountDrawerProps) {
   const { token } = theme.useToken()
   const [printOpen, setPrintOpen] = useState(false)
-  const txnsQuery = useSavingsTxns(open ? account?.id : undefined)
+  const { year, years, setYear } = useActiveYear()
+  const txnsQuery = useSavingsTxns(open ? account?.id : undefined, year?.id)
   const txns = txnsQuery.data ?? []
 
   return (
@@ -85,6 +88,9 @@ export function AccountDrawer({ open, account, onClose, onDeposit, onWithdraw }:
             {account.status === 'closed' && <Tag color="default">Rekening ditutup</Tag>}
           </Space>
 
+          <div style={{ marginBottom: 10 }}>
+            <YearSelect years={years} value={year?.id} onChange={setYear} />
+          </div>
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
             Riwayat transaksi (terbaru dulu)
           </Typography.Text>

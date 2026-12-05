@@ -14,8 +14,12 @@ export interface HalaqahGroup {
   created_at?: string
   updated_at?: string
   teachers?: { id: string; name: string } | null
-  /** hasil embed count PostgREST: [{ count: n }] */
-  members?: { count: number }[]
+  /**
+   * Embed baris `halaqah_members` (peran + deleted_at) supaya jumlah anggota
+   * dan pengurus dihitung di klien. Menggantikan agregat `count` yang tidak
+   * bisa memfilter peran dan ikut menghitung baris terhapus.
+   */
+  members?: { role: HalaqahMemberRole; deleted_at: string | null }[]
 }
 
 export interface HalaqahMember {
@@ -90,6 +94,19 @@ export interface HalaqahAttendanceUpsert {
 export type TahfidzKind = 'ziyadah' | 'murojaah'
 export type TahfidzQuality = 'excellent' | 'good' | 'needs_work'
 
+/** Label + warna jenis setoran. Sumber tunggal untuk tabel, ekspor, dan form. */
+export const KIND_META: Record<string, { label: string; color: string }> = {
+  ziyadah: { label: 'Ziyadah', color: 'green' },
+  murojaah: { label: 'Murojaah', color: 'blue' },
+}
+
+/** Label + warna mutu setoran (sumber tunggal form & tabel). */
+export const QUALITY_META: Record<TahfidzQuality, { label: string; color: string }> = {
+  excellent: { label: 'Sangat Baik', color: 'green' },
+  good: { label: 'Baik', color: 'blue' },
+  needs_work: { label: 'Perlu Perbaikan', color: 'orange' },
+}
+
 export interface TahfidzRecord {
   id: string
   student_id: string
@@ -118,6 +135,7 @@ export interface TahfidzFilters {
   search?: string
   kind?: TahfidzKindFilter
   quality?: TahfidzQuality | ''
+  academicYearId?: string
   from?: string
   to?: string
   /** Scope musyrif: hanya setoran santri anggota kelompok guru tsb. */

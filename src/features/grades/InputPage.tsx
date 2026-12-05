@@ -69,10 +69,10 @@ export function InputPage() {
   const students = studentsQuery.data ?? []
 
   const assessmentsQuery = useAssessments(classSubjectId)
-  const allAssessments = assessmentsQuery.data ?? []
+  const allAssessments = useMemo(() => assessmentsQuery.data ?? [], [assessmentsQuery.data])
 
   const scoresQuery = useAssessmentScores(classSubjectId)
-  const savedScores = scoresQuery.data ?? []
+  const savedScores = useMemo(() => scoresQuery.data ?? [], [scoresQuery.data])
 
   const configQuery = useGradeConfig(cs?.classes ? (cs as unknown as { academic_year_id: string }).academic_year_id : undefined)
   const bobot = configQuery.data?.bobot ?? DEFAULT_WEIGHT
@@ -190,7 +190,7 @@ export function InputPage() {
         if (idx >= 0) {
           list[idx] = { ...list[idx], score }
         } else if (score !== null) {
-          list.push({ id: `draft-${Date.now()}`, assessment_id: assessmentId, student_id: studentId, score })
+          list.push({ id: `draft-${assessmentId}:${studentId}`, assessment_id: assessmentId, student_id: studentId, score })
         }
       }
     }

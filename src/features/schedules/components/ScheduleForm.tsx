@@ -160,7 +160,7 @@ export function ScheduleForm({
             description={
               <ul style={{ margin: '4px 0 0', paddingLeft: 16, fontSize: 12.5 }}>
                 {liveConflicts.slice(0, 3).map(({ schedule: s, reason }) => {
-                  let label = ''
+                  let label: string
                   if (reason === 'teacher') {
                     label = `Guru (${s.teachers?.name ?? 'terpilih'}) sudah terjadwal di ${s.classes?.name ?? 'kelas lain'} (${s.start_time.slice(0, 5)}–${s.end_time.slice(0, 5)})`
                   } else if (reason === 'room') {

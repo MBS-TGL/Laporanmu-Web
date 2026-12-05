@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   App,
   Button,
@@ -125,9 +125,11 @@ export function ScoresGrid({
     void commit(student, item, draft)
   }
 
-  useEffect(() => {
+  const [prevPeriod, setPrevPeriod] = useState({ year, monthValue })
+  if (year !== prevPeriod.year || monthValue !== prevPeriod.monthValue) {
+    setPrevPeriod({ year, monthValue })
     setDrafts(new Map())
-  }, [year, monthValue])
+  }
 
   const columns = [
     {

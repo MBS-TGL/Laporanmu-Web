@@ -42,14 +42,19 @@ export async function setAccountStatus(id: string, status: SavingsStatus): Promi
   if (error) throw error
 }
 
-export async function fetchTxns(accountId: string, limit = 100): Promise<SavingsTxn[]> {
-  const { data, error } = await supabase
+export async function fetchTxns(
+  accountId: string,
+  limit = 100,
+  academicYearId?: string,
+): Promise<SavingsTxn[]> {
+  let query = supabase
     .from('savings_transactions')
     .select('*, profiles(name)')
     .eq('account_id', accountId)
     .order('occurred_at', { ascending: false })
     .order('created_at', { ascending: false })
-    .limit(limit)
+  if (academicYearId) query = query.eq('academic_year_id', academicYearId)
+  const { data, error } = await query.limit(limit)
   if (error) throw error
   return (data ?? []) as unknown as SavingsTxn[]
 }

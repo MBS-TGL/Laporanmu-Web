@@ -146,7 +146,7 @@ export function BankTab({ active }: { active: boolean }) {
 
   const classSubjectOptions = csOptions.options
 
-  const allQuestions = questionsQuery.data ?? []
+  const allQuestions = useMemo(() => questionsQuery.data ?? [], [questionsQuery.data])
   const rows = useMemo(() => {
     let list = allQuestions
     if (classSubjectId) list = list.filter((q) => q.class_subject_id === classSubjectId)

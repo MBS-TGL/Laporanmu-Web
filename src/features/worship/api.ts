@@ -315,7 +315,12 @@ export async function syncWorshipScoresToSemesterOralReport(
   // - 'praktek_wudhu' (Wudhu)
   // - 'sujud_sahwi_tilawah' (Sujud)
   const gradesByStudent = new Map<string, Record<string, number[]>>()
-  for (const row of scores as any[]) {
+  type WorshipScoreRow = {
+    student_id: string
+    grade: number
+    worship_items?: { label?: string | null; category?: string | null } | null
+  }
+  for (const row of scores as unknown as WorshipScoreRow[]) {
     const sMap = gradesByStudent.get(row.student_id) ?? {}
     const labelLower = String(row.worship_items?.label || '').toLowerCase()
     const cat = String(row.worship_items?.category || '')
@@ -364,7 +369,7 @@ export async function syncWorshipScoresToSemesterOralReport(
   const payloads = studentIds.map((studentId) => {
     const sMap = gradesByStudent.get(studentId) ?? {}
     const existing = reportMap.get(studentId)
-    const currentScores: Record<string, number | null> = (existing?.scores as any) || {}
+    const currentScores: Record<string, number | null> = (existing?.scores as Record<string, number | null> | null) || {}
 
     const avg = (list?: number[]) =>
       list && list.length > 0 ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : null

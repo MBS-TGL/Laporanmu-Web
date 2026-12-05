@@ -29,9 +29,15 @@ export function ConfigModal({
     if (open) {
       const b = configQuery.data?.bobot ?? DEFAULT_WEIGHT
       form.setFieldsValue(b)
-      setSum((b.formatif ?? 0) + (b.sumatif ?? 0) + (b.pts ?? 0) + (b.pas ?? 0))
     }
   }, [open, configQuery.data, form])
+
+  const [prevSync, setPrevSync] = useState<{ open: boolean; data: typeof configQuery.data }>({ open: false, data: undefined })
+  if (open && configQuery.data && (open !== prevSync.open || configQuery.data !== prevSync.data)) {
+    setPrevSync({ open, data: configQuery.data })
+    const b = configQuery.data.bobot ?? DEFAULT_WEIGHT
+    setSum((b.formatif ?? 0) + (b.sumatif ?? 0) + (b.pts ?? 0) + (b.pas ?? 0))
+  }
 
   const handleValuesChange = () => {
     const vals = form.getFieldsValue()

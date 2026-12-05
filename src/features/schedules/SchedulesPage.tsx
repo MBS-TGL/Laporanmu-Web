@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components -- helper jadwal dipakai lintas komponen */
-import { useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import {
   Alert,
   App,
@@ -188,13 +188,14 @@ export function SchedulesPage() {
     [rows, pg.page, pg.pageSize],
   )
 
-  const resetFilters = () => {
+  const { setPage } = pg
+  const resetFilters = useCallback(() => {
     setSearch('')
     setDay('')
     setClassId(undefined)
     setOnlyConflicts(false)
-    pg.setPage(1)
-  }
+    setPage(1)
+  }, [setPage])
 
   const hasActiveFilters = Boolean(debouncedSearch || day || classId || onlyConflicts)
 
@@ -334,7 +335,7 @@ export function SchedulesPage() {
         when: hasActiveFilters,
       },
     ],
-    [canWrite, hasActiveFilters],
+    [canWrite, hasActiveFilters, resetFilters],
   )
 
   const shortcuts = useShortcuts({

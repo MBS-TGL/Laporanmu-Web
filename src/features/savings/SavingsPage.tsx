@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import {
   App,
   Avatar,
@@ -69,7 +69,7 @@ export function SavingsPage() {
   const createAccountMutation = useCreateAccount()
   const statusMutation = useSetAccountStatus()
   const txnMutation = useApplyTxn()
-  const allAccounts = accountsQuery.data ?? []
+  const allAccounts = useMemo(() => accountsQuery.data ?? [], [accountsQuery.data])
   const isRefreshing = accountsQuery.isFetching
 
   const rows = useMemo(() => {
@@ -94,11 +94,12 @@ export function SavingsPage() {
     [rows, pg.page, pg.pageSize],
   )
 
-  const resetFilters = () => {
+  const { setPage } = pg
+  const resetFilters = useCallback(() => {
     setSearch('')
     setStatusFilter('')
-    pg.setPage(1)
-  }
+    setPage(1)
+  }, [setPage])
 
   const hasActiveFilters = Boolean(debouncedSearch || statusFilter)
 
@@ -194,7 +195,7 @@ export function SavingsPage() {
         when: hasActiveFilters,
       },
     ],
-    [canWrite, hasActiveFilters],
+    [canWrite, hasActiveFilters, resetFilters],
   )
 
   const shortcuts = useShortcuts({

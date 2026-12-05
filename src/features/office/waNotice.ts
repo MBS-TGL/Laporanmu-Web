@@ -2,11 +2,13 @@ import { supabase } from '../../lib/supabase'
 import { fetchWaSettingsStatus, sendWaBroadcast } from '../students/api'
 import { waPhoneDigits } from '../students/wa'
 import { resolveGuardianPhone } from '../../shared/utils/guardianPhone'
-import { LETTER_TYPE_META, type OfficialLetter } from './letters/types'
+import { specFor } from './letters'
+import type { OfficialLetter } from './types'
 
 /**
- * Pesan WA saat surat resmi BK diterbitkan — memuat link verifikasi
- * QR yang sama dengan yang tercetak di kop surat (/verify?token=...).
+ * Pesan WA saat surat resmi BK diterbitkan. Hanya untuk surat yang terikat
+ * santri; surat tugas/undangan tidak punya wali untuk dihubungi.
+ * Memuat tautan verifikasi QR yang sama dengan yang tercetak.
  */
 const TEMPLATE =
   "Assalamu'alaikum Bpk/Ibu {wali},\n\n" +
@@ -23,43 +25,41 @@ function renderTemplate(body: string, fields: Record<string, string>): string {
 
 interface LetterStudent {
   name: string
-  phone: string | null
-  guardian_name: string | null
   classes: { name: string } | null
 }
 
-/** Kirim WA ke nomor siswa setelah surat resmi BK diterbitkan.
- *  Fire-and-forget: semua kegagalan hanya di-log — penerbitan surat
- *  tidak boleh terblokir oleh pengiriman WA. */
+/** Fire-and-forget: kegagalan WA tidak boleh menggagalkan penerbitan surat. */
 export async function maybeSendLetterWa(letter: OfficialLetter): Promise<void> {
   try {
+    if (letter.group_key !== 'bk' || !letter.student_id) return
+
     const status = await fetchWaSettingsStatus()
     if (!status.configured || !status.auto_bk_wa) return
 
-    // Data terkini santri (nomor & wali bisa berubah setelah surat dibuat)
     const { data, error } = await supabase
       .from('students')
-      .select('name, phone, guardian_name, classes!students_class_id_fkey(name)')
+      .select('name, classes!students_class_id_fkey(name)')
       .eq('id', letter.student_id)
       .maybeSingle()
     if (error) throw error
     const student = data as unknown as LetterStudent | null
+
     const contact = await resolveGuardianPhone(letter.student_id)
-    if (!contact.phone) return // tanpa nomor — tidak ada yang bisa dikirim
+    if (!contact.phone) return
 
     const message = renderTemplate(TEMPLATE, {
       wali: contact.name ?? 'Bpk/Ibu',
       nama: student?.name ?? 'Santri',
-      kelas: student?.classes?.name ?? '—',
-      jenis_surat: LETTER_TYPE_META[letter.type]?.label ?? letter.type,
+      kelas: student?.classes?.name ?? '-',
+      jenis_surat: specFor(letter.type).label,
       nomor: letter.letter_no,
       perihal: letter.subject,
       verifikasi: `${window.location.origin}/verify?token=${letter.verify_token}`,
     })
 
     const result = await sendWaBroadcast([{ target: waPhoneDigits(contact.phone), message }])
-    if (!result.ok) console.warn('[wa-auto] kirim WA surat BK gagal:', result.reason, result.detail)
+    if (!result.ok) console.warn('[wa-auto] kirim WA surat gagal:', result.reason, result.detail)
   } catch (err) {
-    console.warn('[wa-auto] gagal mengirim WA surat BK:', err)
+    console.warn('[wa-auto] gagal mengirim WA surat:', err)
   }
 }

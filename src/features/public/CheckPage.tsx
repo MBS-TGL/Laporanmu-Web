@@ -1,37 +1,43 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import {
   Alert,
   Avatar,
+  Badge,
   Button,
   Card,
-  Col,
   Empty,
   Form,
+  Grid,
   Input,
-  Row,
+  message,
+  Segmented,
+  Skeleton,
   Space,
   Tabs,
   Tag,
+  Tooltip,
   Typography,
 } from 'antd'
 import {
+  BankOutlined,
+  CalendarOutlined,
+  FileTextOutlined,
   KeyOutlined,
-  NotificationOutlined,
   NumberOutlined,
+  PoweroffOutlined,
   QuestionCircleOutlined,
-  SafetyOutlined,
+  ReloadOutlined,
   SearchOutlined,
-  UserOutlined,
+  StarOutlined,
+  WalletOutlined,
 } from '@ant-design/icons'
 import { useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
-import { usePublicAnnouncements } from '../announcements/hooks'
-import { CATEGORY_COLORS } from '../announcements/types'
-import { PublicShell } from './PublicShell'
-import { PortalCard } from './PortalCard'
+import { formatDisplayName } from '../../shared/utils/displayName'
 import { SppPanel } from '../portal/components/SppPanel'
+import { AuthLayout, FONT_FAMILY } from '../../shared/components/AuthLayout'
 
-// Struktur respons RPC check_student
 interface CheckStudentResult {
   student: {
     id: string
@@ -116,9 +122,34 @@ const MONTH_NAMES = [
 
 const RATE_MAX = 5
 const RATE_COOLDOWN_MS = 30_000
-
-/** Kredensial sesi portal — per-tab (sessionStorage), hilang saat tab ditutup */
 const SESSION_KEY = 'laporanmu_guardian_session'
+const ATTEMPTS_KEY = 'laporanmu_check_attempts'
+const TAB_ORDER = ['perilaku', 'report-card', 'rapor_akademik', 'kehadiran', 'tagihan', 'tabungan', 'skorsing']
+
+function readAttempts(): { count: number; until: number } {
+  try {
+    const raw = sessionStorage.getItem(ATTEMPTS_KEY)
+    return raw ? (JSON.parse(raw) as { count: number; until: number }) : { count: 0, until: 0 }
+  } catch {
+    return { count: 0, until: 0 }
+  }
+}
+
+function writeAttempts(value: { count: number; until: number }) {
+  try {
+    sessionStorage.setItem(ATTEMPTS_KEY, JSON.stringify(value))
+  } catch {}
+}
+
+function loadSavedSession(): { code: string; pin: string } | null {
+  try {
+    const raw = sessionStorage.getItem(SESSION_KEY)
+    const saved = raw ? (JSON.parse(raw) as { code?: string; pin?: string }) : null
+    return saved?.code && saved?.pin ? { code: saved.code, pin: saved.pin } : null
+  } catch {
+    return null
+  }
+}
 
 function rupiah(n: number): string {
   return new Intl.NumberFormat('id-ID', {
@@ -165,48 +196,207 @@ function getInitials(name: string): string {
     .join('')
 }
 
-function StatBox({ label, value, color }: { label: string; value: number; color: string }) {
+const CARD_STYLE: CSSProperties = {
+  borderRadius: 12,
+  border: '1px solid #e2e8f0',
+  boxShadow: '0 1px 3px 0 rgba(15, 23, 42, 0.05), 0 10px 25px -5px rgba(15, 23, 42, 0.03)',
+  backgroundColor: '#ffffff',
+}
+
+type Tone = 'default' | 'good' | 'bad' | 'warn'
+
+const TONE_COLOR: Record<Tone, string> = {
+  default: '#0f172a',
+  good: '#15803d',
+  bad: '#dc2626',
+  warn: '#d97706',
+}
+
+type Hue = 'indigo' | 'sky' | 'violet' | 'teal'
+
+const HUE_COLORS: Record<Hue, { bg: string; fg: string }> = {
+  indigo: { bg: '#eef2ff', fg: '#4f46e5' },
+  sky: { bg: '#e0f2fe', fg: '#0284c7' },
+  violet: { bg: '#f3e8ff', fg: '#7c3aed' },
+  teal: { bg: '#ccfbf1', fg: '#0f766e' },
+}
+
+const TONE_ICON_COLORS: Record<Exclude<Tone, 'default'>, { bg: string; fg: string }> = {
+  good: { bg: '#dcfce7', fg: '#15803d' },
+  bad: { bg: '#fee2e2', fg: '#dc2626' },
+  warn: { bg: '#fef3c7', fg: '#d97706' },
+}
+
+interface KpiItem {
+  key: string
+  label: string
+  value: string
+  hint: string
+  tone: Tone
+  icon: ReactNode
+  hue: Hue
+}
+
+function KpiChip({
+  item,
+  active,
+  compact,
+  onSelect,
+}: {
+  item: KpiItem
+  active: boolean
+  compact: boolean
+  onSelect: (key: string) => void
+}) {
+  const empty = item.value === '—'
+  const palette = item.tone === 'default' ? HUE_COLORS[item.hue] : TONE_ICON_COLORS[item.tone]
+  const valueColor = empty ? '#94a3b8' : item.tone === 'default' ? '#0f172a' : TONE_COLOR[item.tone]
   return (
-    <div style={{ background: '#f8fafc', borderRadius: 12, padding: '12px 16px', height: '100%' }}>
-      <div style={{ fontSize: 12, color: '#64748b', marginBottom: 2 }}>{label}</div>
-      <div style={{ fontSize: 24, fontWeight: 700, color, fontVariantNumeric: 'tabular-nums', lineHeight: 1.2 }}>
-        {value}
-      </div>
+    <Tooltip title={item.hint} placement="bottom" mouseEnterDelay={0.4}>
+      <button
+        type="button"
+        className="kpi-chip"
+        onClick={() => onSelect(item.key)}
+        aria-label={`${item.label}: ${item.value}`}
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 10,
+          minHeight: 46,
+          minWidth: 0,
+          padding: '8px 12px 8px 8px',
+          borderRadius: 10,
+          border: `1px solid ${active ? '#4f46e5' : '#e2e8f0'}`,
+          background: active ? '#f5f6ff' : '#ffffff',
+          cursor: 'pointer',
+          font: 'inherit',
+          textAlign: 'left',
+        }}
+      >
+        <span
+          aria-hidden
+          style={{
+            width: 30,
+            height: 30,
+            borderRadius: 7,
+            background: palette.bg,
+            color: palette.fg,
+            display: 'grid',
+            placeItems: 'center',
+            fontSize: 14,
+            flexShrink: 0,
+          }}
+        >
+          {item.icon}
+        </span>
+        <span
+          style={{
+            display: 'flex',
+            flexDirection: compact ? 'column' : 'row',
+            alignItems: compact ? 'flex-start' : 'baseline',
+            gap: compact ? 0 : 8,
+            minWidth: 0,
+          }}
+        >
+          <span
+            style={{
+              fontSize: compact ? 15 : 16,
+              fontWeight: 700,
+              color: valueColor,
+              fontVariantNumeric: 'tabular-nums',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {item.value}
+          </span>
+          <span style={{ fontSize: 12, color: '#64748b' }}>{item.label}</span>
+        </span>
+      </button>
+    </Tooltip>
+  )
+}
+
+function CardGrid({ children }: { children: ReactNode }) {
+  return (
+    <div
+      style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))',
+        gap: 12,
+      }}
+    >
+      {children}
     </div>
+  )
+}
+
+function Pill({ label, children }: { label?: string; children: ReactNode }) {
+  return (
+    <span
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 6,
+        padding: '3px 8px',
+        borderRadius: 6,
+        background: '#f8fafc',
+        border: '1px solid #e2e8f0',
+        fontSize: 12,
+        fontWeight: 500,
+        color: '#0f172a',
+      }}
+    >
+      {label ? <span style={{ color: '#64748b', fontWeight: 400 }}>{label}</span> : null}
+      {children}
+    </span>
   )
 }
 
 export function CheckPage() {
   const [searchParams] = useSearchParams()
+  const deepCode = formatCode(searchParams.get('code') ?? '')
   const [form] = Form.useForm<{ code: string; pin: string }>()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<CheckStudentResult | null>(null)
+  const [restoring, setRestoring] = useState<boolean>(() => {
+    const saved = loadSavedSession()
+    // Link dengan ?code= untuk santri lain tidak boleh tertimpa sesi lama.
+    return saved !== null && (!deepCode || deepCode === saved.code)
+  })
+  const [fetchedAt, setFetchedAt] = useState<Date | null>(null)
+  const [behaviorFilter, setBehaviorFilter] = useState<'all' | 'violation' | 'achievement'>('all')
+  const [behaviorLimit, setBehaviorLimit] = useState(30)
+  const [activeTab, setActiveTab] = useState('perilaku')
+  const [showForgotPin, setShowForgotPin] = useState(false)
+  const tabsRef = useRef<HTMLDivElement>(null)
+  const screens = Grid.useBreakpoint()
+  const isMobile = screens.md === false
 
   useEffect(() => {
     document.title = 'Cek Wali Santri · Laporanmu'
   }, [])
 
-  // Pengumuman publik — cache 5 menit; gagal fetch diperlakukan non-kritis
-  const { data: announcements = [] } = usePublicAnnouncements()
+  const [lockSeconds, setLockSeconds] = useState(() => {
+    const remaining = Math.ceil((readAttempts().until - Date.now()) / 1000)
+    return remaining > 0 ? remaining : 0
+  })
+  const rateLimited = lockSeconds > 0
 
-  const deepCode = searchParams.get('code') ?? ''
+  useEffect(() => {
+    if (!rateLimited) return
+    const id = window.setInterval(() => setLockSeconds((sec) => Math.max(0, sec - 1)), 1000)
+    return () => window.clearInterval(id)
+  }, [rateLimited])
 
-  const [rateLimited, setRateLimited] = useState(false)
-
-  // dibaca hanya dari event handler (bukan saat render)
-  const readAttempts = (): { count: number; until: number } => {
-    try {
-      const raw = sessionStorage.getItem('laporanmu_check_attempts')
-      return raw ? (JSON.parse(raw) as { count: number; until: number }) : { count: 0, until: 0 }
-    } catch {
-      return { count: 0, until: 0 }
-    }
-  }
-
-  const doCheck = async (code: string, pin: string): Promise<boolean> => {
+  const doCheck = async (
+    code: string,
+    pin: string,
+    opts?: { silent?: boolean },
+  ): Promise<boolean> => {
+    const silent = opts?.silent ?? false
     setLoading(true)
-    setError(null)
+    if (!silent) setError(null)
     const { data, error: rpcError } = await supabase.rpc('check_student', {
       p_code: code,
       p_pin: pin,
@@ -215,52 +405,69 @@ export function CheckPage() {
 
     const res = data as unknown as CheckStudentResult | { error: string } | null
     if (rpcError || !res || 'error' in res) {
-      // catat percobaan gagal
-      const attempts = readAttempts()
-      const next =
-        Date.now() > attempts.until || attempts.count + 1 >= RATE_MAX
-          ? { count: attempts.count + 1, until: Date.now() + RATE_COOLDOWN_MS }
-          : { count: attempts.count + 1, until: attempts.until }
-      sessionStorage.setItem('laporanmu_check_attempts', JSON.stringify(next))
+      if (silent) return false
+      const wrongCredentials = !rpcError && !!res && 'error' in res
+      if (wrongCredentials) {
+        const count = readAttempts().count + 1
+        const locked = count >= RATE_MAX
+        writeAttempts({ count: locked ? 0 : count, until: locked ? Date.now() + RATE_COOLDOWN_MS : 0 })
+        if (locked) setLockSeconds(Math.ceil(RATE_COOLDOWN_MS / 1000))
+      }
       setError(
         res && 'error' in res
           ? res.error
-          : rpcError?.message || 'Gagal memeriksa data. Coba beberapa saat lagi.',
+          : 'Gagal memeriksa data. Periksa kode registrasi atau PIN Anda.',
       )
       return false
     }
-    sessionStorage.removeItem('laporanmu_check_attempts')
-    // Simpan sesi per-tab agar wali tidak perlu memasukkan PIN lagi saat refresh
+    sessionStorage.removeItem(ATTEMPTS_KEY)
     sessionStorage.setItem(SESSION_KEY, JSON.stringify({ code, pin }))
+    if (!silent) form.setFieldValue('pin', '')
     setResult(res)
+    setFetchedAt(new Date())
     return true
   }
 
-  // Pulihkan sesi portal dalam tab yang sama (sekali saat mount)
+  const doCheckRef = useRef(doCheck)
   useEffect(() => {
-    let saved: { code: string; pin: string } | null = null
-    try {
-      const raw = sessionStorage.getItem(SESSION_KEY)
-      saved = raw ? (JSON.parse(raw) as { code: string; pin: string }) : null
-    } catch {
-      saved = null
+    doCheckRef.current = doCheck
+  })
+  useEffect(() => {
+    const saved = loadSavedSession()
+    if (!saved) return
+    if (deepCode && deepCode !== saved.code) {
+      sessionStorage.removeItem(SESSION_KEY)
+      return
     }
-    if (!saved?.code || !saved?.pin) return
-    void doCheck(saved.code, saved.pin).then((ok) => {
-      if (!ok) sessionStorage.removeItem(SESSION_KEY)
-    })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    void doCheckRef.current(saved.code, saved.pin, { silent: true })
+      .then((ok) => {
+        if (!ok) sessionStorage.removeItem(SESSION_KEY)
+      })
+      .finally(() => setRestoring(false))
   }, [])
 
   const handleLogout = () => {
     sessionStorage.removeItem(SESSION_KEY)
     setResult(null)
     setError(null)
+    setFetchedAt(null)
+    setBehaviorFilter('all')
+    setBehaviorLimit(30)
+    setActiveTab('perilaku')
+  }
+
+  const handleRefresh = () => {
+    const saved = loadSavedSession()
+    if (!saved) return
+    void doCheck(saved.code, saved.pin, { silent: true }).then((ok) => {
+      if (!ok) message.error('Gagal memuat ulang data. Periksa koneksi lalu coba lagi.')
+    })
   }
 
   const handleSubmit = async (values: { code: string; pin: string }) => {
-    if (Date.now() < readAttempts().until) {
-      setRateLimited(true)
+    const remaining = Math.ceil((readAttempts().until - Date.now()) / 1000)
+    if (remaining > 0) {
+      setLockSeconds(remaining)
       return
     }
     await doCheck(values.code, values.pin)
@@ -268,46 +475,229 @@ export function CheckPage() {
 
   const violations = result?.reports.filter((r) => r.points < 0) ?? []
   const achievements = result?.reports.filter((r) => r.points >= 0) ?? []
+  const filteredReports = (result?.reports ?? []).filter((r) =>
+    behaviorFilter === 'all' ? true : behaviorFilter === 'violation' ? r.points < 0 : r.points >= 0,
+  )
+  const sppOutstanding = (result?.spp?.items ?? []).reduce(
+    (sum, item) => sum + Math.max(0, item.amount - item.paid),
+    0,
+  )
+  const sppUnpaidCount = (result?.spp?.items ?? []).filter((i) => i.amount > i.paid).length
+  const hasSpp = (result?.spp?.items.length ?? 0) > 0
+
+  const byPeriodDesc = (a: { year: number; month: number }, b: { year: number; month: number }) =>
+    b.year * 12 + b.month - (a.year * 12 + a.month)
+  const latestCard = result ? [...result.report_cards].sort(byPeriodDesc)[0] : undefined
+  const latestAvg = latestCard ? avgOf(latestCard) : null
+  const latestAtt = result ? [...result.attendance].sort(byPeriodDesc)[0] : undefined
+  const attTotal = latestAtt ? latestAtt.hadir + latestAtt.sakit + latestAtt.izin + latestAtt.alpa : 0
+  const attPct = latestAtt && attTotal > 0 ? Math.round((latestAtt.hadir / attTotal) * 100) : null
+
+  const studentStatus = result?.student.status ?? ''
+  const isStudentActive = ['active', 'aktif'].includes(studentStatus.toLowerCase())
+
+  const kpis: KpiItem[] = result
+    ? [
+        {
+          key: 'perilaku',
+          label: 'Poin Perilaku',
+          value: String(result.student.total_points),
+          hint: `${violations.length} pelanggaran, ${achievements.length} prestasi`,
+          tone: result.student.total_points < 0 ? 'bad' : result.student.total_points > 0 ? 'good' : 'default',
+          icon: <StarOutlined />,
+          hue: 'indigo',
+        },
+        {
+          key: 'report-card',
+          label: latestCard ? `Evaluasi ${MONTH_NAMES[latestCard.month - 1]}` : 'Evaluasi Harian',
+          value: latestAvg !== null ? String(latestAvg) : '—',
+          hint: latestAvg !== null ? 'Rata-rata evaluasi harian' : 'Belum ada rapor',
+          tone: 'default',
+          icon: <FileTextOutlined />,
+          hue: 'sky',
+        },
+        {
+          key: 'kehadiran',
+          label: latestAtt ? `Kehadiran ${MONTH_NAMES[latestAtt.month - 1]}` : 'Kehadiran',
+          value: attPct !== null ? `${attPct}%` : '—',
+          hint: latestAtt
+            ? `${latestAtt.alpa} alpa, ${latestAtt.sakit} sakit, ${latestAtt.izin} izin`
+            : 'Belum ada data',
+          tone: latestAtt && latestAtt.alpa > 0 ? 'warn' : 'default',
+          icon: <CalendarOutlined />,
+          hue: 'teal',
+        },
+        {
+          key: 'tagihan',
+          label: 'Tagihan SPP',
+          value: !hasSpp ? '—' : sppOutstanding > 0 ? rupiah(sppOutstanding) : 'Lunas',
+          hint: !hasSpp
+            ? 'Belum ada tagihan'
+            : sppUnpaidCount > 0
+              ? `${sppUnpaidCount} tagihan belum lunas`
+              : 'Tidak ada tunggakan',
+          tone: !hasSpp ? 'default' : sppOutstanding > 0 ? 'bad' : 'good',
+          icon: <WalletOutlined />,
+          hue: 'violet',
+        },
+        ...(result.savings
+          ? [
+              {
+                key: 'tabungan',
+                label: 'Saldo Tabungan',
+                value: rupiah(result.savings.balance),
+                hint: result.savings.status === 'closed' ? 'Rekening ditutup' : 'Rekening aktif',
+                tone: 'default' as Tone,
+                icon: <BankOutlined />,
+                hue: 'sky' as Hue,
+              },
+            ]
+          : []),
+      ]
+    : []
+
+  const goToTab = (key: string) => {
+    setActiveTab(key)
+    tabsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }
 
   return (
-    <PublicShell tint="indigo" footerLabel="Portal Wali Santri">
-      {result ? (
+    <AuthLayout
+      subtitle="Portal informasi dan perkembangan santri bagi wali santri"
+      maxWidth={result ? 960 : 420}
+      footerLinks={[
+        { to: '/verify', label: 'Verifikasi Dokumen Rapor' },
+        { to: '/login', label: 'Masuk Staf' },
+        { to: '/', label: 'Kembali ke Beranda' },
+      ]}
+    >
+      {restoring || (loading && !result) ? (
+        /* Loading State Skeleton saat memulihkan sesi atau saat form disubmit */
+        <Card
+          className="auth-card-shadow"
+          style={{
+            borderRadius: 12,
+            border: '1px solid #e2e8f0',
+            backgroundColor: '#ffffff',
+          }}
+          styles={{ body: { padding: isMobile ? '24px 18px' : '32px 28px' } }}
+        >
+          <div style={{ textAlign: 'center', marginBottom: 20 }}>
+            <Skeleton.Avatar active size={48} shape="square" style={{ borderRadius: 10, marginBottom: 12 }} />
+            <Skeleton.Input active size="small" style={{ width: 180, display: 'block', margin: '0 auto 8px' }} />
+            <Skeleton.Input active size="small" style={{ width: 240, display: 'block', margin: '0 auto' }} />
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, margin: '20px 0 16px' }}>
+            <Skeleton.Button active block style={{ height: 44, borderRadius: 8 }} />
+            <Skeleton.Button active block style={{ height: 44, borderRadius: 8 }} />
+            <Skeleton.Button active block style={{ height: 44, borderRadius: 8 }} />
+            <Skeleton.Button active block style={{ height: 44, borderRadius: 8 }} />
+          </div>
+          <Skeleton active paragraph={{ rows: 3 }} />
+          <div style={{ textAlign: 'center', marginTop: 14 }}>
+            <Typography.Text type="secondary" style={{ fontSize: 12, color: '#94a3b8' }}>
+              Memeriksa dan menyinkronkan data santri...
+            </Typography.Text>
+          </div>
+        </Card>
+      ) : result ? (
         <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-          <Card style={{ borderRadius: 16 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          {/* Profile Card */}
+          <Card style={{ ...CARD_STYLE, overflow: 'hidden' }} styles={{ body: { padding: 0 } }}>
+            <div
+              style={{
+                padding: isMobile ? 16 : 22,
+                background: '#ffffff',
+                display: 'grid',
+                gridTemplateColumns: 'minmax(0, 1fr) auto',
+                gap: 16,
+                alignItems: 'start',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 12 : 16, minWidth: 0 }}>
                 <Avatar
-                  size={44}
-                  style={{ background: '#4f46e5', fontSize: 16, fontWeight: 600, flexShrink: 0 }}
+                  shape="square"
+                  size={isMobile ? 48 : 56}
+                  style={{
+                    background: '#4f46e5',
+                    fontSize: isMobile ? 16 : 20,
+                    fontWeight: 600,
+                    flexShrink: 0,
+                    borderRadius: 12,
+                  }}
                 >
                   {getInitials(result.student.name)}
                 </Avatar>
-                <div>
-                  <Typography.Title level={4} style={{ margin: 0 }}>
-                    {result.student.name}
-                  </Typography.Title>
-                  <Typography.Text type="secondary">
-                    {result.student.class_name ?? '—'} · {result.student.registration_code}
-                  </Typography.Text>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <Typography.Title
+                      level={isMobile ? 5 : 4}
+                      style={{ margin: 0, letterSpacing: '-0.02em', fontSize: isMobile ? 16 : 18 }}
+                    >
+                      {formatDisplayName(result.student.name)}
+                    </Typography.Title>
+                    {studentStatus ? (
+                      <Tag color={isStudentActive ? 'green' : 'default'} style={{ margin: 0, borderRadius: 4 }}>
+                        {isStudentActive ? 'Aktif' : studentStatus}
+                      </Tag>
+                    ) : null}
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                    <Pill label="Kelas">{result.student.class_name ?? '—'}</Pill>
+                    {result.student.dorm_name ? <Pill label="Asrama">{result.student.dorm_name}</Pill> : null}
+                    <Pill label="Kode">
+                      <Typography.Text copyable={{ text: result.student.registration_code }} style={{ fontSize: 12 }}>
+                        {result.student.registration_code}
+                      </Typography.Text>
+                    </Pill>
+                    {result.student.nisn ? <Pill label="NISN">{result.student.nisn}</Pill> : null}
+                  </div>
                 </div>
               </div>
-              <Button onClick={handleLogout}>Cek Santri Lain</Button>
+
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
+                <Space size={8}>
+                  <Tooltip title="Muat ulang data">
+                    <Button
+                      icon={<ReloadOutlined style={{ fontSize: 13 }} />}
+                      loading={loading}
+                      onClick={handleRefresh}
+                      size="small"
+                    />
+                  </Tooltip>
+                  <Button icon={<PoweroffOutlined style={{ fontSize: 13 }} />} onClick={handleLogout} size="small">
+                    Keluar
+                  </Button>
+                </Space>
+                {fetchedAt ? (
+                  <Typography.Text type="secondary" style={{ fontSize: 11.5, whiteSpace: 'nowrap' }}>
+                    {fetchedAt.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}
+                  </Typography.Text>
+                ) : null}
+              </div>
             </div>
-            <Row gutter={[12, 12]} style={{ marginTop: 18 }}>
-              <Col xs={12} sm={8}>
-                <StatBox
-                  label="Total Poin"
-                  value={result.student.total_points}
-                  color={result.student.total_points < 0 ? '#dc2626' : '#16a34a'}
+
+            {/* KPI Strip */}
+            <div
+              style={{
+                borderTop: '1px solid #f1f5f9',
+                background: '#f8fafc',
+                padding: isMobile ? '12px 14px' : '14px 20px',
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: 8,
+              }}
+            >
+              {kpis.map((item) => (
+                <KpiChip
+                  key={item.key}
+                  item={item}
+                  active={activeTab === item.key}
+                  compact={isMobile}
+                  onSelect={goToTab}
                 />
-              </Col>
-              <Col xs={12} sm={8}>
-                <StatBox label="Pelanggaran" value={violations.length} color="#0f172a" />
-              </Col>
-              <Col xs={12} sm={8}>
-                <StatBox label="Prestasi" value={achievements.length} color="#16a34a" />
-              </Col>
-            </Row>
+              ))}
+            </div>
           </Card>
 
           {result.suspensions.some((s) => s.status === 'active') && (
@@ -315,536 +705,456 @@ export function CheckPage() {
               type="error"
               showIcon
               message="Santri sedang menjalani skorsing"
-              description="Silakan hubungi pihak pondok/sekolah untuk informasi lebih lanjut."
-              style={{ marginBottom: 16 }}
+              description="Silakan hubungi pihak madrasah/asrama untuk informasi lebih lanjut."
+              style={{ borderRadius: 8 }}
             />
           )}
 
-          <Card style={{ borderRadius: 16 }}>
-            <Tabs
-              items={[
-                {
-                  key: 'perilaku',
-                  label: 'Perilaku',
-                  children: (
-                    <Space direction="vertical" size="small" style={{ width: '100%' }}>
-                      {result.reports.length === 0 && (
-                        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Belum ada catatan perilaku" />
-                      )}
-                      {result.reports.slice(0, 30).map((r) => (
-                        <div
-                          key={r.id}
-                          style={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            gap: 8,
-                            padding: '8px 12px',
-                            borderRadius: 8,
-                            background: r.points < 0 ? '#fff1f0' : '#f0fdf4',
-                          }}
-                        >
-                          <div>
-                            <Typography.Text strong style={{ fontSize: 13 }}>
-                              {r.rule_name ?? '—'}
-                            </Typography.Text>
+          {/* Tabs Content */}
+          <div ref={tabsRef}>
+            <Card style={CARD_STYLE} styles={{ body: { padding: isMobile ? '8px 14px 18px' : '10px 20px 20px' } }}>
+              <Tabs
+                activeKey={activeTab}
+                onChange={setActiveTab}
+                items={[
+                  {
+                    key: 'perilaku',
+                    label: 'Perilaku',
+                    children: (
+                      <Space direction="vertical" size="small" style={{ width: '100%' }}>
+                        {result.reports.length > 0 && (
+                          <Segmented
+                            block
+                            value={behaviorFilter}
+                            onChange={(value) => {
+                              setBehaviorFilter(value as 'all' | 'violation' | 'achievement')
+                              setBehaviorLimit(30)
+                            }}
+                            options={[
+                              { label: 'Semua', value: 'all' },
+                              { label: `Pelanggaran (${violations.length})`, value: 'violation' },
+                              { label: `Prestasi (${achievements.length})`, value: 'achievement' },
+                            ]}
+                          />
+                        )}
+                        {result.reports.length === 0 && (
+                          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Belum ada catatan perilaku" />
+                        )}
+                        {filteredReports.slice(0, behaviorLimit).map((r) => (
+                          <div
+                            key={r.id}
+                            style={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              gap: 8,
+                              padding: '10px 12px',
+                              borderRadius: 8,
+                              background: r.points < 0 ? '#fff1f0' : '#f0fdf4',
+                              border: `1px solid ${r.points < 0 ? '#ffccc7' : '#bbf7d0'}`,
+                            }}
+                          >
                             <div>
-                              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                              <Typography.Text strong style={{ fontSize: 13, color: '#0f172a' }}>
+                                {r.rule_name ?? '—'}
+                              </Typography.Text>
+                              <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
                                 {new Date(r.reported_at).toLocaleDateString('id-ID', {
                                   day: '2-digit',
                                   month: 'short',
                                   year: 'numeric',
                                 })}
                                 {r.notes ? ` · ${r.notes}` : ''}
-                              </Typography.Text>
+                              </div>
                             </div>
+                            <Tag color={r.points < 0 ? 'red' : 'green'} style={{ fontWeight: 600 }}>
+                              {r.points > 0 ? `+${r.points}` : r.points}
+                            </Tag>
                           </div>
-                          <Tag color={r.points < 0 ? 'red' : 'green'} style={{ height: 'fit-content' }}>
-                            {r.points > 0 ? `+${r.points}` : r.points}
-                          </Tag>
-                        </div>
-                      ))}
-                    </Space>
-                  ),
-                },
-                {
-                  key: 'report-card',
-                  label: 'Rapor Bulanan',
-                  children: (
-                    <Space direction="vertical" size="small" style={{ width: '100%' }}>
-                      {result.report_cards.length === 0 && (
-                        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Belum ada raport bulanan" />
-                      )}
-                      {result.report_cards.map((r, i) => {
-                        const avg = avgOf(r)
-                        return (
-                          <Card key={`${r.year}-${r.month}-${i}`} size="small" style={{ borderRadius: 12 }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                              <Typography.Text strong>
-                                {MONTH_NAMES[r.month - 1]} {r.year}
-                              </Typography.Text>
-                              {avg !== null && <Tag color="blue">Rata-rata {avg}</Tag>}
-                              {i === 0 && <Tag color="green">Terbaru</Tag>}
-                            </div>
-                            <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 8 }}>
-                              {(
-                                [
-                                  ['Akhlak', r.character_score],
-                                  ['Ibadah', r.worship_score],
-                                  ['Kebersihan', r.cleanliness_score],
-                                  ["Al-Qur'an", r.quran_score],
-                                  ['Bahasa', r.language_score],
-                                ] as const
-                              ).map(([label, v]) => (
-                                <Typography.Text key={label} style={{ fontSize: 12.5 }}>
-                                  {label}: <b>{v ?? '—'}</b>
+                        ))}
+                        {filteredReports.length > behaviorLimit && (
+                          <Button block onClick={() => setBehaviorLimit((n) => n + 30)}>
+                            Tampilkan lebih banyak ({filteredReports.length - behaviorLimit} lagi)
+                          </Button>
+                        )}
+                      </Space>
+                    ),
+                  },
+                  {
+                    key: 'report-card',
+                    label: 'Evaluasi Harian',
+                    children: (
+                      <CardGrid>
+                        {result.report_cards.length === 0 && (
+                          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Belum ada evaluasi harian" />
+                        )}
+                        {result.report_cards.map((r, i) => {
+                          const avg = avgOf(r)
+                          return (
+                            <Card key={`${r.year}-${r.month}-${i}`} size="small" style={{ borderRadius: 8 }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <Typography.Text strong>
+                                  {MONTH_NAMES[r.month - 1]} {r.year}
                                 </Typography.Text>
-                              ))}
-                            </div>
-                            {r.notes && (
-                              <Typography.Paragraph
-                                type="secondary"
-                                style={{ fontSize: 12, margin: '8px 0 0', fontStyle: 'italic' }}
-                              >
-                                “{r.notes}”
-                              </Typography.Paragraph>
-                            )}
-                          </Card>
-                        )
-                      })}
-                    </Space>
-                  ),
-                },
-                {
-                  key: 'rapor_akademik',
-                  label: 'Rapor Akademik',
-                  children:
-                    !result.semester_reports || result.semester_reports.length === 0 ? (
-                      <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Belum ada data rapor semester" />
-                    ) : (
-                      <Space direction="vertical" size="small" style={{ width: '100%' }}>
-                        {result.semester_reports.map((sr, idx) => (
-                          <Card key={idx} size="small" style={{ borderRadius: 12 }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
-                              <Typography.Text strong>
-                                Semester {sr.semester} · {sr.academic_year}
-                              </Typography.Text>
-                              <Tag color="blue">Rapor Umum</Tag>
-                            </div>
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: '8px 16px' }}>
-                              {Object.entries(sr.scores || {}).map(([subjKey, score]) => {
-                                const name = sr.subject_names?.[subjKey] || subjKey
-                                return (
-                                  <div key={subjKey} style={{ fontSize: 12.5 }}>
-                                    <span style={{ color: '#64748b' }}>{name}: </span>
-                                    <b>{score ?? '—'}</b>
+                                {avg !== null && <Tag color="blue">Rata-rata: {avg}</Tag>}
+                              </div>
+                              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(80px, 1fr))', gap: 8, marginTop: 10 }}>
+                                {(
+                                  [
+                                    ['Akhlak', r.character_score],
+                                    ['Ibadah', r.worship_score],
+                                    ['Kebersihan', r.cleanliness_score],
+                                    ["Al-Qur'an", r.quran_score],
+                                    ['Bahasa', r.language_score],
+                                  ] as const
+                                ).map(([label, v]) => (
+                                  <div key={label}>
+                                    <div style={{ fontSize: 11, color: '#64748b' }}>{label}</div>
+                                    <div style={{ fontSize: 15, fontWeight: 700 }}>{v ?? '—'}</div>
                                   </div>
-                                )
-                              })}
-                            </div>
-                          </Card>
-                        ))}
-                      </Space>
-                    ),
-                },
-                {
-                  key: 'kehadiran',
-                  label: 'Kehadiran',
-                  children:
-                    result.attendance.length === 0 ? (
-                      <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Belum ada data kehadiran" />
-                    ) : (
-                      <Space direction="vertical" size="small" style={{ width: '100%' }}>
-                        {result.attendance.map((a) => (
-                          <Card key={`${a.year}-${a.month}`} size="small" style={{ borderRadius: 12 }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                              <Typography.Text strong>
-                                {MONTH_NAMES[a.month - 1]} {a.year}
-                              </Typography.Text>
-                              {a.alpa > 0 && <Tag color="red">{a.alpa} alpa</Tag>}
-                            </div>
-                            <Row gutter={[8, 8]} style={{ marginTop: 10 }}>
-                              <Col xs={12} sm={8} md={4}>
-                                <StatBox label="Hadir" value={a.hadir} color="#16a34a" />
-                              </Col>
-                              <Col xs={12} sm={8} md={4}>
-                                <StatBox label="Sakit" value={a.sakit} color="#f59e0b" />
-                              </Col>
-                              <Col xs={12} sm={8} md={4}>
-                                <StatBox label="Izin" value={a.izin} color="#3b82f6" />
-                              </Col>
-                              <Col xs={12} sm={8} md={4}>
-                                <StatBox label="Alpa" value={a.alpa} color="#dc2626" />
-                              </Col>
-                              <Col xs={12} sm={8} md={4}>
-                                <StatBox label="Pulang Awal" value={a.pulang} color="#8b5cf6" />
-                              </Col>
-                            </Row>
-                          </Card>
-                        ))}
-                        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                          Rekap 3 bulan terakhir
-                        </Typography.Text>
-                      </Space>
-                    ),
-                },
-                {
-                  key: 'tabungan',
-                  label: 'Tabungan',
-                  children: !result.savings ? (
-                    <Empty
-                      image={Empty.PRESENTED_IMAGE_SIMPLE}
-                      description="Belum ada rekening tabungan"
-                    />
-                  ) : (
-                    <Space direction="vertical" size="small" style={{ width: '100%' }}>
-                      <Card
-                        size="small"
-                        style={{
-                          borderRadius: 12,
-                          background: '#f0fdf4',
-                          borderColor: '#bbf7d0',
-                        }}
-                      >
-                        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                          Saldo tabungan
-                        </Typography.Text>
-                        <div
-                          style={{
-                            fontSize: 26,
-                            fontWeight: 700,
-                            color: '#15803d',
-                            fontVariantNumeric: 'tabular-nums',
-                            lineHeight: 1.25,
-                          }}
-                        >
-                          {rupiah(result.savings.balance)}
-                        </div>
-                        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                          Rekening dibuka {formatDateID(result.savings.opened_at)}
-                          {result.savings.status === 'closed' ? ' · sudah ditutup' : ''}
-                        </Typography.Text>
-                      </Card>
-
-                      {result.savings.transactions.length === 0 ? (
-                        <Empty
-                          image={Empty.PRESENTED_IMAGE_SIMPLE}
-                          description="Belum ada mutasi tabungan"
-                        />
-                      ) : (
-                        result.savings.transactions.map((t) => {
-                          const deposit = t.kind === 'deposit'
-                          return (
-                            <div
-                              key={t.id}
-                              style={{
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                gap: 8,
-                                padding: '8px 12px',
-                                borderRadius: 8,
-                                background: deposit ? '#f0fdf4' : '#fff1f0',
-                              }}
-                            >
-                              <div>
-                                <Typography.Text strong style={{ fontSize: 13 }}>
-                                  {deposit ? 'Setoran' : 'Penarikan'}
-                                </Typography.Text>
-                                <div>
-                                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                                    {formatDateID(t.occurred_at)}
-                                    {t.note ? ` · ${t.note}` : ''} · saldo{' '}
-                                    {rupiah(t.balance_after)}
-                                  </Typography.Text>
+                                ))}
+                              </div>
+                              {r.notes && (
+                                <div style={{ fontSize: 12, fontStyle: 'italic', color: '#64748b', marginTop: 8 }}>
+                                  “{r.notes}”
                                 </div>
-                              </div>
-                              <Tag
-                                color={deposit ? 'green' : 'red'}
-                                style={{ height: 'fit-content', fontVariantNumeric: 'tabular-nums' }}
-                              >
-                                {deposit ? '+' : '−'}
-                                {rupiah(t.amount)}
-                              </Tag>
-                            </div>
-                          )
-                        })
-                      )}
-                    </Space>
-                  ),
-                },
-                {
-                  key: 'tagihan',
-                  label: 'Tagihan SPP',
-                  children: (
-                    <SppPanel
-                      items={result.spp?.items ?? []}
-                      totalDue={result.spp?.total_due ?? 0}
-                      totalPaid={result.spp?.total_paid ?? 0}
-                    />
-                  ),
-                },
-                {
-                  key: 'skorsing',
-                  label: 'Skorsing',
-                  children:
-                    result.suspensions.length === 0 ? (
-                      <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Tidak ada riwayat skorsing" />
-                    ) : (
-                      <Space direction="vertical" size="small" style={{ width: '100%' }}>
-                        {result.suspensions.map((s) => {
-                          const active = s.status === 'active'
-                          return (
-                            <Card
-                              key={s.id}
-                              size="small"
-                              style={{ borderRadius: 12, borderColor: active ? '#fca5a5' : undefined }}
-                            >
-                              <div
-                                style={{
-                                  display: 'flex',
-                                  justifyContent: 'space-between',
-                                  alignItems: 'center',
-                                  gap: 8,
-                                  flexWrap: 'wrap',
-                                }}
-                              >
-                                <Typography.Text strong style={{ fontSize: 13 }}>
-                                  Skorsing {s.level}
-                                </Typography.Text>
-                                <Tag color={active ? 'red' : s.status === 'completed' ? 'green' : 'default'}>
-                                  {SUSPENSION_STATUS_LABEL[s.status]}
-                                </Tag>
-                              </div>
-                              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                                {formatDateID(s.start_date)} – {formatDateID(s.end_date)}
-                              </Typography.Text>
-                              {active && (
-                                <Typography.Paragraph
-                                  type="danger"
-                                  style={{ fontSize: 12, margin: '8px 0 0' }}
-                                >
-                                  Santri sedang menjalani skorsing. Detail tugas dikirim melalui tautan
-                                  khusus di WhatsApp.
-                                </Typography.Paragraph>
                               )}
                             </Card>
                           )
                         })}
+                      </CardGrid>
+                    ),
+                  },
+                  {
+                    key: 'rapor_akademik',
+                    label: 'Rapor Akademik',
+                    children:
+                      !result.semester_reports || result.semester_reports.length === 0 ? (
+                        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Belum ada data rapor semester" />
+                      ) : (
+                        <CardGrid>
+                          {result.semester_reports.map((sr, idx) => (
+                            <Card key={idx} size="small" style={{ borderRadius: 8 }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
+                                <Typography.Text strong>
+                                  Semester {sr.semester} · {sr.academic_year}
+                                </Typography.Text>
+                                <Tag color="blue">Rapor Umum</Tag>
+                              </div>
+                              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))', gap: '6px 12px' }}>
+                                {Object.entries(sr.scores || {}).map(([subjKey, score]) => (
+                                  <div key={subjKey} style={{ fontSize: 12 }}>
+                                    <span style={{ color: '#64748b' }}>{sr.subject_names?.[subjKey] || subjKey}: </span>
+                                    <b>{score ?? '—'}</b>
+                                  </div>
+                                ))}
+                              </div>
+                            </Card>
+                          ))}
+                        </CardGrid>
+                      ),
+                  },
+                  {
+                    key: 'kehadiran',
+                    label: 'Kehadiran',
+                    children:
+                      result.attendance.length === 0 ? (
+                        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Belum ada data kehadiran" />
+                      ) : (
+                        <CardGrid>
+                          {result.attendance.map((a) => {
+                            const total = a.hadir + a.sakit + a.izin + a.alpa
+                            const pct = total > 0 ? Math.round((a.hadir / total) * 100) : null
+                            return (
+                              <Card key={`${a.year}-${a.month}`} size="small" style={{ borderRadius: 8 }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                                  <Typography.Text strong>
+                                    {MONTH_NAMES[a.month - 1]} {a.year}
+                                  </Typography.Text>
+                                  {pct !== null && <Tag color="green">{pct}% hadir</Tag>}
+                                </div>
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6, marginTop: 10, textAlign: 'center' }}>
+                                  {[
+                                    ['Hadir', a.hadir, '#15803d'],
+                                    ['Sakit', a.sakit, '#0f172a'],
+                                    ['Izin', a.izin, '#0f172a'],
+                                    ['Alpa', a.alpa, a.alpa > 0 ? '#dc2626' : '#0f172a'],
+                                    ['Pulang', a.pulang, '#0f172a'],
+                                  ].map(([lbl, val, clr]) => (
+                                    <div key={lbl as string}>
+                                      <div style={{ fontSize: 16, fontWeight: 700, color: clr as string }}>{val}</div>
+                                      <div style={{ fontSize: 11, color: '#64748b' }}>{lbl}</div>
+                                    </div>
+                                  ))}
+                                </div>
+                              </Card>
+                            )
+                          })}
+                        </CardGrid>
+                      ),
+                  },
+                  {
+                    key: 'tagihan',
+                    label: (
+                      <span>
+                        Tagihan SPP {sppOutstanding > 0 ? <Badge status="error" /> : null}
+                      </span>
+                    ),
+                    children: hasSpp ? (
+                      <SppPanel
+                        items={result.spp?.items ?? []}
+                        totalDue={result.spp?.total_due ?? 0}
+                        totalPaid={result.spp?.total_paid ?? 0}
+                      />
+                    ) : (
+                      <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Belum ada tagihan SPP" />
+                    ),
+                  },
+                  {
+                    key: 'tabungan',
+                    label: 'Tabungan',
+                    children: !result.savings ? (
+                      <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Belum ada rekening tabungan" />
+                    ) : (
+                      <Space direction="vertical" size="small" style={{ width: '100%' }}>
+                        <div style={{ padding: '12px 14px', background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 8 }}>
+                          <div style={{ fontSize: 12, color: '#15803d' }}>Saldo tabungan:</div>
+                          <div style={{ fontSize: 24, fontWeight: 700, color: '#15803d' }}>
+                            {rupiah(result.savings.balance)}
+                          </div>
+                        </div>
+                        {result.savings.transactions.map((t) => (
+                          <div
+                            key={t.id}
+                            style={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              padding: '8px 12px',
+                              borderRadius: 6,
+                              background: t.kind === 'deposit' ? '#f0fdf4' : '#fff1f0',
+                            }}
+                          >
+                            <div>
+                              <div style={{ fontSize: 12.5, fontWeight: 600 }}>
+                                {t.kind === 'deposit' ? 'Setoran' : 'Penarikan'}
+                              </div>
+                              <div style={{ fontSize: 11.5, color: '#64748b' }}>
+                                {formatDateID(t.occurred_at)} {t.note ? `· ${t.note}` : ''}
+                              </div>
+                            </div>
+                            <div style={{ fontWeight: 600, fontSize: 13, color: t.kind === 'deposit' ? '#16a34a' : '#dc2626' }}>
+                              {t.kind === 'deposit' ? '+' : '−'}{rupiah(t.amount)}
+                            </div>
+                          </div>
+                        ))}
                       </Space>
                     ),
-                },
-              ]}
-            />
-          </Card>
-
+                  },
+                  {
+                    key: 'skorsing',
+                    label: 'Skorsing',
+                    children: result.suspensions.length === 0 ? (
+                      <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Tidak ada riwayat skorsing" />
+                    ) : (
+                      <Space direction="vertical" size="small" style={{ width: '100%' }}>
+                        {result.suspensions.map((s) => (
+                          <Card key={s.id} size="small" style={{ borderRadius: 8 }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                              <Typography.Text strong>Skorsing {s.level}</Typography.Text>
+                              <Tag color={s.status === 'active' ? 'red' : 'green'}>
+                                {SUSPENSION_STATUS_LABEL[s.status]}
+                              </Tag>
+                            </div>
+                            <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>
+                              {formatDateID(s.start_date)} – {formatDateID(s.end_date)}
+                            </div>
+                          </Card>
+                        ))}
+                      </Space>
+                    ),
+                  },
+                ]
+                  .filter((tab) => tab.key !== 'skorsing' || result.suspensions.length > 0)
+                  .filter((tab) => tab.key !== 'tabungan' || result.savings !== null)
+                  .sort((a, b) => TAB_ORDER.indexOf(a.key) - TAB_ORDER.indexOf(b.key))}
+              />
+            </Card>
+          </div>
         </Space>
       ) : (
-        <PortalCard
-          tint="indigo"
-          icon={<UserOutlined />}
-          title="Portal Wali Santri"
-          description="Pantau pembinaan putra/putri Anda kapan saja — tanpa perlu membuat akun."
-          bullets={[
-            'Poin pelanggaran & prestasi terkini',
-            'Rapor bulanan, kehadiran & catatan musyrif',
-            'Saldo dan mutasi tabungan santri',
-            'Data hanya bisa dibuka dengan PIN santri',
-          ]}
-          footnote="Kode registrasi & PIN diberikan oleh pihak sekolah."
+        /* Login Portal Form */
+        <Card
+          className="auth-card-shadow"
+          style={{
+            borderRadius: 12,
+            border: '1px solid #e2e8f0',
+            backgroundColor: '#ffffff',
+          }}
+          styles={{ body: { padding: isMobile ? '20px 18px' : '26px 24px' } }}
         >
-          <Typography.Title level={4} style={{ margin: 0, letterSpacing: '-0.02em' }}>
-            Cek Data Santri
-          </Typography.Title>
-          <Typography.Paragraph type="secondary" style={{ fontSize: 13, marginTop: 4 }}>
-            Masukkan kode registrasi dan PIN rahasia santri.
-          </Typography.Paragraph>
+          <div style={{ marginBottom: 18 }}>
+            <Typography.Title
+              level={4}
+              style={{
+                margin: 0,
+                fontSize: 17,
+                fontWeight: 700,
+                letterSpacing: '-0.02em',
+                color: '#0f172a',
+                fontFamily: FONT_FAMILY,
+              }}
+            >
+              Portal Wali Santri
+            </Typography.Title>
+            <Typography.Text
+              style={{
+                fontSize: 12.5,
+                color: '#64748b',
+                display: 'block',
+                marginTop: 2,
+                fontFamily: FONT_FAMILY,
+              }}
+            >
+              Pantau rekam perilaku, nilai rapor, dan kehadiran putra/putri Anda
+            </Typography.Text>
+          </div>
+
+          {error && (
+            <Alert
+              role="alert"
+              type="error"
+              showIcon={false}
+              message={error}
+              style={{
+                marginBottom: 16,
+                borderRadius: 6,
+                fontSize: 12.5,
+                padding: '8px 12px',
+              }}
+            />
+          )}
+
+          {rateLimited && (
+            <Alert
+              type="warning"
+              showIcon={false}
+              message={`Percobaan gagal terlalu sering. Coba lagi dalam ${lockSeconds} detik.`}
+              style={{ marginBottom: 16, borderRadius: 6, fontSize: 12.5 }}
+            />
+          )}
+
           <Form
             form={form}
             layout="vertical"
+            requiredMark={false}
             onFinish={handleSubmit}
             initialValues={{ code: deepCode }}
-            style={{ marginTop: 18 }}
           >
             <Form.Item
               name="code"
-              label="Kode Registrasi"
+              label={
+                <span style={{ fontSize: 12.5, fontWeight: 600, color: '#1e293b' }}>
+                  Kode Registrasi Santri
+                </span>
+              }
+              normalize={formatCode}
               rules={[{ required: true, message: 'Kode registrasi wajib diisi' }]}
+              extra={
+                <span style={{ fontSize: 11.5, color: '#94a3b8' }}>
+                  Diberikan oleh pihak sekolah / pengurus asrama
+                </span>
+              }
+              style={{ marginBottom: 14 }}
             >
               <Input
-                prefix={<NumberOutlined />}
+                autoFocus={!deepCode}
+                className="clean-input"
+                prefix={<NumberOutlined style={{ color: '#94a3b8', marginRight: 6, fontSize: 13 }} />}
                 placeholder="REG-XXXX-XXXX"
-                onChange={(e) => {
-                  const formatted = formatCode(e.target.value)
-                  form.setFieldValue('code', formatted)
-                }}
                 size="large"
+                autoComplete="off"
+                autoCapitalize="characters"
+                style={{
+                  height: 42,
+                  borderRadius: 7,
+                  fontSize: 13.5,
+                  fontFamily: FONT_FAMILY,
+                }}
               />
             </Form.Item>
 
             <Form.Item
               name="pin"
-              label="PIN Rahasia"
+              label={
+                <span style={{ fontSize: 12.5, fontWeight: 600, color: '#1e293b' }}>
+                  PIN Rahasia
+                </span>
+              }
+              normalize={(value: string) => (value ?? '').replace(/\D/g, '')}
               rules={[
                 { required: true, message: 'PIN wajib diisi' },
-                { min: 4, max: 6, message: 'PIN 4–6 digit' },
+                { pattern: /^\d{4,6}$/, message: 'PIN terdiri dari 4–6 angka' },
               ]}
+              style={{ marginBottom: 16 }}
             >
               <Input.Password
-                prefix={<KeyOutlined />}
-                placeholder="••••••"
+                className="clean-input"
+                prefix={<KeyOutlined style={{ color: '#94a3b8', marginRight: 6, fontSize: 13 }} />}
+                placeholder="4–6 digit angka"
                 inputMode="numeric"
                 maxLength={6}
                 size="large"
+                autoFocus={deepCode !== ''}
+                autoComplete="off"
+                style={{
+                  height: 42,
+                  borderRadius: 7,
+                  fontSize: 13.5,
+                }}
               />
             </Form.Item>
 
-            {error && (
-              <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />
-            )}
-            {rateLimited && (
-              <Alert
-                type="warning"
-                showIcon
-                message="Terlalu banyak percobaan gagal. Tunggu 30 detik lalu coba lagi."
-                style={{ marginBottom: 16 }}
-              />
-            )}
-
-            <Button
-              type="primary"
-              htmlType="submit"
-              block
-              size="large"
-              icon={<SearchOutlined />}
-              loading={loading}
-              disabled={rateLimited}
-            >
-              Lihat Data Santri
-            </Button>
+            <Form.Item style={{ marginBottom: 10 }}>
+              <Button
+                type="primary"
+                htmlType="submit"
+                block
+                size="large"
+                loading={loading}
+                disabled={rateLimited}
+                className="clean-primary-btn"
+                icon={<SearchOutlined style={{ fontSize: 13 }} />}
+                style={{
+                  height: 42,
+                  borderRadius: 7,
+                  fontSize: 13.5,
+                }}
+              >
+                {rateLimited ? `Tunggu ${lockSeconds} dtk` : 'Lihat Data Santri'}
+              </Button>
+            </Form.Item>
           </Form>
-        </PortalCard>
-      )}
 
-      {/* Bantuan singkat — hanya pada tampilan form */}
-      {!result && (
-        <Row gutter={[12, 12]} style={{ marginTop: 16 }}>
-          <Col xs={24} sm={12}>
-            <Card
+          <div style={{ textAlign: 'center', marginTop: 10 }}>
+            <Button
+              type="link"
               size="small"
-              style={{ borderRadius: 14, border: '1px solid #eef2f7', height: '100%' }}
+              icon={<QuestionCircleOutlined />}
+              onClick={() => setShowForgotPin((v) => !v)}
+              style={{ fontSize: 12, color: '#4f46e5' }}
             >
-              <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-                <div
-                  style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: 10,
-                    background: '#fff7ed',
-                    color: '#ea580c',
-                    display: 'grid',
-                    placeItems: 'center',
-                    fontSize: 16,
-                    flexShrink: 0,
-                  }}
-                >
-                  <QuestionCircleOutlined />
-                </div>
-                <div>
-                  <Typography.Text strong style={{ fontSize: 13.5 }}>
-                    Lupa PIN?
-                  </Typography.Text>
-                  <Typography.Paragraph
-                    type="secondary"
-                    style={{ fontSize: 12.5, marginTop: 2, marginBottom: 0, lineHeight: 1.6 }}
-                  >
-                    PIN hanya diketahui wali dan pihak sekolah. Hubungi musyrif / pengasuhan
-                    melalui kontak resmi untuk mengatur ulang PIN.
-                  </Typography.Paragraph>
-                </div>
+              Lupa PIN?
+            </Button>
+            {showForgotPin && (
+              <div style={{ fontSize: 12, color: '#64748b', marginTop: 6, lineHeight: 1.45 }}>
+                PIN hanya diketahui oleh wali dan sekolah. Hubungi musyrif atau pengasuhan untuk mengatur ulang PIN.
               </div>
-            </Card>
-          </Col>
-          <Col xs={24} sm={12}>
-            <Card
-              size="small"
-              style={{ borderRadius: 14, border: '1px solid #eef2f7', height: '100%' }}
-            >
-              <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-                <div
-                  style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: 10,
-                    background: '#eef2ff',
-                    color: '#4f46e5',
-                    display: 'grid',
-                    placeItems: 'center',
-                    fontSize: 16,
-                    flexShrink: 0,
-                  }}
-                >
-                  <SafetyOutlined />
-                </div>
-                <div>
-                  <Typography.Text strong style={{ fontSize: 13.5 }}>
-                    Keamanan Data
-                  </Typography.Text>
-                  <Typography.Paragraph
-                    type="secondary"
-                    style={{ fontSize: 12.5, marginTop: 2, marginBottom: 0, lineHeight: 1.6 }}
-                  >
-                    Data hanya terbuka dengan kode registrasi + PIN pribadi, dan percobaan
-                    gagal dibatasi otomatis oleh sistem.
-                  </Typography.Paragraph>
-                </div>
-              </div>
-            </Card>
-          </Col>
-        </Row>
-      )}
-
-      {announcements.length > 0 && (
-        <Card style={{ marginTop: 20, borderRadius: 16 }}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              marginBottom: 12,
-              fontWeight: 600,
-              fontSize: 14,
-            }}
-          >
-            <NotificationOutlined style={{ color: '#4f46e5' }} />
-            Pengumuman
+            )}
           </div>
-          <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-            {announcements.map((a) => (
-              <div key={a.id}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <Typography.Text strong style={{ fontSize: 13.5 }}>
-                    {a.title}
-                  </Typography.Text>
-                  <Tag color={CATEGORY_COLORS[a.category as keyof typeof CATEGORY_COLORS] ?? 'default'}>
-                    {a.category}
-                  </Tag>
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                    {new Date(a.published_at).toLocaleDateString('id-ID', {
-                      day: '2-digit',
-                      month: 'short',
-                      year: 'numeric',
-                    })}
-                  </Typography.Text>
-                </div>
-                <Typography.Paragraph
-                  style={{ whiteSpace: 'pre-line', fontSize: 13, marginBottom: 0, marginTop: 4 }}
-                >
-                  {a.body}
-                </Typography.Paragraph>
-              </div>
-            ))}
-          </Space>
         </Card>
       )}
-    </PublicShell>
+    </AuthLayout>
   )
 }
+
+export default CheckPage

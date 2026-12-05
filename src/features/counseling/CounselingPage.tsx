@@ -56,7 +56,7 @@ import { InProgressDrawer, HighUrgencyDrawer } from './components/StatsDrawers'
 import { DetailDrawer } from './components/DetailDrawer'
 import { FormModal } from './components/FormModal'
 import { ExportModal } from './components/ExportModal'
-import { LettersPage } from './letters/LettersPage'
+import { LettersTab } from '../office/tabs/LettersTab'
 
 // Snapshot nama & kelas santri tersimpan historis di baris sesi
 async function fetchStudentSnapshot(studentId: string): Promise<{ name: string; className: string | null }> {
@@ -673,7 +673,9 @@ function CounselingSessions({ active = true }: { active?: boolean }) {
   )
 }
 
-// Halaman induk BK: tab Sesi (utama) & Surat Resmi, deep-link via ?tab=surat-resmi
+// Halaman induk BK: tab Sesi (utama) & Surat Resmi. Tab surat bukan daftar
+// kedua: ia langsung ke Persuratan dengan filter kelompok BK, karena satu
+// arsip surat hanya boleh punya satu daftar.
 export function CounselingPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const tab = searchParams.get('tab') === 'surat-resmi' ? 'surat-resmi' : 'sesi'
@@ -698,7 +700,7 @@ export function CounselingPage() {
           {
             key: 'surat-resmi',
             label: 'Surat Resmi',
-            children: <LettersPage active={tab === 'surat-resmi'} />,
+            children: <LettersTab active={tab === 'surat-resmi'} fixedGroup="bk" />,
           },
         ]}
       />

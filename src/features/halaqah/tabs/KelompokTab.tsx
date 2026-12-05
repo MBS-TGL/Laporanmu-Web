@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import {
   App,
   Button,
@@ -39,12 +39,13 @@ import {
   useUpdateHalaqah,
 } from '../hooks'
 import { useScopedHalaqah } from '../useHalaqahScope'
+import { formatRoleCounts, summarizeMembers } from '../memberRoles'
 import { HalaqahForm } from '../components/HalaqahForm'
 import { MemberDrawer } from '../components/MemberDrawer'
 import type { HalaqahGroup, HalaqahFormValues } from '../types'
 
 function memberCount(group: HalaqahGroup): number {
-  return group.members?.[0]?.count ?? 0
+  return summarizeMembers(group.members).total
 }
 
 /** Tab Kelompok: CRUD kelompok halaqah + anggota (konten halaman lama). */
@@ -69,7 +70,9 @@ export function KelompokTab({ active }: { active: boolean }) {
   const createMutation = useCreateHalaqah()
   const updateMutation = useUpdateHalaqah()
   const deleteMutation = useDeleteHalaqah()
-  const allGroups = scope.groups ?? []
+  // Memo terpisah: `scope.groups ?? []` adalah ekspresi logis, bisa berbeda
+  // identitas tiap render sehingga useMemo di bawah tidak pernah jalan.
+  const allGroups = useMemo(() => scope.groups ?? [], [scope.groups])
   const isRefreshing = halaqahQuery.isFetching
 
   const rows = useMemo(() => {
@@ -94,11 +97,12 @@ export function KelompokTab({ active }: { active: boolean }) {
     [rows, pg.page, pg.pageSize],
   )
 
-  const resetFilters = () => {
+  const { setPage } = pg
+  const resetFilters = useCallback(() => {
     setSearch('')
     setGender(undefined)
-    pg.setPage(1)
-  }
+    setPage(1)
+  }, [setPage])
 
   const hasActiveFilters = Boolean(debouncedSearch || gender)
 
@@ -176,7 +180,7 @@ export function KelompokTab({ active }: { active: boolean }) {
         when: hasActiveFilters,
       },
     ],
-    [canWrite, hasActiveFilters],
+    [canWrite, hasActiveFilters, resetFilters],
   )
 
   const shortcuts = useShortcuts({
@@ -239,12 +243,14 @@ export function KelompokTab({ active }: { active: boolean }) {
     {
       title: 'Anggota',
       key: 'members',
-      width: 170,
+      width: 200,
       render: (_, row) => {
-        const count = memberCount(row)
+        const summary = summarizeMembers(row.members)
+        const count = summary.total
         const pct = row.capacity > 0 ? Math.min(100, Math.round((count / row.capacity) * 100)) : 0
+        const roles = formatRoleCounts(summary)
         return (
-          <div style={{ minWidth: 120 }}>
+          <div style={{ minWidth: 140 }}>
             <span style={{ fontWeight: 600 }}>
               {count}
               {row.capacity > 0 ? ` / ${row.capacity}` : ''}
@@ -258,6 +264,9 @@ export function KelompokTab({ active }: { active: boolean }) {
                 style={{ marginBottom: 0 }}
               />
             )}
+            {roles ? (
+              <div style={{ fontSize: 11.5, color: 'rgba(0,0,0,0.45)', lineHeight: 1.5 }}>{roles}</div>
+            ) : null}
           </div>
         )
       },

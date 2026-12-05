@@ -17,10 +17,10 @@ export function useSavingsAccounts() {
   })
 }
 
-export function useSavingsTxns(accountId: string | undefined) {
+export function useSavingsTxns(accountId: string | undefined, academicYearId?: string) {
   return useQuery({
-    queryKey: ['savings', 'txns', accountId],
-    queryFn: () => fetchTxns(accountId as string),
+    queryKey: ['savings', 'txns', accountId, academicYearId ?? 'all'],
+    queryFn: () => fetchTxns(accountId as string, 100, academicYearId),
     enabled: !!accountId,
   })
 }

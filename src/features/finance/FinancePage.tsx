@@ -10,11 +10,11 @@ import { ArrearsTab } from './tabs/ArrearsTab'
 
 const TAB_META: Record<string, { subtitle: string }> = {
   obligations: { subtitle: 'Komponen biaya dan tagihan santri' },
-  payments: { subtitle: 'Riwayat pembayaran SPP' },
+  payments: { subtitle: 'Riwayat pembayaran tagihan' },
   arrears: { subtitle: 'Tagihan yang belum lunas' },
 }
 
-/** Halaman Keuangan SPP — 1 route bertab `?tab=`. */
+/** Halaman Biaya & Tagihan — 1 route bertab `?tab=`. */
 export function FinancePage() {
   const { tab, setTab } = useUrlTab('obligations')
   const [actionsHost, setActionsHost] = useState<HTMLDivElement | null>(null)
@@ -24,7 +24,7 @@ export function FinancePage() {
       <TabActionsContext.Provider value={actionsHost}>
         <ShellItem>
           <PageHeader
-            title="Keuangan SPP"
+            title="Biaya & Tagihan"
             subtitle={TAB_META[tab]?.subtitle ?? TAB_META.obligations.subtitle}
             extra={<div ref={setActionsHost} style={{ display: 'flex', alignItems: 'center' }} />}
           />

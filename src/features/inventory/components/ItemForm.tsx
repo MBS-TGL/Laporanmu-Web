@@ -5,13 +5,7 @@ import dayjs, { type Dayjs } from 'dayjs'
 import { AppModal } from '../../../shared/components/AppModal'
 import { itemCodeExists } from '../api'
 import type { InventoryItem, ItemCondition, ItemFormValues } from '../types'
-
-export const CONDITION_OPTIONS: { value: ItemCondition; label: string }[] = [
-  { value: 'good', label: 'Baik' },
-  { value: 'light_damaged', label: 'Rusak Ringan' },
-  { value: 'heavy_damaged', label: 'Rusak Berat' },
-  { value: 'lost', label: 'Hilang' },
-]
+import { CONDITION_OPTIONS } from '../ConditionOptions'
 
 const PRESET_CATEGORIES = ['Elektronik', 'Furniture', 'Alat Belajar', 'Olahraga', 'Sanitasi', 'Lainnya']
 

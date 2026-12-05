@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import {
   App,
   Button,
@@ -35,6 +35,8 @@ import { PageHeader } from '../../shared/components/PageHeader'
 import { ShortcutsModal } from '../../shared/components/ShortcutsModal'
 import { StatChip } from '../../shared/components/StatChip'
 import { StatusTag } from '../../shared/components/StatusTag'
+import { YearSelect } from '../../shared/components/YearSelect'
+import { useActiveYear } from '../../shared/hooks/useActiveYear'
 import { useDebounce } from '../../shared/hooks/useDebounce'
 import { useShortcuts, type ShortcutItem } from '../../shared/hooks/useShortcuts'
 import { usePermissions } from '../../shared/hooks/useProfile'
@@ -93,7 +95,8 @@ export function LibraryPage() {
   const searchRef = useRef<InputRef>(null)
 
   const booksQuery = useBooks()
-  const loansQuery = useLoans()
+  const { year, years, setYear } = useActiveYear()
+  const loansQuery = useLoans(year?.id)
   const createBookMutation = useCreateBook()
   const updateBookMutation = useUpdateBook()
   const deleteBookMutation = useDeleteBook()
@@ -101,8 +104,8 @@ export function LibraryPage() {
   const returnLoanMutation = useReturnLoan()
   const deleteLoanMutation = useDeleteLoan()
 
-  const allBooks = booksQuery.data ?? []
-  const allLoans = loansQuery.data ?? []
+  const allBooks = useMemo(() => booksQuery.data ?? [], [booksQuery.data])
+  const allLoans = useMemo(() => loansQuery.data ?? [], [loansQuery.data])
   const isRefreshing = booksQuery.isFetching || loansQuery.isFetching
 
   const activeCountByBook = useMemo(() => {
@@ -193,65 +196,6 @@ export function LibraryPage() {
     })
   }
 
-  const resetFilters = () => {
-    setBookSearch('')
-    setCategory(undefined)
-    setLoanSearch('')
-    setLoanView('active')
-    pgBook.setPage(1)
-    pgLoan.setPage(1)
-  }
-
-  // ------------------------------------------------------------
-  // Shortcut
-  // ------------------------------------------------------------
-
-  const shortcutItems = useMemo<ShortcutItem[]>(
-    () => [
-      {
-        keys: ['N'],
-        label: tab === 'books' ? 'Tambah buku' : 'Pinjamkan buku',
-        group: 'Aksi',
-        icon: <PlusOutlined />,
-        run: () => (tab === 'books' ? openCreateBook() : setLoanOpen(true)),
-        when: canWrite,
-      },
-      {
-        keys: ['Ctrl', 'K'],
-        label: 'Fokus pencarian',
-        group: 'Navigasi',
-        icon: <SearchOutlined />,
-        run: () => searchRef.current?.focus(),
-      },
-      {
-        keys: ['Esc'],
-        label: 'Reset semua filter',
-        group: 'Navigasi',
-        icon: <UndoOutlined />,
-        run: resetFilters,
-      },
-    ],
-    [canWrite, tab],
-  )
-
-  const shortcuts = useShortcuts({
-    items: [
-      ...shortcutItems,
-      {
-        keys: ['?'],
-        label: 'Palet shortcut',
-        group: 'Bantuan',
-        icon: <QuestionCircleOutlined />,
-        run: () => shortcuts.toggle(),
-      },
-    ],
-    isBlocked: bookFormOpen || loanOpen,
-  })
-
-  // ------------------------------------------------------------
-  // Kolom tabel
-  // ------------------------------------------------------------
-
   const bookRows = useMemo(() => {
     const q = debouncedBookSearch.trim().toLowerCase()
     return allBooks.filter((b) => {
@@ -297,6 +241,67 @@ export function LibraryPage() {
     () => loanRows.slice((pgLoan.page - 1) * pgLoan.pageSize, pgLoan.page * pgLoan.pageSize),
     [loanRows, pgLoan.page, pgLoan.pageSize],
   )
+
+  const { setPage: setBookPage } = pgBook
+  const { setPage: setLoanPage } = pgLoan
+  const resetFilters = useCallback(() => {
+    setBookSearch('')
+    setCategory(undefined)
+    setLoanSearch('')
+    setLoanView('active')
+    setBookPage(1)
+    setLoanPage(1)
+  }, [setBookPage, setLoanPage])
+
+  // ------------------------------------------------------------
+  // Shortcut
+  // ------------------------------------------------------------
+
+  const shortcutItems = useMemo<ShortcutItem[]>(
+    () => [
+      {
+        keys: ['N'],
+        label: tab === 'books' ? 'Tambah buku' : 'Pinjamkan buku',
+        group: 'Aksi',
+        icon: <PlusOutlined />,
+        run: () => (tab === 'books' ? openCreateBook() : setLoanOpen(true)),
+        when: canWrite,
+      },
+      {
+        keys: ['Ctrl', 'K'],
+        label: 'Fokus pencarian',
+        group: 'Navigasi',
+        icon: <SearchOutlined />,
+        run: () => searchRef.current?.focus(),
+      },
+      {
+        keys: ['Esc'],
+        label: 'Reset semua filter',
+        group: 'Navigasi',
+        icon: <UndoOutlined />,
+        run: resetFilters,
+      },
+    ],
+    [canWrite, tab, resetFilters],
+  )
+
+  const shortcuts = useShortcuts({
+    items: [
+      ...shortcutItems,
+      {
+        keys: ['?'],
+        label: 'Palet shortcut',
+        group: 'Bantuan',
+        icon: <QuestionCircleOutlined />,
+        run: () => shortcuts.toggle(),
+      },
+    ],
+    isBlocked: bookFormOpen || loanOpen,
+  })
+
+  // ------------------------------------------------------------
+  // Kolom tabel
+  // ------------------------------------------------------------
 
   const categoryOptions = useMemo(() => {
     const set = new Set<string>()
@@ -680,6 +685,14 @@ export function LibraryPage() {
                         { label: 'Kembali', value: 'returned' },
                         { label: 'Semua', value: '' },
                       ]}
+                    />
+                    <YearSelect
+                      years={years}
+                      value={year?.id}
+                      onChange={(id) => {
+                        setYear(id)
+                        pgLoan.setPage(1)
+                      }}
                     />
                     <Input
                       placeholder="Cari peminjam atau buku"

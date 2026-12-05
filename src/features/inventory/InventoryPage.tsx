@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import {
   App,
   Button,
@@ -39,7 +39,8 @@ import { useShortcuts, type ShortcutItem } from '../../shared/hooks/useShortcuts
 import { usePermissions } from '../../shared/hooks/useProfile'
 import { useTablePagination } from '../../shared/hooks/useTablePagination'
 import { useCreateItem, useDeleteItem, useItems, useUpdateItem } from './hooks'
-import { CONDITION_OPTIONS, ItemForm } from './components/ItemForm'
+import { ItemForm } from './components/ItemForm'
+import { CONDITION_OPTIONS } from './ConditionOptions'
 import { MovementDrawer, MovementModal } from './components/MovementModal'
 import type { InventoryItem, ItemCondition, ItemFormValues } from './types'
 
@@ -71,7 +72,7 @@ export function InventoryPage() {
   const createMutation = useCreateItem()
   const updateMutation = useUpdateItem()
   const deleteMutation = useDeleteItem()
-  const allItems = itemsQuery.data ?? []
+  const allItems = useMemo(() => itemsQuery.data ?? [], [itemsQuery.data])
   const isRefreshing = itemsQuery.isFetching
 
   const isLow = (item: InventoryItem) =>
@@ -92,7 +93,6 @@ export function InventoryPage() {
       if (lowOnly && !isLow(it)) return false
       return true
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allItems, debouncedSearch, category, condition, lowOnly])
 
   const pg = useTablePagination(rows.length, { label: 'barang' })
@@ -102,13 +102,14 @@ export function InventoryPage() {
     [rows, pg.page, pg.pageSize],
   )
 
-  const resetFilters = () => {
+  const { setPage } = pg
+  const resetFilters = useCallback(() => {
     setSearch('')
     setCategory(undefined)
     setCondition('')
     setLowOnly(false)
-    pg.setPage(1)
-  }
+    setPage(1)
+  }, [setPage])
 
   const hasActiveFilters = Boolean(debouncedSearch || category || condition || lowOnly)
 
@@ -118,7 +119,6 @@ export function InventoryPage() {
     const low = allItems.filter(isLow).length
     const value = allItems.reduce((s, it) => s + (it.price ?? 0) * (it.quantity || 0), 0)
     return { total: allItems.length, units, damaged, low, value }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allItems])
 
   const categoryOptions = useMemo(() => {
@@ -228,7 +228,7 @@ export function InventoryPage() {
         when: hasActiveFilters,
       },
     ],
-    [canWrite, hasActiveFilters],
+    [canWrite, hasActiveFilters, resetFilters],
   )
 
   const shortcuts = useShortcuts({

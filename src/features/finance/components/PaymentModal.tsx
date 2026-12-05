@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { App, DatePicker, Form, Input, InputNumber, Radio, Select, Typography, theme } from 'antd'
 import { Dayjs } from 'dayjs'
 import dayjs from 'dayjs'
@@ -35,16 +35,18 @@ export function PaymentModal({ open, onClose, presetStudentId, presetStudentName
   const [paidAt, setPaidAt] = useState<Dayjs>(dayjs())
   const [note, setNote] = useState('')
 
-  useEffect(() => {
-    if (open) {
-      setStudentId(presetStudentId)
-      setObligationId(undefined)
-      setAmount(undefined)
-      setMethod('tunai')
-      setPaidAt(dayjs())
-      setNote('')
-    }
-  }, [open, presetStudentId])
+  const [prevOpen, setPrevOpen] = useState(open)
+  const [prevPreset, setPrevPreset] = useState(presetStudentId)
+  if (open && (open !== prevOpen || presetStudentId !== prevPreset)) {
+    setPrevOpen(open)
+    setPrevPreset(presetStudentId)
+    setStudentId(presetStudentId)
+    setObligationId(undefined)
+    setAmount(undefined)
+    setMethod('tunai')
+    setPaidAt(dayjs())
+    setNote('')
+  }
 
   const unpaid = useMemo(
     () =>
@@ -84,7 +86,7 @@ export function PaymentModal({ open, onClose, presetStudentId, presetStudentName
       onOk={handleOk}
       okText="Catat Pembayaran"
       okButtonProps={{ loading: createPayment.isPending }}
-      title="Catat Pembayaran SPP"
+      title="Catat Pembayaran Tagihan"
       subtitle="Pilih santri, lalu kewajiban yang belum lunas"
       width={560}
       destroyOnHidden

@@ -53,7 +53,7 @@ function GradesTab({ onNavigateTab }: { onNavigateTab: (tab: string) => void }) 
   const configQuery = useGradeConfig(effectiveYearId)
   const bobot = configQuery.data?.bobot ?? DEFAULT_WEIGHT
 
-  const allRows = csQuery.data ?? []
+  const allRows = useMemo(() => csQuery.data ?? [], [csQuery.data])
 
   const gradeOptions = useMemo(() => {
     const grades = new Set<string>()

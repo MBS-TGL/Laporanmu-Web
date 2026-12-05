@@ -11,7 +11,7 @@ import type { SppPayment } from './types'
  */
 const TEMPLATE =
   "Assalamu'alaikum Bpk/Ibu {wali},\n\n" +
-  'Pembayaran SPP {nama} (kelas {kelas}) telah kami terima:\n' +
+  'Pembayaran tagihan {nama} (kelas {kelas}) telah kami terima:\n' +
   'Komponen: {komponen}\n' +
   'Nominal: {nominal}\n' +
   'Sisa tagihan: {sisa}\n\n' +

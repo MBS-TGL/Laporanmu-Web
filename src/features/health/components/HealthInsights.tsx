@@ -51,7 +51,7 @@ function EmptyHint({ children }: { children: React.ReactNode }) {
   )
 }
 
-/** Renderer mini jawaban AI: heading "## " dan bullet "- " (sama dengan InsightsPage). */
+/** Renderer mini jawaban AI: heading "## " dan bullet "- " (sama dengan InsightsTab). */
 function InsightText({ text }: { text: string }) {
   const { token } = theme.useToken()
   const lines = text.split('\n')

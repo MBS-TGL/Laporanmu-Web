@@ -67,7 +67,7 @@ export function AttendancePage() {
     machineId: machineFilter,
     matchedStatus: statusFilter,
   })
-  const logs = logsQuery.data ?? []
+  const logs = useMemo(() => logsQuery.data ?? [], [logsQuery.data])
   const pg = useTablePagination(logs.length, { label: 'log scan', defaultPageSize: 25 })
 
   const syncMutation = useSyncMachineToAttendance()

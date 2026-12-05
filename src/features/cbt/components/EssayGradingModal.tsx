@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { App, InputNumber, Typography } from 'antd'
 import { CheckSquareOutlined } from '@ant-design/icons'
 import { AppModal } from '../../../shared/components/AppModal'
@@ -30,10 +30,11 @@ export function EssayGradingModal({ open, attempt, questions, onClose }: EssayGr
 
   const [scores, setScores] = useState<Record<string, number | undefined>>({})
 
-  useEffect(() => {
-    if (!open || !attempt) return
+  const [prevAttemptId, setPrevAttemptId] = useState<string | null>(null)
+  if (open && attempt && attempt.id !== prevAttemptId) {
+    setPrevAttemptId(attempt.id)
     setScores({ ...(attempt.essay_scores ?? {}) })
-  }, [open, attempt])
+  }
 
   const pending = essayItems.filter((q) => scores[q.id] === undefined || scores[q.id] === null).length
 

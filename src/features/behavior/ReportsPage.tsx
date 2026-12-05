@@ -25,6 +25,8 @@ import {
 import type { Dayjs } from 'dayjs'
 import { useTabActions } from '../../shared/components/ActionsSlot'
 import { StatusTag } from '../../shared/components/StatusTag'
+import { YearSelect } from '../../shared/components/YearSelect'
+import { useActiveYear } from '../../shared/hooks/useActiveYear'
 import { usePermissions } from '../../shared/hooks/useProfile'
 import { useTablePagination } from '../../shared/hooks/useTablePagination'
 import { useStudentDetail } from '../students/useStudentDetail'
@@ -52,6 +54,7 @@ export function ReportsPage({ active = true }: { active?: boolean }) {
   const { message } = App.useApp()
   const { canDelete } = usePermissions()
   const { open: openStudentDetail } = useStudentDetail()
+  const { year, years, setYear } = useActiveYear()
   const [search, setSearch] = useState('')
   const [ruleId, setRuleId] = useState<string | undefined>()
   const [kind, setKind] = useState<ReportKind>('')
@@ -65,12 +68,13 @@ export function ReportsPage({ active = true }: { active?: boolean }) {
       search: search || undefined,
       ruleId,
       kind,
+      academicYearId: year?.id,
       from: dateRange?.[0]?.startOf('day').format(),
       to: dateRange?.[1]?.endOf('day').format(),
       page: pg.page,
       pageSize: pg.pageSize,
     }),
-    [search, ruleId, kind, dateRange, pg.page, pg.pageSize],
+    [search, ruleId, kind, year?.id, dateRange, pg.page, pg.pageSize],
   )
 
   const reportsQuery = useReports(filters)
@@ -236,6 +240,14 @@ export function ReportsPage({ active = true }: { active?: boolean }) {
             value={dateRange}
             onChange={(v) => {
               setDateRange(v as [Dayjs, Dayjs] | null)
+              pg.setPage(1)
+            }}
+          />
+          <YearSelect
+            years={years}
+            value={year?.id}
+            onChange={(id) => {
+              setYear(id)
               pg.setPage(1)
             }}
           />

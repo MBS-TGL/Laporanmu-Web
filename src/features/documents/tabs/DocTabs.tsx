@@ -87,7 +87,10 @@ export function KhsTab() {
   const studentsQuery = useDocStudents(classId)
   const students = studentsQuery.data ?? []
   const scoresQuery = useDocSemesterScores(classId, ayId, Number(semester) as 1 | 2)
-  const studentScores = studentId ? (scoresQuery.data?.[studentId] ?? {}) : {}
+  const studentScores = useMemo(
+    () => (studentId ? (scoresQuery.data?.[studentId] ?? {}) : {}),
+    [studentId, scoresQuery.data],
+  )
   const student = students.find((s) => s.id === studentId)
 
   const rows = useMemo(
@@ -273,7 +276,7 @@ export function TranscriptTab() {
     },
     enabled: Boolean(classId) && years.length > 0,
   })
-  const transcript = transcriptQuery.data ?? []
+  const transcript = useMemo(() => transcriptQuery.data ?? [], [transcriptQuery.data])
 
   const columnsLabels = transcript.flatMap((t) => [
     `${t.yearName} · Sem 1`,

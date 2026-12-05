@@ -37,7 +37,7 @@ export function LegerPage() {
   const selectedClassId = searchParams.get('class') ?? ''
 
   const csQuery = useClassSubjectsBrief(selectedYearId)
-  const allClassSubjects = csQuery.data ?? []
+  const allClassSubjects = useMemo(() => csQuery.data ?? [], [csQuery.data])
 
   // Daftar kelas unik dari class_subjects tahun ajaran
   const classOptions = useMemo(() => {
@@ -59,14 +59,14 @@ export function LegerPage() {
   )
 
   const studentsQuery = useClassStudents(effectiveClassId || undefined)
-  const students = studentsQuery.data ?? []
+  const students = useMemo(() => studentsQuery.data ?? [], [studentsQuery.data])
 
   const scoresQuery = useSemesterScoresForClass(
     effectiveClassId || undefined,
     selectedYearId,
     selectedSemester,
   )
-  const scoresMap = scoresQuery.data ?? {}
+  const scoresMap = useMemo(() => scoresQuery.data ?? {}, [scoresQuery.data])
 
   // Hitung rata-rata dan peringkat per santri
   interface LegerRow extends AssessmentStudent {

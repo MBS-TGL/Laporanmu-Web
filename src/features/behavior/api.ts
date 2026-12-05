@@ -118,7 +118,7 @@ export async function pointRuleNameExists(name: string, excludeId?: string): Pro
 export async function fetchReports(
   filters: ReportFilters,
 ): Promise<{ data: BehaviorReport[]; total: number }> {
-  const { search, ruleId, kind, from, to, page, pageSize } = filters
+  const { search, ruleId, kind, academicYearId, from, to, page, pageSize } = filters
   const fromIdx = (page - 1) * pageSize
 
   let query = supabase.from('reports').select(REPORT_SELECT, { count: 'exact' })
@@ -127,6 +127,7 @@ export async function fetchReports(
   if (ruleId) query = query.eq('rule_id', ruleId)
   if (kind === 'negative') query = query.lt('points', 0)
   if (kind === 'positive') query = query.gt('points', 0)
+  if (academicYearId) query = query.eq('academic_year_id', academicYearId)
   if (from) query = query.gte('reported_at', from)
   if (to) query = query.lte('reported_at', to)
 

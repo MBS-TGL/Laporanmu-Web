@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import {
   App,
   Button,
@@ -120,13 +120,14 @@ export function RulesPage({ active = true }: { active?: boolean }) {
     setFormOpen(true)
   }
 
-  const resetFilters = () => {
+  const { setPage } = pg
+  const resetFilters = useCallback(() => {
     setSearch('')
     setCategory(undefined)
     setKind('')
     setSort(null)
-    pg.setPage(1)
-  }
+    setPage(1)
+  }, [setPage])
 
   const handleSubmit = (values: RuleFormValues) => {
     const onError = (err: Error) => message.error(err.message || 'Gagal menyimpan aturan poin')
@@ -238,7 +239,7 @@ export function RulesPage({ active = true }: { active?: boolean }) {
         when: hasActiveFilters,
       },
     ],
-    [canWrite, hasActiveFilters],
+    [canWrite, hasActiveFilters, resetFilters],
   )
 
   const { isOpen, close, toggle, sections } = useShortcuts({

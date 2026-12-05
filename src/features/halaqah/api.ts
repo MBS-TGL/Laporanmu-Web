@@ -17,7 +17,7 @@ import type {
 export async function fetchHalaqah(): Promise<HalaqahGroup[]> {
   const { data, error } = await supabase
     .from('halaqah_groups')
-    .select('*, teachers(id, name), members:halaqah_members(count)')
+    .select('*, teachers(id, name), members:halaqah_members(role, deleted_at)')
     .is('deleted_at', null)
     .order('name')
   if (error) throw error
@@ -156,12 +156,15 @@ export async function saveHalaqahAttendance(payload: HalaqahAttendanceUpsert[]):
 
 // students!inner agar filter embed (students.name) bisa dipakai
 const RECORD_SELECT =
-  '*, student:students!inner(id, name, registration_code), teacher:teachers(id, name)'
+  '*, student:students!inner(id, name, registration_code), teacher:teachers!tahfidz_records_teacher_id_fkey(id, name)'
+
+const BOOK_SELECT =
+  `${RECORD_SELECT}, verifier:teachers!tahfidz_records_verified_by_fkey(id, name)`
 
 export async function fetchTahfidz(
   filters: TahfidzFilters,
 ): Promise<{ data: TahfidzRecord[]; total: number }> {
-  const { search, kind, quality, from, to, studentIds, page, pageSize } = filters
+  const { search, kind, quality, academicYearId, from, to, studentIds, page, pageSize } = filters
   const fromIdx = (page - 1) * pageSize
 
   let query = supabase.from('tahfidz_records').select(RECORD_SELECT, { count: 'exact' })
@@ -169,6 +172,7 @@ export async function fetchTahfidz(
   if (search) query = query.ilike('students.name', `%${search}%`)
   if (kind) query = query.eq('kind', kind)
   if (quality) query = query.eq('quality', quality)
+  if (academicYearId) query = query.eq('academic_year_id', academicYearId)
   if (from) query = query.gte('recorded_at', from)
   if (to) query = query.lte('recorded_at', to)
   // Scope musyrif: setoran santri anggota kelompok guru tsb
@@ -282,7 +286,7 @@ export async function fetchTahfidzForBook(
   if (studentIds.length === 0) return []
   const { data, error } = await supabase
     .from('tahfidz_records')
-    .select(RECORD_SELECT)
+    .select(BOOK_SELECT)
     .in('student_id', studentIds)
     .is('deleted_at', null)
     .gte('recorded_at', from)

@@ -232,7 +232,7 @@ export function ArrearsTab({ active }: { active: boolean }) {
       <ExportModal<SppObligation>
         open={exportOpen}
         onClose={() => setExportOpen(false)}
-        title="Export Tunggakan SPP"
+        title="Export Tunggakan Tagihan"
         filename="tunggakan-spp"
         auditTable="spp_obligations"
         rows={rows}

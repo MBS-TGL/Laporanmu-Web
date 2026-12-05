@@ -19,10 +19,10 @@ export function useBooks() {
   })
 }
 
-export function useLoans() {
+export function useLoans(academicYearId?: string) {
   return useQuery({
-    queryKey: ['book-loans', 'list'],
-    queryFn: fetchLoans,
+    queryKey: ['book-loans', 'list', academicYearId ?? 'all'],
+    queryFn: () => fetchLoans(academicYearId),
   })
 }
 

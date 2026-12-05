@@ -84,12 +84,14 @@ export async function bookCodeExists(code: string, excludeId?: string): Promise<
 // Peminjaman
 // ------------------------------------------------------------
 
-export async function fetchLoans(): Promise<BookLoan[]> {
-  const { data, error } = await supabase
+export async function fetchLoans(academicYearId?: string): Promise<BookLoan[]> {
+  let query = supabase
     .from('book_loans')
     .select(LOAN_SELECT)
     .order('borrowed_at', { ascending: false })
     .limit(1000)
+  if (academicYearId) query = query.eq('academic_year_id', academicYearId)
+  const { data, error } = await query
   if (error) throw error
   return (data ?? []) as unknown as BookLoan[]
 }

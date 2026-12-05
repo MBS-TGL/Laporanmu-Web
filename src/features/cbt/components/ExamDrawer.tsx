@@ -83,7 +83,7 @@ export function ExamDrawer({ open, exam, onClose }: ExamDrawerProps) {
     }
   }, [open, exam, attemptsQuery])
 
-  const attempts = attemptsQuery.data ?? []
+  const attempts = useMemo(() => attemptsQuery.data ?? [], [attemptsQuery.data])
   const stats = useMemo(() => {
     const submitted = attempts.filter((a) => a.status === 'submitted')
     const grading = attempts.filter((a) => a.status === 'grading')

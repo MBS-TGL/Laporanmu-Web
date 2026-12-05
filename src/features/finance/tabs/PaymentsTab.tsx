@@ -115,7 +115,7 @@ export function PaymentsTab({ active }: { active: boolean }) {
       <Tooltip title="Ekspor pembayaran">
         <Button icon={<ExportOutlined />} onClick={() => setExportOpen(true)} />
       </Tooltip>
-      <Tooltip title="Catat pembayaran SPP">
+      <Tooltip title="Catat pembayaran tagihan">
         <span>
           <Button type="primary" icon={<PlusOutlined />} onClick={() => setModalOpen(true)} disabled={!canWrite}>
             Catat Pembayaran
@@ -158,7 +158,7 @@ export function PaymentsTab({ active }: { active: boolean }) {
       <ExportModal<SppPayment>
         open={exportOpen}
         onClose={() => setExportOpen(false)}
-        title="Export Pembayaran SPP"
+        title="Export Pembayaran Tagihan"
         filename="pembayaran-spp"
         auditTable="spp_payments"
         rows={payments}

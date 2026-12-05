@@ -456,11 +456,11 @@ function CategorySection({
               onSuccess: (res) =>
                 message.success(
                   res.updatedCount > 0
-                    ? `${res.updatedCount} santri disinkronkan ke Rapor Bulanan`
+                    ? `${res.updatedCount} santri disinkronkan ke Evaluasi Harian Santri`
                     : 'Tidak ada nilai ibadah untuk disinkronkan',
                 ),
               onError: (err: Error) =>
-                message.error(err.message || 'Gagal menyinkronkan ke Rapor Bulanan'),
+                message.error(err.message || 'Gagal menyinkronkan ke Evaluasi Harian Santri'),
             },
           )
         }}

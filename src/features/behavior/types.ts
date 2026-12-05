@@ -47,6 +47,7 @@ export interface ReportFilters {
   search?: string
   ruleId?: string
   kind?: ReportKind
+  academicYearId?: string
   from?: string
   to?: string
   page: number

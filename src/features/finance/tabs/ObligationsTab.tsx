@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { App, Button, Input, Popconfirm, Segmented, Space, Table, Tag, Tooltip, Typography } from 'antd'
+import { App, Button, Input, Popconfirm, Segmented, Select, Space, Table, Tag, Tooltip, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import {
   DeleteOutlined,
@@ -16,6 +16,7 @@ import { useTabActions } from '../../../shared/components/ActionsSlot'
 import { useDebounce } from '../../../shared/hooks/useDebounce'
 import { usePermissions } from '../../../shared/hooks/useProfile'
 import { useTablePagination } from '../../../shared/hooks/useTablePagination'
+import { useActiveYear } from '../../../shared/hooks/useActiveYear'
 import { useAcademicYearsBrief } from '../../classes/hooks'
 import {
   useCreateSppComponent,
@@ -31,7 +32,7 @@ import { ComponentModal } from '../components/ComponentModal'
 import { GenerateObligationsModal } from '../components/GenerateObligationsModal'
 import { ExportModal } from '../components/ExportModal'
 
-export const SPP_STATUS_META: Record<Status, { label: string; color: string }> = {
+const SPP_STATUS_META: Record<Status, { label: string; color: string }> = {
   lunas: { label: 'Lunas', color: 'green' },
   kurang: { label: 'Kurang', color: 'orange' },
   belum: { label: 'Belum Bayar', color: 'red' },
@@ -46,8 +47,9 @@ export function SppStatusTag({ status }: { status: Status }) {
 export function ObligationsTab({ active }: { active: boolean }) {
   const { message } = App.useApp()
   const { canWrite } = usePermissions()
-  const componentsQuery = useSppComponents()
-  const { obligations, loading, isError, refetch } = useSppWithPayments()
+  const { year: selectedYear, years, setYear } = useActiveYear()
+  const componentsQuery = useSppComponents(selectedYear?.id)
+  const { obligations, loading, isError, refetch } = useSppWithPayments(selectedYear?.id)
   const createComponent = useCreateSppComponent()
   const updateComponent = useUpdateSppComponent()
   const deleteComponent = useDeleteSppComponent()
@@ -87,8 +89,8 @@ export function ObligationsTab({ active }: { active: boolean }) {
 
   const yearsQuery = useAcademicYearsBrief()
   const activeYear = useMemo(
-    () => yearsQuery.data?.find((y) => y.is_active) ?? yearsQuery.data?.[0],
-    [yearsQuery.data],
+    () => selectedYear ?? yearsQuery.data?.find((y) => y.is_active) ?? yearsQuery.data?.[0],
+    [selectedYear, yearsQuery.data],
   )
 
   const handleSaveComponent = async (values: ComponentFormValues, id?: string) => {
@@ -273,6 +275,13 @@ export function ObligationsTab({ active }: { active: boolean }) {
         Kewajiban Santri
       </Typography.Title>
       <Space size={12} wrap style={{ marginBottom: 12 }}>
+        <Select
+          style={{ minWidth: 190 }}
+          placeholder="Tahun ajaran"
+          value={selectedYear?.id}
+          onChange={(v) => setYear(v)}
+          options={years.map((y) => ({ value: y.id, label: y.name }))}
+        />
         <Segmented
           value={statusFilter}
           onChange={(v) => setStatusFilter(v as Status | 'semua')}
@@ -316,7 +325,7 @@ export function ObligationsTab({ active }: { active: boolean }) {
       <ExportModal<SppObligation>
         open={exportOpen}
         onClose={() => setExportOpen(false)}
-        title="Export Kewajiban SPP"
+        title="Export Kewajiban Tagihan"
         filename="kewajiban-spp"
         auditTable="spp_obligations"
         rows={rows}

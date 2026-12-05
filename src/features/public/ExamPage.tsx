@@ -47,7 +47,8 @@ import {
 } from '../cbt/api'
 import { EXAM_TYPE_LABEL, type PublicExamQuestion, type StartExamResult } from '../cbt/types'
 import { formatCountdown, remainingMs } from '../cbt/examUtil'
-import { ExamQuestionBody as QuestionBody, hasAnswer } from './ExamQuestionBody'
+import { ExamQuestionBody as QuestionBody } from './ExamQuestionBody'
+import { hasAnswer } from './ExamAnswer'
 import { EASE } from '../../shared/motion'
 
 type Phase = 'entry' | 'exam' | 'result'
@@ -421,6 +422,16 @@ export function ExamPage() {
     }
   }, [phase, examValid, message])
 
+  // ── Fase: hasil ───────────────────────────────────────────────────────────
+  // Effect dideklarasikan sebelum return fase entry agar urutan hook tetap sama.
+  const resultPhase = phase === 'result' || Boolean(result)
+  useEffect(() => {
+    if (!resultPhase || !sessionRef.current || !exam?.show_leaderboard) return
+    rpcLeaderboard(sessionRef.current.token)
+      .then((r) => setBoard((r?.board as { initial: string; score: number }[] | undefined) ?? null))
+      .catch(() => setBoard(null))
+  }, [resultPhase, exam?.show_leaderboard, exam])
+
   // ── Fase: entry (PortalCard) — error tampil inline ───────────────────────
   if (phase === 'entry') {
     return (
@@ -482,15 +493,6 @@ export function ExamPage() {
       </ExamShell>
     )
   }
-
-  // ── Fase: hasil ───────────────────────────────────────────────────────────
-  const resultPhase = phase === 'result' || Boolean(result)
-  useEffect(() => {
-    if (!resultPhase || !sessionRef.current || !exam?.show_leaderboard) return
-    rpcLeaderboard(sessionRef.current.token)
-      .then((r) => setBoard((r?.board as { initial: string; score: number }[] | undefined) ?? null))
-      .catch(() => setBoard(null))
-  }, [resultPhase, exam?.show_leaderboard, exam])
 
   const openReview = () => {
     if (!sessionRef.current) return

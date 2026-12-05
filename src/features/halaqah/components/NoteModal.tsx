@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Input } from 'antd'
 import { FileTextOutlined } from '@ant-design/icons'
 import { AppModal } from '../../../shared/components/AppModal'
@@ -16,11 +16,13 @@ interface NoteModalProps {
 export function NoteModal({ noteTarget, initialNote, onCancel, onSave }: NoteModalProps) {
   const [value, setValue] = useState('')
 
-  // Seed ulang tiap kali target berubah (bukan tiap ketikan)
-  useEffect(() => {
-    if (noteTarget) setValue(initialNote)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [noteTarget])
+  // Seed teks awal hanya saat target berubah, bukan tiap ketikan. Dijalankan di
+  // render (bukan useEffect) supaya tidak memicu render susulan.
+  const [seededTarget, setSeededTarget] = useState<GridStudent | null>(null)
+  if (noteTarget !== seededTarget) {
+    setSeededTarget(noteTarget)
+    setValue(noteTarget ? initialNote : '')
+  }
 
   return (
     <AppModal

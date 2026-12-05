@@ -66,7 +66,7 @@ export function GradesPanel({ grades, isDesktop }: { grades: PortalGradeItem[]; 
   return (
     <div>
       {filterNode}
-      {/* Remount per filter (pola InsightsPage): entrance saja tanpa AnimatePresence —
+      {/* Remount per filter (pola InsightsTab): entrance saja tanpa AnimatePresence —
           mode="wait" bisa macet bila animasi exit terganggu dan konten lama tertahan */}
       <motion.div key={filter} variants={swapVariants} initial="initial" animate="animate" transition={swapTransition}>
         {isDesktop ? <GradesTable rows={filtered} /> : <GradesCards rows={filtered} />}

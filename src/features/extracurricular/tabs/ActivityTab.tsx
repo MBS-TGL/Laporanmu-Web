@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import {
   App,
   Avatar,
@@ -100,7 +100,7 @@ export function ActivityTab({ active }: { active: boolean }) {
   const updateMutation = useUpdateActivity()
   const deleteMutation = useDeleteActivity()
   const bulkDeleteMutation = useBulkDeleteActivity()
-  const allActivity = activityQuery.data ?? []
+  const allActivity = useMemo(() => activityQuery.data ?? [], [activityQuery.data])
   const isRefreshing = activityQuery.isFetching || teachersQuery.isFetching
 
   // Filter + sort di memori sebelum slice pagination — sorter antd bekerja pada
@@ -139,12 +139,13 @@ export function ActivityTab({ active }: { active: boolean }) {
     [rows, pg.page, pg.pageSize],
   )
 
-  const resetFilters = () => {
+  const { setPage } = pg
+  const resetFilters = useCallback(() => {
     setSearch('')
     setCoachFilter(undefined)
     setCoachId(undefined)
-    pg.setPage(1)
-  }
+    setPage(1)
+  }, [setPage])
 
   const hasActiveFilters = Boolean(debouncedSearch || coachFilter || coachId)
 
@@ -181,7 +182,7 @@ export function ActivityTab({ active }: { active: boolean }) {
       })
     }
     return chips
-  }, [debouncedSearch, coachFilter, coachId, teachersQuery.data])
+  }, [debouncedSearch, coachFilter, coachId, teachersQuery.data, pg])
 
   const stats = useMemo(
     () => ({
@@ -201,7 +202,7 @@ export function ActivityTab({ active }: { active: boolean }) {
 
   const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds])
 
-  const toggleSelectAllFiltered = () => {
+  const toggleSelectAllFiltered = useCallback(() => {
     // Memilih semua baris hasil filter (lintas halaman) — bukan hanya halaman aktif
     const filteredIds = rows.map((r) => r.id)
     const allSelected = filteredIds.length > 0 && filteredIds.every((id) => selectedIdSet.has(id))
@@ -210,7 +211,7 @@ export function ActivityTab({ active }: { active: boolean }) {
         ? selectedIds.filter((id) => !filteredIds.includes(id))
         : Array.from(new Set([...selectedIds, ...filteredIds])),
     )
-  }
+  }, [rows, selectedIdSet, selectedIds, setSelectedIds])
 
   const openCreate = () => {
     setEditing(null)
@@ -329,7 +330,7 @@ export function ActivityTab({ active }: { active: boolean }) {
         run: () => void activityQuery.refetch(),
       },
     ],
-    [canWrite, hasActiveFilters],
+    [canWrite, hasActiveFilters, activityQuery, resetFilters, toggleSelectAllFiltered],
   )
 
   const shortcuts = useShortcuts({

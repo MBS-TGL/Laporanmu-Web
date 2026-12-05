@@ -374,8 +374,8 @@ function AttendanceSantriTab({ active = true }: { active?: boolean }) {
   const confirmSync = () => {
     if (!classId) return
     modal.confirm({
-      title: 'Sinkron ke rapor bulanan?',
-      content: 'Rekap absensi bulan ini akan menimpa data rekap absensi pada rapor bulanan. Lanjutkan?',
+      title: 'Sinkron ke Evaluasi Harian Santri?',
+      content: 'Rekap absensi bulan ini akan menimpa data rekap absensi pada Evaluasi Harian Santri. Lanjutkan?',
       okText: 'Sinkronkan',
       cancelText: 'Batal',
       onOk: handleSync,
@@ -1179,7 +1179,7 @@ function AttendanceSantriTab({ active = true }: { active?: boolean }) {
                                     <div>
                                       <div style={{ fontWeight: 600 }}>Sinkron ke Rapor</div>
                                       <div style={{ fontSize: 12, opacity: 0.65 }}>
-                                        Salin rekap Sakit/Izin/Alpa/Pulang ke rapor bulanan
+                                        Salin rekap Sakit/Izin/Alpa/Pulang ke Evaluasi Harian Santri
                                       </div>
                                     </div>
                                   ),

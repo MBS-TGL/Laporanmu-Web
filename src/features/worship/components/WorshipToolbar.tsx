@@ -120,10 +120,10 @@ export function WorshipToolbar({
         {/* Aksi Tambahan: Muat Preset & Sinkronisasi Rapor */}
         <Space size={6} style={{ flexShrink: 0 }}>
           {mode === 'scores' && (
-            <Tooltip title="Kirim rata-rata nilai ibadah bulan ini ke Rapor Bulanan santri">
+            <Tooltip title="Kirim rata-rata nilai ibadah bulan ini ke Evaluasi Harian Santri">
               <Popconfirm
-                title="Sinkronkan Nilai ke Rapor Bulanan?"
-                description={`Rata-rata nilai ibadah bulan ${month.format('MMMM YYYY')} kelas ${className || 'ini'} akan dimasukkan ke rapor bulanan santri.`}
+          title="Sinkronkan Nilai ke Evaluasi Harian Santri?"
+          description={`Rata-rata nilai ibadah bulan ${month.format('MMMM YYYY')} kelas ${className || 'ini'} akan dimasukkan ke Evaluasi Harian Santri.`}
                 okText="Ya, Sinkronkan"
                 cancelText="Batal"
                 onConfirm={onSyncMonthly}

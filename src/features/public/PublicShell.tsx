@@ -11,6 +11,10 @@ const GRADIENTS = {
   green: 'linear-gradient(160deg, #ecfdf5 0%, #f8fafc 40%, #f8fafc 100%)',
 } as const
 
+/** Lebar kolom: navbar & footer selalu 'shell' (sama dengan landing page); konten bisa sempit/lebar. */
+const SHELL_MAX = 1280
+const CONTENT_MAX = { narrow: 880, wide: 1280 } as const
+
 const NAV_LINKS = [
   { label: 'Beranda', to: '/' },
   { label: 'Cek Wali Santri', to: '/check' },
@@ -21,6 +25,12 @@ interface PublicShellProps {
   tint?: keyof typeof GRADIENTS
   footerLabel: string
   hideFooterLinks?: boolean
+  /**
+   * Lebar konten utama. 'narrow' (default, 880px) cocok untuk halaman form/kartu;
+   * 'wide' (1280px) untuk halaman data seperti portal wali. Navbar dan footer
+   * tetap selebar landing page agar logo tidak bergeser antar halaman.
+   */
+  width?: keyof typeof CONTENT_MAX
   children: ReactNode
 }
 
@@ -29,7 +39,13 @@ interface PublicShellProps {
  * Halaman portal memakai ini supaya konsisten dengan landing page.
  * Konten utama entrance fade-up sekali saat mount (bukan saat state berubah).
  */
-export function PublicShell({ tint = 'indigo', footerLabel, hideFooterLinks = false, children }: PublicShellProps) {
+export function PublicShell({
+  tint = 'indigo',
+  footerLabel,
+  hideFooterLinks = false,
+  width = 'narrow',
+  children,
+}: PublicShellProps) {
   useDocumentTitle()
   const { pathname } = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -42,9 +58,9 @@ export function PublicShell({ tint = 'indigo', footerLabel, hideFooterLinks = fa
       <header className="land-nav no-print">
         <div
           style={{
-            maxWidth: 880,
+            maxWidth: SHELL_MAX,
             margin: '0 auto',
-            padding: '10px 20px',
+            padding: '12px 24px',
             display: 'flex',
             alignItems: 'center',
             gap: 16,
@@ -52,7 +68,7 @@ export function PublicShell({ tint = 'indigo', footerLabel, hideFooterLinks = fa
           }}
         >
           <Link to="/" style={{ display: 'inline-flex', alignItems: 'center' }}>
-            <img src="/logo-laporanmu.png" alt="Laporanmu" style={{ height: 30, width: 'auto' }} />
+            <img src="/logo-laporanmu.png" alt="Laporanmu" style={{ height: 34, width: 'auto' }} />
           </Link>
           <nav
             className="land-nav-links"
@@ -116,7 +132,7 @@ export function PublicShell({ tint = 'indigo', footerLabel, hideFooterLinks = fa
           initial="initial"
           animate="animate"
           transition={shellTransition}
-          style={{ width: '100%', maxWidth: 880, margin: '0 auto', padding: '36px 20px 48px' }}
+          style={{ width: '100%', maxWidth: CONTENT_MAX[width], margin: '0 auto', padding: '36px 24px 48px' }}
         >
           {children}
         </motion.div>
@@ -128,9 +144,9 @@ export function PublicShell({ tint = 'indigo', footerLabel, hideFooterLinks = fa
       >
         <div
           style={{
-            maxWidth: 880,
+            maxWidth: SHELL_MAX,
             margin: '0 auto',
-            padding: '16px 20px',
+            padding: '16px 24px',
             display: 'flex',
             flexWrap: 'wrap',
             gap: '8px 24px',

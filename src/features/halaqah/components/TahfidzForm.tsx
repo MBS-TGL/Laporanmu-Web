@@ -6,12 +6,7 @@ import { AppModal } from '../../../shared/components/AppModal'
 import { StudentSelect } from '../../../shared/components/StudentSelect'
 import { useTeachersBrief, useTahfidzByStudent } from '../hooks'
 import type { TahfidzKind, TahfidzQuality, TahfidzRecord, TahfidzFormValues } from '../types'
-
-const QUALITY_META: Record<TahfidzQuality, { label: string; color: string }> = {
-  excellent: { label: 'Sangat Baik', color: 'green' },
-  good: { label: 'Baik', color: 'blue' },
-  needs_work: { label: 'Perlu Perbaikan', color: 'orange' },
-}
+import { QUALITY_META } from '../types'
 
 interface TahfidzFormShape {
   student_id: string
@@ -53,21 +48,26 @@ export function TahfidzForm({
   // Riwayat terakhir santri — konteks bagi mudarris sebelum mencatat
   const historyQuery = useTahfidzByStudent(open ? watchedStudentId : undefined)
 
-  // Opsi awal agar nama santri terpilih tetap tampil saat edit
+  // Opsi awal agar nama santri terpilih tetap tampil saat edit. Disusun saat
+  // render ketika sumber edit berubah, bukan lewat useEffect (hindari cascading render).
+  const editSource = open ? record : null
+  const [seededSource, setSeededSource] = useState<TahfidzRecord | null>(null)
   const [initialStudentOptions, setInitialStudentOptions] = useState<
     { value: string; label: string }[]
   >([])
-  useEffect(() => {
-    if (open && record?.student) {
-      setInitialStudentOptions([
-        {
-          value: record.student.id,
-          label: `${record.student.name} (${record.student.registration_code})`,
-        },
-      ])
-    }
-    if (!open) setInitialStudentOptions([])
-  }, [open, record])
+  if (editSource !== seededSource) {
+    setSeededSource(editSource)
+    setInitialStudentOptions(
+      editSource?.student
+        ? [
+            {
+              value: editSource.student.id,
+              label: `${editSource.student.name} (${editSource.student.registration_code})`,
+            },
+          ]
+        : [],
+    )
+  }
 
   useEffect(() => {
     if (!open) return
