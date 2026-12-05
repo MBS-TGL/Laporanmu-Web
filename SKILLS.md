@@ -3,6 +3,11 @@
 Playbook tugas-tugas umum. Snippet di bawah adalah pola **resmi** — copy dulu, sesuaikan nama.
 Kalau butuh contoh hidup: page CRUD lengkap = `features/subjects/`; page bertab = `features/counseling/CounselingPage.tsx` dan `features/students/StudentsPage.tsx`; detail drawer = `features/students/components/DetailDrawer.tsx`.
 
+> **Kerja UI: baca `docs/UI-PATTERN.md` dulu.** Dokumen itu memuat pola visual resmi
+> (shell bertab, tipografi, token warna, tabel, kartu mobile, `ActionBar`, lima state,
+> URL & aksesibilitas). Playbook ini hanya kerangka folder dan data layer; nilai visualnya
+> ada di sana. Urutan: `DESIGN.md` → `docs/UI-PATTERN.md` → `docs/GLOSSARY.md` → skill `antislop`.
+
 ---
 
 ## Skill 1 — Menambah page CRUD baru

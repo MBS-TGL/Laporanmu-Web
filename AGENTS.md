@@ -33,7 +33,7 @@ src/
 ```
 
 ## Aturan wajib (singkat)
-1. **Page baru WAJIB ikut playbook `SKILLS.md`** di root — jangan mengarang pola sendiri.
+1. **Page baru WAJIB ikut playbook `SKILLS.md`** di root — jangan mengarang pola sendiri. Untuk kerja UI, lanjut ke `docs/UI-PATTERN.md` (aturan 13).
 2. Halaman besar multi-fungsi = **1 route + Tabs `?tab=`** (pola `useUrlTab`, contoh: `/students?tab=alumni`). JANGAN pecah jadi beberapa route terpisah untuk fungsi se-domain.
 3. Detail entity = **Drawer** (`XDetailDrawer`), bukan route terpisah.
 4. Pakai shared primitives: AppModal (bukan Modal mentah), PageHeader, StatChip, FilterChips, ActionBar, StatusTag, ImportWizard, ExportModal, ScanModal, `softDelete()`.
@@ -45,12 +45,15 @@ src/
 10. Setelah perubahan signifikan (refactor, pola baru, gotcha baru), **update `MEMORY.md`**.
 11. **Mobile view wajib ikut `antislop-layoutmobile`** (`.opencode/skills/antislop-layoutmobile/SKILL.md`). Layout desktop tidak boleh dipaksakan ke mobile: ukuran, grid, navigasi, dan modal harus punya state mobile sendiri. Verifikasi minimal 390px dan 768px sebelum selesai.
 12. **Arsip adalah kewajiban, bukan fitur opsional.** Setiap tabel baru yang terikat waktu wajib punya `academic_year_id`, backfill dari tanggal, index, dan trigger `guard_year`/`guard_year_month`. Setiap tabel operasional juga wajib `entity_id` dan policy restrictive `entity_scope`; header entity divalidasi lewat `entity_members`. Data historis wajib membaca `student_enrollments` atau snapshot `class_id`, **bukan** `students.class_id`. Rapor final dan tahun terkunci bersifat read-only di DB. Checklist lengkap dan verifikasi SQL: `docs/ARCHIVE.md`.
+13. **Untuk kerja UI, baca `docs/UI-PATTERN.md` SEBELUM menulis komponen.** Dokumen itu memuat pola resmi halaman data: shell bertab (judul di atas tab bar, aksi lewat `useTabActions`), skala tipografi, token warna, header/tabel/chip/badge, kartu mobile, `ActionBar`, lima state wajib, URL & aksesibilitas, dan checklist halaman baru. Acuannya `StudentsPage` beserta tab-tabnya. Jangan mengarang pola visual sendiri selama dokumen itu sudah mengatur. Urutan baca kerja UI: `DESIGN.md` (arah) → `docs/UI-PATTERN.md` (struktur & nilai) → `docs/GLOSSARY.md` (istilah) → skill `antislop` (filter).
 
 ## Referensi
 - `SKILLS.md` — playbook + snippet siap-copy untuk tugas umum.
+- `docs/UI-PATTERN.md` — **pola UI resmi halaman data** (dibaca wajib sebelum kerja UI, lihat aturan 13).
 - `docs/ARCHIVE.md` — kontrak arsip per tahun ajaran (wajib dibaca sebelum menambah tabel atau fitur berperiode).
 - `docs/VERIFY-MULTITENANT.md` — cara menguji isolasi entity, finalisasi, dan kunci tahun di staging.
 - `MEMORY.md` — log keputusan, gotcha, utang teknis. Baca dulu sebelum kerja besar.
+- `docs/HANDOFF-ADMIN.md` — brief lanjutan redesign tab admin: struktur 5 grup, empat kontrak yang tidak boleh rusak, status per tab, dan jebakan yang sudah memakan korban. **Baca dulu** sebelum menyentuh `src/features/admin/`.
 - `DESIGN.md` — arah desain (identitas, palet, tipografi, dial motion). **Untuk kerja UI: baca `DESIGN.md` dulu untuk arah, lalu skill `antislop` sebagai filter.**
 - `docs/GLOSSARY.md` — istilah baku UI (Santri, Rapor, Absensi, dan seterusnya). Wajib dipakai sebelum menulis label, judul, atau copy baru.
 - `docs/PRD-Sidikmu-Replacement.md` — PRD penggantian sistem lama.

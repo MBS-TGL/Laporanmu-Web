@@ -2,6 +2,10 @@
 
 > File ini adalah **data arah desain** untuk agent (dibaca bersama `AGENTS.md` dan skill `antislop`).
 > Isinya identitas, palet, tipografi, mood, dan dial lively. Bukan instruksi untuk agent.
+>
+> **Dokumen ini hanya arah.** Nilai konkret (ukuran font, token warna, padding sel, radius,
+> struktur shell, state wajib) ada di `docs/UI-PATTERN.md`. Untuk kerja UI, baca keduanya:
+> arah dari sini, lalu struktur dan nilai dari sana.
 
 ## Identitas
 
