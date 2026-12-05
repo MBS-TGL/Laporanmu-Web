@@ -324,8 +324,8 @@ export function DatabaseTab({ active }: { active: boolean }) {
         <StatChip
           icon={<CheckCircleOutlined />}
           label="Cek Lolos"
-          value={`${passed}/${issues.length}`}
-          color={passed === issues.length ? 'emerald' : 'rose'}
+          value={`${passed}/${groups.length}`}
+          color={passed === groups.length ? 'emerald' : 'rose'}
           loading={integrityQuery.isPending}
         />
         <StatChip

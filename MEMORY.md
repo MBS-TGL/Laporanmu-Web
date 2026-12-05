@@ -6,28 +6,63 @@ File hidup untuk agent: catat **keputusan arsitektur** (dengan tanggal), **gotch
 
 ## Keputusan arsitektur
 
-### 2026-12-04: Tracer alumni (Fase 3) â€” kampanye angket + profil lulusan
+### 2026-12-04: `docs/HANDOFF-SIDEBAR.md` — catatan lanjutan sidebar
 
-- **Masalah**: alumni hanya `students.status = 'graduated'`. Tidak ada tempat menyimpan kondisi setelah lulus (kuliah, kerja, wirausaha) â€” padahal itu bukti utama akreditasi dan bahan pemasaran.
+- **Masalah**: pengetahuan sidebar (sumber tunggal, kontrak, keputusan yang sengaja ditolak, gotcha) hanya ada di `MEMORY.md` yang sudah 2000+ baris dan bercampur topik lain. Sesi baru harus menggali, atau lebih buruk: mengulang keputusan yang sudah ditolak (mode sub-app, badge utang data).
+- **Isi**: sumber tunggal `navItems.tsx`; hitungan 36 item / 7 grup / 7 badge / 19 flag-gated (dihitung dari kode, bukan diingat); **lima kontrak** yang tidak boleh rusak (`matchesLocation`, ikon unik per grup, key badge harus ada di RPC, badge satu sumber `task_center()`, satu domain = satu menu); daftar **yang sengaja TIDAK dibangun** beserta alasannya; **kandidat berikutnya** dari PRD §12 dengan tempatnya (tab vs grup); gotcha (nomor migrasi bentrok, `create trigger` tidak idempoten, label >140px terpotong badge, `AppstoreOutlined` bentrok, sesi paralel menulis file sama, `agent-browser` diblokir Device Guard).
+- **Disambungkan ke `AGENTS.md` §Referensi** agar terbaca sebelum menyentuh menu. `AGENTS.md` satu-satunya file yang masuk system prompt; dokumen yang dirujuk darinya tidak otomatis terbaca, jadi harus ada baris eksplisit di sana.
+- **Verifikasi**: angka dihitung ulang dari `navItems.tsx` saat menulis dokumen. Tidak ada kode yang berubah selain `AGENTS.md` (satu baris referensi) dan dokumen baru.
+
+### 2026-12-04: Dashboard admin — tiga bug ketahanan error
+
+- **Bug 1 (fungsional)**: `OverviewTab` merender panel "Perlu Tindakan" hanya bila `biggestTable || openIssues.length > 0`. Kalau `useTableStats` gagal **dan** integritas kosong, panel lenyap — staf kehilangan satu-satunya tempat melihat status sistem justru saat sistem bermasalah. Syarat kini menyertakan `statsQuery.isError || integrityQuery.isError`.
+- **Bug 2 (menyesatkan)**: `MetricTile` hanya punya `loading`, tidak ada `error`. Saat query gagal, "–" tampil tanpa pembeda sehingga bisa dibaca sebagai nol. Ditambah prop `error` + `errorText`: ikon peringatan + "Gagal dimuat", hint disembunyikan, `role="status"` + `aria-label`. `loading` menang atas `error`.
+- **Bug 3 (label salah)**: tile "Santri Aktif" memakai `admin_table_stats.active` yang artinya **`deleted_at is null`** (`0078_admin_wafa.sql:83`), bukan `status='active'`. Hint lama "Terdaftar" salah, "berstatus aktif" juga salah. Hint benar: **"Belum terhapus"**.
+- **Teks kosong dibuat jujur**: saat `integrityQuery.isError`, panel tidak menulis "Tidak ada temuan integritas" (klaim data yang tidak diketahui) — diganti "Pemeriksaan integritas gagal dijalankan — status data belum diketahui".
+- **Bug di tes sendiri (gotcha penting)**: `vi.mock('../hooks')` dari `src/features/admin/` menunjuk `src/features/hooks` yang tidak ada. Mock **diam-diam tidak terpasang**, dependensi asli berjalan, dan tes tetap "lulus" tanpa menguji apa pun. Path benar `./hooks`. Aturan: setelah menulis mock, buktikan tes **gagal** saat perbaikan dibalik.
+- **Verifikasi**: `tsc` bersih, eslint 0, `npm test` **696/696** (admin 68 → 76).
+
+### 2026-12-05: `docs/UI-PATTERN.md` — pola UI resmi + cara memuatnya tiap sesi
+
+- **Masalah**: pola visual halaman data (shell bertab, skala tipografi, token, tabel, kartu mobile, state wajib) hanya hidup di kepala agent dan di kode. Tiap sesi baru berisiko mengarang pola sendiri, dan biayanya baru terasa setelah halaman jadi.
+- **Mekanisme pemuatan**: HANYA `AGENTS.md` yang masuk system prompt tiap sesi. File yang dirujuk darinya TIDAK dimuat otomatis. Jadi "terbaca otomatis" hanya bisa dicapai lewat aturan wajib DI DALAM `AGENTS.md` yang memerintahkan pembacaan. Itu yang dipakai.
+- **Empat titik pemicu** supaya rantai tidak putus: (1) aturan wajib #13 di `AGENTS.md`; (2) butir `Referensi` di `AGENTS.md`; (3) aturan #1 (`SKILLS.md`) disambungkan; (4) catatan pembuka di `SKILLS.md` + rujukan silang di `DESIGN.md`.
+- **Isi dokumen** diambil dari kode yang sudah jalan (`PageHeader`, `StatChip`, `FilterChips`, `ActionBar`, `providers.tsx`, `index.css`, `motion.ts`, `StudentColumns`), bukan dikarang. Setiap angka bisa dilacak ke file sumbernya.
+- **Dokumen menuliskan KENAPA**, bukan hanya nilai (mis. garis putus-putus menandai toolbar dan tabel satu Card; chip memberi jalan keluar dari filter). Tanpa alasan, dokumen jadi daftar angka yang dilanggar begitu ada tekanan waktu.
+- **Gotcha yang sengaja dicatat**: kartu mobile tidak membawa pagination (pernah membuat hanya 10 dari 47 baris terjangkau), ikon sortir harus di samping judul (AntD `space-between` melemparnya ke tepi), dan "query gagal" tidak boleh ditulis sebagai "belum ada data".
+- **Urutan baca kini**: `DESIGN.md` (arah) → `docs/UI-PATTERN.md` (struktur & nilai) → `docs/GLOSSARY.md` (istilah) → skill `antislop` (filter).
+- **Batas**: pola ini untuk **halaman data**. Halaman publik (landing, `/check`, `/verify`) punya shell sendiri (`PublicShell`/`PortalCard`) dan sengaja tidak dicampur.
+
+### 2026-12-05: PRD menu IA dikunci (katalog A–AD → §12–§14)
+
+- **Masalah**: katalog fitur tumbuh sampai A–AD (~200 item) tanpa memetakan mana yang sudah ada. Daftar keinginan, bukan backlog.
+- **Keputusan**: `docs/PRD …SIAKAD.md` mendapat §12 (Target IA: menu final per grup, status ADA/PERLUAS/BARU, prioritas P1–P3), §13 (status ringkas per kategori + daftar duplikat), §14 (bukan menu & non-goal). §0–§11 tidak diubah selain satu penunjuk di §5.
+- **Aturan menu**: satu domain = satu menu; fitur baru di domain yang sama jadi tab/drawer, bukan baris sidebar. P1+P2 ≈ 35 menu; P3 di balik feature flag.
+- **Duplikat yang dinyatakan eksplisit** (jangan dibangun dua kali): surat keterangan→Persuratan, kartu→Formulir, lab/IT→Inventaris, koperasi guru→Koperasi, e-book→Perpustakaan, validasi data→Peringatan Dini, agenda→Jadwal, reward/akhlaq→Disiplin/BK, helpdesk satu modul, statistik→Laporan.
+- **Non-goal tetap**: mobile native, payroll/BPJS penuh, proyeksi kas/subsidi silang lanjutan.
+
+### 2026-12-04: Tracer alumni (Fase 3) — kampanye angket + profil lulusan
+
+- **Masalah**: alumni hanya `students.status = 'graduated'`. Tidak ada tempat menyimpan kondisi setelah lulus (kuliah, kerja, wirausaha) — padahal itu bukti utama akreditasi dan bahan pemasaran.
 - **Migrasi 0104**: `alumni_profiles` (1 baris per santri lulus, unique `student_id`), `tracer_campaigns` (per angkatan, `token_hash` SHA-256), `tracer_responses` (unique `campaign_id + student_id`). RPC publik `tracer_start`/`tracer_submit`, rekap `tracer_summary()`. Semua tabel punya `entity_id` + policy restrictive `entity_scope` sesuai AGENTS.md.
-- **Token tidak disimpan mentah** â€” sama seperti token CBT. `generateTracerToken()` membuat token acak, menyimpan hash-nya, dan menampilkan bentuk mentah **sekali** saat kampanye dibuat. Tautan `/tracer/<token>` tidak bisa direkonstruksi dari DB.
-- **Pemetaan jawaban â†’ profil di DB, bukan klien** (`tracer_submit`). Satu sumber kebenaran; klien tidak bisa menulis `alumni_profiles` dengan status sembarang. Status divalidasi ulang di RPC karena nilai dari klien tidak dipercaya â€” tanpa itu pengguna mendapat pesan check-constraint Postgres mentah.
+- **Token tidak disimpan mentah** — sama seperti token CBT. `generateTracerToken()` membuat token acak, menyimpan hash-nya, dan menampilkan bentuk mentah **sekali** saat kampanye dibuat. Tautan `/tracer/<token>` tidak bisa direkonstruksi dari DB.
+- **Pemetaan jawaban → profil di DB, bukan klien** (`tracer_submit`). Satu sumber kebenaran; klien tidak bisa menulis `alumni_profiles` dengan status sembarang. Status divalidasi ulang di RPC karena nilai dari klien tidak dipercaya — tanpa itu pengguna mendapat pesan check-constraint Postgres mentah.
 - **`entity_id` diisi dari kampanye, bukan `set_entity_default()`**: pemanggil anon jatuh ke entity pertama yang aktif, yang belum tentu unit tempat alumni terdaftar. Ini bug yang tertangkap saat meninjau migrasi sendiri.
-- **Satu kampanye per angkatan per entity** (unique index dengan `coalesce(entity_id, uuid-nol)` â€” NULL dianggap berbeda di unique index). Tanpa ini rekap menghitung ganda.
+- **Satu kampanye per angkatan per entity** (unique index dengan `coalesce(entity_id, uuid-nol)` — NULL dianggap berbeda di unique index). Tanpa ini rekap menghitung ganda.
 - **`tracer_summary` memakai `exists` (bukan join langsung) untuk menghitung yang sudah mengisi**: join langsung menghitung satu alumni beberapa kali bila ia mengisi lebih dari satu kampanye. Di `0105` join di dalam `exists` dipersempit ke kampanye yang belum diarsipkan.
-- **UI: tab `Tracer` di `/students`**, bukan menu baru. Aturan AGENTS.md #2: satu domain = satu route + tabs. Di dalamnya `Segmented` (Rekap & Kampanye / Profil Alumni) â€” **bukan Tabs bersarang**, karena dua level `?tab=` tidak bisa di-deep-link.
+- **UI: tab `Tracer` di `/students`**, bukan menu baru. Aturan AGENTS.md #2: satu domain = satu route + tabs. Di dalamnya `Segmented` (Rekap & Kampanye / Profil Alumni) — **bukan Tabs bersarang**, karena dua level `?tab=` tidak bisa di-deep-link.
 - **Profil Alumni default ke "Belum diisi"**: daftar lengkap alumni sudah ada di tab Alumni, jadi tab ini adalah antrean kerja, bukan duplikat daftar.
-- **Gotcha lint repo ini**: `setState` sinkron di dalam `useEffect` dilarang (`react-hooks/set-state-in-effect`). Modal yang perlu nilai awal berbeda per entitas harus dipecah jadi komponen dalam yang di-`key` â€” bukan effect penyetel state. Instance `Form.useForm` menyimpan nilai lama walau di-remount, jadi form harus dimiliki komponen dalam.
-- **Empty state jujur**: saat query gagal, tabel TIDAK boleh menulis "Belum ada alumni lulus" â€” itu klaim data yang tidak diketahui. Pakai `emptyText(error, ...)`.
+- **Gotcha lint repo ini**: `setState` sinkron di dalam `useEffect` dilarang (`react-hooks/set-state-in-effect`). Modal yang perlu nilai awal berbeda per entitas harus dipecah jadi komponen dalam yang di-`key` — bukan effect penyetel state. Instance `Form.useForm` menyimpan nilai lama walau di-remount, jadi form harus dimiliki komponen dalam.
+- **Empty state jujur**: saat query gagal, tabel TIDAK boleh menulis "Belum ada alumni lulus" — itu klaim data yang tidak diketahui. Pakai `emptyText(error, ...)`.
 - **Verifikasi**: `tsc -b` bersih, eslint 0, `npm test` 673/673, build sukses, mobile 390px tanpa overflow.
-- **Migrasi 0104 dijalankan & diuji end-to-end** (bukti langsung, bukan asumsi): buat kampanye â†’ `201`, token `7USG-J5WX-ER9F-NJJU` tampil sekali â†’ diisi alumni nyata `ALM-2026-3892` â†’ rekap `0/47` jadi `1/47`, `Belum diketahui` 47 jadi 46, tab Profil menampilkan `Kuliah Â· Universitas Jember / Teknik Informatika Â· Jember`. Penjaga terbukti: token salah ditolak, kode asing ditolak, alumni yang sudah mengisi terbaca `submitted`, status ilegal ditolak, dan `token_hash` di DB 64 hex tanpa teks mentah.
-- **Bug yang hanya ketahuan lewat uji klik** (bukan typecheck): `alumni_profiles.graduation_year` tersimpan `null` saat staf mengisi profil manual, karena form tidak pernah mengirimkannya. Diperbaiki â€” `ProfileModal` meneruskan `graduation_year` dari santri. Tanpa ini rekap per angkatan salah untuk profil yang diisi manual.
-- **Migrasi 0105 SALAH, dan 0106 adalah ralatnya.** `0105` membuat `total_submitted` mengabaikan respons dari kampanye terarsip, sementara kolom kegiatan tetap menghitung profil. Uji langsung membuktikan inkonsistensinya: `sebelum arsip submitted 1 / working 1` â†’ `sesudah arsip submitted 0 / working 1`. Alumni yang sama tidak dihitung mengisi tetapi dihitung bekerja.
-- **Akar masalah (lebih penting dari gejalanya)**: rekap membaca DUA tabel untuk satu baris â€” `tracer_responses` untuk partisipasi, `alumni_profiles` untuk kegiatan. Selama dua sumber, setiap perubahan aturan salah satunya membuat keduanya bertentangan.
+- **Migrasi 0104 dijalankan & diuji end-to-end** (bukti langsung, bukan asumsi): buat kampanye → `201`, token `7USG-J5WX-ER9F-NJJU` tampil sekali → diisi alumni nyata `ALM-2026-3892` → rekap `0/47` jadi `1/47`, `Belum diketahui` 47 jadi 46, tab Profil menampilkan `Kuliah · Universitas Jember / Teknik Informatika · Jember`. Penjaga terbukti: token salah ditolak, kode asing ditolak, alumni yang sudah mengisi terbaca `submitted`, status ilegal ditolak, dan `token_hash` di DB 64 hex tanpa teks mentah.
+- **Bug yang hanya ketahuan lewat uji klik** (bukan typecheck): `alumni_profiles.graduation_year` tersimpan `null` saat staf mengisi profil manual, karena form tidak pernah mengirimkannya. Diperbaiki — `ProfileModal` meneruskan `graduation_year` dari santri. Tanpa ini rekap per angkatan salah untuk profil yang diisi manual.
+- **Migrasi 0105 SALAH, dan 0106 adalah ralatnya.** `0105` membuat `total_submitted` mengabaikan respons dari kampanye terarsip, sementara kolom kegiatan tetap menghitung profil. Uji langsung membuktikan inkonsistensinya: `sebelum arsip submitted 1 / working 1` → `sesudah arsip submitted 0 / working 1`. Alumni yang sama tidak dihitung mengisi tetapi dihitung bekerja.
+- **Akar masalah (lebih penting dari gejalanya)**: rekap membaca DUA tabel untuk satu baris — `tracer_responses` untuk partisipasi, `alumni_profiles` untuk kegiatan. Selama dua sumber, setiap perubahan aturan salah satunya membuat keduanya bertentangan.
 - **Keputusan 0106**: rekap hanya membaca `alumni_profiles`. Alumni dianggap "sudah mengisi" bila punya profil dengan `current_status` yang diketahui. Dengan satu sumber, `total_submitted + unknown_count = total_alumni` benar secara konstruksi. Bonus: respons yatim (dari kampanye uji atau isian batal) tidak lagi bisa menggelembungkan partisipasi.
-- **Pelajaran**: `tracer_responses` tidak punya `deleted_at` dan hanya punya policy SELECT untuk staf â€” respons tidak bisa dihapus/diarsipkan sama sekali. Karena itu menjadikannya dasar angka rekap berbahaya: satu baris uji akan terhitung selamanya. Jangan jadikan tabel append-only sebagai sumber metrik yang harus bisa dikoreksi.
+- **Pelajaran**: `tracer_responses` tidak punya `deleted_at` dan hanya punya policy SELECT untuk staf — respons tidak bisa dihapus/diarsipkan sama sekali. Karena itu menjadikannya dasar angka rekap berbahaya: satu baris uji akan terhitung selamanya. Jangan jadikan tabel append-only sebagai sumber metrik yang harus bisa dikoreksi.
 - **Rancangan yang saya batalkan sendiri**: sempat menulis `0106` berisi 4 kolom `withdrawn_*`, 2 trigger, dan pengosongan `institution`/`city` milik pengguna. Itu over-engineering: masalahnya cukup diselesaikan dengan mengganti sumber angka, tanpa menyentuh data alumni.
-- **Gotcha sesi paralel**: `src/features/quran/` (untracked, pekerjaan sesi lain) memakai import `../../../shared/constants/quran` â€” satu tingkat terlalu dalam â€” dan route `/quran` sempat kehilangan import `QuranPage`. Keduanya memblokir `tsc -b` global; diperbaiki seperlunya. Browser yang sama juga dipakai sesi paralel sehingga halaman berpindah sendiri ke `/quran` saat pengujian.
+- **Gotcha sesi paralel**: `src/features/quran/` (untracked, pekerjaan sesi lain) memakai import `../../../shared/constants/quran` — satu tingkat terlalu dalam — dan route `/quran` sempat kehilangan import `QuranPage`. Keduanya memblokir `tsc -b` global; diperbaiki seperlunya. Browser yang sama juga dipakai sesi paralel sehingga halaman berpindah sendiri ke `/quran` saat pengujian.
 - **UI Tracer dirombak (2026-12-05)** setelah dinilai tidak mengikuti pola tab lain. Tiga penyimpangan yang dihapus: (1) `Segmented` di dalam tab, satu-satunya navigasi bertingkat di app ini; (2) tombol aksi di dalam Card, bukan di kanan PageHeader lewat `useTabActions`; (3) tanpa toolbar pencarian/filter padahal semua tab lain punya. Sekarang: satu daftar alumni dengan kolom **Kegiatan**, toolbar (cari + angkatan + kegiatan), chip statistik, aksi di tab bar, `?tab=` tetap satu level.
 - **Rekap per angkatan tidak lagi jadi tabel kedua.** Angkanya masuk ke opsi filter angkatan (`2026 (0/47 mengisi)`) dan chip menyempit saat angkatan dipilih. Dua tabel untuk satu kebenaran akan saling menjelaskan hal yang sama.
 - **Daftar kampanye pindah ke `CampaignsDrawer`**, bukan tabel di badan tab: kampanye adalah konfigurasi sesekali, bukan isi utama. Drawer kanan di desktop, bottom sheet di ponsel.
@@ -36,7 +71,58 @@ File hidup untuk agent: catat **keputusan arsitektur** (dengan tanggal), **gotch
 - **Gotcha AntD**: `TableProps['pagination']` boleh `false`, jadi membaca `pagination.total` langsung gagal typecheck. Dipersempit lewat helper `paginationConfig()`.
 - **Em dash di copy UI dihapus** (R-02 antislop): subtitle tab dan peringatan token kampanye.
 - **Menunggu user**: jalankan `supabase/migrations/0106_tracer_summary_ralat.sql`.
-- **Keputusan produk**: surat resmi hanya diterbitkan admin (RLS `is_staff_writer()` sudah sesuai) â€” guru melihat menu tetapi tombol tulis tidak muncul. Tidak diubah.
+- **Keputusan produk**: surat resmi hanya diterbitkan admin (RLS `is_staff_writer()` sudah sesuai) — guru melihat menu tetapi tombol tulis tidak muncul. Tidak diubah.
+
+### 2026-12-04: Katalog surah Al-Qur'an (fondasi tahfidz, tahap 1 dari 2)
+
+- **Masalah**: `tahfidz_records.surah` teks bebas dan form memakai `<Input placeholder="Contoh: Al-Baqarah" />` dengan `max={286}` untuk **semua** surah. "Al Baqoroh"/"al-baqarah"/"Baqarah" jadi tiga surah berbeda; ayat surah 3-ayat bisa diisi 286. Ini yang membuat input halaqah tidak nyaman.
+- **Migrasi 0102**: tabel `quran_surahs` (metadata 114 surah: nama latin/arab, jumlah ayat, makkiyah/madaniyah, urutan turun, `bismillah_is_ayat`) + `tahfidz_records.surah_number` (FK, nullable) + trigger `check_tahfidz_ayat_range` yang menolak ayat melebihi jumlah ayat surahnya. Backfill hanya untuk nama yang cocok persis setelah normalisasi (huruf kecil, buang non-alfabet); sisanya dibiarkan null — **jangan menebak**.
+- **Keputusan teks suci**: tabel hanya menyimpan METADATA. Teks Arab & terjemahan **tidak digenerate atau disimpan** — satu harakat salah pada teks suci adalah kesalahan serius. Halaman baca (tahap 2) akan mengambil teks dari API tepercaya saat dibuka.
+- **Cermin di klien**: `src/shared/constants/quran.ts` menyimpan 114 entri yang sama supaya form tetap memvalidasi walau migrasi belum jalan atau query gagal. SUMBER KEBENARAN tetap DB; jangan menambah surah di klien tanpa migrasi.
+- **Tes penjaga** `quran.test.ts` (11 kasus): nomor 1..114 tanpa lubang, total ayat **6236**, jangkar ayat (Al-Fatihah 7, Al-Baqarah 286, Yasin 83, Al-Ikhlas 4, An-Nas 6), urutan turun unik, hanya Al-Fatihah ber-`bismillah_is_ayat`, nama latin tidak kembar.
+- **Form halaqah**: dropdown surah + `max` ayat mengikuti surah terpilih (sebelum memilih = 286 agar tidak memblokir). `surah` (teks) tetap dikirim demi kolom lama & ekspor; `surah_number` kunci yang bisa diandalkan.
+- **Sengaja tanpa** `entity_id`, `academic_year_id`, dan `guard_year`: katalog Al-Qur'an universal, berlaku lintas lembaga dan lintas tahun.
+- **Menunggu user**: jalankan `supabase/migrations/0102_quran_surahs.sql`.
+- **Verifikasi**: `tsc -b` bersih, eslint 0, `npm test` 652/652.
+- **0103 (lima tabel tab) SUDAH DIJALANKAN** — terverifikasi lewat probe REST: `mutabaah_logs`, `tahfidz_targets`, `student_achievements`, `mass_returns`, `care_journals` ada (200); `quran_surahs` ada (probe kolom `id` → 42703 karena PK-nya `number`); probe kontrol `404 PGRST205` membuktikan tesnya bisa membedakan.
+- **Gotcha migrasi**: `create trigger` TIDAK idempoten. Percobaan pertama 0103 gagal `42710 trigger ... already exists` karena file dijalankan ulang setelah gagal di tengah. Semua `create trigger` kini didahului `drop trigger if exists` — ingat pola ini.
+- **Tahap 2 (belum)**: halaman baca publik `/quran` + integrasi API teks ayat. UI Mutabaah belum terpasang (`WorshipPage` bertab kategori kemahiran, bukan tab biasa — perlu keputusan desain). Prestasi & Jurnal Pengasuhan butuh tombol di `DetailDrawer` santri.
+- **Selesai terpasang**: tab **Capaian Juz** di `/halaqah`, tab **Mutabaah** di `/worship` (tab kelima, terpisah dari 4 tab kategori kemahiran), tab **Prestasi** & **Pengasuhan** di rail `DetailDrawer` santri (7 → 9 tab).
+- **Fitur "kepulangan massal" TIDAK dibangun**: ternyata sudah ada — tombol "Pulang massal" di `/leave-permit` membuka `IssueModal` yang menerbitkan izin sekaligus per kelas atau pilih santri (`useCreatePermitsBulk`). Tabel `mass_returns` di 0103 jadi **tidak terpakai**; hapus tabelnya bila ingin bersih, dan jangan membangun alur kedua (AGENTS.md: satu alur gerbang).
+- **Mutabaah vs Ibadah**: dua model data berbeda. `/worship` menilai KEMAHIRAN butir ibadah bulanan (`CategorySection` + filter kelas/mode/bulan); mutabaah mencatat KEBIASAAN harian (`mutabaah_logs`, skor 0..3 per aktivitas). Karena itu tab dipisah, dan `active` pada `CategorySection` diguard `&& !isMutabaah`.
+- **Pola modal di repo ini**: `setState` sinkron di `useEffect` dilarang. Modal yang butuh nilai awal bersih dirender hanya saat terbuka (`{open && <Modal/>}`) dengan state lokal di dalamnya — bukan effect penyetel.
+- **Verifikasi**: `tsc -b` bersih, eslint 0, `npm test` 660/660.
+- **Halaman baca `/quran` SELESAI (publik, tanpa login)**: `src/features/quran/` (`api.ts`, `hooks.ts`, `QuranPage.tsx`), route publik ber-`PublicGate`.
+- **Sumber teks**: fawazahmed0/quran-api via jsDelivr CDN (`.../editions/<edition>/<surah>.min.json`), gratis tanpa API key. Edisi: `ara-quranuthmanihaf` (Arab Utsmani Hafs) + `ind-indonesianislam` (terjemahan **Kemenag RI**). Alternatif Indonesia lain: `ind-jalaladdinalmah`.
+- **Jebakan API**: bentuk respons BERBEDA — surah penuh `{chapter:[...]}`, satu ayat `{chapter:n, verse:m, text}`. `toArray()` menormalkan keduanya; jangan menganggap selalu array.
+- **Teks tidak disimpan di DB**: diambil saat dibuka dengan `staleTime` 24 jam (hemat kuota API publik). Metadata surah dari katalog lokal, jadi daftar 114 surah tampil tanpa jaringan.
+- **Basmalah** dirender sebagai pembuka tanpa nomor kecuali `bismillah_is_ayat` (hanya Al-Fatihah), supaya penomoran ayat tidak bergeser.
+- **Pemeriksaan kelengkapan**: bila jumlah ayat API ≠ `ayat_count` katalog, tampilkan peringatan "jangan jadikan rujukan sampai lengkap". Gagal jaringan → `Alert` + Coba lagi, bukan halaman kosong.
+- **Terbukti di browser**: `/quran` 114 surah; `?surah=1` 7 ayat; `?surah=112` 4 ayat dengan basmalah tanpa nomor; 390px `scrollWidth === clientWidth` (nol overflow).
+- **Mockup dari user DITOLAK sebagian, dengan alasan** — jangan tambahkan lagi tanpa sumber:
+  - **Tafsir**: tidak ada sumbernya. Menulis tafsir dari ingatan model bukan pilihan; kalau mau, ambil dari API tafsir yang bisa diverifikasi.
+  - **Transliterasi Latin**: belum diambil (bisa dari edisi API lain, mis. edisi `-la`), ditunda.
+  - **Penanda/bookmark**: belum ada penyimpanan; tombol yang hanya memunculkan toast tanpa efek adalah kontrol mati.
+  - **Audio murottal**: belum ada pemutar; progres audio hardcoded lebih buruk daripada tidak ada.
+  - Mockup itu juga memakai **Tailwind via CDN** dan **Material Symbols**, keduanya bukan stack repo ini (AntD v6 + inline style + `@ant-design/icons`). Jangan menambahkannya.
+- **Yang diambil dari mockup dan benar-benar berfungsi**: pintasan surah pilihan, filter Makkiyah/Madaniyah, pencarian, mode **Terjemahan/Mushaf**, kontrol ukuran huruf 20–38, navigasi surah sebelumnya/berikutnya.
+- **Cacat yang ditemukan lewat screenshot 390px**: di mode Mushaf, nomor ayat bisa jatuh ke baris sendiri (yatim) saat teks hampir penuh. Diperbaiki dengan membungkus teks+nomor dalam satu `inline-block`.
+- **Redesign penuh mengikuti mockup user**: grid kartu surah 4 kolom + hero, toggle grid/list, banner surah dengan arti nama & juz, pemutar murottal, transliterasi Latin, salin ayat.
+  - **Arti nama & juz**: `api.quran.com/api/v4/chapters?language=id` (Indonesia resmi). Terbukti Al-Baqarah="Sapi Betina", An-Nas="Umat Manusia".
+  - **Gotcha juz**: `pages` = nomor HALAMAN (1..604) dan juz TIDAK tepat 20 halaman. `ceil(page/20)` menghasilkan **juz 31** untuk halaman 604. Diganti tabel batas halaman `quran/juz.ts` + 8 tes (monoton naik, selalu 1..30).
+  - **Transliterasi**: edisi `ara-quran-la` (200). Dimuat opsional; kegagalannya tidak boleh mengosongkan halaman.
+  - **Murottal**: `everyayah.com/data/Alafasy_128kbps/001002.mp3` (200 audio/mpeg). quran-api TIDAK punya audio; `cdn.islamic.network` alternatif.
+  - **Tafsir tetap DITOLAK**: quran.com hanya Arab/Inggris/Urdu/Bengali/Rusia/Kurdi — **tidak ada Indonesia**. Jangan tampilkan tafsir Inggris berlabel Indonesia.
+  - **Bookmark & "Terakhir dibaca" tetap DITOLAK**: belum ada penyimpanan; kartu itu di mockup memakai nilai palsu.
+  - **`/quran` ditambahkan ke `PUBLIC_TITLES`** di `useDocumentTitle.ts` (sebelumnya judul tab jatuh ke "Laporanmu").
+- **Verifikasi**: `tsc` bersih untuk `features/quran`, eslint 0, tes scoped 37/37; browser: index 114 surah grid, reader Al-Fatihah dengan arti "Pembukaan" & Juz 1, murottal termuat, 390px `scrollWidth === clientWidth`.
+- **Catatan lingkungan**: `students/TracerPage.tsx` + `tabs/ProfileTab.tsx` (**untracked**, sesi paralel) rusak — mengimpor `CampaignsDrawer` yang tidak ada, sehingga `tsc -b`/`npm test` global gagal. Bukan regresi pekerjaan Qur'an.
+- **Font Arab**: teks Arab sebelumnya mewarisi Plus Jakarta Sans (font Latin) → harakat menumpuk/tidak terbaca. Ditambahkan `quran/arabicFont.ts` (`QURAN_AR_FONT` + `QURAN_AR_STYLE`). Amiri **sudah** dependency (`@fontsource/amiri`) dan sudah diimpor di `main.tsx` — tidak perlu package baru.
+  - `QURAN_AR_STYLE` menyertakan `unicodeBidi: 'isolate'` (mencegah shaping Arab bercampur nomor ayat), `fontKerning`/`fontVariantLigatures` normal (sambungan huruf benar).
+  - `lineHeight` 2.1–2.5: harakat butuh ruang vertikal; di bawah 2 baris saling bertabrakan.
+  - Subset `amiri-arabic-400-normal.woff2` (108 KB, `U+0600-06FF`) memuat harakat, bukan hanya glyph dasar.
+  - Diverifikasi skrip: 6 titik `dir="rtl"` = 6 pemakaian `QURAN_AR_STYLE`, tidak ada teks Arab yang terlewat.
+- **Gotcha verifikasi**: `agent-browser` diblokir Device Guard di mesin ini (`blocked by your organization's Device Guard policy`). Screenshot tidak bisa; pakai pemeriksaan statis + `tsc`/eslint/tes.
 
 ### 2026-12-04: Peluncur kategori di Topbar (pintu cepat, BUKAN sub-app)
 
@@ -137,6 +223,8 @@ File hidup untuk agent: catat **keputusan arsitektur** (dengan tanggal), **gotch
 - **Gotcha HMR saat menguji**: Vite HMR menerapkan perubahan di tengah sesi browser, sehingga hasil simpan bisa berasal dari kode lama/baru bercampur. Reload penuh (`open` ulang URL) sebelum menyimpulkan hasil uji.
 - **Gotcha `agent-browser`**: tidak ada `resize`; pakai `set viewport <w> <h>`. AntD v6 tidak punya `.ant-select-selector`, jadi pilih opsi dengan `MouseEvent('mousedown')` pada `.ant-select` lalu klik `.ant-select-item-option`.
 - **File sesi lain yang sempat memblokir build**: `src/layouts/AppLauncher.tsx` memakai `../../shared/...` padahal file ada di `src/layouts/` (seharusnya `../shared/...`). Diperbaiki agar `tsc -b` lulus.
+- **Rework UI 2026-12-05 (antislop during)**: tab Struktur semula grid kartu; kartu kosong memakan tinggi penuh untuk satu baris teks dan tiap slot kosong punya dua tombol setara (Tetapkan + Tambah). Sekarang **daftar baris** (grid 3 kolom: jabatan / pemegang / aksi) dengan panel lokal `GroupPanel`. Tidak memakai `admin/ui/Panel` karena kelas `panel-header--tint` hanya didefinisikan di `AdminTokens`. Satu tombol per baris: "Tetapkan" bila kosong, "Pemegang" bila sudah ada. Mobile memakai `grid-template-areas` via `.org-row` di `index.css`.
+- **Perbaikan semantik tampilan**: jabatan yang hanya punya pendamping dulu menampilkan "Belum ditetapkan" dan nama sekaligus (saling bertentangan). Sekarang nama tampil sebagai pemegang dengan catatan kecil "Belum ada pemegang utama".
 - **Status migrasi**: `0093_staff_positions_org.sql` sudah dijalankan user ("Success. No rows returned"). **`0099_primary_per_entity.sql` belum** dan wajib dijalankan sebelum multi-entity dipakai.
 
 ### 2026-12-04: Menu "Beban Mengajar" dihapus dari sidebar + pencocokan aktif sadar `?tab=`
@@ -2034,3 +2122,28 @@ File hidup untuk agent: catat **keputusan arsitektur** (dengan tanggal), **gotch
 - **Ikon sorter selalu terlihat**: AntD memberi `opacityLoading` (0.65) lewat `headerIconColor`, yang **bukan token publik di v6** (`TS2561`). Diatur lewat CSS scoped di `AdminTokens` (`.ant-table .ant-table-column-sorter`), bukan `index.css` global.
 - **Gotcha berulang**: backtick di dalam komentar `<style>{\`…\`}</style>` **kembali** merusak parsing (`TS1005`, 15 error). Ini kedua kalinya. Aturan: nama kelas/token di komentar CSS ditulis TANPA backtick.
 - **Verifikasi**: `tsc --noEmit` OK, `npm test` admin **68/68** (+7), eslint 0, `npm run build` sukses.
+
+### 2026-12-04 — Handoff brief untuk sesi lanjutan
+- **Konteks**: sesi redesign admin sudah sangat panjang (13 tab + 2 gelombang revisi). Riskannya bukan "tidak bisa lanjut", tapi detail awal memudar.
+- **Dibuat** `docs/HANDOFF-ADMIN.md` (214 baris): struktur 5 grup, empat kontrak yang tidak boleh rusak (URL `?tab=`, RBAC, feature flag, `TabActionsContext`), status per tab, hasil verifikasi, 3 prioritas sisa, dan **10 jebakan** yang sudah memakan korban.
+- **Dirujuk** di `AGENTS.md` bagian Referensi, agar sesi baru langsung menemukannya sebelum menyentuh `src/features/admin/`.
+- **Utang terbesar yang dicatat jujur**: verifikasi visual 390/768px **belum pernah dilakukan** (jsdom tidak mengukur layout). Jangan klaim terverifikasi visual hanya karena test lolos.
+- **Verifikasi**: `tsc --noEmit` OK; `AGENTS.md` termodifikasi, `docs/HANDOFF-ADMIN.md` file baru.
+
+### 2026-12-05 — Audit antislop seluruh tab admin (DURING) + 3 bug fungsional
+- **Konteks**: user meminta semua tab admin di-redesign "dengan antislop design + motion UI + docs/UI-PATTERN.md". Penafsiran yang dipakai: **audit seragam 13 tab**, bukan menulis ulang 11 tab yang sudah disetujui; deep redesign hanya 3 tab yang belum pernah direview. Rencana lengkap: `~/.commandcode/plans/admin-antislop-redesign.md`.
+- **Tiga bug fungsional nyata** (ditemukan dengan membaca kode, bukan dari handoff):
+  1. `UsersTab` ganti role massal memakai `onChange={(e) => setBulkRole(e.target.value)}` pada AntD `Select`. `Select.onChange` memberi **nilai**, bukan event: `e.target` undefined, tombol Terapkan selamanya nonaktif. Diekstrak ke `components/BulkRoleModal.tsx` + 3 test supaya bisa dikunci.
+  2. `AuditTab` menulis filter ke `?recordId=` sementara pembaca memakai `record_id`. Filter Record ID tidak pernah menyaring.
+  3. `DatabaseTab` chip "Cek Lolos" memakai `${passed}/${issues.length}` (RPC mentah) sementara panel memakai grup hasil `integrityGroups`. Setelah dua pemeriksaan digabung, chip dan panel menampilkan pecahan berbeda (2/4 vs 2/3).
+- **AuditTab dipecah** sesuai aturan 7: `tabs/AuditTab.tsx` 290 baris (shell URL/query/aksi), `components/AuditPanel.tsx` 283 (toolbar + tabel desktop), `components/AuditListMobile.tsx` 123 (kartu + paginasi sendiri), `components/AuditDetail.tsx` 153. `AuditTab` kini menerima `active` dan memakai `useTabActions`.
+- **Detail forensik**: `JSON.stringify` mentah diganti daftar kunci-nilai; bila kedua snapshot ada, hanya field yang berubah yang ditampilkan berdampingan. Ada 6 test termasuk penjaga "tidak pernah merender JSON mentah".
+- **Lima keadaan**: Audit dan Automation kini membedakan *gagal memuat* dari *belum ada data*. Dulu keduanya tampil sebagai `Empty` "Belum ada riwayat", klaim palsu tentang data yang tidak diketahui.
+- **Insights**: 5 `MetricTile` jadi `StatChip`; panel riwayat dapat state memuat/gagal/kosong (sebelumnya panel lenyap total saat gagal); `Segmented` perspektif `block` di ponsel karena empat label berikon tidak muat di 390px.
+- **Em dash** di prosa user-facing dihapus (toast Overview/Insights, subtitle ConfirmRunModal, pesan LinkModal, notify `useUserActions`). Placeholder nilai kosong `'—'` **dipertahankan** (konvensi repo, bukan prosa).
+- **Panah dekoratif `→`** di setiap baris "Akses Cepat" Overview dihapus (R-08): baris tetap bisa diklik penuh.
+- **Tombol ikon-only 44x44 di ponsel** ditambahkan di Insights, Integrations, Storage, Audit. `IntegrationsTab` belum punya `isMobile`, jadi `Grid.useBreakpoint` ditambahkan.
+- **Tidak diubah dengan sengaja**: `MetricTile` di Overview (keputusan handoff), struktur 11 tab yang sudah disetujui, `InsightCharts`, jumlah pill sub-tab.
+- **Gotcha**: lint repo (`react-hooks/set-state-in-effect`) menolak `setState` di dalam `useEffect`, termasuk reset form saat modal dibuka. Pola yang dipakai: simpan `prevOpen` di state, sesuaikan saat render.
+- **Gotcha**: `rows = logsQuery.data?.data ?? []` lalu dipakai sebagai dependensi `useMemo` memicu `exhaustive-deps` warning. Bungkus `rows` sendiri dengan `useMemo`.
+- **Verifikasi**: `tsc --noEmit` bersih, `vitest run src/features/admin` **90/90** (naik dari 76), eslint 0, `npm run build` sukses (6.2s). **Verifikasi visual 390/768px tetap belum dilakukan** (butuh screenshot user, profil browser mendarat di `/login`).

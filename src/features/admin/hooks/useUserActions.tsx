@@ -9,8 +9,6 @@ interface UseUserActionsArgs {
   teachersByProfile: Map<string, TeacherLinkBrief>
   selectedIds: string[]
   setSelectedIds: (updater: (ids: string[]) => string[]) => void
-  bulkRole: string | undefined
-  setBulkRole: (role: string | undefined) => void
   setBulkRoleOpen: (open: boolean) => void
   selectablePageUsers: AdminProfile[]
   selectedPageIds: string[]
@@ -56,8 +54,6 @@ export function useUserActions({
   teachersByProfile,
   selectedIds,
   setSelectedIds,
-  bulkRole,
-  setBulkRole,
   setBulkRoleOpen,
   selectablePageUsers,
   selectedPageIds,
@@ -91,7 +87,7 @@ export function useUserActions({
       return
     }
     if (record.id === myId && updates.role !== undefined) {
-      notify.error('Role akun sendiri tidak bisa diubah — minta developer/admin lain.')
+      notify.error('Role akun sendiri tidak bisa diubah. Minta developer/admin lain.')
       return
     }
     try {
@@ -154,8 +150,8 @@ export function useUserActions({
   }
 
   /** Ubah role massal; akun developer & akun sendiri selalu dilewati. */
-  const bulkRoleChange = async () => {
-    if (!canManage || !myId || !bulkRole || bulkRole === 'developer') return
+  const bulkRoleChange = async (role: string) => {
+    if (!canManage || !myId || !role || role === 'developer') return
     const eligibleIds = selectedIds.filter((id) => {
       const profile = profiles.find((item) => item.id === id)
       return profile && profile.id !== myId && profile.role !== 'developer'
@@ -165,7 +161,7 @@ export function useUserActions({
       return
     }
     try {
-      const updatedIds = await bulkUpdateRoles({ ids: eligibleIds, role: bulkRole })
+      const updatedIds = await bulkUpdateRoles({ ids: eligibleIds, role })
       notify.success(`${updatedIds.length} akun diperbarui`)
       for (const id of updatedIds) {
         const previous = profiles.find((profile) => profile.id === id)
@@ -175,12 +171,11 @@ export function useUserActions({
           tableName: 'profiles',
           recordId: id,
           oldData: { role: previous?.role },
-          newData: { role: bulkRole },
+          newData: { role },
         })
       }
       setSelectedIds(() => [])
       setBulkRoleOpen(false)
-      setBulkRole(undefined)
     } catch (err) {
       notify.error(err instanceof Error ? err.message : 'Gagal mengubah role akun')
     }

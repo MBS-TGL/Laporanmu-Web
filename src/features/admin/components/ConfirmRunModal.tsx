@@ -54,7 +54,7 @@ export function ConfirmRunModal({
   return (
     <AppModal
       title={`Jalankan "${automation?.label ?? ''}"?`}
-      subtitle="Periksa perkiraan dampak di bawah sebelum mengeksekusi — tindakan ini tidak bisa dibatalkan."
+      subtitle="Periksa perkiraan dampak di bawah sebelum mengeksekusi. Tindakan ini tidak bisa dibatalkan."
       icon={<ExclamationCircleOutlined />}
       open={open && automation !== null}
       onCancel={onClose}

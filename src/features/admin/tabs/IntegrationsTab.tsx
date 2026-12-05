@@ -5,6 +5,7 @@ import {
   Button,
   Col,
   Empty,
+  Grid,
   Input,
   Popconfirm,
   Row,
@@ -59,6 +60,8 @@ const DEPLOY_COMMAND = "supabase functions deploy ppdb-webhook --no-verify-jwt"
 export function IntegrationsTab({ active }: { active: boolean }) {
   const { message } = App.useApp()
   const { token } = theme.useToken()
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const keysQuery = useApiKeys()
   const usageQuery = useApiKeyUsage()
   const createMutation = useCreateApiKey()
@@ -144,10 +147,16 @@ export function IntegrationsTab({ active }: { active: boolean }) {
             void keysQuery.refetch()
             void usageQuery.refetch()
           }}
+          style={isMobile ? { width: 44, height: 44 } : undefined}
         />
       </Tooltip>
-      <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-        Buat Key
+      <Button
+        type="primary"
+        icon={<PlusOutlined />}
+        onClick={openCreate}
+        style={isMobile ? { width: 44, height: 44 } : undefined}
+      >
+        {isMobile ? null : 'Buat Key'}
       </Button>
     </>,
   )

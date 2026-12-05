@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
+  Alert,
   App,
   Button,
   Empty,
@@ -394,27 +395,38 @@ export function AutomationTab({ active }: { active: boolean }) {
           </div>
         }
       >
-        <Table<AutomationRun>
-          rowKey="id"
-          size="small"
-          columns={runColumns}
-          dataSource={filteredRuns}
-          loading={runsQuery.isPending}
-          scroll={{ x: 760 }}
-          pagination={runs.length > 8 ? { pageSize: 8, showSizeChanger: false } : false}
-          locale={{
-            emptyText: (
-              <Empty
-                image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description={
-                  runSearch
-                    ? 'Tidak ada riwayat yang cocok dengan pencarian.'
-                    : 'Belum ada riwayat. Jalankan salah satu tugas di atas.'
-                }
-              />
-            ),
-          }}
-        />
+        {runsQuery.isError ? (
+          <div style={{ padding: 16 }}>
+            <Alert
+              type="error"
+              showIcon
+              message="Gagal memuat riwayat eksekusi"
+              description="Riwayat tersimpan di server tidak bisa dibaca. Tugas tetap bisa dijalankan, tetapi hasilnya mungkin tidak tercatat."
+            />
+          </div>
+        ) : (
+          <Table<AutomationRun>
+            rowKey="id"
+            size="small"
+            columns={runColumns}
+            dataSource={filteredRuns}
+            loading={runsQuery.isPending}
+            scroll={{ x: 760 }}
+            pagination={runs.length > 8 ? { pageSize: 8, showSizeChanger: false } : false}
+            locale={{
+              emptyText: (
+                <Empty
+                  image={Empty.PRESENTED_IMAGE_SIMPLE}
+                  description={
+                    runSearch
+                      ? 'Tidak ada riwayat yang cocok dengan pencarian.'
+                      : 'Belum ada riwayat. Jalankan salah satu tugas di atas.'
+                  }
+                />
+              ),
+            }}
+          />
+        )}
       </Panel>
 
       <ConfirmRunModal

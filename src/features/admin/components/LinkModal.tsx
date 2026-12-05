@@ -193,7 +193,7 @@ export function LinkModal({
         await navigator.clipboard.writeText(text)
         message.success(successMsg)
       } catch {
-        message.error('Gagal menyalin — salin manual dari kartu di atas')
+        message.error('Gagal menyalin. Salin manual dari kartu di atas.')
       }
     }
 

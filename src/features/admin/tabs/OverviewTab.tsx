@@ -114,6 +114,16 @@ export function OverviewTab({ onNavigateTab, active }: { onNavigateTab: (tab: st
   const profilesStat = tableStats.find((t) => t.key === 'profiles')
   const auditStat = tableStats.find((t) => t.key === 'audit_logs')
 
+  /**
+   * Alasan tabel terbesar tidak bisa ditampilkan. Tanpa ini, panel triage
+   * tampak "tidak ada masalah" padahal yang gagal adalah hitungannya.
+   */
+  const biggestTableHideReason = statsQuery.isError
+    ? 'Volume tabel gagal dibaca'
+    : !statsQuery.isPending && !biggestTable
+      ? 'Belum ada tabel berisi data'
+      : null
+
   // shortcutItems dibuat stabil: refetch dibungkus ref agar memo tidak
   // ter-buang tiap transisi isFetching query
   const refreshRef = useRef<() => void>(() => {})
@@ -150,7 +160,7 @@ export function OverviewTab({ onNavigateTab, active }: { onNavigateTab: (tab: st
     setSyncing(true)
     runSyncStats()
       .then((result) => {
-        message.success(`Statistik disinkronkan — ${Object.values(result).join(', ')}`)
+        message.success(`Statistik disinkronkan. ${Object.values(result).join(', ')}`)
         void statsQuery.refetch()
       })
       .catch((err: Error) => message.error(err.message || 'Gagal menyinkronkan statistik'))
@@ -158,7 +168,7 @@ export function OverviewTab({ onNavigateTab, active }: { onNavigateTab: (tab: st
   }
   const handleClearCache = () => {
     qc.removeQueries({ queryKey: ['admin'] })
-    message.success('Cache admin dibuang — data dimuat ulang dari server')
+    message.success('Cache admin dibuang. Data dimuat ulang dari server')
     refreshRef.current()
   }
   // Konfirmasi sebelum aksi berat: membuang cache memaksa semua query admin
@@ -178,7 +188,7 @@ export function OverviewTab({ onNavigateTab, active }: { onNavigateTab: (tab: st
     detachMutation.mutate(undefined, {
       onSuccess: (result) =>
         message.success(
-          `Perbaikan selesai — ${result.classRefs} relasi kelas dan ${result.dormRefs} relasi asrama dilepas`,
+          `Perbaikan selesai. ${result.classRefs} relasi kelas dan ${result.dormRefs} relasi asrama dilepas`,
         ),
       onError: (err: Error) => message.error(err.message || 'Gagal menjalankan perbaikan'),
     })
@@ -312,13 +322,21 @@ export function OverviewTab({ onNavigateTab, active }: { onNavigateTab: (tab: st
           value={totalRows.toLocaleString('id-ID')}
           hint={`${tableStats.length} tabel`}
           loading={statsQuery.isPending}
+          error={statsQuery.isError}
+          errorText="Statistik tabel gagal diambil dari server."
           onClick={() => onNavigateTab('database')}
         />
         <MetricTile
           label="Santri Aktif"
           value={studentsStat?.active ?? '–'}
-          hint="Terdaftar"
+          // `active` dari admin_table_stats = baris `deleted_at is null`
+          // (0078_admin_wafa.sql:83), BUKAN `status = 'active'`. Hint lama
+          // "Terdaftar" salah, dan "berstatus aktif" juga salah — yang benar:
+          // belum dihapus, termasuk santri lulus/keluar yang belum diarsipkan.
+          hint="Belum terhapus"
           loading={statsQuery.isPending}
+          error={statsQuery.isError}
+          errorText="Jumlah santri gagal diambil dari server."
           onClick={() => navigate('/students')}
         />
         <MetricTile
@@ -326,6 +344,8 @@ export function OverviewTab({ onNavigateTab, active }: { onNavigateTab: (tab: st
           value={profilesStat?.total ?? '–'}
           hint="Staf"
           loading={statsQuery.isPending}
+          error={statsQuery.isError}
+          errorText="Jumlah akun pengguna gagal diambil dari server."
           onClick={() => onNavigateTab('users')}
         />
         <MetricTile
@@ -333,12 +353,22 @@ export function OverviewTab({ onNavigateTab, active }: { onNavigateTab: (tab: st
           value={auditStat?.total?.toLocaleString('id-ID') ?? '–'}
           hint={`${todayActivity} hari ini`}
           loading={statsQuery.isPending}
+          error={statsQuery.isError || activityQuery.isError}
+          errorText={
+            statsQuery.isError
+              ? 'Jumlah jejak audit gagal diambil dari server.'
+              : 'Aktivitas hari ini gagal dihitung.'
+          }
           onClick={() => onNavigateTab('audit')}
         />
       </div>
 
-      {/* Satu panel triage: temuan integritas + tabel terbesar */}
-      {(biggestTable || openIssues.length > 0) && (
+      {/* Panel triage TIDAK boleh bergantung pada `biggestTable`: kalau
+          useTableStats gagal sementara integritas kosong, panel dulu lenyap
+          dan staf kehilangan satu-satunya tempat melihat masalah — justru
+          saat sistem sedang bermasalah. Syarat render kini salah satu:
+          ada tabel terbesar, ada temuan, ATAU salah satu query gagal. */}
+      {(biggestTable || openIssues.length > 0 || statsQuery.isError || integrityQuery.isError) && (
         <Panel
           heading
           style={{ marginBottom: 16 }}
@@ -360,6 +390,7 @@ export function OverviewTab({ onNavigateTab, active }: { onNavigateTab: (tab: st
                   Terbesar: {biggestTable.label} · {biggestTable.total.toLocaleString('id-ID')}
                 </Badge>
               )}
+              {biggestTableHideReason && <Badge tone="warning" mono>{biggestTableHideReason}</Badge>}
               {openIssues.some((i) => i.fixable) && (
                 <Popconfirm
                   title="Jalankan perbaikan integritas?"
@@ -379,7 +410,9 @@ export function OverviewTab({ onNavigateTab, active }: { onNavigateTab: (tab: st
         >
           {openIssues.length === 0 ? (
             <div style={{ padding: '12px 14px', fontSize: 12.5, color: token.colorTextSecondary }}>
-              Tidak ada temuan integritas yang perlu ditindaklanjuti.
+              {integrityQuery.isError
+                ? 'Pemeriksaan integritas gagal dijalankan — status data belum diketahui. Coba segarkan.'
+                : 'Tidak ada temuan integritas yang perlu ditindaklanjuti.'}
             </div>
           ) : (
             <div>
@@ -536,9 +569,6 @@ export function OverviewTab({ onNavigateTab, active }: { onNavigateTab: (tab: st
                       <span style={{ display: 'block', fontSize: 11.5, color: token.colorTextSecondary }}>
                         {link.desc}
                       </span>
-                    </span>
-                    <span aria-hidden="true" style={{ color: token.colorTextTertiary, fontSize: 12, flexShrink: 0 }}>
-                      →
                     </span>
                   </button>
                 </List.Item>

@@ -195,6 +195,7 @@ export function StorageTab({ active }: { active: boolean }) {
           void bucketsQuery.refetch()
           void largestQuery.refetch()
         }}
+        style={isMobile ? { width: 44, height: 44 } : undefined}
       />
     </Tooltip>,
   )

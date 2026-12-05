@@ -5,6 +5,7 @@ import {
   Button,
   Grid,
   Segmented,
+  Skeleton,
   Space,
   Spin,
   Tooltip,
@@ -13,16 +14,21 @@ import {
 } from 'antd'
 import { motion } from 'motion/react'
 import {
+  BookOutlined,
   BulbOutlined,
   CopyOutlined,
   ExportOutlined,
   FallOutlined,
+  ReadOutlined,
   SyncOutlined,
+  TeamOutlined,
   ThunderboltOutlined,
+  WalletOutlined,
 } from '@ant-design/icons'
 import { IconBox } from '../../../shared/components/IconBox'
 import { useTabActions } from '../../../shared/components/ActionsSlot'
-import { MetricTile, Panel } from '../ui'
+import { StatChip } from '../../../shared/components/StatChip'
+import { Panel } from '../ui'
 import { useFlag } from '../../../shared/hooks/useFeatureFlags'
 import { swapTransition, swapVariants } from '../../../shared/motion'
 import { MODEL } from '../../../shared/lib/ai'
@@ -123,7 +129,7 @@ export function InsightsTab({ active }: { active: boolean }) {
       const text = await generateInsight(snapshot, which)
       setResult(text)
       if (text.startsWith('Maaf') || text.startsWith('Tidak bisa') || text.startsWith('API Key')) {
-        message.warning('Jawaban AI tidak optimal — periksa koneksi atau API key')
+        message.warning('Jawaban AI tidak optimal. Periksa koneksi atau API key.')
       } else {
         // Simpan snapshot sukses ke riwayat server (gagal simpan tidak mengganggu hasil)
         saveInsightLog({ prompt: buildInsightPrompt(snapshot, which), result: text, model: MODEL })
@@ -157,6 +163,7 @@ export function InsightsTab({ active }: { active: boolean }) {
           icon={<SyncOutlined spin={snapshotQuery.isFetching} />}
           aria-label="Muat data terbaru"
           onClick={() => void snapshotQuery.refetch()}
+          style={isMobile ? { width: 44, height: 44 } : undefined}
         />
       </Tooltip>
       <Button
@@ -165,8 +172,9 @@ export function InsightsTab({ active }: { active: boolean }) {
         loading={generating}
         disabled={!snapshot}
         onClick={() => void handleGenerate(preset)}
+        style={isMobile ? { width: 44, height: 44 } : undefined}
       >
-        Hasilkan Insight
+        {isMobile ? null : 'Hasilkan Insight'}
       </Button>
     </>,
   )
@@ -218,20 +226,47 @@ export function InsightsTab({ active }: { active: boolean }) {
 
       <div
         style={{
-          display: 'grid',
-          gridTemplateColumns: isMobile ? 'repeat(2, minmax(0, 1fr))' : 'repeat(5, minmax(0, 1fr))',
-          gap: 12,
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: 8,
           marginBottom: 16,
         }}
       >
-        {chips.map((chip) => (
-          <MetricTile
-            key={chip.label}
-            label={chip.label}
-            value={chip.value}
-            loading={snapshotQuery.isPending}
-          />
-        ))}
+        <StatChip
+          icon={<TeamOutlined />}
+          label="Santri Aktif"
+          value={chips[0].value}
+          color="indigo"
+          loading={snapshotQuery.isPending}
+        />
+        <StatChip
+          icon={<FallOutlined />}
+          label="Poin Berisiko"
+          value={chips[1].value}
+          color="rose"
+          loading={snapshotQuery.isPending}
+        />
+        <StatChip
+          icon={<ReadOutlined />}
+          label="Setoran Tahfidz 7 Hari"
+          value={chips[2].value}
+          color="emerald"
+          loading={snapshotQuery.isPending}
+        />
+        <StatChip
+          icon={<WalletOutlined />}
+          label="Saldo Tabungan"
+          value={chips[3].value}
+          color="amber"
+          loading={snapshotQuery.isPending}
+        />
+        <StatChip
+          icon={<BookOutlined />}
+          label="Buku Terlambat"
+          value={chips[4].value}
+          color="slate"
+          loading={snapshotQuery.isPending}
+        />
       </div>
 
       {snapshot && !snapshotQuery.isPending && <InsightCharts snapshot={snapshot} />}
@@ -252,25 +287,28 @@ export function InsightsTab({ active }: { active: boolean }) {
         }
       >
         {/*
-          Baris kontrol: selector perspektif (Segmented — aktif = indigo, satu baris rapi,
-          memilih = langsung menghasilkan; perilaku lama dipertahankan) di kiri, status
-          snapshot + Salin di kanan. Satu CTA primer tetap di header tab ("Hasilkan Insight").
+          Baris kontrol: selector perspektif di kiri (memilih langsung
+          menghasilkan, perilaku lama dipertahankan), Salin di kanan. Segmented
+          dibuat blok dan boleh membungkus di ponsel: empat label berikon tidak
+          muat dalam satu baris 390px dan akan memotong label terakhir.
         */}
         <div
           style={{
             display: 'flex',
             flexWrap: 'wrap',
             gap: 10,
-            alignItems: 'center',
+            alignItems: isMobile ? 'stretch' : 'center',
             justifyContent: 'space-between',
             marginBottom: 16,
           }}
         >
-          <Space wrap size={10}>
+          <Space wrap size={10} style={{ width: isMobile ? '100%' : undefined }}>
             <Typography.Text strong style={{ fontSize: 13 }}>
               Perspektif
             </Typography.Text>
             <Segmented
+              block={isMobile}
+              size={isMobile ? 'small' : 'middle'}
               value={preset}
               onChange={(v) => void handleGenerate(v as InsightPreset)}
               disabled={generating || !snapshot}
@@ -314,14 +352,39 @@ export function InsightsTab({ active }: { active: boolean }) {
         </motion.div>
       </Panel>
 
-      {/* Riwayat snapshot server-side — klik untuk membuka kembali hasil */}
-      {historyQuery.data && historyQuery.data.length > 0 && (
-        <Panel
-          title="Riwayat Analisis"
-          description={`${historyQuery.data.length} analisis tersimpan`}
-          style={{ marginTop: 16 }}
-          flush
-        >
+      {/* Riwayat snapshot server-side. Tiga keadaan dibedakan: memuat, gagal,
+          dan kosong. Sebelumnya panel lenyap total saat query gagal, jadi user
+          tidak bisa membedakan "belum ada riwayat" dari "gagal dimuat". */}
+      <Panel
+        title="Riwayat Analisis"
+        description={
+          historyQuery.isPending
+            ? 'Memuat riwayat'
+            : historyQuery.isError
+              ? 'Riwayat tidak bisa dibaca'
+              : `${historyQuery.data?.length ?? 0} analisis tersimpan`
+        }
+        style={{ marginTop: 16 }}
+        flush
+      >
+        {historyQuery.isPending ? (
+          <div style={{ padding: 16 }}>
+            <Skeleton active paragraph={{ rows: 2 }} />
+          </div>
+        ) : historyQuery.isError ? (
+          <div style={{ padding: 16 }}>
+            <Alert
+              type="error"
+              showIcon
+              message="Gagal memuat riwayat analisis"
+              description="Riwayat tersimpan tidak bisa diambil dari server. Hasil baru tetap bisa dibuat."
+            />
+          </div>
+        ) : (historyQuery.data?.length ?? 0) === 0 ? (
+          <div style={{ padding: '16px 16px', fontSize: 12.5, color: token.colorTextSecondary }}>
+            Belum ada analisis tersimpan. Hasil yang berhasil dibuat akan muncul di sini.
+          </div>
+        ) : (
           <div
             style={{
               display: 'flex',
@@ -330,7 +393,7 @@ export function InsightsTab({ active }: { active: boolean }) {
               padding: 8,
             }}
           >
-            {historyQuery.data.map((entry) => (
+            {historyQuery.data?.map((entry) => (
               <button
                 key={entry.id}
                 type="button"
@@ -339,6 +402,7 @@ export function InsightsTab({ active }: { active: boolean }) {
                   display: 'flex',
                   alignItems: 'baseline',
                   gap: 12,
+                  minHeight: 44,
                   textAlign: 'left',
                   padding: '8px 10px',
                   borderRadius: 10,
@@ -364,8 +428,8 @@ export function InsightsTab({ active }: { active: boolean }) {
               </button>
             ))}
           </div>
-        </Panel>
-      )}
+        )}
+      </Panel>
     </div>
   )
 }

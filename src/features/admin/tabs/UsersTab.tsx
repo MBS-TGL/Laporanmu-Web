@@ -7,7 +7,6 @@ import {
   Col,
   Grid,
   Row,
-  Select,
   Tooltip,
   theme,
 } from 'antd'
@@ -21,7 +20,7 @@ import {
   UserOutlined,
 } from '@ant-design/icons'
 import dayjs from 'dayjs'
-import { AppModal } from '../../../shared/components/AppModal'
+import { BulkRoleModal } from '../components/BulkRoleModal'
 import { ActionBar } from '../../../shared/components/ActionBar'
 import { FilterChips } from '../../../shared/components/FilterChips'
 import { StatChip } from '../../../shared/components/StatChip'
@@ -73,7 +72,6 @@ export function UsersTab({ active }: { active: boolean }) {
   const [roleFilter, setRoleFilter] = useState<string | undefined>(queryRole)
   const [linkFilter, setLinkFilter] = useState<LinkFilter>('')
   const [selectedIds, setSelectedIds] = useState<string[]>([])
-  const [bulkRole, setBulkRole] = useState<string>()
   const [bulkRoleOpen, setBulkRoleOpen] = useState(false)
   const bulkUpdateMutation = useUpdateProfilesRole()
   const screens = Grid.useBreakpoint()
@@ -173,8 +171,6 @@ export function UsersTab({ active }: { active: boolean }) {
     teachersByProfile: teacherByProfileId,
     selectedIds,
     setSelectedIds,
-    bulkRole,
-    setBulkRole,
     setBulkRoleOpen,
     selectablePageUsers,
     selectedPageIds,
@@ -512,29 +508,14 @@ export function UsersTab({ active }: { active: boolean }) {
         }}
       />
 
-      <AppModal
+      <BulkRoleModal
         open={bulkRoleOpen}
+        roles={roleMetas.map((r) => ({ value: r.value, label: r.label }))}
+        disabled={!canManage}
+        saving={bulkUpdateMutation.isPending}
         onCancel={() => setBulkRoleOpen(false)}
-        title="Ganti role akun"
-        okText="Terapkan"
-        okButtonProps={{ disabled: !bulkRole || bulkRole === 'developer' }}
-        onOk={handleBulkRoleChange}
-      >
-        <Select
-          placeholder="Pilih role baru"
-          style={{ width: '100%' }}
-          disabled={!canManage}
-          onChange={(e) => setBulkRole(e.target.value as string)}
-          options={roleMetas.map((r) => ({
-            value: r.value,
-            label: r.label,
-            disabled: r.value === 'developer',
-          }))}
-        />
-        <p style={{ margin: '12px 0', fontSize: 12.5, color: token.colorTextSecondary }}>
-          Akun developer dan akun Anda sendiri tidak dapat diubah role-nya.
-        </p>
-      </AppModal>
+        onApply={handleBulkRoleChange}
+      />
     </div>
   )
 }

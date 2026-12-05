@@ -153,7 +153,7 @@ export const ADMIN_GROUPS: AdminGroup[] = [
         key: 'audit',
         label: 'Jejak Audit',
         perm: 'admin:audit',
-        render: () => <AuditTab />,
+        render: ({ active }) => <AuditTab active={active} />,
       },
     ],
   },
