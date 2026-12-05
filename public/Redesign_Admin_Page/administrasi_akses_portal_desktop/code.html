@@ -1,0 +1,401 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Administrasi — Akses Portal (Desktop)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#047857',
+        'on-success': '#FFFFFF',
+        'success-container': '#D1FAE5',
+        'on-success-container': '#065F46',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'light-primary': '#4F46E5',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#4338CA',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#475569',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#EEF2FF',
+        'light-on-secondary-container': '#312E81',
+        'light-tertiary': '#0F172A',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#F1F5F9',
+        'light-on-tertiary-container': '#0F172A',
+        'light-error': '#DC2626',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FEE2E2',
+        'light-on-error-container': '#991B1B',
+        'light-background': '#F8FAFC',
+        'light-on-background': '#0F172A',
+        'light-surface': '#F8FAFC',
+        'light-surface-dim': '#E2E8F0',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F1F5F9',
+        'light-surface-container': '#E2E8F0',
+        'light-surface-container-high': '#CBD5E1',
+        'light-surface-container-highest': '#94A3B8',
+        'light-on-surface': '#0F172A',
+        'light-surface-variant': '#F1F5F9',
+        'light-on-surface-variant': '#475569',
+        'light-outline': '#64748B',
+        'light-outline-variant': '#E2E8F0',
+        'light-inverse-surface': '#0F172A',
+        'light-inverse-on-surface': '#F8FAFC',
+        'light-inverse-primary': '#A5B4FC',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#A5B4FC',
+        'dark-on-primary': '#1E1B4B',
+        'dark-primary-container': '#4338CA',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-secondary': '#CBD5E1',
+        'dark-on-secondary': '#0F172A',
+        'dark-secondary-container': '#334155',
+        'dark-on-secondary-container': '#F8FAFC',
+        'dark-tertiary': '#94A3B8',
+        'dark-on-tertiary': '#0F172A',
+        'dark-tertiary-container': '#1E293B',
+        'dark-on-tertiary-container': '#F8FAFC',
+        'dark-error': '#FCA5A5',
+        'dark-on-error': '#7F1D1D',
+        'dark-error-container': '#991B1B',
+        'dark-on-error-container': '#FEE2E2',
+        'dark-background': '#0F172A',
+        'dark-on-background': '#F8FAFC',
+        'dark-surface': '#0F172A',
+        'dark-surface-dim': '#0F172A',
+        'dark-surface-bright': '#334155',
+        'dark-surface-container-lowest': '#020617',
+        'dark-surface-container-low': '#1E293B',
+        'dark-surface-container': '#1E293B',
+        'dark-surface-container-high': '#334155',
+        'dark-surface-container-highest': '#475569',
+        'dark-on-surface': '#F8FAFC',
+        'dark-surface-variant': '#334155',
+        'dark-on-surface-variant': '#CBD5E1',
+        'dark-outline': '#94A3B8',
+        'dark-outline-variant': '#334155',
+        'dark-inverse-surface': '#F8FAFC',
+        'dark-inverse-on-surface': '#0F172A',
+        'dark-inverse-primary': '#4F46E5',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '14px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-lg-mobile': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-background text-light-on-background font-body antialiased">
+  <div class="min-h-[1024px] w-full flex bg-light-background" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Desktop Sidebar (MainLayout + Sidebar.tsx) -->
+    <aside aria-label="Sidebar" class="w-[250px] shrink-0 bg-light-surface-container-lowest border-r border-light-outline-variant hidden lg:flex flex-col">
+      <div class="h-[1024px] sticky top-0 flex flex-col" data-stitch-vh="h-[1024px]===h-screen">
+        <div class="h-[56px] px-3 flex items-center gap-2.5 border-b border-light-outline-variant shrink-0">
+          <div class="w-8 h-8 rounded bg-light-primary text-light-on-primary flex items-center justify-center font-headline font-bold text-title-sm shrink-0">L</div>
+          <div class="min-w-0 leading-tight">
+            <div class="text-title-sm font-bold text-light-on-surface truncate">Laporanmu</div>
+            <div class="text-label-sm text-light-on-surface-variant">TA 2026/2027</div>
+          </div>
+        </div>
+        <nav aria-label="Navigasi utama" class="flex-1 overflow-y-auto p-2.5 flex flex-col gap-0.5">
+          <a href="#" class="h-10 px-3 rounded flex items-center gap-2.5 text-body-md font-medium text-light-on-surface hover:bg-light-surface-container-low">
+            <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant" aria-hidden="true">dashboard</span>
+            <span>Beranda</span>
+          </a>
+          <div aria-hidden="true" class="h-px bg-light-outline-variant my-2 mx-1"></div>
+          <div class="px-3 pt-1 pb-1 text-label-sm text-light-on-surface-variant uppercase">Akademik &amp; Santri</div>
+          <div class="ml-2.5 pl-2 border-l border-light-outline-variant flex flex-col gap-0.5">
+            <a href="#" class="h-[36px] px-2.5 rounded flex items-center gap-2.5 text-body-md font-medium text-light-on-surface hover:bg-light-surface-container-low"><span class="material-symbols-outlined text-[17px] text-light-on-surface-variant" aria-hidden="true">group</span><span>Santri</span></a>
+            <a href="#" class="h-[36px] px-2.5 rounded flex items-center gap-2.5 text-body-md font-medium text-light-on-surface hover:bg-light-surface-container-low"><span class="material-symbols-outlined text-[17px] text-light-on-surface-variant" aria-hidden="true">fact_check</span><span>Absensi</span></a>
+            <a href="#" class="h-[36px] px-2.5 rounded flex items-center gap-2.5 text-body-md font-medium text-light-on-surface hover:bg-light-surface-container-low"><span class="material-symbols-outlined text-[17px] text-light-on-surface-variant" aria-hidden="true">menu_book</span><span>Rapor &amp; Nilai</span></a>
+          </div>
+          <div class="px-3 pt-3 pb-1 text-label-sm text-light-on-surface-variant uppercase">Asrama &amp; Gerbang</div>
+          <div class="ml-2.5 pl-2 border-l border-light-outline-variant flex flex-col gap-0.5">
+            <a href="#" class="h-[36px] px-2.5 rounded flex items-center gap-2.5 text-body-md font-medium text-light-on-surface hover:bg-light-surface-container-low"><span class="material-symbols-outlined text-[17px] text-light-on-surface-variant" aria-hidden="true">bed</span><span>Asrama</span></a>
+            <a href="#" class="h-[36px] px-2.5 rounded flex items-center gap-2.5 text-body-md font-medium text-light-on-surface hover:bg-light-surface-container-low"><span class="material-symbols-outlined text-[17px] text-light-on-surface-variant" aria-hidden="true">door_front</span><span>Gerbang</span></a>
+          </div>
+          <div class="px-3 pt-3 pb-1 text-label-sm text-light-on-surface-variant uppercase">Sistem &amp; Admin</div>
+          <div class="ml-2.5 pl-2 border-l border-light-outline-variant flex flex-col gap-0.5">
+            <a href="#" aria-current="page" class="relative h-[36px] px-2.5 rounded flex items-center gap-2.5 text-body-md font-semibold bg-light-secondary-container text-light-primary">
+              <span aria-hidden="true" class="absolute top-1.5 bottom-1.5 -left-1 w-1 rounded-full bg-light-primary"></span>
+              <span class="material-symbols-outlined text-[17px] text-light-primary" aria-hidden="true">admin_panel_settings</span>
+              <span>Administrasi</span>
+            </a>
+          </div>
+        </nav>
+      </div>
+    </aside>
+
+    <!-- Main Column (Topbar + Content) -->
+    <div class="flex-1 min-w-0 flex flex-col">
+      <div class="h-[56px] bg-light-surface-container-lowest border-b border-light-outline-variant px-4 flex items-center justify-between gap-2 sticky top-0 z-20">
+        <div class="flex items-center gap-1.5 flex-1 min-w-0">
+          <button type="button" aria-label="Ciutkan sidebar" class="w-9 h-9 rounded flex items-center justify-center text-light-on-surface-variant hover:bg-light-surface-container-low shrink-0"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">menu_open</span></button>
+          <button type="button" aria-label="Kembali" class="w-9 h-9 rounded flex items-center justify-center text-light-on-surface-variant hover:bg-light-surface-container-low shrink-0"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_left</span></button>
+          <div class="flex-1 max-w-[440px] h-10 rounded border border-light-outline-variant bg-light-background px-3 hidden sm:flex items-center justify-between gap-2 text-light-on-surface-variant">
+            <span class="inline-flex items-center gap-2 text-body-md"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">search</span><span>Cari halaman…</span></span>
+            <span class="text-label-sm bg-light-surface-container-lowest border border-light-outline-variant rounded-sm px-1.5 py-0.5">Ctrl K</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="hidden xl:inline-flex items-center gap-1.5 h-[36px] px-3 rounded border border-light-outline-variant bg-light-surface-container-lowest text-label-lg text-light-on-surface"><span class="material-symbols-outlined text-[16px] text-light-primary" aria-hidden="true">apartment</span><span>Pondok Pesantren</span></span>
+          <button type="button" class="h-[36px] px-3 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:bg-light-surface-container-low inline-flex items-center gap-1.5 text-label-lg"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">smart_toy</span><span class="hidden md:inline">Asisten AI</span></button>
+          <button type="button" aria-label="Notifikasi" class="relative w-9 h-9 rounded flex items-center justify-center text-light-on-surface-variant hover:bg-light-surface-container-low"><span class="material-symbols-outlined text-[19px]" aria-hidden="true">notifications</span><span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-light-error"></span></button>
+          <div class="flex items-center gap-2.5 pl-1 pr-1 py-1 rounded">
+            <div class="w-8 h-8 rounded bg-light-primary text-light-on-primary flex items-center justify-center font-label text-label-lg shrink-0">MA</div>
+            <div class="hidden sm:block text-left leading-tight">
+              <div class="text-label-lg text-light-on-surface">Muhammad Afrizal</div>
+              <div class="text-label-sm text-light-on-surface-variant uppercase">Developer</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-5 flex-1">
+        <div class="max-w-7xl mx-auto flex flex-col gap-gutter-lg">
+          <!-- Page Header -->
+          <header class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-xs">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant uppercase">Administrasi / Pengguna &amp; Akses</span>
+              <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-surface">Akses Portal Santri</h1>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Pantau sesi login aktif wali santri, percobaan masuk gagal, dan langganan notifikasi push</p>
+            </div>
+            <div class="flex items-center gap-gutter-sm self-start">
+              <button type="button" class="inline-flex items-center gap-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface px-gutter-md py-gutter-sm hover:bg-light-surface-container-low font-label text-label-lg">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">refresh</span>
+                <span>Muat Ulang</span>
+              </button>
+              <button type="button" class="inline-flex items-center gap-gutter-xs rounded bg-light-primary text-light-on-primary px-gutter-md py-gutter-sm hover:bg-light-primary-container font-label text-label-lg">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">send</span>
+                <span>Kirim Push</span>
+              </button>
+            </div>
+          </header>
+
+          <!-- 5 Domain Tabs + Sub-pills -->
+          <div class="flex flex-col gap-gutter-md">
+            <div role="tablist" aria-label="Bagian Administrasi" class="flex items-center gap-gutter-lg border-b border-light-outline-variant overflow-x-auto">
+              <button role="tab" aria-selected="false" class="pb-gutter-sm border-b-2 border-transparent text-light-on-surface-variant hover:text-light-on-surface whitespace-nowrap font-label text-label-lg">Ringkasan</button>
+              <button role="tab" aria-selected="true" class="pb-gutter-sm border-b-2 border-light-primary text-light-primary whitespace-nowrap font-label text-label-lg">Pengguna &amp; Akses</button>
+              <button role="tab" aria-selected="false" class="pb-gutter-sm border-b-2 border-transparent text-light-on-surface-variant hover:text-light-on-surface whitespace-nowrap font-label text-label-lg">Sistem &amp; Otomasi</button>
+              <button role="tab" aria-selected="false" class="pb-gutter-sm border-b-2 border-transparent text-light-on-surface-variant hover:text-light-on-surface whitespace-nowrap font-label text-label-lg">Data &amp; Penyimpanan</button>
+              <button role="tab" aria-selected="false" class="pb-gutter-sm border-b-2 border-transparent text-light-on-surface-variant hover:text-light-on-surface whitespace-nowrap font-label text-label-lg">Audit &amp; AI</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-gutter-sm">
+              <button type="button" class="px-gutter-md py-1 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:text-light-on-surface font-label text-label-lg">Pengguna (2)</button>
+              <button type="button" class="px-gutter-md py-1 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:text-light-on-surface font-label text-label-lg">Peran &amp; Hak Akses (5)</button>
+              <button type="button" class="px-gutter-md py-1 rounded border border-light-primary bg-light-secondary-container text-light-on-secondary-container font-label text-label-lg">Akses Portal</button>
+            </div>
+          </div>
+
+          <main class="flex flex-col gap-gutter-lg">
+            <!-- Brute-force Alert (PortalAccessTab.tsx) -->
+            <section class="rounded-md border border-warning/30 bg-warning-container/40 px-gutter-lg py-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
+              <div class="flex items-start gap-gutter-md">
+                <span class="material-symbols-outlined text-[20px] text-warning mt-0.5" aria-hidden="true">warning</span>
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <p class="font-title text-title-sm text-light-on-surface">Terdeteksi Lonjakan Percobaan Login Gagal</p>
+                    <span class="inline-flex items-center rounded bg-warning-container text-on-warning-container px-gutter-sm py-0.5 font-mono text-mono-sm">Kode: 8421 (4× gagal)</span>
+                  </div>
+                  <p class="font-body text-body-sm text-light-on-surface-variant mt-0.5">Sistem otomatis menerapkan pembatasan frekuensi (rate limiting) per prefix kode akses.</p>
+                </div>
+              </div>
+            </section>
+
+            <!-- StatChips + Search Toolbar (StatChip.tsx) -->
+            <section class="flex flex-wrap items-center justify-between gap-gutter-md">
+              <div class="flex flex-wrap items-center gap-gutter-sm">
+                <div class="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-md border border-light-outline-variant bg-light-surface-container-lowest">
+                  <span class="w-7 h-7 rounded bg-success-container text-success flex items-center justify-center"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">check_circle</span></span>
+                  <span class="font-headline text-title-md text-light-on-surface tabular-nums">12</span>
+                  <span class="font-body text-body-sm text-light-on-surface-variant">Sesi aktif</span>
+                </div>
+                <div class="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-md border border-light-outline-variant bg-light-surface-container-lowest">
+                  <span class="w-7 h-7 rounded bg-light-error-container text-light-error flex items-center justify-center"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">gpp_maybe</span></span>
+                  <span class="font-headline text-title-md text-light-on-surface tabular-nums">5</span>
+                  <span class="font-body text-body-sm text-light-on-surface-variant">Gagal (7 hari)</span>
+                </div>
+                <div class="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-md border border-light-outline-variant bg-light-surface-container-lowest">
+                  <span class="w-7 h-7 rounded bg-light-secondary-container text-light-primary flex items-center justify-center"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">notifications_active</span></span>
+                  <span class="font-headline text-title-md text-light-on-surface tabular-nums">8</span>
+                  <span class="font-body text-body-sm text-light-on-surface-variant">Langganan push</span>
+                </div>
+              </div>
+              <div class="relative">
+                <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant absolute left-3 top-2.5" aria-hidden="true">search</span>
+                <input type="search" placeholder="Cari santri atau kelas…" class="pl-9 pr-gutter-md py-1.5 rounded border border-light-outline-variant bg-light-surface-container-lowest font-body text-body-md w-64 focus:border-light-primary focus:ring-0">
+              </div>
+            </section>
+
+            <!-- Active Portal Sessions Table -->
+            <section class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest overflow-hidden">
+              <div class="px-gutter-lg py-gutter-md border-b border-light-outline-variant bg-light-surface-container-low flex items-center justify-between">
+                <h2 class="font-title text-title-sm text-light-on-surface">Sesi Portal Santri</h2>
+                <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums">12 sesi aktif · 15 total</span>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="border-b border-light-outline-variant bg-light-surface-container-low font-label text-label-sm text-light-on-surface-variant uppercase">
+                      <th class="py-gutter-sm px-gutter-lg">Santri</th>
+                      <th class="py-gutter-sm px-gutter-md">Status</th>
+                      <th class="py-gutter-sm px-gutter-md">Dibuat</th>
+                      <th class="py-gutter-sm px-gutter-md">Terakhir Dilihat</th>
+                      <th class="py-gutter-sm px-gutter-md">Kedaluwarsa</th>
+                      <th class="py-gutter-sm px-gutter-lg text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-light-outline-variant font-body text-body-md">
+                    <tr class="hover:bg-light-surface-container-low">
+                      <td class="py-gutter-sm px-gutter-lg"><span class="font-medium text-light-on-surface">Ahmad Zaki</span><span class="block text-body-sm text-light-on-surface-variant">Kelas 8A Boarding</span></td>
+                      <td class="py-gutter-sm px-gutter-md"><span class="inline-flex items-center rounded bg-success-container text-on-success-container px-gutter-sm py-0.5 font-label text-label-sm">Aktif</span></td>
+                      <td class="py-gutter-sm px-gutter-md font-mono text-mono-sm text-light-on-surface-variant tabular-nums">01 Des, 07:15</td>
+                      <td class="py-gutter-sm px-gutter-md font-mono text-mono-sm text-light-on-surface-variant tabular-nums">02 Des, 06:40</td>
+                      <td class="py-gutter-sm px-gutter-md font-mono text-mono-sm text-light-on-surface-variant tabular-nums">08 Des, 07:15</td>
+                      <td class="py-gutter-sm px-gutter-lg text-right"><button type="button" class="inline-flex items-center gap-1 rounded border border-light-error/40 text-light-error px-gutter-sm py-1 font-label text-label-sm hover:bg-light-error-container/40">Cabut</button></td>
+                    </tr>
+                    <tr class="hover:bg-light-surface-container-low">
+                      <td class="py-gutter-sm px-gutter-lg"><span class="font-medium text-light-on-surface">Siti Aisyah</span><span class="block text-body-sm text-light-on-surface-variant">Kelas 9B Putri</span></td>
+                      <td class="py-gutter-sm px-gutter-md"><span class="inline-flex items-center rounded bg-success-container text-on-success-container px-gutter-sm py-0.5 font-label text-label-sm">Aktif</span></td>
+                      <td class="py-gutter-sm px-gutter-md font-mono text-mono-sm text-light-on-surface-variant tabular-nums">30 Nov, 19:22</td>
+                      <td class="py-gutter-sm px-gutter-md font-mono text-mono-sm text-light-on-surface-variant tabular-nums">01 Des, 21:05</td>
+                      <td class="py-gutter-sm px-gutter-md font-mono text-mono-sm text-light-on-surface-variant tabular-nums">07 Des, 19:22</td>
+                      <td class="py-gutter-sm px-gutter-lg text-right"><button type="button" class="inline-flex items-center gap-1 rounded border border-light-error/40 text-light-error px-gutter-sm py-1 font-label text-label-sm hover:bg-light-error-container/40">Cabut</button></td>
+                    </tr>
+                    <tr class="hover:bg-light-surface-container-low">
+                      <td class="py-gutter-sm px-gutter-lg"><span class="font-medium text-light-on-surface">Fajar Nugraha</span><span class="block text-body-sm text-light-on-surface-variant">Kelas 7C Reguler</span></td>
+                      <td class="py-gutter-sm px-gutter-md"><span class="inline-flex items-center rounded border border-light-outline-variant bg-light-surface-container-low text-light-on-surface-variant px-gutter-sm py-0.5 font-label text-label-sm">Berakhir</span></td>
+                      <td class="py-gutter-sm px-gutter-md font-mono text-mono-sm text-light-on-surface-variant tabular-nums">20 Nov, 10:00</td>
+                      <td class="py-gutter-sm px-gutter-md font-mono text-mono-sm text-light-on-surface-variant tabular-nums">24 Nov, 15:18</td>
+                      <td class="py-gutter-sm px-gutter-md font-mono text-mono-sm text-light-on-surface-variant tabular-nums">27 Nov, 10:00</td>
+                      <td class="py-gutter-sm px-gutter-lg text-right"><span class="font-body text-body-sm text-light-on-surface-variant">—</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <!-- Bottom 2-Column Grid: Failed Attempts + Push Subscriptions -->
+            <section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md items-start">
+              <div class="lg:col-span-5 rounded-md border border-light-outline-variant bg-light-surface-container-lowest overflow-hidden">
+                <div class="px-gutter-lg py-gutter-sm border-b border-light-outline-variant bg-light-surface-container-low flex items-center justify-between">
+                  <h2 class="font-title text-title-sm text-light-on-surface">Percobaan Masuk Gagal</h2>
+                  <span class="font-mono text-mono-sm text-light-on-surface-variant">7 hari</span>
+                </div>
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="border-b border-light-outline-variant bg-light-surface-container-low font-label text-label-sm text-light-on-surface-variant uppercase">
+                      <th class="py-gutter-sm px-gutter-lg">Kode (Prefix)</th>
+                      <th class="py-gutter-sm px-gutter-lg text-right">Waktu</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-light-outline-variant font-mono text-mono-sm">
+                    <tr><td class="py-gutter-sm px-gutter-lg text-light-error">8421••••</td><td class="py-gutter-sm px-gutter-lg text-right text-light-on-surface-variant tabular-nums">02 Des, 05:44</td></tr>
+                    <tr><td class="py-gutter-sm px-gutter-lg text-light-error">8421••••</td><td class="py-gutter-sm px-gutter-lg text-right text-light-on-surface-variant tabular-nums">02 Des, 05:43</td></tr>
+                    <tr><td class="py-gutter-sm px-gutter-lg text-light-on-surface">3190••••</td><td class="py-gutter-sm px-gutter-lg text-right text-light-on-surface-variant tabular-nums">01 Des, 20:11</td></tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="lg:col-span-7 rounded-md border border-light-outline-variant bg-light-surface-container-lowest overflow-hidden">
+                <div class="px-gutter-lg py-gutter-sm border-b border-light-outline-variant bg-light-surface-container-low flex items-center justify-between">
+                  <h2 class="font-title text-title-sm text-light-on-surface">Langganan Push Notifikasi</h2>
+                  <span class="font-mono text-mono-sm text-light-on-surface-variant">8 perangkat</span>
+                </div>
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="border-b border-light-outline-variant bg-light-surface-container-low font-label text-label-sm text-light-on-surface-variant uppercase">
+                      <th class="py-gutter-sm px-gutter-lg">Santri</th>
+                      <th class="py-gutter-sm px-gutter-md">Perangkat</th>
+                      <th class="py-gutter-sm px-gutter-md">Terakhir Dipakai</th>
+                      <th class="py-gutter-sm px-gutter-lg text-right">Hapus</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-light-outline-variant font-body text-body-md">
+                    <tr>
+                      <td class="py-gutter-sm px-gutter-lg font-medium text-light-on-surface">Ahmad Zaki</td>
+                      <td class="py-gutter-sm px-gutter-md text-body-sm text-light-on-surface-variant">Chrome Android · Xiaomi</td>
+                      <td class="py-gutter-sm px-gutter-md font-mono text-mono-sm text-light-on-surface-variant tabular-nums">02 Des, 06:40</td>
+                      <td class="py-gutter-sm px-gutter-lg text-right"><button type="button" aria-label="Hapus langganan" class="text-light-error hover:underline font-label text-label-sm">Hapus</button></td>
+                    </tr>
+                    <tr>
+                      <td class="py-gutter-sm px-gutter-lg font-medium text-light-on-surface">Siti Aisyah</td>
+                      <td class="py-gutter-sm px-gutter-md text-body-sm text-light-on-surface-variant">Safari iOS · iPhone 14</td>
+                      <td class="py-gutter-sm px-gutter-md font-mono text-mono-sm text-light-on-surface-variant tabular-nums">01 Des, 21:05</td>
+                      <td class="py-gutter-sm px-gutter-lg text-right"><button type="button" aria-label="Hapus langganan" class="text-light-error hover:underline font-label text-label-sm">Hapus</button></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </main>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+</body></html>

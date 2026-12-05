@@ -18,7 +18,8 @@ import {
   ImportOutlined,
 } from '@ant-design/icons'
 import { AnimatePresence, motion } from 'motion/react'
-import { AppModal, MODAL_SIZE } from '../components/AppModal'
+import { AppModal } from '../components/AppModal'
+import { MODAL_SIZE } from '../components/ModalSize'
 import { useTablePagination } from '../hooks/useTablePagination'
 import { IconBox } from '../components/IconBox'
 import { WizardSteps } from '../components/WizardSteps'
@@ -31,12 +32,6 @@ import { downloadXlsx } from '../export/download'
 // ─── Tipe konfigurasi (lihat SKILLS.md §Skill 3) ────────────────────────────
 
 export type ImportRowStatus = 'siap' | 'error' | 'duplikat'
-
-export const IMPORT_STATUS_COLOR: Record<ImportRowStatus, string> = {
-  siap: 'green',
-  error: 'red',
-  duplikat: 'orange',
-}
 
 /** Definisi kolom — dipakai untuk template & tabel preview. */
 export interface ImportColumn {
@@ -121,7 +116,7 @@ const DEFAULT_MAX_FILE_MB = 2
 const DEFAULT_MAX_ROWS = 500
 
 /** Pecah array jadi chunk berukuran size (dipakai insert batch). */
-export function chunkArray<T>(items: T[], size: number): T[][] {
+function chunkArray<T>(items: T[], size: number): T[][] {
   const out: T[][] = []
   for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size))
   return out

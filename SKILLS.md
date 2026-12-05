@@ -308,3 +308,16 @@ Aturan singkat:
 - Navigasi memakai pola mobile: `BottomNav` + drawer "Lainnya" di bawah 768px. Modal otomatis bottom sheet lewat `AppModal`.
 - Hindari `100vh`; gunakan `auto` atau `dvh`. Sisakan padding bawah untuk bottom nav.
 - Verifikasi wajib di 390px, 768px, dan desktop. Cek `scrollWidth === clientWidth`, tombol bisa ditekan, dan konten terakhir tidak tertutup bottom nav.
+
+## Skill 10 — Data berperiode & arsip (WAJIB)
+
+**Baca `docs/ARCHIVE.md` sebelum menambah tabel atau fitur apa pun yang isinya terikat waktu.** Arsip bukan fitur opsional.
+
+Aturan singkat:
+- Tabel baru yang berperiode wajib punya `academic_year_id` (FK ke `academic_years`), backfill dari tanggal, index, dan trigger `guard_year(kolom_tanggal)` atau `guard_year_month()`.
+- Tahun diisi di DB lewat trigger, jangan hanya mengandalkan payload klien.
+- Data historis membaca `student_enrollments` atau snapshot `class_id`. Jangan memakai `students.class_id` untuk periode lampau.
+- Halaman modul berperiode memakai `useActiveYear` dan `YearSelect`; jangan menyimpan tahun hanya di state lokal.
+- Rapor final (`finalized_at`) dan tahun terkunci (`is_locked`) bersifat read-only; perubahan hanya lewat RPC.
+- Sediakan snapshot tampilan untuk dokumen yang dicetak.
+- Jalankan verifikasi SQL di `docs/ARCHIVE.md` setelah migrasi, lalu `tsc`, `npm test`, dan `npm run build`.

@@ -1,0 +1,786 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Administrasi — Ringkasan (Anti-Slop)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#047857',
+        'on-success': '#FFFFFF',
+        'success-container': '#D1FAE5',
+        'on-success-container': '#065F46',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'light-primary': '#4F46E5',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#4338CA',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#475569',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#EEF2FF',
+        'light-on-secondary-container': '#312E81',
+        'light-tertiary': '#0F172A',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#F1F5F9',
+        'light-on-tertiary-container': '#0F172A',
+        'light-error': '#DC2626',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FEE2E2',
+        'light-on-error-container': '#991B1B',
+        'light-background': '#F8FAFC',
+        'light-on-background': '#0F172A',
+        'light-surface': '#F8FAFC',
+        'light-surface-dim': '#E2E8F0',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F1F5F9',
+        'light-surface-container': '#E2E8F0',
+        'light-surface-container-high': '#CBD5E1',
+        'light-surface-container-highest': '#94A3B8',
+        'light-on-surface': '#0F172A',
+        'light-surface-variant': '#F1F5F9',
+        'light-on-surface-variant': '#475569',
+        'light-outline': '#64748B',
+        'light-outline-variant': '#E2E8F0',
+        'light-inverse-surface': '#0F172A',
+        'light-inverse-on-surface': '#F8FAFC',
+        'light-inverse-primary': '#A5B4FC',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#A5B4FC',
+        'dark-on-primary': '#1E1B4B',
+        'dark-primary-container': '#4338CA',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-secondary': '#CBD5E1',
+        'dark-on-secondary': '#0F172A',
+        'dark-secondary-container': '#334155',
+        'dark-on-secondary-container': '#F8FAFC',
+        'dark-tertiary': '#94A3B8',
+        'dark-on-tertiary': '#0F172A',
+        'dark-tertiary-container': '#1E293B',
+        'dark-on-tertiary-container': '#F8FAFC',
+        'dark-error': '#FCA5A5',
+        'dark-on-error': '#7F1D1D',
+        'dark-error-container': '#991B1B',
+        'dark-on-error-container': '#FEE2E2',
+        'dark-background': '#0F172A',
+        'dark-on-background': '#F8FAFC',
+        'dark-surface': '#0F172A',
+        'dark-surface-dim': '#0F172A',
+        'dark-surface-bright': '#334155',
+        'dark-surface-container-lowest': '#020617',
+        'dark-surface-container-low': '#1E293B',
+        'dark-surface-container': '#1E293B',
+        'dark-surface-container-high': '#334155',
+        'dark-surface-container-highest': '#475569',
+        'dark-on-surface': '#F8FAFC',
+        'dark-surface-variant': '#334155',
+        'dark-on-surface-variant': '#CBD5E1',
+        'dark-outline': '#94A3B8',
+        'dark-outline-variant': '#334155',
+        'dark-inverse-surface': '#F8FAFC',
+        'dark-inverse-on-surface': '#0F172A',
+        'dark-inverse-primary': '#4F46E5',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '14px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-lg-mobile': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-background text-light-on-background font-body antialiased">
+  <div class="min-h-[1024px] w-full flex bg-light-background" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Desktop Sidebar (MainLayout + Sidebar.tsx) -->
+    <aside aria-label="Sidebar" class="w-[250px] shrink-0 bg-light-surface-container-lowest border-r border-light-outline-variant hidden lg:flex flex-col">
+      <div class="h-[1024px] sticky top-0 flex flex-col" data-stitch-vh="h-[1024px]===h-screen">
+        <div class="h-[56px] px-3 flex items-center gap-2.5 border-b border-light-outline-variant shrink-0">
+          <div class="w-8 h-8 rounded bg-light-primary text-light-on-primary flex items-center justify-center font-headline font-bold text-title-sm shrink-0">L</div>
+          <div class="min-w-0 leading-tight">
+            <div class="text-title-sm font-bold text-light-on-surface truncate">Laporanmu</div>
+            <div class="text-label-sm text-light-on-surface-variant">TA 2026/2027</div>
+          </div>
+        </div>
+        <nav aria-label="Navigasi utama" class="flex-1 overflow-y-auto p-2.5 flex flex-col gap-0.5">
+          <a href="#" class="h-10 px-3 rounded flex items-center gap-2.5 text-body-md font-medium text-light-on-surface hover:bg-light-surface-container-low">
+            <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant" aria-hidden="true">dashboard</span>
+            <span>Beranda</span>
+          </a>
+          <div aria-hidden="true" class="h-px bg-light-outline-variant my-2 mx-1"></div>
+          <div class="px-3 pt-1 pb-1 text-label-sm text-light-on-surface-variant uppercase">Akademik &amp; Santri</div>
+          <div class="ml-2.5 pl-2 border-l border-light-outline-variant flex flex-col gap-0.5">
+            <a href="#" class="h-[36px] px-2.5 rounded flex items-center gap-2.5 text-body-md font-medium text-light-on-surface hover:bg-light-surface-container-low"><span class="material-symbols-outlined text-[17px] text-light-on-surface-variant" aria-hidden="true">group</span><span>Santri</span></a>
+            <a href="#" class="h-[36px] px-2.5 rounded flex items-center gap-2.5 text-body-md font-medium text-light-on-surface hover:bg-light-surface-container-low"><span class="material-symbols-outlined text-[17px] text-light-on-surface-variant" aria-hidden="true">fact_check</span><span>Absensi</span></a>
+            <a href="#" class="h-[36px] px-2.5 rounded flex items-center gap-2.5 text-body-md font-medium text-light-on-surface hover:bg-light-surface-container-low"><span class="material-symbols-outlined text-[17px] text-light-on-surface-variant" aria-hidden="true">menu_book</span><span>Rapor &amp; Nilai</span></a>
+          </div>
+          <div class="px-3 pt-3 pb-1 text-label-sm text-light-on-surface-variant uppercase">Asrama &amp; Gerbang</div>
+          <div class="ml-2.5 pl-2 border-l border-light-outline-variant flex flex-col gap-0.5">
+            <a href="#" class="h-[36px] px-2.5 rounded flex items-center gap-2.5 text-body-md font-medium text-light-on-surface hover:bg-light-surface-container-low"><span class="material-symbols-outlined text-[17px] text-light-on-surface-variant" aria-hidden="true">bed</span><span>Asrama</span></a>
+            <a href="#" class="h-[36px] px-2.5 rounded flex items-center gap-2.5 text-body-md font-medium text-light-on-surface hover:bg-light-surface-container-low"><span class="material-symbols-outlined text-[17px] text-light-on-surface-variant" aria-hidden="true">door_front</span><span>Gerbang</span></a>
+          </div>
+          <div class="px-3 pt-3 pb-1 text-label-sm text-light-on-surface-variant uppercase">Sistem &amp; Admin</div>
+          <div class="ml-2.5 pl-2 border-l border-light-outline-variant flex flex-col gap-0.5">
+            <a href="#" aria-current="page" class="relative h-[36px] px-2.5 rounded flex items-center gap-2.5 text-body-md font-semibold bg-light-secondary-container text-light-primary">
+              <span aria-hidden="true" class="absolute top-1.5 bottom-1.5 -left-1 w-1 rounded-full bg-light-primary"></span>
+              <span class="material-symbols-outlined text-[17px] text-light-primary" aria-hidden="true">admin_panel_settings</span>
+              <span>Administrasi</span>
+            </a>
+          </div>
+        </nav>
+      </div>
+    </aside>
+
+    <!-- Main Column (Topbar + Content) -->
+    <div class="flex-1 min-w-0 flex flex-col">
+      <div class="h-[56px] bg-light-surface-container-lowest border-b border-light-outline-variant px-4 flex items-center justify-between gap-2 sticky top-0 z-20">
+        <div class="flex items-center gap-1.5 flex-1 min-w-0">
+          <button type="button" aria-label="Ciutkan sidebar" class="w-9 h-9 rounded flex items-center justify-center text-light-on-surface-variant hover:bg-light-surface-container-low shrink-0"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">menu_open</span></button>
+          <button type="button" aria-label="Kembali" class="w-9 h-9 rounded flex items-center justify-center text-light-on-surface-variant hover:bg-light-surface-container-low shrink-0"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_left</span></button>
+          <div class="flex-1 max-w-[440px] h-10 rounded border border-light-outline-variant bg-light-background px-3 hidden sm:flex items-center justify-between gap-2 text-light-on-surface-variant">
+            <span class="inline-flex items-center gap-2 text-body-md"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">search</span><span>Cari halaman…</span></span>
+            <span class="text-label-sm bg-light-surface-container-lowest border border-light-outline-variant rounded-sm px-1.5 py-0.5">Ctrl K</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="hidden xl:inline-flex items-center gap-1.5 h-[36px] px-3 rounded border border-light-outline-variant bg-light-surface-container-lowest text-label-lg text-light-on-surface"><span class="material-symbols-outlined text-[16px] text-light-primary" aria-hidden="true">apartment</span><span>Pondok Pesantren</span></span>
+          <button type="button" class="h-[36px] px-3 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:bg-light-surface-container-low inline-flex items-center gap-1.5 text-label-lg"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">smart_toy</span><span class="hidden md:inline">Asisten AI</span></button>
+          <button type="button" aria-label="Notifikasi" class="relative w-9 h-9 rounded flex items-center justify-center text-light-on-surface-variant hover:bg-light-surface-container-low"><span class="material-symbols-outlined text-[19px]" aria-hidden="true">notifications</span><span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-light-error"></span></button>
+          <div class="flex items-center gap-2.5 pl-1 pr-1 py-1 rounded">
+            <div class="w-8 h-8 rounded bg-light-primary text-light-on-primary flex items-center justify-center font-label text-label-lg shrink-0">MA</div>
+            <div class="hidden sm:block text-left leading-tight">
+              <div class="text-label-lg text-light-on-surface">Muhammad Afrizal</div>
+              <div class="text-label-sm text-light-on-surface-variant uppercase">Developer</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-5 flex-1">
+        <div class="max-w-7xl mx-auto flex flex-col gap-gutter-lg">
+
+      <!-- Page Header -->
+      <header class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant uppercase">Administrasi</span>
+          <h1 id="page-title" data-design-text-token="headline-lg" class="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-surface text-balance">Ringkasan</h1>
+          <p id="page-subtitle" data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant text-pretty">Pantauan kesehatan sistem, integritas data, dan aktivitas audit</p>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm self-start">
+          <span id="last-updated" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant mr-gutter-xs hidden sm:inline">Diperbarui baru saja</span>
+          <!-- COMPONENT: button-icon -->
+          <button id="btn-refresh" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Segarkan data ringkasan" title="Segarkan data" class="inline-flex items-center justify-center w-9 h-9 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant transition-colors duration-state-change ease-state-change hover:bg-light-surface-container-low hover:text-light-on-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">refresh</span>
+          </button>
+          <!-- COMPONENT: button-icon -->
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Panduan halaman administrasi" title="Panduan administrasi" class="inline-flex items-center justify-center w-9 h-9 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant transition-colors duration-state-change ease-state-change hover:bg-light-surface-container-low hover:text-light-on-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">help_outline</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- 5 Domain Tabs (Replacing 13-tab horizontal overflow) -->
+      <!-- COMPONENT: tabs-horizontal -->
+      <div data-component-id="tabs-horizontal" data-component-type="tabs" data-component-variant="horizontal" class="flex flex-col gap-gutter-lg">
+        <div role="tablist" aria-label="Bagian Administrasi" class="flex items-center gap-gutter-lg border-b border-light-outline-variant overflow-x-auto">
+          <button role="tab" id="tab-overview" data-tab="overview" aria-selected="true" aria-controls="panel-overview" tabindex="0" class="pb-gutter-sm border-b-2 border-light-primary text-light-primary whitespace-nowrap transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Ringkasan</span>
+          </button>
+          <button role="tab" id="tab-users" data-tab="users" aria-selected="false" aria-controls="panel-subview" tabindex="-1" class="pb-gutter-sm border-b-2 border-transparent text-light-on-surface-variant hover:text-light-on-surface whitespace-nowrap transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Pengguna &amp; Akses</span>
+          </button>
+          <button role="tab" id="tab-system" data-tab="system" aria-selected="false" aria-controls="panel-subview" tabindex="-1" class="pb-gutter-sm border-b-2 border-transparent text-light-on-surface-variant hover:text-light-on-surface whitespace-nowrap transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Sistem &amp; Otomasi</span>
+          </button>
+          <button role="tab" id="tab-data" data-tab="data" aria-selected="false" aria-controls="panel-subview" tabindex="-1" class="pb-gutter-sm border-b-2 border-transparent text-light-on-surface-variant hover:text-light-on-surface whitespace-nowrap transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Data &amp; Penyimpanan</span>
+          </button>
+          <button role="tab" id="tab-audit" data-tab="audit" aria-selected="false" aria-controls="panel-subview" tabindex="-1" class="pb-gutter-sm border-b-2 border-transparent text-light-on-surface-variant hover:text-light-on-surface whitespace-nowrap transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Audit &amp; AI</span>
+          </button>
+        </div>
+
+        <!-- Primary Overview Tab Panel -->
+        <main role="tabpanel" id="panel-overview" aria-labelledby="tab-overview" tabindex="0" class="flex flex-col gap-gutter-lg">
+
+          <!-- Row 1: Volume Metrics (Clean 4-column typographic strip, separated from alerts) -->
+          <section aria-label="Metrik volume sistem" class="grid grid-cols-2 lg:grid-cols-4 gap-gutter-md">
+            <div class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-gutter-md flex flex-col gap-gutter-xs">
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Total Baris Data</span>
+              <div class="flex items-baseline justify-between gap-gutter-sm">
+                <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface tabular-nums">1.400</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">12 tabel</span>
+              </div>
+            </div>
+
+            <div class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-gutter-md flex flex-col gap-gutter-xs">
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Santri Aktif</span>
+              <div class="flex items-baseline justify-between gap-gutter-sm">
+                <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface tabular-nums">254</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Terdaftar</span>
+              </div>
+            </div>
+
+            <div class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-gutter-md flex flex-col gap-gutter-xs">
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Akun Pengguna</span>
+              <div class="flex items-baseline justify-between gap-gutter-sm">
+                <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface tabular-nums">2</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Admin aktif</span>
+              </div>
+            </div>
+
+            <div class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-gutter-md flex flex-col gap-gutter-xs">
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Jejak Audit</span>
+              <div class="flex items-baseline justify-between gap-gutter-sm">
+                <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface tabular-nums">523</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Tabel terbesar</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Row 2: Single Source of Truth for Data Integrity Triage -->
+          <section aria-label="Temuan integritas data" class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest overflow-hidden">
+            <div class="px-gutter-lg py-gutter-md border-b border-light-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm bg-light-surface-container-low">
+              <div class="flex flex-wrap items-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-[20px] text-light-error shrink-0" aria-hidden="true">error_outline</span>
+                <h2 data-design-text-token="title-sm" class="font-title text-title-sm text-light-on-surface">Perlu Tindakan: Integritas Data</h2>
+                <!-- COMPONENT: badge-error -->
+                <span data-component-id="badge-error" data-component-type="badge" data-component-variant="error" role="status" class="inline-flex items-center rounded-full bg-light-error-container text-light-on-error-container px-gutter-sm py-0.5 tabular-nums shrink-0 whitespace-nowrap">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm">146 temuan</span>
+                </span>
+              </div>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Selesaikan langsung dari daftar berikut</span>
+            </div>
+
+            <div class="divide-y divide-light-outline-variant">
+              <div class="px-gutter-lg py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md hover:bg-light-surface-container-low transition-colors duration-state-change">
+                <div class="flex items-center gap-gutter-md min-w-0">
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-error tabular-nums w-12">121</span>
+                  <div class="flex flex-col">
+                    <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">Santri belum memiliki NIS</span>
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Menghambat sinkronisasi rapor dan dokumen akademik</span>
+                  </div>
+                </div>
+                <button type="button" class="inline-flex items-center gap-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-xs text-light-primary hover:bg-light-surface-container-low transition-colors duration-state-change">
+                  <span data-design-text-token="label-lg" class="font-label text-label-lg">Lengkapi NIS</span>
+                  <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+                </button>
+              </div>
+
+              <div class="px-gutter-lg py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md hover:bg-light-surface-container-low transition-colors duration-state-change">
+                <div class="flex items-center gap-gutter-md min-w-0">
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-warning tabular-nums w-12">15</span>
+                  <div class="flex flex-col">
+                    <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">Guru belum memiliki akun portal</span>
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Diperlukan untuk input absensi dan nilai KBM</span>
+                  </div>
+                </div>
+                <button type="button" class="inline-flex items-center gap-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-xs text-light-primary hover:bg-light-surface-container-low transition-colors duration-state-change">
+                  <span data-design-text-token="label-lg" class="font-label text-label-lg">Buat 15 akun guru</span>
+                  <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+                </button>
+              </div>
+
+              <div class="px-gutter-lg py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md hover:bg-light-surface-container-low transition-colors duration-state-change">
+                <div class="flex items-center gap-gutter-md min-w-0">
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-warning tabular-nums w-12">10</span>
+                  <div class="flex flex-col">
+                    <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">Kelas belum memiliki wali kelas</span>
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Satu-satunya syarat tersisa di checklist setup sekolah</span>
+                  </div>
+                </div>
+                <button type="button" class="inline-flex items-center gap-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-xs text-light-primary hover:bg-light-surface-container-low transition-colors duration-state-change">
+                  <span data-design-text-token="label-lg" class="font-label text-label-lg">Tetapkan wali kelas</span>
+                  <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Row 3: Asymmetric 7/5 Analytics Grid -->
+          <section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md items-stretch">
+
+            <!-- Left (7 cols): Audit Activity Line Chart (Clamped >= 0, no bezier dip below baseline) -->
+            <!-- COMPONENT: card-elevated -->
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="outlined" class="lg:col-span-7 rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg flex flex-col justify-between gap-gutter-md h-full">
+              <header class="flex flex-wrap items-center justify-between gap-gutter-sm">
+                <div>
+                  <h2 data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface">Aktivitas Audit</h2>
+                  <p id="chart-summary" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant tabular-nums">Total 142 aktivitas dalam 7 hari · Hari ini 0</p>
+                </div>
+                <div role="group" aria-label="Rentang waktu aktivitas" class="inline-flex rounded border border-light-outline-variant bg-light-surface-container-low p-0.5">
+                  <button type="button" data-range="7" class="range-btn px-gutter-sm py-1 rounded-sm bg-light-surface-container-lowest text-light-on-surface shadow-none font-label text-label-sm">7 hari</button>
+                  <button type="button" data-range="14" class="range-btn px-gutter-sm py-1 rounded-sm text-light-on-surface-variant hover:text-light-on-surface font-label text-label-sm">14 hari</button>
+                  <button type="button" data-range="30" class="range-btn px-gutter-sm py-1 rounded-sm text-light-on-surface-variant hover:text-light-on-surface font-label text-label-sm">30 hari</button>
+                </div>
+              </header>
+
+              <div class="relative w-full pt-gutter-sm">
+                <svg id="audit-chart" viewBox="0 0 640 220" class="w-full h-56 overflow-visible" role="img" aria-label="Grafik aktivitas audit harian">
+                  <!-- Populated cleanly via inline script with clamped >= 0 monotone segments -->
+                </svg>
+                <div id="chart-tooltip" class="hidden pointer-events-none absolute top-2 right-2 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-1 text-light-on-surface font-mono text-mono-sm tabular-nums"></div>
+              </div>
+            </article>
+
+            <!-- Right (5 cols): Table Row Distribution (Sorted Horizontal Bar List replacing 8-color Donut) -->
+            <!-- COMPONENT: card-elevated -->
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="outlined" class="lg:col-span-5 rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg flex flex-col gap-gutter-md h-full">
+              <header class="flex items-center justify-between gap-gutter-sm">
+                <div>
+                  <h2 data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface">Distribusi Baris per Tabel</h2>
+                  <p id="dist-subtitle" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant tabular-nums">877 baris (tanpa Audit Log)</p>
+                </div>
+                <button id="btn-toggle-log" type="button" aria-pressed="true" class="inline-flex items-center rounded border border-light-primary bg-light-secondary-container text-light-on-secondary-container px-gutter-sm py-1 font-label text-label-sm transition-colors duration-state-change">
+                  Tanpa Log
+                </button>
+              </header>
+
+              <ul id="table-dist-list" class="flex flex-col gap-gutter-sm">
+                <!-- Populated via script with sorted horizontal bars -->
+              </ul>
+            </article>
+          </section>
+
+          <!-- Row 4: Bottom 2-Column Grid (System Health + Grouped Audit Feed, NO 3x3 duplicate launcher grid) -->
+          <section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md items-stretch">
+
+            <!-- Left (5 cols): Kesehatan Sistem & Setup -->
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="outlined" class="lg:col-span-5 rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg flex flex-col justify-between gap-gutter-md h-full">
+              <div class="flex flex-col gap-gutter-md">
+                <h2 data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface">Kesehatan Sistem</h2>
+
+                <div class="divide-y divide-light-outline-variant">
+                  <div class="py-gutter-sm flex items-center justify-between gap-gutter-sm">
+                    <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Latensi Database</span>
+                    <!-- COMPONENT: badge-success -->
+                    <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center rounded-full bg-success-container text-on-success-container px-gutter-sm py-0.5 tabular-nums">
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm">281 ms</span>
+                    </span>
+                  </div>
+
+                  <div class="py-gutter-sm flex items-center justify-between gap-gutter-sm">
+                    <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Mode Maintenance</span>
+                    <div class="flex items-center gap-gutter-sm">
+                      <span id="maintenance-label" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Nonaktif</span>
+                      <button id="btn-maintenance" type="button" role="switch" aria-checked="false" aria-label="Aktifkan mode maintenance" class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-light-outline-variant transition-colors duration-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary">
+                        <span id="maintenance-knob" class="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-light-surface-container-lowest translate-x-0 transition-transform duration-state-change"></span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="py-gutter-sm flex items-center justify-between gap-gutter-sm">
+                    <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Tugas Terakhir</span>
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface tabular-nums text-right">Sinkronisasi Statistik · 20 Nov, 05:13</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Compact Setup Progress (Only surfaces remaining blocker instead of listing all 4 done items) -->
+              <div class="rounded border border-light-outline-variant bg-light-surface-container-low p-gutter-md flex flex-col gap-gutter-sm">
+                <div class="flex items-center justify-between gap-gutter-sm">
+                  <span data-design-text-token="title-sm" class="font-title text-title-sm text-light-on-surface">Setup Sekolah</span>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-primary tabular-nums">4/5 (80%)</span>
+                </div>
+                <div class="w-full h-1.5 rounded-full bg-light-surface-container-highest overflow-hidden">
+                  <div class="h-full w-4/5 rounded-full bg-light-primary"></div>
+                </div>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">
+                  Profil sekolah, kelas, guru, dan tahun akademik aktif sudah siap. Tersisa: <span class="text-light-on-surface font-medium">10 wali kelas</span>.
+                </p>
+              </div>
+            </article>
+
+            <!-- Right (7 cols): Grouped Audit Feed -->
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="outlined" class="lg:col-span-7 rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg flex flex-col justify-between gap-gutter-md h-full">
+              <div class="flex flex-col gap-gutter-md">
+                <header class="flex items-center justify-between gap-gutter-sm">
+                  <div>
+                    <h2 data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface">Audit Terbaru</h2>
+                    <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Kejadian beruntun yang identik diringkas otomatis</p>
+                  </div>
+                  <button type="button" id="btn-goto-audit" class="font-label text-label-lg text-light-primary hover:underline">
+                    <span data-design-text-token="label-lg">Lihat semua</span>
+                  </button>
+                </header>
+
+                <div class="divide-y divide-light-outline-variant">
+                  <!-- Grouped consecutive LOGIN events -->
+                  <div class="py-gutter-sm flex flex-col gap-gutter-sm">
+                    <div class="flex items-center justify-between gap-gutter-md">
+                      <div class="flex items-center gap-gutter-sm min-w-0">
+                        <!-- COMPONENT: badge-numeric -->
+                        <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" role="status" class="inline-flex items-center rounded border border-light-outline-variant bg-light-surface-container-low text-light-on-surface-variant px-gutter-sm py-0.5 tabular-nums shrink-0">
+                          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm">LOGIN ×5</span>
+                        </span>
+                        <div class="flex flex-col min-w-0">
+                          <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">Akun Pengguna · Muhammad Afrizal</span>
+                          <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant tabular-nums">01 Des 2026, 22:05 – 22:36</span>
+                        </div>
+                      </div>
+                      <button id="btn-expand-logins" type="button" aria-expanded="false" class="font-label text-label-sm text-light-primary hover:underline shrink-0">
+                        Rincian
+                      </button>
+                    </div>
+                    <ul id="login-details" class="hidden pl-gutter-lg border-l border-light-outline-variant flex flex-col gap-1 font-mono text-mono-sm text-light-on-surface-variant tabular-nums">
+                      <li>01 Des 2026 · 22:36 — Sesi portal aktif</li>
+                      <li>01 Des 2026 · 22:34 — Login berhasil</li>
+                      <li>01 Des 2026 · 22:22 — Login berhasil (2×)</li>
+                      <li>01 Des 2026 · 22:05 — Login berhasil</li>
+                    </ul>
+                  </div>
+
+                  <div class="py-gutter-sm flex items-center justify-between gap-gutter-md">
+                    <div class="flex items-center gap-gutter-sm min-w-0">
+                      <span class="inline-flex items-center rounded border border-light-outline-variant bg-light-surface-container-low text-light-on-surface-variant px-gutter-sm py-0.5 shrink-0 font-mono text-mono-sm">SYNC</span>
+                      <div class="flex flex-col min-w-0">
+                        <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">Sinkronisasi Statistik · Sistem Otomasi</span>
+                        <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant tabular-nums">20 Nov 2026, 05:13</span>
+                      </div>
+                    </div>
+                    <span class="font-body text-body-sm text-success shrink-0">Sukses</span>
+                  </div>
+
+                  <div class="py-gutter-sm flex items-center justify-between gap-gutter-md">
+                    <div class="flex items-center gap-gutter-sm min-w-0">
+                      <span class="inline-flex items-center rounded border border-light-outline-variant bg-light-surface-container-low text-light-on-surface-variant px-gutter-sm py-0.5 shrink-0 font-mono text-mono-sm">UPDATE</span>
+                      <div class="flex flex-col min-w-0">
+                        <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface">Jadwal KBM · Penyesuaian semester ganjil</span>
+                        <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant tabular-nums">19 Nov 2026, 14:20</span>
+                      </div>
+                    </div>
+                    <span class="font-body text-body-sm text-light-on-surface-variant shrink-0">252 baris</span>
+                  </div>
+                </div>
+              </div>
+            </article>
+          </section>
+        </main>
+
+        <!-- Secondary Domain Panel (Demonstrates how 13 tabs group cleanly into 5 domain tabs) -->
+        <section role="tabpanel" id="panel-subview" tabindex="0" class="hidden flex-col gap-gutter-md">
+          <div class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg flex flex-col gap-gutter-md">
+            <div class="flex flex-wrap items-center justify-between gap-gutter-sm border-b border-light-outline-variant pb-gutter-md">
+              <div>
+                <h2 id="subview-heading" class="font-headline text-title-md text-light-on-surface">Sub-modul</h2>
+                <p id="subview-desc" class="font-body text-body-sm text-light-on-surface-variant">Pilih sub-halaman di bawah untuk mengelola bagian ini.</p>
+              </div>
+              <div id="subview-pills" class="flex flex-wrap items-center gap-gutter-sm"></div>
+            </div>
+            <p class="font-body text-body-md text-light-on-surface-variant">
+              Pengelompokan ini memangkas 13 tab horizontal menjadi 5 domain utama tanpa menghilangkan satu pun halaman dari <code class="font-mono text-mono-sm">AdminPage.tsx</code>.
+            </p>
+          </div>
+        </section>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      // 1. Audit Activity Chart (Clamped >= 0, clean SVG)
+      var chartData = {
+        7: [
+          { label: '26/11', val: 0 },
+          { label: '27/11', val: 0 },
+          { label: '28/11', val: 65 },
+          { label: '29/11', val: 52 },
+          { label: '30/11', val: 12 },
+          { label: '01/12', val: 9 },
+          { label: '02/12', val: 0 }
+        ],
+        14: [
+          { label: '19/11', val: 14 },
+          { label: '21/11', val: 22 },
+          { label: '23/11', val: 8 },
+          { label: '25/11', val: 4 },
+          { label: '27/11', val: 0 },
+          { label: '28/11', val: 65 },
+          { label: '30/11', val: 12 },
+          { label: '02/12', val: 0 }
+        ],
+        30: [
+          { label: '03/11', val: 18 },
+          { label: '08/11', val: 31 },
+          { label: '13/11', val: 24 },
+          { label: '18/11', val: 42 },
+          { label: '23/11', val: 10 },
+          { label: '28/11', val: 65 },
+          { label: '02/12', val: 0 }
+        ]
+      };
+
+      function renderChart(range) {
+        var svg = document.getElementById('audit-chart');
+        var summary = document.getElementById('chart-summary');
+        var tooltip = document.getElementById('chart-tooltip');
+        var pts = chartData[range] || chartData[7];
+        var total = pts.reduce(function (s, p) { return s + p.val; }, 0);
+        summary.textContent = 'Total ' + total + ' aktivitas dalam ' + range + ' hari · Hari ini 0';
+
+        var padL = 36, padR = 16, padT = 16, padB = 28;
+        var w = 640 - padL - padR;
+        var h = 220 - padT - padB;
+        var maxVal = 80;
+
+        var html = '<defs><linearGradient id="auditFill" x1="0" y1="0" x2="0" y2="1">' +
+          '<stop offset="0%" stop-color="#2A14B4" stop-opacity="0.16"/>' +
+          '<stop offset="100%" stop-color="#2A14B4" stop-opacity="0.0"/>' +
+          '</linearGradient></defs>';
+
+        [0, 20, 40, 60, 80].forEach(function (tick) {
+          var y = padT + h - (tick / maxVal) * h;
+          html += '<line x1="' + padL + '" y1="' + y + '" x2="' + (padL + w) + '" y2="' + y + '" stroke="#E4E1ED" stroke-dasharray="' + (tick === 0 ? '0' : '3 3') + '" />';
+          html += '<text x="' + (padL - 8) + '" y="' + (y + 4) + '" text-anchor="end" fill="#777586" font-size="11" font-family="Spline Sans Mono, monospace">' + tick + '</text>';
+        });
+
+        var coords = pts.map(function (p, i) {
+          var x = padL + (i / (pts.length - 1)) * w;
+          var clamped = Math.max(0, p.val);
+          var y = padT + h - (clamped / maxVal) * h;
+          return { x: x, y: y, label: p.label, val: clamped };
+        });
+
+        var linePath = coords.map(function (c, i) {
+          return (i === 0 ? 'M ' : 'L ') + c.x.toFixed(1) + ' ' + c.y.toFixed(1);
+        }).join(' ');
+
+        var areaPath = linePath + ' L ' + coords[coords.length - 1].x.toFixed(1) + ' ' + (padT + h) + ' L ' + coords[0].x.toFixed(1) + ' ' + (padT + h) + ' Z';
+        html += '<path d="' + areaPath + '" fill="url(#auditFill)" />';
+        html += '<path d="' + linePath + '" fill="none" stroke="#2A14B4" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" />';
+
+        var peak = coords.reduce(function (best, c) { return c.val > best.val ? c : best; }, coords[0]);
+        coords.forEach(function (c) {
+          html += '<text x="' + c.x.toFixed(1) + '" y="' + (padT + h + 18) + '" text-anchor="middle" fill="#777586" font-size="11" font-family="Spline Sans Mono, monospace">' + c.label + '</text>';
+          var isPeak = c === peak && c.val > 0;
+          html += '<circle cx="' + c.x.toFixed(1) + '" cy="' + c.y.toFixed(1) + '" r="' + (isPeak ? '5' : '4') + '" fill="' + (isPeak ? '#2A14B4' : '#FFFFFF') + '" stroke="' + (isPeak ? '#FFFFFF' : '#2A14B4') + '" stroke-width="2" class="chart-dot cursor-pointer" data-label="' + c.label + '" data-val="' + c.val + '" />';
+        });
+        if (peak && peak.val > 0) {
+          var badgeW = 66, badgeH = 20;
+          var bx = Math.min(padL + w - badgeW, Math.max(padL, peak.x - badgeW / 2));
+          var by = Math.max(2, peak.y - badgeH - 8);
+          html += '<rect x="' + bx.toFixed(1) + '" y="' + by.toFixed(1) + '" width="' + badgeW + '" height="' + badgeH + '" rx="4" fill="#EEF2FF" stroke="#C7D2FE" />';
+          html += '<text x="' + (bx + badgeW / 2).toFixed(1) + '" y="' + (by + 13.5).toFixed(1) + '" text-anchor="middle" fill="#2A14B4" font-size="10.5" font-weight="600" font-family="Spline Sans Mono, monospace">Puncak ' + peak.val + '</text>';
+        }
+
+        svg.innerHTML = html;
+
+        svg.querySelectorAll('.chart-dot').forEach(function (dot) {
+          dot.addEventListener('mouseenter', function () {
+            tooltip.textContent = dot.getAttribute('data-label') + ' · ' + dot.getAttribute('data-val') + ' aktivitas';
+            tooltip.classList.remove('hidden');
+          });
+          dot.addEventListener('mouseleave', function () {
+            tooltip.classList.add('hidden');
+          });
+        });
+      }
+
+      document.querySelectorAll('.range-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          document.querySelectorAll('.range-btn').forEach(function (b) {
+            b.className = 'range-btn px-gutter-sm py-1 rounded-sm text-light-on-surface-variant hover:text-light-on-surface font-label text-label-sm';
+          });
+          btn.className = 'range-btn px-gutter-sm py-1 rounded-sm bg-light-surface-container-lowest text-light-on-surface font-label text-label-sm';
+          renderChart(btn.getAttribute('data-range'));
+        });
+      });
+
+      renderChart('7');
+
+      // 2. Sorted Horizontal Bar List for Table Distribution
+      var baseTables = [
+        { name: 'Santri', count: 254 },
+        { name: 'Jadwal KBM', count: 252 },
+        { name: 'Riwayat Wafa', count: 131 },
+        { name: 'Materi Ibadah', count: 60 },
+        { name: 'Absensi', count: 44 },
+        { name: 'Mata Pelajaran', count: 26 },
+        { name: 'Kelas', count: 18 },
+        { name: 'Lainnya', count: 89 }
+      ];
+      var excludeLog = true;
+
+      function renderDistribution() {
+        var list = document.getElementById('table-dist-list');
+        var sub = document.getElementById('dist-subtitle');
+        var items = excludeLog ? baseTables.slice() : [{ name: 'Audit Log', count: 523 }].concat(baseTables);
+        items.sort(function (a, b) { return b.count - a.count; });
+        var max = items[0].count;
+        var total = items.reduce(function (s, i) { return s + i.count; }, 0);
+
+        sub.textContent = total.toLocaleString('id-ID') + ' baris (' + (excludeLog ? 'tanpa Audit Log' : 'termasuk Audit Log') + ')';
+
+        list.innerHTML = items.map(function (item) {
+          var pct = Math.max(4, Math.round((item.count / max) * 100));
+          return '<li class="flex flex-col gap-1">' +
+            '<div class="flex items-center justify-between text-body-sm font-body">' +
+              '<span class="text-light-on-surface">' + item.name + '</span>' +
+              '<span class="font-mono text-mono-sm text-light-on-surface tabular-nums">' + item.count.toLocaleString('id-ID') + '</span>' +
+            '</div>' +
+            '<div class="w-full h-1.5 rounded-full bg-light-surface-container overflow-hidden">' +
+              '<div class="h-full rounded-full bg-light-primary" style="width:' + pct + '%"></div>' +
+            '</div>' +
+          '</li>';
+        }).join('');
+      }
+
+      document.getElementById('btn-toggle-log').addEventListener('click', function () {
+        excludeLog = !excludeLog;
+        this.setAttribute('aria-pressed', String(excludeLog));
+        this.className = excludeLog
+          ? 'inline-flex items-center rounded border border-light-primary bg-light-secondary-container text-light-on-secondary-container px-gutter-sm py-1 font-label text-label-sm transition-colors duration-state-change'
+          : 'inline-flex items-center rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant px-gutter-sm py-1 font-label text-label-sm transition-colors duration-state-change';
+        renderDistribution();
+      });
+
+      renderDistribution();
+
+      // 3. Maintenance Toggle & Expandable Login Group
+      var maintBtn = document.getElementById('btn-maintenance');
+      var maintKnob = document.getElementById('maintenance-knob');
+      var maintLabel = document.getElementById('maintenance-label');
+      maintBtn.addEventListener('click', function () {
+        var active = maintBtn.getAttribute('aria-checked') === 'true';
+        var next = !active;
+        maintBtn.setAttribute('aria-checked', String(next));
+        maintBtn.className = next
+          ? 'relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-light-primary transition-colors duration-state-change'
+          : 'relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-light-outline-variant transition-colors duration-state-change';
+        maintKnob.className = next
+          ? 'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-light-surface-container-lowest translate-x-4 transition-transform duration-state-change'
+          : 'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-light-surface-container-lowest translate-x-0 transition-transform duration-state-change';
+        maintLabel.textContent = next ? 'Aktif' : 'Nonaktif';
+      });
+
+      var expandBtn = document.getElementById('btn-expand-logins');
+      var loginDetails = document.getElementById('login-details');
+      expandBtn.addEventListener('click', function () {
+        var open = expandBtn.getAttribute('aria-expanded') === 'true';
+        expandBtn.setAttribute('aria-expanded', String(!open));
+        loginDetails.classList.toggle('hidden');
+        expandBtn.textContent = open ? 'Rincian' : 'Tutup';
+      });
+
+      // 4. Domain Tab Switching
+      var domainMeta = {
+        overview: { title: 'Ringkasan', sub: 'Pantauan kesehatan sistem, integritas data, dan aktivitas audit', pills: [] },
+        users: { title: 'Pengguna & Akses', sub: 'Kelola akun staf, peran modul, dan sesi portal', pills: ['Pengguna', 'Peran & Hak Akses', 'Akses Portal'] },
+        system: { title: 'Sistem & Otomasi', sub: 'Saklar fitur, tugas pemeliharaan, dan integrasi API', pills: ['Pengaturan Sistem', 'Otomasi', 'Integrasi'] },
+        data: { title: 'Data & Penyimpanan', sub: 'Volume tabel, berkas media, penyimpanan, dan sampah', pills: ['Basis Data', 'Penyimpanan', 'Media', 'Sampah'] },
+        audit: { title: 'Audit & AI', sub: 'Jejak perubahan data dan ringkasan temuan sekolah', pills: ['Jejak Audit', 'Analisis AI'] }
+      };
+
+      function switchTab(key) {
+        document.querySelectorAll('[role="tab"]').forEach(function (t) {
+          var isSelected = t.getAttribute('data-tab') === key;
+          t.setAttribute('aria-selected', String(isSelected));
+          t.setAttribute('tabindex', isSelected ? '0' : '-1');
+          t.className = isSelected
+            ? 'pb-gutter-sm border-b-2 border-light-primary text-light-primary whitespace-nowrap transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary'
+            : 'pb-gutter-sm border-b-2 border-transparent text-light-on-surface-variant hover:text-light-on-surface whitespace-nowrap transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary';
+        });
+
+        var meta = domainMeta[key];
+        document.getElementById('page-title').textContent = meta.title;
+        document.getElementById('page-subtitle').textContent = meta.sub;
+
+        var overviewPanel = document.getElementById('panel-overview');
+        var subPanel = document.getElementById('panel-subview');
+
+        if (key === 'overview') {
+          overviewPanel.classList.remove('hidden');
+          subPanel.classList.add('hidden');
+          subPanel.classList.remove('flex');
+        } else {
+          overviewPanel.classList.add('hidden');
+          subPanel.classList.remove('hidden');
+          subPanel.classList.add('flex');
+          document.getElementById('subview-heading').textContent = meta.title;
+          document.getElementById('subview-desc').textContent = meta.sub;
+          document.getElementById('subview-pills').innerHTML = meta.pills.map(function (p, idx) {
+            return '<button type="button" class="px-gutter-md py-1 rounded border ' +
+              (idx === 0 ? 'border-light-primary bg-light-secondary-container text-light-on-secondary-container' : 'border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant') +
+              ' font-label text-label-lg">' + p + '</button>';
+          }).join('');
+        }
+      }
+
+      document.querySelectorAll('[role="tab"]').forEach(function (tabBtn) {
+        tabBtn.addEventListener('click', function () {
+          switchTab(tabBtn.getAttribute('data-tab'));
+        });
+      });
+
+      document.getElementById('btn-goto-audit').addEventListener('click', function () {
+        switchTab('audit');
+      });
+
+      document.getElementById('btn-refresh').addEventListener('click', function () {
+        document.getElementById('last-updated').textContent = 'Disegarkan barusan';
+      });
+    })();
+  </script>
+
+
+</div></body></html>

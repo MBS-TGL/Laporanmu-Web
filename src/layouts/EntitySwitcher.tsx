@@ -32,6 +32,7 @@ export function EntitySwitcher({ fullWidth = false }: EntitySwitcherProps) {
   return (
     <>
       <div
+        className={fullWidth ? undefined : 'topbar-entity'}
         style={
           fullWidth
             ? {
@@ -61,7 +62,6 @@ export function EntitySwitcher({ fullWidth = false }: EntitySwitcherProps) {
             </div>
           )}
           <Select
-            size="small"
             value={entityId ?? undefined}
             loading={entities.length === 0}
             onChange={(id) => {
@@ -69,10 +69,10 @@ export function EntitySwitcher({ fullWidth = false }: EntitySwitcherProps) {
               message.success(`Beralih ke ${entities.find((e) => e.id === id)?.name ?? 'entity'}`)
             }}
             options={switchable.map((e) => ({ value: e.id, label: e.name }))}
-            prefix={<AppstoreOutlined style={{ color: '#64748b', fontSize: 12 }} />}
+            prefix={<AppstoreOutlined style={{ color: '#64748b', fontSize: fullWidth ? 13 : 15 }} />}
             // Topbar: menyusut saat ruang mepet (nama terpotong elipsis).
             // Drawer: memenuhi lebar kontainer karena ruangnya lega.
-            style={fullWidth ? { width: '100%' } : { width: 180, flexShrink: 0 }}
+            style={fullWidth ? { width: '100%' } : { width: 190, flexShrink: 0 }}
             aria-label="Pilih entity lembaga"
           />
         </div>
@@ -80,11 +80,16 @@ export function EntitySwitcher({ fullWidth = false }: EntitySwitcherProps) {
           <Tooltip title="Kelola entity">
             <Button
               type="text"
-              size="small"
-              icon={<SettingOutlined style={{ fontSize: 13 }} />}
+              icon={<SettingOutlined style={{ fontSize: fullWidth ? 14 : 16 }} />}
               onClick={() => setManageOpen(true)}
               aria-label="Kelola entity"
-              style={{ width: 28, height: 28, color: '#64748b', flexShrink: 0 }}
+              style={{
+                width: fullWidth ? 28 : 36,
+                height: fullWidth ? 28 : 36,
+                borderRadius: 10,
+                color: '#64748b',
+                flexShrink: 0,
+              }}
             />
           </Tooltip>
         )}

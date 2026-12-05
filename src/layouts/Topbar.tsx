@@ -34,6 +34,7 @@ import {
 } from '@ant-design/icons'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { EntitySwitcher } from './EntitySwitcher'
+import { AppLauncher } from './AppLauncher'
 import {
   DASHBOARD_ITEM,
   NAV_GROUPS,
@@ -178,6 +179,7 @@ const notifIconBoxStyle: CSSProperties = {
 }
 
 function useProfileMenu(onAction?: () => void) {
+  const navigate = useNavigate()
   const { profile } = useProfile()
   const logout = useLogout()
   const multiEntityEnabled = useFlag('system.multi_entity')
@@ -215,12 +217,16 @@ function useProfileMenu(onAction?: () => void) {
         },
         { type: 'divider' as const },
         ...entityMenuItems,
+        { key: 'account', icon: <UserOutlined />, label: 'Akun Saya' },
         { key: 'logout', icon: <LogoutOutlined />, label: 'Keluar', danger: true },
       ],
       onClick: ({ key }: { key: string }) => {
         if (key === 'logout') {
           onAction?.()
           logout.mutate()
+        } else if (key === 'account') {
+          onAction?.()
+          navigate('/account')
         } else if (key.startsWith('entity_')) {
           const targetId = key.replace('entity_', '')
           switchEntity(targetId)
@@ -301,10 +307,12 @@ export function Topbar({
   }
 
   // Bersihkan pencarian saat pindah halaman
-  useEffect(() => {
+  const [prevPath, setPrevPath] = useState(location.pathname)
+  if (location.pathname !== prevPath) {
+    setPrevPath(location.pathname)
     setSearchQuery('')
     setSearchFocused(false)
-  }, [location.pathname])
+  }
 
   // Shortcut Ctrl+K / Cmd+K untuk fokus ke pencarian
   const isMac = typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform)
@@ -336,9 +344,7 @@ export function Topbar({
   // Mount sekali setelah pertama dibuka: chunk lazy terunduh belakangan,
   // animasi Drawer antd tetap utuh di buka/tutup berikutnya.
   const [chatMounted, setChatMounted] = useState(false)
-  useEffect(() => {
-    if (chatOpen) setChatMounted(true)
-  }, [chatOpen])
+  if (chatOpen && !chatMounted) setChatMounted(true)
 
   const initials = (profile?.name ?? '?')
     .split(' ')
@@ -365,6 +371,7 @@ export function Topbar({
     <Avatar
       shape="square"
       size={34}
+      src={profile?.avatar_url ?? undefined}
       style={{ background: '#4f46e5', color: '#fff', fontWeight: 600, fontSize: 13, borderRadius: 10, cursor: 'pointer' }}
     >
       {profile ? initials : <UserOutlined />}
@@ -374,6 +381,7 @@ export function Topbar({
       <Avatar
         shape="square"
         size={34}
+        src={profile?.avatar_url ?? undefined}
         style={{ background: '#4f46e5', color: '#fff', fontWeight: 600, fontSize: 13, borderRadius: 10 }}
       >
         {profile ? initials : <UserOutlined />}
@@ -746,6 +754,8 @@ export function Topbar({
 
               {/* Entity hanya di desktop. Di mobile pindah ke drawer menu & dropdown profil */}
               {!isMobile && <EntitySwitcher />}
+
+              <AppLauncher />
 
               <Button
                 icon={<RobotOutlined style={{ fontSize: 14 }} />}

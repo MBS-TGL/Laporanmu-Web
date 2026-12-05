@@ -19,6 +19,16 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+/* Kontrol form TIDAK mewarisi font-family dari body — browser memaksa font
+   sistem UI pada button/input/select/textarea. Tanpa aturan ini, tombol
+   (mis. bar tab admin) tampil dengan font berbeda dari teks di sekitarnya. */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
 #root {
   display: flex;
   flex-direction: column;
@@ -1491,6 +1501,51 @@ body {
   background: rgba(79, 70, 229, 0.06);
 }
 
+/* ─── Struktur organisasi: baris jabatan ─── */
+/* Desktop: tiga kolom sejajar (jabatan, pemegang, aksi) agar status mudah
+   dipindai. Di bawah 768px kolom bertumpuk: nama pemegang turun ke baris
+   sendiri, tombol pindah ke kanan bawah. Layout mobile punya state sendiri,
+   bukan grid desktop yang diperkecil. */
+.org-row {
+  grid-template-columns: minmax(170px, 1fr) minmax(200px, 1.35fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.org-row:last-child {
+  border-bottom: none !important;
+}
+
+@media (max-width: 767px) {
+  .org-row {
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      'role   action'
+      'holder holder';
+    column-gap: 10px;
+    row-gap: 6px;
+    align-items: start;
+  }
+
+  .org-row > *:nth-child(1) {
+    grid-area: role;
+  }
+
+  .org-row > *:nth-child(2) {
+    grid-area: holder;
+  }
+
+  .org-row > *:nth-child(3) {
+    grid-area: action;
+    align-self: start;
+  }
+
+  /* Tombol aksi tidak boleh menempel ke judul jabatan di baris atas. */
+  .org-row > *:nth-child(3) > button {
+    padding-inline: 8px;
+  }
+}
+
 /* ─── P4 Pusat Dokumen: cetak dokumen berkop (modal chrome disembunyikan) ─── */
 @media print {
   body * {
@@ -1575,7 +1630,15 @@ body {
 /* Buku Prestasi: saat dicetak hanya tabel lembar yang tampil, tanpa chrome
    aplikasi (toolbar, tab, sidebar). Tabel dibuat hitam-putih agar hemat tinta
    dan kolom Paraf tetap punya ruang tanda tangan. */
+.prestasi-print {
+  display: none;
+}
+
 @media print {
+  .prestasi-print {
+    display: block;
+  }
+
   .print-hide {
     display: none !important;
   }
@@ -1601,3 +1664,82 @@ body {
 }
 
 
+
+/* Canvas editor untuk template rapor: hanya aktif di dalam pratinjau builder. */
+.canvas-edit [data-label-key] {
+  cursor: text;
+}
+
+.canvas-edit [data-label-key]:hover {
+  background: rgba(79, 70, 229, 0.08);
+  box-shadow: 0 0 0 1px rgba(79, 70, 229, 0.35);
+}
+
+.canvas-edit [data-block-id] {
+  cursor: grab;
+}
+
+.canvas-edit [data-block-id]:active {
+  cursor: grabbing;
+}
+
+.canvas-edit[data-dragging] [data-block-id] {
+  outline: 2px dashed rgba(79, 70, 229, 0.5);
+  outline-offset: 2px;
+}
+
+.canvas-label-input {
+  font-family: 'Plus Jakarta Sans Variable', sans-serif;
+  font-size: 13px;
+  line-height: 1.4;
+  padding: 2px 6px;
+  color: #0f172a;
+  background: #fff;
+  border: 2px solid #4f46e5;
+  border-radius: 4px;
+  outline: none;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.18);
+}
+
+.canvas-edit [data-logo-slot] {
+  cursor: pointer;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.canvas-edit [data-logo-slot]:hover {
+  background: rgba(79, 70, 229, 0.08);
+  box-shadow: 0 0 0 1px rgba(79, 70, 229, 0.35);
+}
+
+/* Baris arsip berselang-seling: membantu memindai daftar periode panjang.
+   color-mix menjaga tint tetap netral di tema terang maupun gelap. */
+.archive-row-alt > td {
+  background: color-mix(in srgb, currentColor 3%, transparent);
+}
+
+.archive-row-alt:hover > td {
+  background: color-mix(in srgb, currentColor 7%, transparent);
+}
+
+/* Topbar: samakan tinggi dan radius kontrol entity dengan tombol 36px
+   di sebelahnya (Asisten AI, notifikasi, pencarian). */
+.topbar-entity .ant-select {
+  height: 36px;
+}
+
+.topbar-entity .ant-select-selector {
+  height: 36px !important;
+  border-radius: 10px !important;
+  padding-inline: 10px !important;
+}
+
+.topbar-entity .ant-select-selection-item,
+.topbar-entity .ant-select-content {
+  line-height: 34px !important;
+}
+
+.topbar-entity .ant-select-arrow {
+  font-size: 14px;
+  inset-inline-end: 10px;
+}

@@ -27,7 +27,7 @@ export const AI_KNOWLEDGE: AiKnowledgeEntry[] = [
     title: 'Fitur Laporanmu',
     keywords: ['fitur', 'aplikasi', 'laporanmu', 'modul', 'menu apa', 'apa saja', 'kegunaan'],
     answer:
-      'Laporanmu mengelola data santri dan guru, poin dan disiplin, absensi, izin keluar, gerbang, asrama, kesehatan, bimbingan konseling, halaqah, ekstrakurikuler, ibadah, jadwal, penilaian, rapor, CBT, keuangan SPP, tabungan, inventaris, pengumuman, dan administrasi. Menu yang terlihat bergantung pada role dan izin akun.',
+      'Laporanmu mengelola data santri dan guru, poin dan disiplin, absensi, izin keluar, gerbang, asrama, kesehatan, bimbingan konseling, halaqah, ekstrakurikuler, ibadah, jadwal, penilaian, rapor, CBT, biaya dan tagihan, tabungan, inventaris, pengumuman, dan administrasi. Menu yang terlihat bergantung pada role dan izin akun.',
   },
   {
     id: 'poin-santri',
@@ -255,9 +255,9 @@ export const AI_KNOWLEDGE: AiKnowledgeEntry[] = [
   },
   {
     id: 'spp',
-    title: 'Keuangan SPP',
+    title: 'Biaya & Tagihan',
     keywords: ['spp', 'keuangan', 'tagihan', 'pembayaran', 'tunggakan', 'uang sekolah'],
-    answer: 'Tagihan, pembayaran, dan tunggakan SPP ada di halaman Keuangan SPP (/finance).',
+    answer: 'Komponen biaya, tagihan santri, dan riwayat pembayaran ada di halaman Biaya & Tagihan (/finance).',
     route: '/finance',
     perm: 'finance:read',
     flag: 'module.finance_spp',

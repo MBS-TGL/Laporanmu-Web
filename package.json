@@ -32,6 +32,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@testing-library/react": "^16.3.3",
     "@types/node": "^24.19.2",
     "@types/papaparse": "^5.5.2",
     "@types/react": "^19.3.0",
@@ -41,9 +42,26 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.7",
     "globals": "^17.13.0",
+    "jsdom": "^31.0.1",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.72.0",
     "vite": "^8.3.5",
     "vitest": "^4.1.12"
-  }
+  },
+  "description": "Sistem Manajemen Perilaku Siswa (platform pesantren/sekolah) — rebuild dari Laporanmu V1 dengan UI yang konsisten (Ant Design v6) dan skema Supabase yang rapi sebagai source of truth di repo ini.",
+  "main": "eslint.config.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MBS-TGL/Laporanmu-Web.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/MBS-TGL/Laporanmu-Web/issues"
+  },
+  "homepage": "https://github.com/MBS-TGL/Laporanmu-Web#readme"
 }

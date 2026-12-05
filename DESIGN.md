@@ -92,6 +92,21 @@ Checklist mobile (ringkasan dari skill):
 
 - Rasanya mendekati **administrasi modern yang rapi** (mis. Linear untuk ketenangan struktur) tapi dengan bahasa & konten Indonesia sekolah yang nyata. Jangan kloning produk lain (R-30): identitas datang dari palet indigo + data sekolah nyata + bahasa Indonesia.
 
+## Bahasa desain area admin (`/admin`)
+
+Halaman admin memakai satu sistem panel yang lebih rapat daripada halaman data lain. Semua lewat token AntD, tanpa file CSS baru. Sumber: `src/features/admin/ui/`.
+
+| Elemen | Aturan | Alasan |
+|---|---|---|
+| `Panel` | Bingkai 1px `colorBorderSecondary`, radius 14, **tanpa bayangan** | Pemisah panel dibawa oleh garis, bukan elevasi (R-12) |
+| Header panel | Judul 14px/600 + deskripsi 12.5px sekunder + `extra` di kanan (boleh membungkus) | Halaman admin padat: aksi & filter menempel pada panelnya, bukan baris terpisah |
+| `MetricTile` | Label kecil di atas, angka 20px/700 `tabular-nums`, `hint` di kanan | Angka dulu yang dibaca; label di atas menjaga kolom rata |
+| `Badge` | Pil tenang, 1 tone per status nyata | Warna hanya menandai status, bukan dekorasi (R-01) |
+| Grid metrik | 2 kolom <768px, 3–5 kolom di desktop | Mobile punya state sendiri (R-03) |
+| Tab utama | Underline, aktif garis 2px indigo | Selaras navigasi aplikasi, bukan segmented |
+
+Aturan: halaman admin baru **wajib** memakai `Panel`/`MetricTile`/`Badge`, bukan `Card` AntD atau `StatChip`. Jangan menambah warna status di luar token.
+
 ## Catatan konten (jujur)
 
 - Semua angka di dashboard berasal dari data Supabase nyata. Tidak ada statistik karangan, testimoni karangan, atau klaim tanpa sumber (R-17, R-18, R-36).

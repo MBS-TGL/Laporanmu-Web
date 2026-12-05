@@ -78,8 +78,8 @@
         "di/qwen3.8-27b": {
           "name": "DiscoveryIntern · qwen3.8-27b"
         },
-        "ag/claude-opus-4-6-thinking": {
-          "name": "Antigravity · claude-opus-4-6-thinking"
+        "ag/claude-sonnet-4-6": {
+          "name": "Antigravity · claude-sonnet-4-6"
         },
         "ag/gemini-3.8-flash": {
           "name": "Antigravity · gemini-3.8-flash"

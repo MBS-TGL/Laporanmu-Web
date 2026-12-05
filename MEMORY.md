@@ -6,6 +6,516 @@ File hidup untuk agent: catat **keputusan arsitektur** (dengan tanggal), **gotch
 
 ## Keputusan arsitektur
 
+### 2026-12-04: Peluncur kategori di Topbar (pintu cepat, BUKAN sub-app)
+
+- **Permintaan awal**: meniru `sidikmu.com` — tombol grid berisi Master/Akademik/Keuangan, klik masuk "mode sub-app" yang mengganti sidebar.
+- **Kenapa ditolak sebagai mode**: 4 dari 7 grup kita hanya 3–4 item (Ringkasan 3, Kegiatan 3, Keuangan 3, Sistem 4). Mode sub-app = satu klik + kehilangan konteks demi 3 tujuan. Di Sidikmu tiap modul punya sidebar dalam sendiri; di kita sidebar-nya satu dan dangkal. Kerja lintas domain (Santri → tagihan → WA wali) jadi 6 klik dari 3.
+- **Yang dibangun**: `layouts/AppLauncher.tsx` — Popover 2 kolom berisi 7 kategori, **navigasi saja**, sidebar tetap utuh. Klik kategori membuka `items[0]` kategori itu. Sumbernya `NAV_GROUPS` + `filterNavGroups`, jadi otomatis patuh RBAC/flag dan tidak menampilkan kategori kosong.
+- **Kenapa aman**: tidak ada state mode baru, jadi Favorit, Ctrl+K, penanda aktif, dan 60+ `ALIAS_REDIRECTS` tidak tersentuh. Tanpa migrasi.
+- **Ikon tombol**: `UnorderedListOutlined`, **bukan** `AppstoreOutlined` — ikon itu sudah dipakai `EntitySwitcher` tepat di sebelahnya (dua grid kotak bersebelahan).
+- **Desain**: monokrom mengikuti `DESIGN.md` (ikon AntD, bukan kartu 3D berwarna seperti Sidikmu). Dua iterasi: 3 kolom + hitungan "3 menu" dibuang (menonjolkan grup kecil, baris terakhir menggantung), lalu 2 kolom + `whiteSpace: nowrap` + kolom 148px karena "Keuangan & Aset" pecah dua baris.
+- **Verifikasi**: `tsc -b` bersih, eslint 0, `npm test` 642/642. Klik-through di app belum (butuh sesi login); tampilan dinilai dari render replika dengan font & token nyata.
+
+### 2026-12-04: Ikon nav unik dijaga tes, bukan manual
+
+- **Masalah**: dua ikon kembar lolos dari pekerjaan yang dikerjakan paralel — `ApartmentOutlined` di Asrama + Organisasi, `FormOutlined` di Evaluasi + Formulir & Kartu. Dulu keunikan ikon diperiksa manual per grup, jadi begitu sesi lain menambah item, tak ada penjaga.
+- **Perbaikan**: Formulir & Kartu → `PrinterOutlined` (isinya dokumen cetak), Organisasi → `ClusterOutlined` (bagan silsilah). Asrama tetap `ApartmentOutlined`.
+- **Penjaga baru** di `navItems.test.ts`: (a) tiap grup menolak ikon kembar, (b) ikon grup tidak boleh sama dengan ikon itemnya. Nama ikon dibaca dari `icon.displayName` (terisi, mis. `"ApartmentOutlined"`); `icon.name` **undefined** di AntD, jadi selalu pakai `displayName ?? name`.
+- **Verifikasi**: tes benar-benar menangkap duplikat (diuji dengan menyuntik dua `FormOutlined` → terdeteksi), lalu file probe dihapus. Seluruh sidebar saat ini 0 ikon kembar.
+- **Catatan**: dua tes gagal di run penuh (`modalCenter.test.tsx`, `adminTabs`) berasal dari file **untracked** milik sesi paralel dan tidak mengimpor `navItems`. Bukan regresi dari perubahan ini.
+
+### 2026-12-04: Badge sidebar jadi 6, sebagian membaca `task_center()`
+
+- **Masalah**: sidebar hanya punya 2 badge (`leave_overdue`, `admissions_new`) padahal `task_center()` (0082) sudah menghitung 13 sinyal "butuh tindakan" dengan angka nyata.
+- **Keputusan**: `nav_badges()` (migrasi **0095**) kini memanggil `public.task_center()` dan memetakan 4 field: `spp.arrears_count` → `spp_arrears`, `library.overdue` → `library_overdue`, `counseling.urgent` → `counseling_urgent`, `students.no_class` → `students_no_class`.
+- **Kenapa tidak menulis query sendiri**: angka sidebar dan Pusat Tugas wajib identik. Dua perhitungan terpisah akan menyimpang saat definisi berubah. Aturan ke depan: tambah field di `task_center()`, petakan di `nav_badges()` — jangan menyalin query.
+- **Gotcha `volatile`**: `nav_badges()` 0085 dideklarasikan `stable`, tetapi `task_center()` volatile dan menjalankan `DELETE` (bersih-bersih `task_dismissals` > 30 hari). 0095 menggantinya jadi `volatile`. Jangan mengembalikannya ke `stable`.
+- **Blok aman**: pembacaan `task_center()` + cast `text -> integer` dibungkus `exception when others then null`, sehingga kegagalan satu modul tidak mengosongkan seluruh badge. `leave_overdue`/`admissions_new` tetap dihitung langsung di luar blok itu.
+- **Peran**: `task_center()` hanya menghitung SPP untuk developer/admin/manager (`v_finance`), jadi guru tidak melihat `spp_arrears`. Itu benar, bukan bug.
+- **Penjaga kontrak**: `navItems.test.ts` menolak `badge` yang key-nya tidak ada di daftar RPC dan menolak dua item memakai key yang sama — salah ketik sebelumnya membuat badge diam-diam tidak pernah muncul tanpa error.
+- **Menunggu user**: `0095` sudah dijalankan. Sisa: jalankan `supabase/migrations/0097_nav_badges_attendance.sql` agar badge Absensi muncul.
+- **Verifikasi**: `tsc -b` bersih, eslint 0, `npm test` 628/628 (2 tes badge baru). `ORDER.md` diperbarui.
+- **Terbukti jalan (sesi login user)**: `nav_badges()` → `{"leave_overdue":10}`; `task_center()` → `spp.arrears_count=0`, `library.overdue=0`, `counseling.urgent=0`, `students.no_class=0`. Jadi 4 badge baru **dorman karena datanya nol**, bukan migrasi gagal.
+- **Aturan badge: kerja hari ini, bukan utang data.** Data menumpuk yang sengaja TIDAK dijadikan badge: `students.no_phone`=50, `classes.no_homeroom`=10. Angka merah permanen melatih orang mengabaikan badge, termasuk `leave_overdue` yang mendesak. `students_no_class` tetap dipertahankan meski 0 karena santri tanpa kelas **hilang diam-diam** dari hitungan rapor per kelas (join `class_id`) — itu penjaga integritas.
+- **0097**: menambah `attendance_missing` dari `task_center().attendance.classes_missing_today` (=16 saat diperiksa), satu-satunya sinyal besar yang memang kerja hari ini.
+- **Koreksi catatan lama**: `/classes` **sudah** punya filter tanpa wali dan bisa di-deep-link (`classView.ts` → `/classes?noHomeroom=1`). Jangan mengulang klaim filter ini belum ada.
+- **Gotcha nomor migrasi**: `0093` & `0094` terpakai dua kali, dan `0096` sudah diambil pekerjaan paralel (`0096_finalize_trigger_invoker.sql`). File badge Absensi dipindah ke `0097`. Jalankan `glob supabase/migrations/009*.sql` sebelum menomori.
+
+### 2026-12-04: Formulir & Kartu — dokumen cetak yang diisi tangan
+
+- **Kenapa bukan `documents`**: `/documents` berisi dokumen yang **diturunkan dari nilai** (rapor, KHS, transkrip, buku induk, yudisium). Daftar hadir kosong, kartu ujian, dan label nama adalah dokumen cetak yang **diisi/ditempel**, bukan rekap data. Memasukkannya ke `/documents` akan membuat satu halaman berisi dua jenis dokumen yang berbeda cara kerjanya.
+- **Halaman `/forms`** dua tab (`useUrlTab`): `attendance` (daftar hadir) dan `cards` (kartu ujian + label nama). Permission `forms:read` + `forms:print`; guru mendapat CRUD lewat `TEACHING_MODULES` karena ini alat mengajar harian.
+- **Mesin cetak dipakai ulang**: `shared/print/printDoc.ts` meneruskan ke `printCards()` rapor (jendela mandiri, tunggu font & gambar, `@page` sendiri). Tidak ada library cetak baru.
+- **Generator HTML murni** di `features/print/documents.ts`: `buildAttendanceSheet`, `buildExamCards`, `buildNameLabels`. Dites 14 kasus tanpa browser, termasuk escape HTML dan "tidak pernah mencetak token ujian".
+- **Pratinjau = hasil cetak**: `DocPreview` menyuntik HTML yang sama dan hanya men-skalakan lewat `transform`, bukan merender ulang dengan komponen React. Kalau dirender ulang, pratinjau dan kertas bisa berbeda.
+- **Kolom tanda tangan daftar hadir sengaja kosong**: dokumen ini untuk diisi tangan. Rekap kehadiran tetap di `/attendance`. Perilaku ini ditulis di UI supaya tidak dikira bug.
+- **Kartu ujian TIDAK memuat token**: token CBT hanya ada sebagai `token_hash` dan `raw` hanya hidup sekali di memori saat diterbitkan. Mencetak massal berarti menyimpan token terbuka dan membatalkan desain keamanan CBT.
+- **Surat Rekomendasi** ditambahkan sebagai jenis surat (`REKOM`) di `/office`, bukan halaman baru: `needs_student: true`, prefix `REKOM`, ikut aturan penomoran per jenis surat.
+- **Gotcha**: aturan penomoran semula per **kelompok**, sehingga Surat Keterangan dan Surat Umum (sama-sama `general`) berbagi urutan dan prefix tidak pernah muncul. Sudah diperbaiki jadi per **jenis surat** (`numbering_rules.letter_type` + `code`, unique parsial `(entity_id, letter_type)`).
+- **Gotcha**: `enum student_status` memakai nilai English (`active`) sejak migrasi `0021_english_naming.sql`. Jangan pakai `'aktif'`.
+- **Gotcha migrasi `numbering_rules`**: `create table if not exists` TIDAK menambah kolom ke tabel yang sudah dibuat percobaan migrasi yang gagal. Percobaan pertama (tanpa `letter_type`) membuat `create index ... (letter_type)` gagal `42703`. Perbaikan: deteksi versi lama lewat `information_schema.columns`, `drop table letter_sequences` lalu `drop table numbering_rules`, baru buat ulang. Jangan mengandalkan `add column if not exists` untuk kolom yang ikut di-index di baris berikutnya.
+- **Gotcha nomor migrasi**: `0093` dan `0094` juga dipakai sesi lain (`0093_entity_coverage.sql`, `0094_ops_year_followup.sql`). File fitur ini dinamai unik: `0093_staff_positions_org.sql` dan `0094_office_letters.sql`. Selalu `ls supabase/migrations` sebelum menulis nomor baru.
+- **Gotcha `42P13`**: `create or replace function` menolak perubahan tipe kembalian. Dua bentuk yang terkena: (a) `returns table (...)` karena kolom output adalah OUT parameter, (b) `returns public.<table>` karena tipe baris ikut berubah saat kolom tabel ditambah. Keduanya wajib `drop function if exists <nama>(<tipe argumen>)` lalu `create function`. Fungsi yang mengembalikan `jsonb` tetap aman dengan `create or replace`.
+- **Unique index vs UI**: `(entity_id, letter_type)` berarti tepat satu aturan per jenis surat. Form Penomoran karena itu tidak lagi punya switch `is_default` (dulu bisa membuat dua baris sejenis dan gagal `23505`); `is_default` hanya penanda seed. `letterErrorMessage` menerjemahkan `23505 numbering_rules_type_unique` menjadi "ubah aturan yang ada".
+- **Verifikasi publik**: `verify_official_letter` sekarang mengembalikan `student_name` null untuk surat tanpa santri (tugas/undangan/sertifikat). `VerifyPage` wajib memeriksa null sebelum menampilkan "Nama Santri"; kalau tidak, halaman verifikasi publik menampilkan label kosong.
+- **RLS + guru**: `is_staff_writer()` hanya developer/admin/manager (bukan `teacher`), jadi guru melihat Persuratan sebagai baca-saja (menu tampil, tombol tulis tidak). Itu perilaku lama surat BK, bukan regresi baru.
+- **Gotcha backfill surat**: `0094_ops_year_followup.sql` bisa sudah memasang `guard_year` di `official_letters`, sehingga backfill `academic_year_id` pada tahun terkunci ditolak `P0001`. Backfill memakai pola 0092 (`disable trigger user` sebelum, `enable` sesudah) dalam file yang sama agar ikut rollback bila gagal.
+- **Verifikasi**: `tsc` bersih, eslint 0, `npm test` 639/639 (14 test baru dokumen cetak), `npm run build` sukses, `/forms` dan `/office?tab=numbering` tanpa error konsol (klik-through login-gated belum dijalankan).
+
+### 2026-12-04: Persuratan — satu arsip surat, nomor berurutan dari DB
+
+- **Bug yang diperbaiki**: `generateLetterNumber()` memakai `Math.random()` dengan unit hardcoded `SMPM-4`, jadi nomor surat acak (bisa kembar) dan hanya benar untuk satu sekolah. Fungsi itu dihapus; nomor kini dibuat di DB.
+- **Satu arsip**: `official_letters` diperluas (`direction`, `group_key`, `recipient`, `sender`, `numbering_rule_id`, `academic_year_id`, `entity_id`), `student_id` tidak lagi wajib. Halaman baru `/office` (tab Arsip Surat + Penomoran). Tab Surat Resmi di `/counseling` memakai komponen yang SAMA dengan `fixedGroup="bk"`, bukan daftar kedua. Folder `counseling/letters/` dan `counseling/waAuto.ts` dihapus.
+- **Nomor atomik**: `letter_sequences` + `next_letter_number()` (satu `insert ... on conflict do update ... returning`). Tidak ada `select max()+1` di klien. Aman untuk dua penerbitan paralel.
+- **Aturan per JENIS surat, bukan per kelompok**: percobaan pertama memakai `group_key` saja, sehingga Surat Keterangan dan Surat Umum (sama-sama `general`) berbagi satu urutan dan prefix `SKET`/`SU` tidak pernah muncul. Sekarang `numbering_rules.letter_type` + `code` dengan unique parsial `(entity_id, letter_type)`. Format default `{seq:3}/{code}/{unit}/{roman_month}/{year}` menghasilkan `001/SKET/MBS-TANGGUL/III/2026`. Seed membuat satu aturan untuk setiap jenis dari `official_letter_specs()`.
+- **Nomor tidak hangus**: `peek_letter_number()` hanya membaca (stable) untuk pratinjau di form; `issue_official_letter(jsonb)` mengambil nomor DAN meng-insert baris dalam satu transaksi. Membatalkan form tidak membuang urutan.
+- **Keunikan**: cukup `{seq}` karena urutan naik per periode. Format tanpa `{seq}` ditambahi `-{seq}`. Versi pertama saya menambahkan `{roman_month}` juga; test menangkap bahwa itu merusak format yang sah, jadi dibatalkan.
+- **Constraint BK**: `official_letters_bk_student_check` menolak surat kelompok `bk` tanpa `student_id`. Ditegakkan di DB karena `student_id` sudah nullable.
+- **Kop surat**: `PrintModal` baru membaca `school_settings` + `resolve_signer`, bukan hardcode "SMP MUHAMMADIYAH 4 TANGGUL" dan nama penanda tangan karangan seperti versi lama.
+- **Kompatibilitas**: `verify_official_letter` hanya menambah field (`direction`, `group_key`, `recipient`); QR yang sudah tercetak tetap sah. Alias `/counseling/letters` dan `/official-letters` diarahkan ke `/office`.
+- **Gotcha**: `StatChip` tidak punya prop `hidden`; sembunyikan lewat kondisional agar tidak menambah prop sekali pakai ke primitif shared.
+- **Gotcha**: `react-hooks/set-state-in-effect` menolak setState sinkron di effect. Pratinjau nomor menulis hasil lewat callback async; alasan "belum ada aturan" dihitung saat render, bukan disimpan di state.
+- **Verifikasi**: `tsc` bersih, eslint 0, `npm test` 625/625 (13 test baru untuk penomoran), `npm run build` sukses, `/office` dan `/counseling?tab=surat-resmi` tanpa error konsol (klik-through login-gated belum dijalankan).
+- **Menunggu user**: jalankan `supabase/migrations/0094_office_letters.sql`. Sebelum itu tab Penomoran kosong dan surat tidak bisa diterbitkan.
+
+### 2026-12-04: "Keuangan SPP" → "Biaya & Tagihan" (nama modul tidak lagi menyempit ke SPP)
+
+- **Masalah**: label "Keuangan SPP" menyiratkan modulnya khusus SPP, padahal `spp_components` punya `frequency` sekali/bulanan/semester dan `ComponentModal` menyebut contoh "SPP Bulanan, DSP, Seragam". Tiga tab-nya Kewajiban/Pembayaran/Tunggakan, bukan SPP saja.
+- **Keputusan**: label UI jadi **Biaya & Tagihan**; deskripsi "Komponen biaya, tagihan santri, dan riwayat pembayaran". Slug route `/finance`, permission `finance:read`, flag `module.finance_spp`, nama tabel/RPC, dan `filename` ekspor **tidak** diubah — itu nilai tersimpan/terkirim, bukan copy (AGENTS.md #8).
+- **Kenapa bukan "Tagihan & Pembayaran"**: itu percobaan pertama, 151px terukur — label terpanjang di sidebar (Bimbingan Konseling 140px), dan terpotong (ellipsis) begitu item punya pil badge (ruang label turun ke 112px). "Biaya & Tagihan" 103px: urutan kata mengikuti subjek (modul biaya), jadi 48px lebih pendek dan tetap menyebut keduanya.
+- **Berkas tersentuh**: `navItems.tsx` (label+desc), `permissions.ts` (label RBAC), `FinancePage.tsx` (judul + subtitle tab), tooltip/ekspor 3 tab, `PaymentModal`, `ReceiptModal`, template `waAuto`, `NotificationsTab`, `taskRegistry`, `admin/api.ts` (label tabel), `SendPushModal`, `aiKnowledge` (judul, jawaban, dan sebutan modul di entri "Fitur Laporanmu"), `docs/GLOSSARY.md`, `docs/AI-EVAL.md`.
+- **Di luar scope, sengaja dibiarkan**: "SPP" di Laporan (`SummaryTab`, `reportExport`), Portal, CheckPage, kriteria rapor, dan `raporUtil` — di situ SPP memang merujuk produk SPP, bukan nama modul.
+- **Istilah**: `SPP` tetap istilah sah untuk jenis tagihan; yang salah hanya menjadikannya nama modul.
+- **Verifikasi**: `tsc -b` bersih, eslint 0, `npm test` 612/612. Lebar label diukur di Plus Jakarta Sans 14px pada replika geometri Sidebar asli: 103px, muat dengan maupun tanpa pil badge.
+
+### 2026-12-04: Struktur organisasi & jabatan fungsional (Fase 1 rencana kompetitor)
+
+- **Masalah**: `profiles.role` hanya developer/admin/manager/teacher/pending dan `teachers.employment_status` hanya status kepegawaian. Tidak ada tempat untuk "siapa Kepala Sekolah tahun ini", sehingga `school_settings.headmaster_name` diketik manual (seed `0064`) dan menjadi basi saat pejabat berganti.
+- **Keputusan**: jabatan melekat pada `teachers` (sumber orang), **bukan** `profiles` (sumber akun). Tidak semua pemegang jabatan punya akun. Tabel baru: `staff_positions` (master, tanpa `entity_id` karena konsepnya sama lintas lembaga) dan `position_assignments` (per guru per tahun ajaran per entity).
+- **Sengaja tidak dijadikan jabatan**: `wali_kelas` (sudah `classes.homeroom_teacher_id`) dan `musyrif` (sudah `halaqah_groups.musyrif_id`). Menyalinnya ke sini berarti dua sumber kebenaran.
+- **Kunci integritas di DB, bukan klien**: unique parsial `(position_id, academic_year_id) where is_primary and deleted_at is null` menegakkan satu pemegang utama per jabatan per tahun. Pelanggarannya diterjemahkan `assignmentErrorMessage()` (kode `23505`), bukan dibiarkan sebagai pesan Postgres mentah.
+- **Sumber nama penanda tangan**: RPC `resolve_signer(p_position_key, p_academic_year_id)` mengembalikan `{found, name, title_id, title_ar, decree_no}`. `found: false` adalah jawaban sah (jabatan belum ditetapkan), bukan error, sehingga query tidak di-retry dan UI menampilkan "Belum ditetapkan" alih-alih nama lama.
+- **Integrasi rapor**: tombol **Ambil dari struktur** di editor identitas (`LabelEditor.tsx` → `SignerFillRow`) mengisi `headmaster_name_id`, `headmaster_title_id`, `headmaster_title_ar`, `pengasuh_name_id`. Pemetaan murni ada di `organization/signers.ts`. Aturan: field tanpa pemegang **tidak ditulis**, agar teks Arab yang sudah disesuaikan sekolah tidak terhapus diam-diam.
+- **Gotcha**: `PositionModal` butuh footer kustom (tombol Hapus di kiri). `AppModal` versi bottom sheet mengabaikan `footer` berbentuk function, jadi footer dikirim sebagai node JSX; mode tambah memakai footer bawaan agar tombol Simpan konsisten.
+- **Gotcha entity vs index global**: `staff_positions` sengaja global (tanpa `entity_id`), sehingga `position_assignments_primary_unique` di 0093 hanya `(position_id, academic_year_id)`. Akibatnya dua lembaga **tidak bisa** sama-sama punya pemegang utama untuk jabatan yang sama. Perbaikan ada di `0099_primary_per_entity.sql` (`coalesce(entity_id, uuid-nol)` karena unique index menganggap NULL berbeda). Jangan mengedit 0093: file yang sudah dijalankan tidak boleh diubah.
+- **Gotcha tanggal vs tahun ajaran**: `check_assignment_year` menolak `started_at` yang tidak berada di tahun ajaran yang dipilih. Form dulu mengisi hari ini, sehingga menetapkan jabatan untuk TA lampau selalu gagal. Sekarang `onChange` tahun menggeser `started_at` ke 1 Juli tahun itu (`academicYear.ts`), dan tanggal dipertahankan bila masih di rentang yang sama.
+- **Gotcha `resolve_signer`**: tanpa `order by`, `limit 1` tidak deterministik bila ada baris ber-entity dan baris tanpa entity. Sekarang `order by (entity_id is not null) desc, created_at`.
+- **Verifikasi klik-through (2026-12-05, akun `dev@laporan.mu`)**: `/organization` render data nyata (Kepala Sekolah, Operator Dapodik, Guru BK sudah ada). `/office` terbitkan **Surat Keterangan** tanpa santri berhasil: nomor `001/SKET/UTAMA/XII/2026`, token `LT-…`, arsip masuk, verified di `/verify` dengan label **Penerima** (bukan "Nama Santri" kosong), dan pratinjau cetak memakai kop `school_settings` + penanda tangan dari `resolve_signer`. `/forms` daftar hadir 13 santri lengkap wali kelas dari data; label nama juga jalan. Mobile 390px: `scrollWidth === clientWidth` di ketiga halaman.
+- **Bug ditemukan saat klik-through dan diperbaiki**: (a) "Tetapkan" dari direktori mengirim `is_primary: false`, sehingga pemegang pertama tetap terbaca "Belum ditetapkan" dan rapor tidak dapat nama. Sekarang `presetPrimary` = true bila jabatan belum punya pemegang utama. (b) Gagal simpan `23505` tidak memunculkan pesan apa pun karena respons 409 PostgREST kadang tanpa `code`; deteksi pesan ditambah fallback teks `duplicate key value`. (c) Label "Belum ditetapkan" + nama tanpa keterangan membingungkan, kini nama non-utama diberi awalan "Pendamping:".
+- **Gotcha HMR saat menguji**: Vite HMR menerapkan perubahan di tengah sesi browser, sehingga hasil simpan bisa berasal dari kode lama/baru bercampur. Reload penuh (`open` ulang URL) sebelum menyimpulkan hasil uji.
+- **Gotcha `agent-browser`**: tidak ada `resize`; pakai `set viewport <w> <h>`. AntD v6 tidak punya `.ant-select-selector`, jadi pilih opsi dengan `MouseEvent('mousedown')` pada `.ant-select` lalu klik `.ant-select-item-option`.
+- **File sesi lain yang sempat memblokir build**: `src/layouts/AppLauncher.tsx` memakai `../../shared/...` padahal file ada di `src/layouts/` (seharusnya `../shared/...`). Diperbaiki agar `tsc -b` lulus.
+- **Status migrasi**: `0093_staff_positions_org.sql` sudah dijalankan user ("Success. No rows returned"). **`0099_primary_per_entity.sql` belum** dan wajib dijalankan sebelum multi-entity dipakai.
+
+### 2026-12-04: Menu "Beban Mengajar" dihapus dari sidebar + pencocokan aktif sadar `?tab=`
+
+- **Bug**: `/teaching-load` bukan route, hanya alias ke `/teachers?tab=workload` (`router.tsx`). `Sidebar` mencocokkan aktif dari `pathname` saja, jadi klik menu itu membuat **"Guru"** yang menyala, bukan dirinya — dan bintang di Favorit tidak pernah aktif. Melanggar AGENTS.md #2 (satu domain = satu route + tab).
+- **Keputusan**: hapus item dari `ACADEMIC_ITEMS`; Beban Mengajar tetap ada sebagai tab `?tab=workload` di Guru. Entri `aiKnowledge` (`beban-mengajar`) diarahkan ke `/teachers?tab=workload` agar asisten AI tidak menunjuk menu yang sudah tidak ada.
+- **Helper baru** `matchesLocation(to, pathname, search)` di `navItems.tsx` — sumber tunggal pencocokan aktif. Path polos cocok dengan dirinya + turunan; item bertab (`/teachers?tab=workload`) hanya cocok bila `?tab=` sama. Dipakai `Sidebar` (dengan tie-break: item bertab menang atas path polos) dan `BottomNav`.
+- **Kenapa penting**: tanpa aturan tab, setiap pintasan menu ke tab lain (mis. `?tab=alumni`) akan membuat dua item menyala sekaligus atau salah satu tidak pernah menyala.
+- **Verifikasi**: `tsc -b` bersih, eslint 0, `npm test` 609/609 (baru: `navItems.test.ts` 7 kasus — turunan path, prefix mirip, tab match/mismatch, tiada alias di menu, tiada path ganda). Akademik kini 7 item, 0 glyph kembar.
+
+### 2026-12-04: Ikon navigasi diselaraskan ke bentuk glyph (bukan nama)
+
+- **Metode**: glyph AntD dirender dari base64 preview di `node_modules/@ant-design/icons/es/icons/*.js` (`data:image/svg+xml;base64,...`) lalu dinilai di 17px (ukuran nav) dan 48–88px. Nama ikon menipu — `ContainerOutlined` ternyata **papan dokumen**, bukan kotak barang.
+- **Fakta**: `layouts/Sidebar.tsx` tidak memilih ikon — hanya render `item.icon`. Sumber tunggal `shared/constants/navItems.tsx`; `BottomNav` membaca `item.icon` yang sama.
+- **Perubahan final** (7): Peringatan Dini `AlertOutlined`(bell)→`WarningOutlined`(segitiga) agar tidak kembar dengan `BellOutlined` notifikasi Topbar; Gerbang `GatewayOutlined`→`SwapOutlined` (Gateway = node jaringan, dan bentuknya kembar dengan `ScanOutlined`); Poin & Disiplin `AuditOutlined`→`FileExclamationOutlined` (Audit = dokumen+orang, sudah dipakai "Jejak Audit"); Tabungan `MoneyCollectOutlined`→`TransactionOutlined` (MoneyCollect = lencana ¥, dipakai tombol **Bayar** di ArrearsTab); Inventaris `ContainerOutlined`→`GoldOutlined` (Container = papan dokumen); Dokumen Akademik `FileProtectOutlined`→`FolderOpenOutlined` (3 ikon dokumen berdampingan di Akademik); grup Ringkasan `ProfileOutlined`→`PieChartOutlined`.
+- **Dibatalkan dari sesi sebelumnya**: Halaqah kembali `DeploymentUnitOutlined` (fitur halaqah sendiri memakainya di 4 tempat → konsistensi), CBT tetap `LaptopOutlined`, Ibadah tetap `SunOutlined`.
+- **Aturan**: ikon nav wajib unik per grup dan maknanya terlihat dari glyph, bukan dari nama (antislop R-04). `Star*`/`Sparkle*`/`Thunderbolt*` dilarang sebagai ikon fitur.
+- **A11y**: ikon dekoratif nav diberi `aria-hidden="true"` (Sidebar rail + BottomNav) — nama kontrol dari `aria-label`/label teks (R-39).
+- **Verifikasi**: `tsc -b` bersih, eslint 0, `npm test` 602/602, render ulang semua 33 ikon + ikon grup: 0 glyph kembar. Klik-through login-gated belum dijalankan (tidak ada kredensial).
+
+### 2026-12-03: Arsip ketat per tahun ajaran (data 2026/2027 utuh di 2036/2037)
+
+- **Masalah**: data periode lama "ikut pindah kelas" setelah naik kelas karena rapor/poin/tahfidz membaca `students.class_id` saat ini (`MEMORY` lama baris 117). `academic_years.is_locked` hanya kosmetik di UI.
+- **Tulang punggung**: tabel **`student_enrollments`** (0086) — satu baris per santri per tahun ajaran (`academic_year_id`, `class_id`, `dorm_id`, `status`, `started_at`, `ended_at`). Diisi otomatis oleh trigger `sync_student_enrollment` saat `students.class_id`/`status` berubah; naik kelas menutup enrollment lama dan membuka yang baru, lulus/pindah/keluar menutup enrollment terbuka. Backfill dari kelas sekarang / `last_class_id`.
+- **Kolom tahun di tabel periode**: `academic_year_id` ditambahkan ke `student_monthly_reports`, `student_semester_reports` (sudah ada), `student_attendance`, `assessments`, `assessment_scores` (0087); `subject_attendance`, `reports`, `tahfidz_records`, `wafa_progress`, `halaqah_attendance`, `ekskul_attendance` (0088); `spp_payments`, `savings_transactions`, `book_loans`, `health_logs`, `counseling_logs`, `leave_permits`, `gate_logs` (0089). Snapshot `class_id` ditambahkan ke rapor bulanan & semester.
+- **Kunci DB**: `lock_academic_year`/`unlock_academic_year` (0090, developer/admin) mengisi `is_locked`, `locked_at`, `locked_by`. Trigger generik `guard_year()` / `guard_year_month()` menolak INSERT/UPDATE/DELETE pada tabel periode yang tahunnya terkunci (`P0001`). Tahun lain tidak terpengaruh. Enrollment + `students` sengaja TIDAK diblokir agar master santri tetap bisa diperbarui.
+- **Helper**: `resolve_academic_year(date)` (rentang `start_date/end_date`, fallback nama `YYYY/YYYY+1` Juli–Juni), `resolve_academic_year_month(year, month)`, `academic_year_is_locked`, `assert_year_writable`.
+- **Klien**: `useActiveYear` (`src/shared/hooks/useActiveYear.ts`) membaca `?ay=` → `is_active` → terbaru. `ArchivePage` mengelompokkan per `class_id` snapshot (bukan kelas sekarang) + filter tahun ajaran. `InputPage` menyimpan `academic_year_id` rapor bulanan dari nama tahun (`academicYearFromMonth`) + `class_id`. Tipe `StudentEnrollment` + `useStudentEnrollments` untuk tab **Riwayat Kelas** di `DetailDrawer` (`DetailEnrollmentTab.tsx`). `ObligationsTab` (Keuangan) memakai `useActiveYear` + Select tahun untuk komponen/kewajiban.
+- **Helper arsip murni**: `report-cards/archiveGroups.ts` — `resolveArchiveClassId` (snapshot > kelas sekarang), `resolveArchiveYearId` (academic_year_id > tebakan bulan), `matchesYearFilter`; dites di `archiveGroups.test.ts` (9 kasus).
+- **Filter tahun modul**: komponen `shared/components/YearSelect.tsx` (props years/value/onChange). Dipasang di Poin (`ReportsPage` + `ReportFilters.academicYearId`), Halaqah Setoran (`TahfidzFilters.academicYearId`), Perpustakaan Peminjaman (`fetchLoans(academicYearId)`), Tabungan Buku (`fetchTxns(accountId, limit, academicYearId)`). Semua query memakai `academic_year_id` hasil backfill; nilai disimpan di URL `?ay=` lewat `useActiveYear`.
+- **Finalisasi rapor (0091)**: `student_monthly_reports.snapshot` + RPC `finalize_report_cards`/`unfinalize_report_cards`. `block_finalized_report` menolak update/delete baris ber-`finalized_at` (kecuali unfinalize memakai `set_config('app.allow_finalized_write','on')`). Snapshot `ReportSnapshot` (`snapshot.ts`) membekukan `PrintSettings` + kelas + tahun + musyrif + `criteria_labels`; `PreviewPage` memakai snapshot per baris saat mencetak (fallback ke settings live bila snapshot null). Tombol **Finalkan** & **Buka Finalisasi** (developer/admin) di header Preview; `InputPage` menampilkan banner status final; `ArchivePage` badge "Final".
+- **Gotcha**: `guard_year()` tanpa argumen memakai `tg_argv[0] = null` (aman). `ON CONFLICT ... WHERE deleted_at IS NULL` di trigger enrollment harus cocok dengan predikat unique index parsial.
+- **Gotcha**: baris lama tanpa `academic_year_id` dan tanpa kelas tidak ter-backfill (tidak ada tahun resolvable); baru terisi saat kelasnya diisi.
+- **Utang teknis**: absensi tetap memakai pemilih bulan/tahun sendiri (baris otomatis dapat tahun lewat trigger).
+- **Verifikasi**: `tsc -p tsconfig.app.json --noEmit` bersih, `npm test` 602/602, `npm run build` sukses.
+- **Kontrak arsip**: `docs/ARCHIVE.md` dibuat sebagai dokumen wajib. `AGENTS.md` aturan 12 dan `SKILLS.md` Skill 10 mewajibkan setiap tabel berperiode punya `academic_year_id`, backfill, index, trigger `guard_year`, serta membaca kelas historis dari `student_enrollments`/snapshot. Dokumen juga mencatat utang: audit cakupan tabel yang belum bertahun, snapshot roster/PDF, celah bypass flag finalisasi, pagination arsip, dan isolasi entity.
+- **Multi-tenant hardening (0092)**: `entity_members` + `current_entity_id()` memvalidasi header terhadap keanggotaan (developer/admin bebas). `entity_id` ditambahkan dan di-backfill ke 39 tabel, trigger `set_entity_default` + policy restrictive `entity_scope` dipasang. Staf baru otomatis jadi anggota entity default lewat trigger `profiles`. Header entity dipasang sinkron dari localStorage sebelum query pertama. Bypass finalisasi lewat `set_config` ditutup (trigger memakai `current_user`); `finalize_report_cards` tidak menyentuh baris final. `archive_integrity()` ditambahkan. Urutan migrasi kanonik di `supabase/migrations/ORDER.md`. **0092 belum dijalankan di DB dan wajib diuji staging**. Verifikasi klien: `tsc` bersih, `npm test` 602/602, `npm run build` sukses.
+- **Gotcha backfill entity**: UPDATE `entity_id` pada tabel periode memicu `guard_year` dan `block_finalized_report`, sehingga baris tahun terkunci atau rapor final menolak backfill. Solusi 0092: `ALTER TABLE ... DISABLE TRIGGER USER` untuk tabel backfill sebelum update, lalu `ENABLE TRIGGER USER` setelahnya. SQL Editor harus menjalankan file sebagai satu transaksi agar bila gagal trigger ikut rollback.
+- **Entity coverage (0093)**: `entity_id` + trigger + RLS `entity_scope` ditambahkan ke master per lembaga (`dorms`, `books`, `point_rules`, `worship_items`, `health_medicines`, `rooms`) dan operasional (`admissions`, `announcements`, `cbt_*`, `instruments`, `worship_*`, `suspensions*`, `official_letters`, `teacher_attendance`, `attendance_machines`, `machine_attendance_logs`, `academic_calendar_events`). Backfill ke entity default. `entities.parent_id` ditambahkan untuk hierarki. Masih shared: `subjects`, `roles`, `feature_flags`, `app_settings`, `school_settings` (PK satu baris, perlu task terpisah). Prasyarat 0092.
+- **Gotcha 0093**: DB tidak selalu punya semua tabel modul (mis. `academic_calendar_events` belum dimigrasikan). Semua DDL 0093 dibungkus `to_regclass(...) is not null` dan dilewati bila tabel tidak ada. Jalankan ulang 0093 setelah modul yang tertinggal diterapkan.
+- **Gotcha 0034**: migrasi kalender lama memanggil `public.is_admin()` yang tidak pernah ada. Diganti `is_staff_deleter()` dan dibuat idempoten (`drop trigger/policy if exists`) sebelum dijalankan pertama kali. Tabel ini juga belum punya `guard_year`.
+- **Tahun modul lanjutan (0094)**: `academic_year_id` + trigger kunci untuk `academic_calendar_events`, `admissions` (dari `created_at`), `cbt_exams` (dari `class_subjects`), `cbt_attempts` (dari `cbt_exams`), `suspensions` (dari `start_date`), `official_letters` (dari `issued_date`), `teacher_attendance` (dari `date`). Backfill dilakukan sebelum trigger dipasang. `archive_integrity()` diubah ke plpgsql dinamis agar tabel modul yang belum ada tidak menggagalkan pembuatan fungsi. Semua DDL 0094 kondisional `to_regclass`.
+- **Gotcha finalisasi (0096)**: trigger `block_finalized_report` TIDAK boleh `security definer`. Dalam definer, `current_user` menjadi pemilik fungsi (postgres), sehingga cek pemanggil selalu lolos dan staf bisa mengubah rapor final. Trigger harus invoker: update staf berjalan sebagai authenticated (ditolak), RPC finalize/unfinalize yang definer berjalan sebagai postgres (diizinkan).
+- **H7 pagination arsip**: `fetchAllMonthlyRows`/`fetchAllSemesterRows` sekarang wajib `academic_year_id` (plus limit 5000), hook `enabled` hanya saat tahun dipilih. `ArchivePage` tidak lagi punya opsi "Semua tahun"; default tahun aktif. `CardsPage` memakai `useMonthlyRowsForMonth(month, year)` dan `useAllSemesterRows(type, ay)` sehingga hanya periode terpilih yang diambil. Ini sekaligus memperbaiki hitungan kelengkapan kelas bulanan yang sebelumnya menghitung semua bulan.
+- **H8 analytics (0098)**: skema `analytics` (tidak diekspos PostgREST) berisi matview `mv_enrollment`, `mv_attendance_month`, `mv_points_month`, `mv_finance_month`, `mv_monthly_completion`, `mv_semester_completion`. RPC `public.analytics_overview(p_academic_year_id)` mengembalikan JSON per entity/tahun dan menegakkan `is_staff()` + `current_entity_id()`. `public.refresh_analytics()` (developer/admin) memanggil `analytics.refresh_all()`; pg_cron 18:00 UTC dipasang bila extension ada. Klien: tab **Analitik** di `/reports` (`AnalyticsTab`, `analytics.ts`, `analyticsTypes.ts`), KPI + grafik kehadiran/poin + tabel kelengkapan. Migrasi 0098 belum dijalankan; wajib staging.
+- **Profil sekolah per entity (0100)**: PK `school_settings.id` diubah boolean → uuid agar satu baris per entity; baris lama `entity_id null` tetap fallback bersama. Klien tidak lagi `.eq('id', true)`; `fetchSchoolSettings` memanggil RPC `current_school_settings()`, `upsertSchoolSettings` memanggil `save_school_settings(jsonb)` (developer/admin, delete+insert per entity). Pembaca langsung (`SetupChecklist`, storage policy) tetap aman karena baris legacy ada.
+- **Snapshot roster (0100 klien)**: `buildReportSnapshot` menyimpan `roster` santri saat finalisasi (opsional, versi tetap 1). `PreviewPage` kini membaca roster dari snapshot kelas/periode (`useMonthlySnapshotsByClass`/`useSemesterSnapshotsByClass`) dan memakainya sebagai daftar tampil, sehingga santri yang sudah pindah/keluar tetap muncul saat cetak arsip. Roster digabung dengan data santri terkini bila masih ada (nama/foto terbaru), urutan mengikuti roster.
+- **Job integritas arsip (0101)**: `analytics.run_integrity()` menjalankan `archive_integrity()` ke `analytics.integrity_log` (retensi 90 hari), dijadwalkan pg_cron 17:30 UTC bila ada. RPC `integrity_status()` untuk developer/admin. Cek manual: `supabase/tests/archive_integrity.sql` harus nol baris.
+- **CI DB (`.github/workflows/ci.yml`)**: job `db-contract` memakai secret `SUPABASE_STAGING_DB_URL` (staging, bukan produksi). Menjalankan `supabase/tests/ci_contract.sql` (read-only) dan `verify_multitenant.sql`. Skrip verifikasi sekarang RAISE EXCEPTION bila ada baris FAIL. Tanpa secret, job dilewati. Panduan: `docs/RUNBOOK-PRODUCTION.md`.
+- **Redesign Arsip Rapor (audit 001)**: `ArchivePage` jadi satu panel kerja (tab berjumlah + toolbar cari/tahun/status + tabel). Status Draft/Final eksplisit, aksi baris diringkas jadi satu link `Buka`/`Lanjutkan` + menu overflow (Cetak ulang, Hapus arsip) agar tidak ada tiga tombol setara per baris, error state dengan retry, tap target 44px. Baris selang-seling lewat `.archive-row-alt` di `index.css` (color-mix, aman terang/gelap). Laporan: `anti-slop/audit-001-2026-12-04.md` + `audit-001-followup-2026-12-04.md`. Catatan: click-through live belum dijalankan (butuh login).
+
+
+### 2026-12-03: Tab Peran & Hak Akses diselaraskan ke mockup roles
+
+- **Referensi**: `public/Redesign_Admin_Page/administrasi_peran_hak_akses_desktop/code.html` (= screenshot user). Bukan `images/` — file itu khusus UsersTab.
+- **Daftar role**: judul jadi `Daftar Role (n)` dengan `n pengguna` di `extra` (dulu "Daftar Peran" + "n peran terdaftar"). Baris role: badge + ikon kunci + `Dipilih` (bila aktif) di atas, lalu `n pengguna · x / N izin aktif` (role terkunci: "Akses penuh terkunci"). Pemisah antar-baris ditambahkan karena `gap: 0`.
+- **Kolom**: `lg={8}` / `lg={16}` (dulu 6/18) agar proporsi 4:8 mockup. Di `<lg` tetap `xs={24}` — stack, tanpa overflow.
+- **Header matrix**: `Matriks Izin: X` + badge `n / N izin` (dipindah dari `extra` ke judul), deskripsi `Key: <code> · <deskripsi>`, dan tiga tombol `Edit Info` / `Reset Default` / `Simpan Izin` tanpa `size="small"` di `extra` — persis mockup. `Tooltip` pembungkus badge dibuang (info sudah ada di teks).
+- **Aksi halaman**: `RolesTab` kembali menerima `active` dan memakai `useTabActions` untuk `Tambah Role` di kanan judul shell (mockup); tombol kembar di footer panel daftar dihapus. Header tetap dirender saat `isPending`, jadi tombol tidak berkedip.
+- **Anti-duplikasi**: `Edit` di footer daftar dihapus karena `Edit Info` di header matrix mengedit role yang sama (dua pintu untuk satu aksi); footer tinggal `Hapus Role`.
+- **Gotcha JSX**: mengganti blok berbalut `<div>` harus menghapus **closing tag** lamanya juga — `tsc` menunjuk baris yang salah (`Expected corresponding JSX closing tag for 'Panel'`), bukan baris `<div>` yatimnya.
+- **Verifikasi**: `tsc -b` bersih, eslint 0, `npm test` 576/576, `npm run build` sukses.
+
+### 2026-12-03: Tab Pengguna (& Akses) diselaraskan ke `images/Mockup UsersTab Desktop.png`
+
+- **Referensi**: acuan desain ada di `images/Mockup UsersTab Desktop.png`, bukan `public/Redesign_Admin_Page/...` (Stitch). Beda nyatanya: deretan chip ikon ringkas, footer teks rentang baris, dan panel samping "Guru Belum Punya Akun".
+- **Statistik**: 4 `MetricTile` kartu tinggi diganti **3 `StatChip`** (Total Akun / Staf Aktif / Guru Belum Tertaut), primitif shared yang sama dengan Inventory/Worship/Rules. Chip sekaligus filter: Total Akun mereset filter, Guru Belum Tertaut men-toggle `linkFilter`. Chip "Menunggu Promosi" dibuang karena filter yang sama sudah tersedia lewat alert di bawahnya.
+- **Footer tabel**: `UserPanel` memakai `hideOnSinglePage: true` — pager `1` soliter di kanan hilang, cukup teks "Menampilkan 1-2 dari 2 akun" + petunjuk aksi massal seperti mockup.
+- **Badge "Anda"**: dipindah dari kolom AKSI ke sebelah nama, sehingga kolom aksi tidak punya badge yang mendahului tombol.
+- **Panel samping**: "Hubungkan" kembali `Button` outlined, bukan `type="text"` berikon `LinkOutlined`.
+- **Gotcha**: sesi editor lain menulis file yang sama di tengah pekerjaan ini (`UsersTab` 597 → 332 baris, `UserPanel.tsx` lahir). `edit_file` menolak bila file berubah; cek `LastWriteTime` lalu baca ulang sebelum edit.
+- **Verifikasi**: `tsc -b` bersih, eslint 0, `npm test` 576/576.
+
+### 2026-12-03: Semua modal center lewat satu prop di root ConfigProvider
+
+- **Gejala**: dialog konfirmasi ("Buang cache admin") tampil terlalu ke atas, tidak di tengah.
+- **Penyebab**: gaya dasar antd menambatkan modal di `top: 100px` (`antd/es/modal/style/index.js`). Prop `centered` hanya dikirim `AppModal` (`shared/components/AppModal.tsx`), sehingga **26 `modal.confirm`** dan 1 `<Modal>` mentah (`report-cards/components/TemplateTab.tsx`) selalu tampil tinggi.
+- **Perbaikan**: satu prop `modal={{ centered: true }}` di `<ConfigProvider>` root (`src/core/providers.tsx`). Bukan per pemanggilan, bukan CSS override. `ConfigProvider.modal` bertipe `ModalConfig` yang meng-include `centered`, dibaca `useComponentConfig('modal')`, jadi menyebar ke konfirmasi imperatif dan `<Modal>` deklaratif sekaligus.
+- **Gotcha**: `theme.components.Modal` adalah **token tema**, bukan prop komponen. Setel `centered` di prop ConfigProvider `modal`, bukan di `themeConfig.components.Modal`.
+- **Gotcha nested provider**: `AdminTokens`, `AuthLayout`, `LandingPage` memakai ConfigProvider lokal hanya untuk `theme`; prop `modal` tetap terwarisi lewat `...parentContext`.
+- **center vs bottom sheet**: `modal.confirm` di mobile tetap dialog tengah (bukan bottom sheet seperti `AppModal`). Perilaku lama antd, di luar scope perubahan ini.
+- **Regresi terkunci**: `src/core/modalCenter.test.tsx` memastikan konfirmasi imperatif mewarisi `ant-modal-centered`.
+- **Verifikasi**: `tsc -b` bersih, `npm test` 576/576, eslint 0.
+
+### 2026-12-02: Filter Master Data seragam lewat lapisan URL bersama
+
+- **Satu lapisan, banyak daftar**: `src/shared/view/useUrlView.ts` (codec `parse`/`serialize`/`defaults` di module scope), `useSearchField` (input punya state sendiri, URL menyusul setelah jeda), `src/shared/view/savedViews.ts` (`useSavedViews(scope, userId)`, localStorage per pengguna), `ViewActions`, `SaveViewModal`. Daftar yang memakainya: Santri, Guru, Kelas, Mapel.
+- **Filter terakhir dipulihkan, URL tetap menang**: bila URL tidak membawa satu pun parameter milik daftar, filter terakhir dibaca dari localStorage; URL yang membawa filter selalu dipakai apa adanya. Menjaga dua hal sekaligus: tautan bisa dibagikan, dan membuka halaman dari sidebar tetap mengembalikan filter terakhir (perilaku lama yang sempat hilang saat filter dipindah ke URL).
+- **Yang disimpan adalah bentuk kanonik** hasil `serialize`, bukan query mentah, sehingga tautan dengan nilai tak dikenal (`?sort=np.name_asc`) tidak mengotori localStorage.
+- **Reset menghapus keduanya**: `clearView()` membersihkan URL sekaligus kunci localStorage.
+- **Tata letak baris filter**: kontrol lanjutan memakai `flex: '1 1 0'` + `minWidth` (bukan basis px berbeda) agar lebar rata; "Reset" memakai `marginLeft: 'auto'` sehingga menempel di ujung baris yang sama. Terukur 1440px: 7 select rata 137px satu baris; 390px: 2 kolom rata tanpa overflow.
+- **Aksi filter vs aksi halaman**: "Tampilan" duduk di baris filter (ia bekerja atas filter), bukan di header bersama tombol utama, sehingga "Tambah X" tetap satu-satunya aksi primer.
+- **Tahun Akademik sengaja tanpa Simpan Tampilan**: filternya hanya tiga; satu baris + Reset sudah cukup. Keseragaman diterapkan bertingkat sesuai kebutuhan.
+- **Verifikasi**: tsc bersih, eslint bersih di area yang disentuh, 529/529 test, build sukses. Diuji di browser: Santri, Guru, Kelas, Mapel (filter + simpan/terapkan/hapus tampilan + persistensi), Tahun Akademik (satu baris), mobile 390px tanpa overflow.
+
+### 2026-12-02: Peningkatan ClassesPage (Motion, Filter, Aksi Cepat)
+
+- **Motion UI**: `ClassesPage.tsx` kini menggunakan `ShellStagger` dan `ShellItem` dari `shared/components/ShellMotion.tsx`. Sesuai dial **MOTION 2**, elemen halaman (PageHeader, StatChips, Card) muncul dengan efek staggered fade-up (60ms).
+- **Filter Lanjutan**: Menambahkan filter **Jurusan** (`major`) pada panel filter lanjutan. Pilihan jurusan di-derive secara otomatis dari data unik di tabel. State filter ini ikut dipersistensi di `localStorage` bersama filter lainnya.
+- **Aksi Cepat**: Menambahkan fitur **Salin Nama Kelas** di kolom aksi tabel menggunakan `CopyOutlined`. Nama kelas disalin ke clipboard dengan notifikasi `message.success`.
+- **Optimasi Mobile**: Kolom tabel kini lebih responsif: **Tingkat** & **Jumlah Santri** disembunyikan di bawah `sm` (ponsel), **Wali Kelas** disembunyikan di bawah `md`, dan **Tahun Akademik** disembunyikan di bawah `lg`. Lebar tabel tetap terjaga dengan `scroll.x`.
+- **Verifikasi**: tsc bersih, build sukses. UI diuji pada breakpoint 390px, 768px, dan desktop; transisi antar tab `active|archive` tetap deep-linkable.
+
+### 2026-12-02: Deep-link filter Santri + chip Tanpa kelas/asrama
+
+- **Masalah**: item Pusat Tugas "santri belum punya kelas" dan "tanpa nomor WhatsApp" mengarah ke `/students` polos, jadi pengguna harus mencari ulang secara manual.
+- **URL yang dibaca**: `?classId=`, `?dormId=` (sudah ada), ditambah `?tag=`, `?status=`, `?missing=`, `?wafa=`. Validasi kini terpusat di `parseListView` (`listView.ts`) — lihat entri di bawah; helper `oneOf()` di `StudentsPage` sudah dihapus.
+- **`MissingField`** kini punya `'class'` dan `'dorm'`. Pencocokan ada di `filterStudents.ts` (`class_id` / `dorm_id` kosong). Opsi UI otomatis muncul di dropdown "Kelengkapan data" dan chip filter karena keduanya membaca `MISSING_OPTIONS`.
+- **Rute Pusat Tugas** (`taskRegistry.ts`): `/students?missing=class` dan `/students?missing=phone`.
+- **Verifikasi**: tsc, eslint, 501/501 test, build sukses.
+
+### 2026-12-02: Seluruh filter daftar Santri pindah ke URL + tampilan tersimpan
+
+- **Sumber kebenaran**: query URL, bukan `useState`. `src/features/students/listView.ts` memegang tipe `ListView` + `parseListView` / `serializeListView` — satu bentuk untuk state halaman, URL, dan tampilan tersimpan. Kunci milik daftar: `q`, `status`, `gender`, `classId`, `dormId`, `tag`, `sort`, `missing`, `points`, `wafa`, `page`. `tab` dan `student` tidak pernah disentuh modul ini.
+- **Validasi**: tiap nilai dicocokkan ke daftar sah; URL usang/salah ketik jatuh ke default (santri aktif, halaman 1) tanpa error. `status=graduated` sengaja ditolak — lulusan punya tab Alumni.
+- **Tulis URL**: `replace: true` + `preventScrollReset: true`; nilai default tidak ditulis sehingga URL tetap ringkas dan bisa dibagikan.
+- **GOTCHA #1 — satu tulisan per event.** `setSearchParams` react-router menangkap `searchParams` dari render tempat handler dibuat, termasuk bentuk fungsi. Dua panggilan dalam satu event (dulu `setStatus()` lalu `resetPage()`) saling menimpa: tulisan kedua membangun ulang dari nilai lama dan menghapus filter pertama — search dan filter tampak mati total. Karena itu seluruh setter filter kini **sudah** menyetel `page: 1` dalam satu tulisan; `resetPage` dihapus dari pemanggil. Handler yang butuh dua filter (klik "kelas terendah" + "belum lengkap") memakai `setClassAndMissing` — satu patch, satu tulisan.
+- **GOTCHA #2 — input pencarian butuh state sendiri.** Mengambil `value` input langsung dari URL membuat setiap navigasi async menimpa karakter yang baru diketik; terukur di browser: mengetik "budi santoso" berubah balik jadi 1 karakter. Sekarang input punya `useState` dan URL ditulis setelah jeda 250 ms. Saat URL berubah dari luar (chip, tampilan tersimpan), nilai diadopsi lewat perbandingan `syncedUrlSearch` saat render — bukan effect berisi `setState`.
+- **Tampilan tersimpan** (`savedViews.ts`): `localStorage` per pengguna (`students_views:<userId>`), maks 20, entri terbaru di depan, semua akses dibungkus try/catch. Tanpa migrasi.
+- **Pagination terkendali**: `useTablePagination` menerima `page` + `onPageChange` opsional; tanpa keduanya perilaku lama utuh (puluhan pemanggil lain aman). Clamp halaman saat data menyusut dijalankan di effect untuk mode terkendali — menulis URL saat render melanggar aturan React.
+- **Jebakan**: `useStudentPageState` kini tanpa argumen. Jangan menambah `initial*` lagi; tautkan lewat query URL.
+- **Verifikasi**: tsc, eslint, 529/529 test, build sukses. Diverifikasi di browser 1440px dan 390px: pencarian multi-kata, filter bertumpuk (gender + kelengkapan + urutan), chip dihapus satu per satu, simpan/terapkan/hapus tampilan, paginasi lewat URL, dan clamp `page=99` → halaman terakhir tanpa loop.
+
+### 2026-12-01: Fase 1 halaman baru, Akun Saya + reset kata sandi
+
+- **Route**: `/account` (`?tab=profile|security`) lewat `ProtectedRoute` tanpa `RoleRoute`, dan `/reset-password` publik yang tidak terkena maintenance gate. Menu profil Topbar menambah **Akun Saya**; avatar profil kini memakai `profiles.avatar_url` bila ada.
+- **Celah yang ditutup**: `sendPasswordResetEmail` dulu mengarah ke `/login` yang tidak punya form sandi baru, dan tautan "Lupa kata sandi?" di LoginPage mati ke `/help/login`. Sekarang redirect ke `/reset-password?mode=recovery`, halaman menangani `PASSWORD_RECOVERY`, tautan kedaluwarsa, dan permintaan tautan baru.
+- **Profil self-service**: migrasi `0081_account_self_service.sql` menambah RPC `update_my_profile` (hanya name/phone/avatar_url) dan bucket `avatars`. Trigger `guard_profile_role` (0066) tetap menjaga role; email tidak bisa diubah dari jalur ini.
+- **Keamanan**: ganti sandi memverifikasi sandi lama lewat `signInWithPassword` lalu `updateUser`; "Keluar dari semua sesi" memakai `signOut({ scope: 'global' })`. Audit hanya mencatat `password_changed: true`.
+- **Edge `create-user`**: menerima `redirectTo` dan meneruskannya ke `generateLink('recovery')`; client mengirim `${origin}/reset-password?mode=recovery`.
+- **Gotcha environment**: shell workspace mewarisi `NODE_ENV=production`, sehingga React production tidak mengekspor `act` dan test RTL gagal dengan `React.act is not a function`. `vite.config.ts` diberi `test.env.NODE_ENV='test'` agar `npm test` stabil.
+- **Verifikasi**: tsc bersih, eslint bersih, vitest 477/477, build sukses. Browser 390px: halaman reset render, validasi email jalan, `scrollWidth === clientWidth`, `/account` mengalihkan ke `/login` saat belum masuk.
+- **Menunggu user**: jalankan migrasi `0081_account_self_service.sql` di Supabase SQL Editor. Sebelum itu RPC `update_my_profile` dan bucket `avatars` belum ada.
+
+### 2026-12-01: Fase 2 Pengaturan bertab (`/school`)
+
+- **Shell**: `SettingsPage` menggantikan `ProfilePage`; tab `profile|notifications|pin`. Nav `/school` menjadi **Pengaturan**. Tab Notifikasi hanya untuk `admin:settings`; simpan identitas digate `canDelete` agar selaras dengan RLS `school_settings_update` (developer/admin).
+- **WA dipindah ke shared**: `shared/api/wa.ts`, `shared/hooks/useWaSettings.ts`, `shared/components/AutoWaRow.tsx`. `features/students/api.ts` dan `hooks.ts` hanya me-re-export, jadi 8 `waAuto.ts` dan `BroadcastModal` tidak berubah path. `GatewayModal` dihapus; menu/shortcut Santri sekarang `navigate('/school?tab=notifications')`.
+- **Push**: editor `app_settings.push.vapid_public`, jumlah perangkat/langganan dari `admin_push_subscriptions`, tautan kirim uji ke Administrasi.
+- **Teks arahan** di `BroadcastModal` diperbarui agar tidak menunjuk modal yang sudah hilang.
+- **Verifikasi**: tsc, eslint, vitest 477/477 saat itu. UI login-gated belum diklik karena sesi uji tidak tersedia.
+
+### 2026-12-01: Fase 3 Pusat Tugas (`/tasks`)
+
+- **Route & izin**: `/tasks`, grup nav baru **Ringkasan**, permission `tasks:read` + `tasks:dismiss`; guru mendapat `tasks:read` lewat `READ_ONLY_MODULES`. `/reports` ditambahkan di fase berikutnya pada grup yang sama.
+- **Data**: migrasi `0082_task_center.sql` menambah `task_dismissals` (RLS baris milik sendiri, unik per user/key/tanggal) dan RPC `task_center()` yang mengagregasi SPP, PPDB, rapor, absensi, perpustakaan, BK, santri tanpa kelas/telepon, wali kelas, dan tahun ajaran. Field keuangan/PPDB/BK hanya dihitung untuk developer/admin/manager.
+- **Registry murni**: `taskRegistry.ts` menyusun item dari snapshot, memfilter flag + permission, dan mengurutkan error → warning → info. 6 unit test.
+- **UI**: StatChip total/kritis/modul, filter modul, toggle "tampilkan yang disembunyikan", sembunyikan per hari dengan Popconfirm, state loading/error/kosong, tombol aksi 44px.
+- **Verifikasi**: tsc, eslint, vitest (6 test registry). Migrasi 0082 menunggu dijalankan user.
+
+### 2026-12-01: Fase 4 Laporan (`/reports`)
+
+- **Shell**: `ReportsPage` bertab `summary|export`, filter periode + kelas tersimpan di URL (`?from=&to=&class=`). Nav **Laporan** di grup Ringkasan.
+- **Rekap**: migrasi `0083_report_summary.sql` menambah RPC `class_report_summary(p_from,p_to,p_class_ids)`; agregat per kelas untuk absensi, poin, SPP, tahfidz, dan rapor. Kolom keuangan disembunyikan bila flag modul mati atau user tidak punya `finance:read`.
+- **Ekspor**: lima paket XLSX (rekap, absensi, poin, SPP, tahfidz) memakai `downloadXlsx`, query ber-`.range()` agar tidak terpotong `db-max-rows`, dan filter kelas yang sama.
+- **Izin**: modul `reports` (`read`, `export`). Manager mendapat keduanya lewat `operationalPermissions`; guru tidak diberi akses karena memuat data keuangan.
+- **Verifikasi**: tsc, eslint, vitest 486/486 (3 test pemetaan ekspor), build sukses. Migrasi 0083 menunggu dijalankan user.
+- **Bug ditemukan setelah migrasi dijalankan (versi 2, 2026-12-01)**: `att` CTE memakai `make_date(a.year, a.month, day_key)`, sehingga kunci `31` pada bulan 30 hari melempar `date out of range`, dan urutan evaluasi `WHERE` tidak dijamin planner. Kini tanggal dihitung `date_trunc('month', ...) + (hari-1) day` di `LATERAL ... WHERE` yang hanya menerima kunci angka, plus filter `extract(day ...) = day_key` untuk membuang luberan. Absensi juga dipetakan lewat `student_attendance.class_id` (kelas saat dicatat), bukan kelas santri saat ini, agar rekap historis tidak berubah setelah kenaikan kelas.
+- **Klien ikut diperbaiki**: logika hari dipindah ke `reports/attendanceDays.ts` (murni, 6 test: bulan 30 hari, 31 hari, Februari kabisat, kunci non-angka).
+- **Versi 3 (2026-12-01)**: cast `(e.day_key)::int` di subquery `LATERAL` masih bisa dievaluasi sebelum filter regex oleh planner dan gagal `invalid input syntax for type integer`. Cast kini dibungkus `CASE ... END` di subquery tersendiri (dijamin short-circuit), lalu `day_date` dihitung dari `safe_day`.
+- **Aturan kelas rekap (disengaja)**: absensi memakai `student_attendance.class_id` (kelas saat dicatat), sedangkan poin/SPP/tahfidz/rapor memakai `students.class_id` saat ini karena tabelnya tidak punya kolom kelas historis. Setelah kenaikan kelas, angka periode lama ikut pindah kelas untuk modul tersebut. Dicatat di header SQL agar tidak dianggap bug.
+- **Catatan migrasi**: `0083` sudah dijalankan dua kali oleh user (versi 1 dan 2). Karena `create or replace`, jalankan ulang seluruh file untuk versi 3. `0081` dan `0082` tidak berubah.
+- **Verifikasi end-to-end (2026-12-01, akun developer `dev@laporan.mu`)**: login → Pusat Tugas menampilkan 4 tindakan nyata (92 total, 2 modul); klik Sembunyikan membuka Popconfirm, `POST /task_dismissals` 201, item rapor hilang, total turun 92 → 76, badge "Tersembunyi" = 1. Laporan: `POST /rpc/class_report_summary` 200; periode Desember memang 0 (baru tanggal 1), periode Agustus menghasilkan agregat nyata. Pengaturan: identitas terbaca dari `school_settings`, tab Notifikasi tampil dengan 7 switch. Akun Saya tampil utuh. Mobile 390px di `/tasks`: `scrollWidth === clientWidth`. Ekspor "Absensi Santri" menghasilkan `absensi-santri-2026-08-01-2026-08-31.xlsx` (19 KB, 13 santri).
+- **Cross-check angka Agustus 2026**: RPC `class_report_summary`, tally independen langsung dari `student_attendance.days`, dan isi XLSX ekspor ketiganya menghasilkan hadir 260, sakit 24, izin 2, alpa 0, pulang 0. Ini membuktikan perbaikan tanggal (termasuk kunci `31`) benar.
+- **Gotcha uji browser**: `agent-browser --download-path` me-relaunch browser dan menghapus sesi login; login ulang sebelum menguji unduhan. Klik `[ref=e..]` tidak memicu Popconfirm AntD di halaman ini, perlu dispatch `mousedown/mouseup/click` via `eval`.
+- **Belum dibereskan (warisan, bukan dari fase ini)**: banyak prop AntD v6 deprecated di kode lama (`Alert message`, `Space direction`, `Modal maskClosable`, `List`), muncul sebagai warning di console. Kode baru mengikuti gaya repo agar konsisten; belum ada sweep global.
+- **Bukti RPC terpasang** (anon key, seharusnya ditolak): `task_center`, `class_report_summary`, `update_my_profile` → HTTP 401 `42501 permission denied` (bukan 404), dan `task_dismissals` → `200 []` dengan RLS.
+
+- **Tab Profil Sekolah dihapus (2026-12-01)**: seluruh 15 field `IDENTITY_FIELDS` (`labelMeta.ts`) sudah ditulis `TemplateTab.handleSave` ke kolom `school_settings` yang sama, dengan izin yang sama (developer/admin), dan logo hanya ada di sana. Form kedua di `/school` adalah duplikat yang lebih lemah. `/school` kini hanya **Notifikasi** dan **PIN Kas**; keterjangkauan dijaga lewat tautan "Desain Rapor" di tab Notifikasi. Alasan dipertahankan sebagai jalur tunggal: satu penulis untuk kop rapor, surat, dan kwitansi.
+- **Gotcha `useUrlTab` (belum diperbaiki)**: `legacy` memetakan nilai tab secara runtime dan tidak menulis ulang URL (mis. `?tab=profile` tetap di address bar, `?tab=ringkasan` di `/admin` juga). Komentar hook menyebut "otomatis ditulis ulang"; perilakunya tidak begitu. Perbaikan butuh keputusan tersendiri karena menyentuh semua halaman bertab.
+
+- **Rebaseline PRD SIAKAD (2026-12-01)**: `docs/PRD Laporanmu – Menu & Modul Baru SIAKAD.md` naik ke v0.2. Tiga asumsi v0.1 dikoreksi: `school_id` → `entity_id` (0052), `databaseService.ts` → `features/*/api.ts`, Next.js → React 19 + Vite. Ditambah tabel status per modul dengan bukti path. Hasil audit: Audit Log, Peran & Akses, filter/collapse sidebar, Tahfidz+Wafa, surat BK, presensi guru, CP/TP, dan daftar alumni SUDAH ADA; yang benar-benar kosong: Peringatan Dini Santri, Kunjungan & Penjemputan, favorit+badge sidebar, surat umum+template, cuti/dokumen staf, `tahfidz_targets`. Fase 0 v0.1 dibuang karena sudah selesai.
+- **Koreksi lain saat rebaseline**: izin keluar **tidak** punya status `pending` (statusnya `issued|departed|returned|overdue|cancelled`, dan "issued" berarti surat diterbitkan, bukan menunggu persetujuan) — jadi badge sidebar harus memakai `issued`/`overdue`, bukan "menunggu persetujuan". Alumni bukan tabel terpisah; hanya `students.status='graduated'`. `auditLogger` sudah memaskir key sensitif lewat `SENSITIVE_KEYS`.
+
+### 2026-12-01: Fase A PRD SIAKAD — Peringatan Dini Santri
+
+- **Route & izin**: `/warnings` di grup nav Ringkasan, permission `warning:read` (modul baru `warning` di `MODULE_REGISTRY`); guru mendapat read lewat `READ_ONLY_MODULES`.
+- **Data**: migrasi `0084_student_warnings.sql` menambah RPC `student_warnings(p_days, p_class_ids)` (agregat absensi + poin + rata-rata nilai + kunjungan kesehatan + izin lewat tenggat) dan seed `app_settings['warning.thresholds']` dengan `on conflict do nothing`.
+- **Skor**: absensi < ambang 3, poin kumulatif ≤ ambang 3, ada poin pelanggaran baru 2, rata-rata nilai < ambang 2, kunjungan kesehatan > ambang 1, izin overdue > ambang 2. Alasan disusun sebagai `text[]` sehingga UI tinggal menampilkan.
+- **UI**: kartu per santri (bukan tabel) karena tiap baris memuat daftar alasan dengan panjang bervariasi; filter rentang hari dan kelas; empty state menyebut ambang default supaya "kosong" tidak terbaca sebagai bug.
+- **Bug yang sempat saya buat dan perbaiki sendiri**: CTE `att` versi pertama menghitung seluruh bulan (bukan rentang `p_days`), sehingga persentase kehadiran bisa memakai hari di luar jendela. Kini tanggal dihitung `date_trunc('month') + (hari-1)` lewat `CASE` (pola aman yang sama dengan 0083) dan difilter `between v_from and current_date`.
+- **Verifikasi**: tsc, eslint, vitest 497/497 (5 test severity baru), build sukses.
+- **Terverifikasi live (2026-12-01, migrasi 0084 dijalankan user)**: 12 santri terdeteksi pada rentang 30 hari, 10 pada 90 hari. Dua bug logika ditemukan dari data nyata dan diperbaiki lalu dijalankan ulang: (a) `score = 0` ikut dihitung sehingga muncul sinyal palsu "rata-rata nilai 0" — kini skor 0 dilewati dan minimal 2 nilai sebelum rata-rata dipakai; (b) hanya `status = 'overdue'` yang dihitung padahal DB menyimpan `departed` untuk izin yang tenggatnya sudah lewat (status efektif dihitung klien) — kini keduanya dihitung. Setelah perbaikan, sinyal absensi nyata muncul (81% dan 74% vs batas 85%).
+- **Gotcha PostgREST**: RPC baru bisa membalas `404 PGRST202 "function not found"` walau fungsi sudah ada di schema `public`; jalankan `notify pgrst, 'reload schema'`. Gejala pembeda: fungsi yang dikenali membalas `401 42501 permission denied` untuk anon, bukan 404.
+- **Artefak screenshot**: duplikasi kartu/sidebar pada tangkapan layar panjang berasal dari stitching ShareX saat scroll, bukan render ganda. Jangan mengejar bug dari artefak ini.
+
+### 2026-12-01: Fase C PRD SIAKAD — favorit + badge sidebar
+
+- **Data**: migrasi `0085_menu_favorites_badges.sql` menambah tabel `menu_favorites` (PK `user_id,item_to`, RLS baris milik sendiri) dan RPC `nav_badges()`.
+- **Badge**: `NavItem.badge` (kunci dari `nav_badges()`) dipakai di `Izin Keluar` (`leave_overdue`) dan `PPDB` (`admissions_new`). RPC hanya mengembalikan kunci dengan nilai > 0; cache 60 detik, refresh 5 menit selama tab terlihat.
+- **Definisi overdue**: `status = 'overdue'` **atau** `departed` dengan `return_deadline < now()`, karena UI menghitung status efektif di klien (`permitUtils.effectiveStatus`) dan DB bisa tetap menyimpan `departed`. Aturan sama dipakai di `student_warnings` (0084).
+- **Favorit**: `useMenuFavorites` + `useToggleMenuFavorite` (`shared/hooks/useMenu.ts`). Bintang pin muncul di setiap item (mode label), blok "Favorit" tampil di atas grup. Hanya item yang lolos filter izin/flag yang dirender, jadi favorit lama tidak bocor saat izin dicabut.
+- **A11y yang sempat saya langgar sendiri**: tombol pin awalnya `<span role="button">` di dalam `<Button>` (kontrol bersarang). Dipindah ke `<button type="button">` absolut di luar `Button`.
+- **Tidak dikerjakan**: `useNavBadges`/`useMenuFavorites` memakai `retry: false` supaya halaman tidak error sebelum migrasi dijalankan; badge dan favorit hanya tidak muncul.
+- **Verifikasi**: tsc, eslint, vitest 497/497, build sukses. Migrasi 0085 menunggu dijalankan user.
+
+### 2026-12-01: Kolom tabel Santri + Wafa/Wali
+
+- **Sebab tabel tampak hanya 3 kolom**: `useStudentColumns` menyembunyikan **Status** dan **Poin** bila semua baris hasil filter bernilai sama. Di tab Santri Aktif semua `status = active`, dan poin mayoritas 0, jadi keduanya hilang dan tersisa Santri/Kelas/Aksi.
+- **Keputusan**: heuristik sembunyikan-kolom dibuang seluruhnya. Alasan: pada daftar 207 santri, "poin 0" tetap informasi ("belum ada pelanggaran"), dan kolom yang tiba-tiba hilang lebih membingungkan daripada tabel yang sedikit lebih lebar.
+- **Kolom baru**: `Wafa` (dari `students.wafa_level`, label `WAFA_LEVEL_LABEL`, `responsive: ['lg']`) dan `Wali` (`guardian_name`, ellipsis 180px, `responsive: ['xl']`). Keduanya menampilkan `••••••` saat mode privasi aktif.
+- **Kebersihan**: `rows` dihapus dari `StudentColumnsDeps` dan dari pemanggil (`StudentsPage.tsx`) karena sudah tidak dipakai setelah heuristik dihapus.
+- **Verifikasi**: tsc, eslint, 46 test students, build sukses.
+
+### 2026-12-01: Sidebar dirombak (rata kiri, flyout rail, pin rapi)
+
+- **Bug "label rata tengah"**: `<span>` label memakai `flex: 1` sementara antd `Button` mewarisi `text-align: center` dari `.ant-btn`, sehingga teks tampak di tengah meski `justifyContent: flex-start`. Perbaikan: `textAlign: 'left'` eksplisit di Button **dan** di span label. Jangan hapus salah satunya.
+- **Bug flyout rail tidak muncul**: `NavItemButton` adalah komponen biasa, bukan `forwardRef`, sehingga `Tooltip`/`Popover` antd tidak bisa menempelkan `ref` ke elemen DOM dan tidak punya anchor posisi. Komponen kini menerima prop `ref` dan meneruskannya ke `<div>` pembungkus, plus `Popover` diberi `arrow={false}`, `mouseEnterDelay 0.1`, `mouseLeaveDelay 0.15`, dan flyout ditutup saat path berubah.
+- **Pin hanya saat hover/fokus**: tombol sematkan kini tersembunyi (`opacity 0`, `pointer-events none`) sampai baris di-hover atau fokus keyboard, dan tetap tampil permanen bila item sudah disematkan. Baris jadi tenang, bukan penuh bintang.
+- **Badge ringan**: `Badge` antd diganti pil `<span>` manual (`CountPill`) — DOM lebih kecil, tinggi baris tetap, tidak ada style injection. Badge grup di rail ditampilkan sebagai **titik** di ikon karena angka tidak muat di 56px.
+- **Token tema**: warna dipindah ke `theme.useToken()` (`colorPrimary`, `colorPrimaryBg`, `colorFillTertiary`, `colorBorderSecondary`, `colorTextTertiary`) alih-alih hex mentah, supaya konsisten dengan tema lain.
+- **Tidak diubah**: `GROUPS_KEY` sengaja tidak dinaikkan agar preferensi grup terbuka pengguna tidak hilang; struktur `NAV_GROUPS` tetap satu sumber.
+- **Scrollbar sidebar**: `index.css` sudah menyembunyikan scrollbar global (`::-webkit-scrollbar { display: none }` + `* { scrollbar-width: none }`). Jangan set `scrollbarWidth` inline di elemen scroll mana pun, karena nilai inline menimpa aturan global dan memunculkan bar kembali. Ini penyebab bar di sidebar, bukan kurangnya CSS.
+- **Verifikasi**: tsc, eslint, vitest 497/497, build sukses.
+
+### 2026-12-01: Pembersihan dokumen planning redundant
+
+- **Dihapus**: `docs/PLAN-pusat-tugas-v2.md` — rencana `/tasks` Pusat Tugas yang menargetkan arsitektur FSD (`pages/`), i18n ID/EN/AR, dan school switcher yang tidak ada di repo ini; `features/tasks` dan route `/tasks` tidak pernah dibuat, `docs/tasks-recon.md` juga tidak ada. Riwayat tetap di git.
+- **Diarsipkan**: `PLAN-rapor-pondok.md` (root) → `docs/archive/PLAN-rapor-pondok.md`. 4/4 item terverifikasi di kode: `predicates.ts` `range: '0 - 79'`, `translit.ts` `putra: 'بنين'`/`putri: 'بنات'` + pembersih gelar, `PrintCard.tsx` `dir="ltr"` + `unicodeBidi: 'isolate'`, `SetupBar.tsx` `#0f172a`/`fontWeight: 600`.
+- **Rebaseline**: `docs/PLAN-Admin-Improvements.md` diberi banner 2026-12-01; N1–N3 ditandai selesai ronde 2026-11-19; item Ringkasan #3/#4/#7 memang sudah `[x]`. Section "Ronde 2026-11-24" tetap backlog aktif.
+- **MEMORY**: rujukan `PLAN-Fase5-Pusat`, `PLAN-Students-Improvements`, dan `PLANNING-AI-ASSISTANT` diarahkan ke `docs/archive/...`; `PLAN-Next-Milestones.md` dihapus dari daftar "tetap aktif".
+- **Di luar cakupan**: nomor migrasi bertabrakan — `0078_admin_wafa.sql` + `0078_report_template.sql`, `0079_wafa_backfill.sql` + `0079_report_logo_bucket.sql`; perlu keputusan penomoran ulang terpisah.
+
+### 2026-11-30: LandingPage ringan + antislop (F1-F3, mode DURING)
+
+- **Workspace pernah di-reset** di antara sesi: refactor performa sebelumnya hilang (`components/` kosong, `landing.css`/`landingData.ts`/WebP hilang, `LandingPage.tsx` balik monolit 1400 baris). Semua dibuat ulang dari nol, bukan diasumsikan ada.
+- **Struktur**: `LandingPage.tsx` jadi orchestrator 31 baris; 9 komponen di `public/components/`, data statis di `landingData.ts`, responsivitas di `landing.css`. State `simActiveTab`/`mobileMenuOpen` lokal. `useSession()` dan `Grid.useBreakpoint()` dihapus; CTA selalu `/login` (`PublicRoute` redirect user login). Logo 392KB → `logo-laporanmu-sm.webp` 9KB (320x107) dengan `width`/`height`. Route `/` lewat helper `page()`.
+- **Keputusan visual disetujui user ("Penuh")**: badge+titik hijau atas H1 dihapus; tiga aksen peran disatukan ke indigo; panah `→` dihapus; tombol WA placeholder dan tiga label legal pasif di footer dihapus; tablet 2 kolom. Eyebrow kapital tetap dipertahankan sebagai penanda section dengan `letter-spacing` diturunkan 0.08em → 0.06em, alasannya identity motif (R-31).
+- **Copy jujur (R-36/R-38)**: klaim 256-bit/TLS/"Cepat di Semua Ponsel"/"< 30 detik"/"100% ramah kuota" dihapus. Data hero & dokumen diberi label `Contoh`/`SIMULASI`, "Otentikasi Valid" → "Mode simulasi". FAQ keamanan ditulis ulang tanpa klaim kriptografi. `docs/GLOSSARY.md` dipakai: `Absensi` menggantikan `Presensi`, `Jejak Audit` menggantikan `Audit Log`, `Masuk`/`Cek poin anak`, `sholat`, dan buang `real-time`/`terpadu`.
+- **Kontras dihitung, bukan ditebak (R-25)**: `#94a3b8` → `#475569` (7,58:1), hijau `#16a34a` → `#15803d` (4,79:1), merah `#dc2626` → `#b91c1c` (5,91:1), border kontrol → `#8595a8` (3,06:1). Token `colorBorder` theme diubah supaya input AntD ikut aman.
+- **Motion**: sengaja tetap **nol animasi**, menyimpang dari dial MOTION 2 di DESIGN.md, demi biaya render terendah. Dicatat di sini sebagai keputusan sadar.
+- **Gotcha**: build/lint sempat gagal gara-gara unused import di `CheckPage.tsx` dan `VerifyPage.tsx` (file proses lain, sudah 30 menit tidak berubah). Dibersihkan minimal supaya verifikasi bisa jalan. Bundle entry ikut membengkak jadi ~1,75MB karena pekerjaan proses lain, bukan landing (chunk landing 32,8KB + CSS 4,6KB).
+- **Verifikasi**: `npm run build` sukses, `npm run lint` 0/0, vitest **477/477**. Chrome 390/768/1440: `scrollWidth === clientWidth`, 0 console error, drawer/Segmented/Collapse/CTA/link anchor berfungsi, tidak ada anchor rusak. Scan source: nol sisa `#94a3b8`, `—`, `→`, `256`, `TLS`, `wa.me`, `real-time`, `Presensi`, `shalat`.
+
+### 2026-11-30: StudentsPage rampung T1-T4 (copy, asrama, mobile, struktur)
+
+- **T1 copy**: ejaan UI final **Rapor** (bukan Raport) ditulis di `docs/GLOSSARY.md` + dua baris Impor/Ekspor; identifier & komentar kode sengaja tidak diubah. "siswa" di string pengguna jadi "santri", kecuali istilah resmi NIS/NISN, alias header import, dan "Beasiswa". Tujuh em dash kalimat dan sepuluh glyph `—` penanda kosong diganti; `.replace(/[–—]/g, '-')` di `alumniValidation.ts` dipertahankan karena kode, bukan copy. Template Excel sekarang sheet/filename "Santri", tapi alias `nama siswa` tetap diterima agar template lama tidak rusak. `api.ts:1139` diubah setelah digrep: tidak ada konsumen yang mencocokkan teks pesan itu.
+- **T2**: Select asrama ditambahkan di panel "Lainnya" memakai `dormsQuery` yang kini diekspor `useStudentPageState`. Tombol "Pilih/Terpilih" memakai `allFilteredSelected` yang sebelumnya mati. **Tidak ada paginasi server**: `useStudents({pageSize:1000})` + filter/sort/paginate di memori (`useStudentPageState.ts:167`), jadi pilihan "halaman ini vs seluruh hasil" tidak dibuat; batas 1.000 dijelaskan di copy.
+- **T3**: kartu mobile khusus `ActiveCards`, `AlumniCards`, `WaliCards` (satu kolom, target 44px, aksi sekunder di ⋮). `Grid.useBreakpoint()` di tiga tab memilih kartu di bawah `md`, tabel tetap di 768 ke atas. `WhatsAppButton` kini menerima prop `style` supaya tombolnya benar-benar 44x44 di kartu, bukan cuma wrapper-nya. Suspense `DetailDrawer` memakai `Skeleton`, bukan `null`.
+- **T4**: handler halaman pindah ke `useStudentActions.tsx` (.tsx karena ada JSX pada toast undo). Props `ActiveTab` dikelompokkan jadi `filters`/`selection`/`actions`, `StudentModals` jadi `form`/`modals`/`profile`; tiap grup langsung di-destructure di dalam komponen supaya kode lama tidak berubah. Baris: `StudentsPage` 590→370, `ActiveTab` 561→510, `StudentModals` 211→152. `ArchivePage` (678) sengaja tetap jadi utang.
+- **Gotcha**: `react-hooks/purity` menolak `Date.now()` di `showUndoToast` setelah `handleDelete` dilewatkan sebagai prop JSX; diganti counter `useRef`. Sesi browser `agent-browser` berfungsi (doctor 7 pass, 1 warn ffmpeg), jadi baseline R-35 dibuat langsung oleh agent, bukan checklist manual user. Drawer kadang baru tertutup pada Escape kedua saat konten lazy masih dimuat.
+- **Verifikasi**: `npm run build` sukses, vitest **473/473**, eslint 0 pada file tersentuh, klik-through 390/768: tidak ada overflow horizontal, kartu di 390 dan tabel di 768, drawer & modal buka/tutup, konsol bersih. `LoginPage.tsx` tidak disentuh karena proses lain mengerjakannya.
+- **T5 lanjutan**: `@testing-library/react` + `jsdom` dipasang sebagai devDependency; `vite.config.ts` memakai `defineConfig` dari `vitest/config` dengan `test.environment = 'jsdom'`. `StudentsPage.test.tsx` (132 baris) menguji pindah tab, deep link `?student=`, `?classId`/`?dormId`, dan grup props dengan `vi.mock` penuh; butuh stub `ResizeObserver` karena AntD resize-observer tidak ada di jsdom. Tes tab switching diberi timeout 20 detik karena environment jsdom lambat saat seluruh suite jalan. Total **477/477**.
+- **ArchivePage**: 678→**560** baris dengan ekstraksi `ArchiveColumns.tsx` (107) dan `ArchiveToolbar.tsx` (81). Warna teks dikirim lewat prop `textSecondary`/`textTertiary` dari token, bukan CSS variable, agar tetap mengikuti tema. Smoke 390/768: tabel + pencarian tampil, tanpa overflow, konsol bersih. Checkbox seleksi disabled di akun uji karena arsipnya kosong, bukan regresi.
+
+### 2026-11-29: Gharib itu level terakhir; Munaqosyah adalah peran, bukan level
+
+- `WAFA_LEVEL_ORDER` berhenti di `gharib` (`wafa_1..wafa_5, tajwid, gharib`). **Tidak ada level di atas Gharib** di `wafa_level` maupun `wafa_progress`. Jadi "sudah ujian Munaqosyah Wafa" = mencapai `gharib`, bukan tambahan level.
+- `halaqah_members.role` (`student | mudabbir | munaqosyah`) adalah **peran**, terpisah dari tingkat. Komentar 0074: `munaqosyah` = "mentor lulus ujian Wafa", `mudabbir` = "mentor senior". Mudabbir **tidak punya syarat Wafa** yang tersimpan di skema, jadi levelnya bisa apa pun.
+- Peran tidak tersinkron otomatis dengan `wafa_level`. `findWafaCandidates` hanya memberi **sinyal** untuk calon Munaqosyah (gharib); penetapan tetap manual lewat Select di `MemberDrawer`. `worship_mastery` (0055) adalah Penguasaan Ibadah, bukan tangga Wafa, jadi bukan sumber badge Munaqosyah.
+
+### 2026-11-29: Drawer Kelola anggota diperlebar
+
+- `MemberDrawer` halaqah dari `min(560px, 94vw)` jadi **`min(720px, 96vw)`**, mengikuti `DetailDrawer` santri dan `MovementModal`. Di ponsel tetap `96vw`, jadi lebar praktis tidak berubah; yang bertambah hanya ruang desktop/tablet.
+- **Baris informasi anggota akhirnya satu teks**, bukan tag: `REG · Kelas · Wafa 3 · 12 Nov 26` memakai `Typography.Text ellipsis={{ tooltip: fullInfo }}`. Versi pendek memakai tanggal `DD MMM YY`, tooltip memakai `DD MMMM YYYY` dan awalan "Anggota sejak". Pilihan ini disetujui user setelah opsi "teks + tooltip" dipilih; `flexWrap: 'wrap'` yang sempat saya tambahkan dibatalkan. Tag kelas/Wafa dan `Tooltip` manual dilepas, impor `Tag`/`Tooltip` ikut dibersihkan. Nama santri sudah punya ellipsis + tooltip, Select peran 152px dan tombol hapus tidak diubah.
+- Alasan tidak memaksa 4 tag tetap satu baris di ponsel: drawer `96vw` (~374px) menyisakan ~190px untuk deskripsi setelah kolom akses (~176px), jadi info akan terpotong. Ellipsis + tooltip dipilih supaya tidak ada overflow horizontal
+ dan teks lengkap tetap bisa dibaca.
+- Verifikasi: `tsc -b` bersih, `eslint src/features/halaqah` 0/0, vitest **455/455**, `npm run build` sukses, dev 5174 -> 200. Layout 390px/768px baru sebatas inspeksi kode (R-35).
+
+### 2026-11-29: Tetapkan Wafa per kelompok (`0080_halaqah_wafa.sql`)
+
+- **Hasil 0079 hanya 1 baris**: itu jumlah santri yang `wafa_level`-nya sudah terisi. Sisanya null. Backfill tidak bisa menebak level dari kelompok karena **`halaqah_groups` tidak punya kolom Wafa**; skema 0022 hanya punya `name`, `musyrif_id`, `gender`, `place`, `schedule`, `capacity`, dll. Wafa memang per santri (lihat 0074), bukan per kelompok.
+- **`0080_halaqah_wafa.sql`** menyediakan template pasangan `(nama kelompok, tingkat)` yang diisi user, lalu satu statement `with ... updated as (update students ... returning ...) insert into wafa_progress ...`. Aman diulang: santri yang sudah di tingkat itu atau lebih tinggi dilewati (CTE `urutan` memberi posisi 1..7 untuk `wafa_1..wafa_5, tajwid, gharib`), dan `not exists` mencegah riwayat dobel. `distinct on (s.id) ... order by s.id, tgt.posisi desc` menangani santri yang masuk lebih dari satu kelompok dengan memilih tingkat tertinggi.
+- **Peringatan RLS di SQL editor bersifat generik** (mendeteksi `insert`, bukan tabel baru). `wafa_progress` sudah `enable row level security` sejak 0077. 0080 kini mengulang `alter table ... enable row level security` secara idempoten plus query `pg_class.relrowsecurity` untuk dibuktikan. **Jangan** menambah `force row level security`: backfill lewat SQL editor berjalan sebagai owner, jadi akan ditolak policy sendiri.
+- **Konsekuensi**: query (2) menulis `students.wafa_level`, `wafa_level_updated_at = now()`, dan satu baris `wafa_progress` dengan `exam_date = current_date` serta catatan "Ditetapkan dari tingkat kelompok halaqah." Badge, tab Wafa, dan kandidat Munaqosyah jadi konsisten tanpa edit satu per satu.
+- Cara pakai: jalankan query (1) untuk melihat nama kelompok, isi pasangan di query (2), jalankan, lalu muat ulang halaman (cache React Query in-memory). Pasangan sudah diisi dari 14 kelompok nyata user (Wafa 1-5, Tajwid, Gharib; total 106 anggota). Nama `Kelompok Wafa 3 - Mas'ad` ditulis dengan apostropel SQL ganda `Mas''ad`.
+
+### 2026-11-29: Backfill riwayat Wafa (`0079_wafa_backfill.sql`) + istilah Halaqah
+
+- **Gotcha penting**: `StudentForm` menulis `students.wafa_level` langsung (api.ts `updateStudent`) dan **tidak membuat baris `wafa_progress`**. Jadi badge di Halaqah bisa terisi sementara tab Wafa di DetailDrawer dan daftar kandidat Munaqosyah tetap kosong. Ini bukan bug query: memang dua sumber dengan jalur tulis berbeda.
+- **Backfill jalur tunggal**: `syncWafaLevel` hanya dipanggil oleh `createWafaProgress`/`deleteWafaProgress`, jadi data lama tidak pernah tersalin otomatis. Script `supabase/migrations/0079_wafa_backfill.sql` menyalin satu baris per santri yang punya `wafa_level` dan belum punya riwayat aktif; `exam_date` memakai `coalesce(wafa_level_updated_at, created_at, now())::date`. Aman dijalankan ulang (`not exists`). User menjalankannya manual dari SQL editor.
+- **Istilah Halaqah dirapikan**: hint peran Munaqosyah jadi "Santri yang sudah lulus ujian Munaqosyah (Gharib)"; teks sinyal jadi "Sudah mencapai Gharib: ..." dan **selalu tampil** dengan pesan eksplisit "Belum ada anggota berlevel Gharib di kelompok ini." saat kosong.
+ Ini menutup keluhan "kosong semua": sebelumnya tidak ada penjelasan saat tidak ada kandidat.
+- **Verifikasi**: `tsc -b` bersih, `eslint src/features/halaqah` 0/0, vitest **452/452** (penambahan di luar sesi ini). Efek backfill baru bisa dilihat setelah user menjalankan 0079; R-35 tetap terbuka.
+
+### 2026-11-29: Bersihkan lint repo (seluruh `src`)
+
+- **Lingkup selesai**: `eslint .` sekarang **0 error / 0 warning** untuk seluruh repo, termasuk `features/public/` dan WIP `report-cards/` yang sebelumnya saya kecualikan. Lima error publik dikerjakan setelah user memberi izin.
+- **`useTablePagination`**: auto-clamp halaman dipindah ke *adjust state during render* dengan penanda `{page, lastPage}`. Hook ini dipakai ~50 tabel, jadi clamp harus idempoten: penanda hanya berubah saat `page`/`lastPage` berubah. Jangan kembalikan ke `useEffect` tanpa alasan.
+- **`AppModal` tidak boleh dipindah/diganti nama** (112 import). Cukup ekstrak `MODAL_SIZE` + `ModalSize` ke `shared/components/ModalSize.ts`, lalu `export type { ModalSize } from './ModalSize'` supaya konsumen lama tetap jalan. Dua import diperbarui (`WizardModal`, `ImportWizard`). Ekspor mati `IMPORT_STATUS_COLOR`/`chunkArray` dihapus, `SPP_STATUS_META` dan `CONDITION_OPTIONS` juga turun jadi internal / dipindah (`inventory/ConditionOptions.ts`).
+- **Pola `set-state-in-effect`** dipakai seragam di admin, cbt, finance, grades, worship, Sidebar, Topbar. Dua pengecualian: `EssayGradingModal` harus memakai **`attempt.id`**, bukan objek `attempt`, supaya refetch tidak menghapus nilai grading yang sedang diketik; `MediaTab/Thumb` dan `PreviewModal` punya fetch async + cleanup, jadi **hanya reset state-nya** yang dipindah ke render, efek async tetap.
+- **Gotcha `exhaustive-deps` level lanjutan**: menambahkan fungsi biasa (mis. `resetFilters`) ke deps `useMemo` memicu peringatan "makes dependencies change on every render". Solusinya bukan sekadar menambah deps, tapi `useCallback` dengan **setter yang di-destructure** (`const { setPage } = pg`, deps `[setPage]`). Memakai `pg.setPage` dalam deps membuat ESLint meminta objek `pg` (identitas berubah tiap render). `LibraryPage` juga perlu memindah blok `bookRows -> pgLoan` ke atas sebelum `resetFilters` agar tidak ada akses variabel sebelum deklarasi.
+- **`AuditTab` debounce URL**: `search`/`applyFilters` tidak boleh masuk deps efek debounce karena bisa memicu loop URL. Nilai terbaru disimpan di ref yang diperbarui effect tanpa deps, lalu efek debounce membaca `latestRef.current`.
+- **39 warning `?? []`** di 21 deklarasi dibungkus `useMemo(() => q.data ?? [], [q.data])`. Ini satu-satunya pola yang dipakai; jangan menambah `eslint-disable` baru. Tiga disable lama yang sudah usang dihapus.
+- **Lima error publik**: `CheckPage` memakai lazy initializer untuk `lockSeconds` dan ref `doCheckRef` supaya aturan effect tidak mengira `setState` dipanggil sinkron lewat `doCheck`; `Reveal` menentukan `shown` di lazy initializer (reduced motion / tanpa IO) dan effect hanya mengamati jalur observer; `ExamPage` memindah effect leaderboard ke sebelum `return` fase entry (urutan hook tetap sama); `hasAnswer` pindah ke `public/ExamAnswer.ts` agar `ExamQuestionBody` hanya mengekspor komponen.
+- **Verifikasi akhir**: `eslint .` **0/0**, `tsc -p tsconfig.app.json` bersih, vitest **445/445**, `npm run build` sukses, dev 5174 -> 200. R-35 tetap terbuka (tidak bisa klik browser).
+
+### 2026-11-29: Kandidat Munaqosyah + folder `students` bersih lint
+
+- **P2 kandidat Munaqosyah = sinyal, bukan penetapan.** `halaqah/wafaCandidates.ts` (`findWafaCandidates`, 3 tes) memilih anggota dengan `students.wafa_level === 'gharib'` dan peran bukan `munaqosyah`. `MemberDrawer` menampilkan namanya sebagai teks di bagian Munaqosyah; peran tetap diganti manual lewat tombol. **Tanpa query baru**: `fetchHalaqah` sudah meng-embed `wafa_level`, dan kolom itu dijaga `syncWafaLevel` dari `wafa_progress`.
+- **Gotcha `react-hooks/refs`**: aturan ini menolak ref yang dilewatkan ke fungsi biasa, termasuk closure `() => ref.current.focus()` yang sudah dibungkus `useCallback`. Solusi: shortcut "Fokus ke search" dirakit **inline di halaman** lalu dikirim ke hook `useShortcuts` (pola ArchivePage), bukan ke pabrik `studentShortcuts`/`alumniShortcuts`. Pabrik tetap murni dan bebas ref.
+- **Ekspor non-komponen wajib keluar dari file komponen**: `ActiveTab` dan `AlumniTab` sempat menyimpan opsi filter + pabrik shortcut sehingga masing-masing menyumbang error `react-refresh`. Pindah ke `tabs/StudentOptions.ts`, `tabs/StudentShortcuts.tsx`, `tabs/AlumniShortcuts.tsx`. `WAFA_OPTIONS` sudah lebih dulu ditaruh di `types.ts` dengan alasan sama.
+- **Folder `students` sekarang 0 error / 0 warning** (baseline 11/17). Selain ekspor di atas: `useStudentPageState`, `StudentsPage`, `ArchivePage`, `PromotePage` melengkapi deps (set state setter stabil, `?? []` dibungkus `useMemo`, `suggestTarget` jadi `useCallback`); `GatewayModal` dan `DetailDrawer` memakai *adjust state during render*; `AlumniPage` menurunkan set kosong dari `allAlumni.length` alih-alih `setState` di effect. `react-hooks/refs` di `StudentsPage` hilang setelah shortcut dipindah ke inline.
+- **`DetailDrawer` 595 -> 533 baris** dengan mengekstrak `LabelPopover` ke `components/LabelPopover.tsx` (70 baris). Batas 600 masih aman; ekstraksi berikutnya bila perlu adalah blok Rapor/Gerbang.
+- **`DetailWafaTab`**: daftar tidak lagi berkedip menjadi spinner saat satu baris dihapus (`loading` pindah ke tombol baris yang bersangkutan); di level `gharib` tombol berubah jadi "Catat Ujian Ulang" dan subtitle modal menyatakan tingkat tertinggi tidak berubah.
+- **Verifikasi**: `tsc -b` bersih; `eslint src/features/students` **0/0** dan `eslint src/features/halaqah` **0/0**; vitest **435/435** (+3 `wafaCandidates.test.ts`, +3 `filterStudents.test.ts`); `vite build` sukses; dev 5174 -> 200. Belum ada klik browser, jadi R-35 tetap terbuka.
+- Rencana lengkap dan status checklist: `docs/PLAN-wafa-progress.md`. Tersisa klik user: isi satu ujian, lalu cek DatabasePage, Tempat Sampah/Pulihkan, dan badge setelah ujian mundur.
+
+### 2026-11-29: Tingkat Wafa = pencapaian tertinggi, dan `wafa_progress` masuk registry admin (migrasi 0078)
+
+- **Tingkat kini indeks tertinggi, bukan tanggal ujian terakhir.** `syncWafaLevel` sebelumnya mengambil `fetchWafaProgress()[0]` yang urut `exam_date desc`, jadi satu remedial bertanggal lebih baru menurunkan badge (sudah Wafa 5, dicatat ulang Wafa 4 -> badge jadi Wafa 4). Logika pindah ke **`students/wafaLevel.ts`** (`latestWafaLevel`, murni, 5 tes): pilih indeks maksimum di `WAFA_LEVEL_ORDER`, ambil `created_at` terbaru di antara baris berlevel itu. Cap waktu tetap `created_at`, bukan `exam_date`, supaya bebas salah zona waktu. Konsekuensi: mengoreksi input salah = hapus baris lalu tingkat dihitung ulang; tidak perlu backfill karena tabel masih kosong.
+- **Gotcha jebakan yang tak kelihatan dari frontend**: `admin_table_stats()` memakai daftar tabel **hardcoded** di `0062:99-142`, sedangkan `admin_trash_items()` **generik** (cabang `else` `to_jsonb`). Jadi menambah `TABLE_CONFIG` **tidak cukup**: tanpa migrasi baru, DatabasePage melaporkan total `0`. Registrasi sampah cukup entri `TRASH_TABLES`; cabang SQL hanya perlu kalau judul harus meng-join `students(name)`.
+- **Migrasi `0078_admin_wafa.sql`** menyalin kedua fungsi utuh dari `0062`, lalu menambah `('wafa_progress', true)` dan cabang `elsif t = 'wafa_progress'`. `create or replace` **tidak menyentuh ACL**, jadi grant `0066:463-470` tetap berlaku; `revoke`/`grant` tetap ditulis ulang di 0078 sebagai jaring pengaman idempoten. Rencana lengkap: `docs/PLAN-wafa-progress.md`.
+- **Registry frontend**: `TABLE_CONFIG` kini memuat `{ key: 'wafa_progress', label: 'Riwayat Wafa', softDelete: true }` (label audit ikut otomatis lewat `TABLE_LABELS`). `TRASH_TABLES` memakai `WAFA_LEVEL_LABEL` dari `students/types` + `dayjs`, judulnya `"Budi · Wafa 5 · 12 Nov 2026"`. Jangan duplikasi label tingkat di folder admin.
+- **Verifikasi**: `tsc -b` bersih, eslint 5 file tersentuh 0 problem, vitest **422/422** (5 baru `wafaLevel.test.ts`; 7 sisanya milik sesi lain di `report-cards/print/template.test.ts`), `vite build` sukses, dev 5174 -> 200. `POST /rest/v1/rpc/admin_table_stats` anon -> `401 42501 permission denied`, bukti fungsi ada dan grant tetap tertutup.
+- **Masih terbuka**: 0078 sudah dijalankan user, tetapi efeknya (DatabasePage terisi, sampah berjudul nama santri) belum diklik; uji jalur tulis RLS "Catat Ujian" juga menunggu sesi user, jadi R-35 tetap terbuka. Rekap "Belum Ujian Wafa" sudah diputuskan dan dikerjakan di entri berikutnya.
+
+### 2026-11-29: Rekap "Belum Ujian Wafa" = filter + chip di daftar Santri
+
+- **Keputusan user**: bentuknya filter + chip di daftar Santri, definisi **santri aktif dengan `wafa_level` kosong**. Tidak pakai jendela N bulan, jadi **tanpa migrasi baru**. Kalau nanti diputuskan pakai N, jalannya: kolom turunan `last_wafa_exam_at` di `students` yang diisi `syncWafaLevel`, lalu ganti predikat filter.
+- **Satu sumber pencocokan**: predikat masuk ke `matchesStudentFilters` (`filterStudents.ts`), bukan langsung di hook. Fungsi ini dipakai tabel dan ekspor, jadi "Hasil filter" di modal ekspor mengikuti filter yang tampil. `StudentCriteria` = `StudentFilters` tanpa paginasi, jadi cukup tambah `wafaMode?: WafaMode` di `StudentFilters`.
+- **`WAFA_OPTIONS` diletakkan di `students/types.ts`, BUKAN diekspor dari `ActiveTab.tsx`.** `ActiveTab` sudah punya 4 error `react-refresh/only-export-components` bawaan; mengekspor konstanta baru di sana menambah error baru. Pola lama (`MISSING_OPTIONS`/`POINT_OPTIONS`) tetap dibiarkan karena sudah di HEAD.
+- **`noWafaCount` mengikuti `noPinCount`**: hitung dari `allStudents` dengan `status === 'active'`, dikirim sebagai prop ke `StatsRow`; klik chip menyalakan filter. Angka chip = seluruh data aktif, sedangkan daftar hasil = kombinasi filter aktif lain. Ini disamakan perilakunya dengan chip "Tanpa PIN" yang sudah ada, bukan bug.
+- **Wire prop**: `useStudentPageState` -> `StudentsPage` (`toggleWafa`, `clearAllFilters`) -> `ActiveTab` -> `StatsRow`. `toggleWafa` memasukkan `setWafaMode` ke deps `useCallback` supaya tidak menambah warning baru.
+- **Verifikasi**: `tsc -b` bersih; eslint 7 file tersentuh **tidak ada regresi** (`StudentsPage` tetap 1E/9W identik dengan `git show HEAD`, `ActiveTab` tetap 4E, `useStudentPageState` tetap 1W, empat file lain 0); vitest **432/432** (+3 tes `filterStudents.test.ts`; sisanya termasuk penambahan sesi lain di `template.test.ts`); `vite build` sukses, dev 5174 -> 200.
+- Rencana dan status checklist: `docs/PLAN-wafa-progress.md`. Sisa: P2 kandidat Munaqosyah dan P3 utang teknis.
+
+### 2026-11-29: "Rapor Bulanan" → "Evaluasi Harian Santri" (label saja) + rencana template builder
+
+- **Keputusan user**: nama jenis rapor `monthly` diganti jadi **Evaluasi Harian Santri** — *label tampilan saja*, periode data & skema DB tetap bulanan (5 kolom `nilai_*` tidak berubah). Filter pendek **'Bulanan' tetap** (CardsPage/ArchivePage) karena itu label periode, bukan nama jenis.
+- **Judul cetak Arab**: `تقرير شهري` → **`التقييم اليومي`** (dipilih user dari 3 opsi).
+- **Judul bulanan pindah ke `report_labels`**: `ReportLabels` + `DEFAULT_REPORT_LABELS` kini punya kunci `monthly_report {id, ar}`, dan `PrintCard` membacanya dari `RL` (bukan `LABEL` statik) — artinya judul bulanan ikut bisa diedit lewat `school_settings.report_labels` seperti jenis lisan/tulis. `LABEL.reportTitle` dihapus (dead code).
+- **Sumber label satu tempat**: `REPORT_CARD_TYPE_LABEL.monthly` (constants.ts) yang menopang SetupBar/InputPage/PreviewPage/CardsPage/ArchivePage. Sisa hardcode yang disentuh: CheckPage, LandingPage, DetailDrawer, WorshipPage/WorshipToolbar (pesan sinkron ibadah), `admin/api.ts` nama tabel, navItems desc, ArchivePage empty state, `aiKnowledge` keywords (kata lama **ditambah**, tidak diganti, agar pencarian Asisten tetap nangkep istilah lama).
+- **GLOSSARY** dapat baris baru `Jenis rapor periodik santri | Evaluasi Harian Santri | Rapor Bulanan` — penting: "Evaluasi" sendiri di glosarium = asesmen/angket (modul Pusat Evaluasi), jadi jangan tertukar.
+- **Komentar kode & dokumen historis** (PRD, AI-EVAL, komentar `raport bulanan` di api/EntryGrid) sengaja tidak diubah: masih akurat mekanisme bulanan.
+- **Rencana lanjutan (disetujui user, semua keputukan terkunci)**: template builder ala Elementor **model blok + drag urutan** (bukan geser bebas), semua jenis rapor, simpan **per sekolah** di kolom baru `school_settings.report_template` (migrasi berikutnya), UI = tab baru `/report-cards?tab=settings`, drag-reorder pakai `Reorder` dari `motion/react` (tanpa dep baru). Bisa rename/urut/sembunyikan baris kriteria, **tapi nambah baris skor bulanan = butuh migrasi terpisah** (5 kolom tetap).
+
+### 2026-11-29: Template builder multi-tipe (blok rapor per jenis)
+
+- **Format simpan**: `school_settings.report_template` (jsonb, **tanpa migrasi baru**) kini `{ blocks, byType?: { bulanan?:[], pondok_lisan?:[], pondok_mapel?:[], umum?:[] } }`. `blocks` = template dasar/legacy; tipe yang belum punya override jatuh ke `blocks` sehingga data lama tidak rusak. Kunci `byType` memakai `V1ReportType` (`predicates.ts`).
+- **`resolveTemplate(saved, reportType?)`** memilih `byType[reportType]`, lalu fallback ke `blocks`, lalu default. Blok baru yang belum tersimpan di-append dengan `visible: isBlockApplicable(id, reportType)` — jadi blok tetap ada di state tapi disembunyikan, bukan dibuang. `PrintCard` sudah memanggil `resolveTemplate(settings.report_template, reportType)`, dan `toPrintSettings` meneruskan `report_template` apa adanya, jadi `PreviewPage` otomatis ikut tipe di URL.
+- **Applicability blok**: `support` (data pendukung) hanya untuk `bulanan` + `umum` (di `PrintCard`: `showBlocks = (fisik||hafalan||absen) && !isSemesterExam`); `summary` hanya ujian (`pondok_lisan`/`pondok_mapel`); sisanya berlaku semua. Sumber kebenaran: `getPrintFlags` di `print/criteria.ts` + cabang `isSemesterExam`/`isLisan` di `PrintCard`, **jangan menebak**.
+- **UI**: `components/TemplateTab.tsx` = `Segmented` pemilih tipe + tombol **"Salin dari tipe lain" dan "Simpan Template <tipe>" berdampingan** di satu bar yang sama (bukan tombol simpan mengambang di atas panel kiri; versi mobile juga memakai bar ini). Salin menghormati applicability tipe tujuan. Header halaman (judul/subtitle/tombol kembali) ada di `CardsPage` lewat `useUrlTab`, **bukan** di dalam `TemplateTab`, supaya tidak dobel.
+- **Pratinjau = komponen asli**: jangan pakai placeholder kotak abu-abu. `TemplateTab` merender **`PrintCard` sungguhan** dengan data contoh (`Nama Santri`, skor kosong, `reportNo: CONTOH-001`, `verifyUrl: ''`), di-`scale` seperti `PreviewPage` (`CARD_W 813 × CARD_H 1247`, `FIT_ZOOM 0.62` + kontrol Fit/Zoom; grid desktop **50/50** via `minmax(0, 1fr) minmax(0, 1fr)`). Panel kiri sengaja dipadatkan (kartu `8px 12px`, slider lebar 160px, handle 14px). Blok lokal **disuntik ke `settings.report_template.byType[currentType]`** lewat `useMemo`, jadi suntingan (urutan/jarak/visibilitas) langsung tampil sebelum disimpan. Data contoh diberi label jujur "Contoh tampilan dengan data ilustratif" (R-38).
+- **Pola React**: state `blocks` di-reset saat `school`/`currentType` berubah lewat penyesuaian state saat render (`syncKey`), **bukan** `useEffect` + `setState` (lint `react-hooks/set-state-in-effect` = error di repo ini).
+- **GOTCHA simpan school_settings**: RLS tabel ini **hanya punya policy `select` + `update`** (migrasi 0010/0052), **tidak ada policy insert**. `supabase...upsert()` mengirim POST `INSERT ... ON CONFLICT` dan ditolak `42501 new row violates row-level security policy` walaupun baris `id=true` sudah ada. `upsertSchoolSettings()` di `api.ts` kini memakai **`.update(...).eq('id', true)`**. Catatan: policy update masih membatasi role `developer|admin`; kalau masih 403 setelah ini, itu soal role, bukan upsert.
+
+### 2026-11-29: Editor teks/label rapor menyatu di builder (global + override per tipe)
+
+- **Keputusan user**: semua teks yang tampil di kartu cetak bisa diedit dari `/report-cards?tab=template`; label **global + override per tipe** termasuk identitas sekolah; UI pakai toggle **"Susunan Blok | Teks & Label"**; form profil di `/school` **dihapus**, kartu PIN tetap; identitas sekolah hanya bisa diedit developer/admin.
+- **Tanpa migrasi DB**: global tetap di `school_settings.report_labels` (jsonb), override per tipe di **`report_template.labelByType[type] = { labels?, identity? }`** (kunci baru di jsonb existing). `identity` memakai nama field `PrintSettings` (`school_name_id`, `headmaster_name_id`, `report_color_*`, dst); saat simpan, `school_name_id` diterjemahkan ke kolom `school_name`, sisanya langsung.
+- **`ReportLabels` diperluas** (`print/labels.ts`): semua ~30 kunci `LABEL.*` tersedia sebagai pair `{id, ar}` (default diambil dari `LABEL`), plus field baru untuk string yang dulu hardcode: `general_report`, `role_*`, `absen_number_label`, `day_suffix`, `footer_portal`, `footer_qr_*`, `report_no_label`, `print_time_label`. `DEFAULT_REPORT_LABELS` tidak berubah secara visual.
+- **Resolver `print/resolveLabels.ts`**: `mergeLabelLayers()` menggabungkan **default ← global ← tipe** field-demi-field (pasangan ID/AR tidak saling menimpa), `criteria_labels` per kunci. `getReportLabels()` kini null-safe dan per-bahasa. `PrintCard` memakai `resolvePrintLabels()` + `resolvePrintSettings()`; semua `L.*` dan string hardcode sudah jadi `RL.*`. `PreviewPage`/`InputPage` memakai resolver yang sama untuk kriteria & prefix nomor.
+- **Dual key kriteria**: editor `criteria_labels` menulis `screenKey` **dan** `printKey` dari `MONTHLY_ASPECTS` agar label layar dan cetak tidak beda.
+- **`LabelEditor.tsx`** (komponen terpisah, <600 baris): pencarian, grup, input ID + AR (`dir="rtl"`), chip "Override", tombol hapus override (target 44px), grid turun ke satu kolom di mobile. Draft disuntik ke `PrintCard` pratinjau, jadi perubahan langsung terlihat. Simpan menulis `report_labels`, `labelByType`, dan kolom identitas sekaligus dengan `...school` + `updatedBy` dari auth.
+- **Verifikasi**: `tsc -b` exit 0, eslint 0 pada 11 file tersentuh, vitest 445/445 (+13 tes `resolveLabels.test.ts`), `vite build` sukses. Klik browser belum dilakukan (tidak ada tool browser); layout mobile diverifikasi inspeksi kode.
+
+### 2026-11-29: Canvas edit di atas kertas pratinjau (WYSIWYG ringan)
+
+- **Keputusan user**: klik sekali pada teks di kertas → langsung jadi input; drag blok di kertas → **reorder antar blok** (bukan geser bebas x/y, karena tabel/colgroup, RTL, dan page-break); panel "Teks & Label" tetap dipakai untuk cari/edit massal dan mobile.
+- **`data-*` sebagai jembatan**: `Block.tsx` memakai `data-block-id` + `data-block-zone`; `PrintCard.tsx` memberi `data-label-key` pada ~56 node teks (`SignatureBlock` menerima prop `labelKey`). Atribut memakai **key label**, bukan string tampilan, agar overlay menulis ke `draft.<scope>.labels[key].id`.
+- **`CanvasEditor.tsx`**: handler dipasang pada host yang **membungkus** `PrintCard` (bukan overlay transparan, kalau tidak `event.target` tidak akan menemukan teks). Overlay input adalah sibling host di dalam wrapper `position: relative`; koordinat dihitung dari `getBoundingClientRect` relatif host (viewport px, **tidak perlu dibagi zoom** karena host tidak diskalakan). Drag pakai pointer capture + threshold 28px; `moveBlock()` hanya menukar blok satu zona. Enter/blur commit, Escape batal.
+- **Sinkron tipe**: memilih tipe di mode label juga mengubah `currentType`, supaya `blocks`, pratinjau, dan drag selalu merujuk ke tipe yang sama. Payload `printProps` memakai `blocks` lokal (bukan DB) sehingga drag langsung tampil.
+- **`labelDraft.ts`**: helper `setDraftLabel` / `getDraftLabel` / `moveBlock` dipakai bareng `LabelEditor` dan kanvas, plus tes. Overlay diisi dari draft, fallback ke label terveresolusi supaya tidak tampak kosong saat pertama diklik.
+- **CSS**: outline hover/drag dan gaya input hanya di bawah `.canvas-edit` di `index.css`, tidak inline di kartu, supaya tidak ikut tersalin saat `printCards` meng-clone `.raport-card`.
+- **Verifikasi**: tsc exit 0, eslint global bersih, vitest 452/452 (+7 tes `labelDraft`), `vite build` sukses. Klik-through browser belum dilakukan.
+
+### 2026-11-29: Cakupan kanvas penuh + penyempurnaan editor label
+
+- **Kanvas**: kop sekolah kini ikut bisa diklik. Node identitas (`school_name_id/_ar`, `school_subtitle_ar`, alamat, `report_color_primary/secondary`, headmaster/pengasuh) memakai `data-label-key="identity:<field>"`. Warna memakai `<input type="color">` di overlay. `setDraftValue`/`getDraftLabel` di `labelDraft.ts` menangani awalan `identity:` dan menulis ke `draft.globalIdentity` atau `draft.byType[type].identity`. `LabelEditor` juga memakai color input untuk field warna.
+- Annotation kanvas ditambah untuk `catatan_label`, `pelanggaran_label`/`prestasi_label`/`sholat_label`, `sick`/`izin`/`alpa`/`home`, `day_suffix`, `footer_qr_*`, dan `report_no_label`. `SignatureBlock.labelKey` sudah meng-cover peran tanda tangan.
+- **Editor "Teks & Label" lebih enterprise**: toolbar dengan pencarian + `Segmented` bahasa (`ID + AR` / `Indonesia` / `Arab`) + chip jumlah perubahan; setiap grup punya deskripsi, badge jumlah, dan tombol **Reset grup**; input diberi awalan `ID`/`AR`/`TEKS`; baris diberi pemisah tipis dan `dir="rtl"` untuk field Arab.
+- **Nilai efektif, bukan placeholder**: input "Teks & Label" menampilkan nilai yang sedang dipakai (gabungan bawaan/global + override) sebagai `value`; `placeholder` hanya petunjuk. Badge **Override** menandakan field yang disunting; tanpa badge = mewarisi. Mengosongkan input = menghapus override (kembali ke nilai bawaan/global), bukan menyimpan string kosong. Tombol reset tersedia juga di mode Global.
+- **Newline literal**: `normalizeLabelText()` di `print/labels.ts` mengubah `\\n` literal (dua karakter backslash-n yang diketik user di input) menjadi baris baru sungguhan. Dipakai di `mergeLabelLayers` (semua label + criteria_labels), `toPrintSettings` (identitas sekolah, termasuk `headmaster_title_id` seperti "Pengasuh\nYayasan"), dan `resolvePrintSettings` (override per tipe). `SignatureBlock` sudah `whiteSpace: 'pre-line'` pada label & topLabel, jadi baris baru benar-benar tampil di kertas. Petunjuk `\n` ditambahkan di footer editor.
+- **Verifikasi**: tsc exit 0, eslint global bersih, vitest 459/459 (+4 tes newline), `vite build` sukses.
+
+### 2026-11-29: Logo rapor bisa di-custom (preset / upload / sembunyi)
+
+- **Keputusan user**: dua slot logo (unit kiri, pondok kanan) boleh di-custom; sumber = upload + preset lokal; **default Rapor Umum hanya logo sekolah (pondok disembunyikan)**.
+- **Tanpa kolom DB baru**: config di `report_template.logo = { unit, pondok }` (tiap `{ mode:'local'|'url'|'hidden', value? }`) dan override per tipe di `labelByType[type].logo`. `print/logo.ts` = `resolveLogoConfig()` (default ← global ← tipe) + `resolveLogoSource()`; fallback `logo_url` lama tetap dibaca agar logo existing tidak hilang.
+- **Storage**: migrasi `0079_report_logo_bucket.sql` membuat bucket publik `report-logos` (select authenticated, write `is_staff_writer()`, delete `is_staff_deleter()`). **Harus dijalankan manual via SQL editor**, JANGAN `supabase db push` (pola 0059). `logoUpload.ts` memakai `compressImage()` lalu `storage.from('report-logos').upload()` + `getPublicUrl()`.
+- **UI**: `LogoModal.tsx` (AppModal, bottom sheet di mobile) dipakai baik dari panel "Teks & Label" maupun klik logo di kanvas (`data-logo-slot`). Mode hidden benar-benar tidak merender `<img>` (tidak ada ruang kosong).
+- **Print**: `<img>` kini punya atribut `width`/`height` (R-40); `printCards()` menunggu `img.decode()` dengan timeout 1,5 dtk sebelum `print()`.
+- **Perbaikan kecil**: regex logo unit kini juga mengenali kelas Romawi (`XII`, `XI`, `X`), bukan hanya `10/11/12`.
+- **Verifikasi**: tsc exit 0, eslint global bersih, vitest 469/469 (+10 tes `logo.test.ts`), `vite build` sukses. Migration 0079 belum dijalankan ke DB.
+- **Verifikasi**: tsc bersih untuk file report-cards, eslint 0 problem untuk 4 file tersentuh, vitest 432/432 (+8 tes `template.test.ts` untuk `byType` & applicability). Catatan: `tsc -b` global gagal di `StudentsPage`/`ActiveTab` karena work-in-progress fitur Wafa dari sesi lain, bukan dari perubahan ini.
+
+### 2026-11-29: Tab Wafa di detail santri (riwayat ujian) + mobile kartu tab Setoran
+
+- **Migrasi `0077_wafa_progress.sql` (BELUM tentu sudah dijalankan di DB)**: satu baris = satu ujian (`level`, `exam_date`, `notes`), soft delete. Sebelum dijalankan, tab Wafa menampilkan state error yang jujur ("Gagal memuat riwayat ujian Wafa" + tombol Coba lagi), bukan crash.
+- **Dua tabel menulis, satu aturan izin**: `createWafaProgress` → `syncWafaLevel()`. `syncWafaLevel` adalah SATU-SATUNYA kode yang menyinkirkan `wafa_progress` → `students.wafa_level`, dipakai oleh simpan maupun hapus (hapus riwayat terakhir → tingkat ikut mundur). `wafa_level_updated_at` diisi `created_at` baris riwayatnya, bukan `exam_date`, supaya tidak tersesat zona waktu.
+- **Bukan trigger, bukan RPC**: dua opsi itu ditinggalkan karena aturannya tidak bisa masuk unit test (repo hanya menguji logika murni), sedangkan kode di `students/api.ts` terbaca langsung. Semua tulis dikunci `is_staff_writer` = `canWrite` (developer/admin/manager), jadi `students` dan `wafa_progress` mustahil diisi peran berbeda.
+- **RLS 0077 = salinan policy `students`**: select `is_staff()`, insert/update `is_staff_writer()`, delete `is_staff_deleter()`. Musyrif (role guru) hanya membaca; tombol "Catat Ujian" tidak dirender untuk non-writer.
+- **`KIND_META` + `QUALITY_META` dipindah ke `halaqah/types.ts`** — sebelumnya diduplikasi identik di `SetoranTab` dan `TahfidzForm`.
+- **Mobile tab Setoran**: `components/RecordList.tsx` (kartu per setoran) di bawah `md`, `Table` tetap untuk desktop. Pagination pakai `<Pagination {...pg.pagination} />` supaya arsitektur `useTablePagination` tetap satu sumber. Tombol diberi label "Edit"/"Hapus" + `height: 44` (target sentuh R-03) karena ikon kecil tanpa label sulit dipatok di ponsel.
+- **`DetailDrawer` kini 6 tab** (`info`, `wafa`, `perilaku`, `report-card`, `gerbang`, `audit`), penambahan murni 13 baris, dan sekarang **595/600 baris**: perubahan berikutnya harus ekstrak ke `components/`, jangan dibiarkan tembus limit. 3 pesan lint lama di file itu (set-state-in-effect `setTab` + exhaustive-deps `reports`) adalah baseline yang sudah ada di HEAD.
+- **Verifikasi**: `tsc -b` bersih, vitest 410/410, `vite build` sukses, eslint 0 problem untuk `src/features/halaqah` + semua file siswa yang disentuh, dev 5174 → 200. Folder `students` masih membawa baseline lint lama (11 error / 17 warning) yang tidak disentuh. Klik browser **belum** (agent-browser tidak terpasang); layout ponsel diverifikasi inspeksi kode.
+
+### 2026-11-29: Tab Prestasi dirombak (StatChip shared + tabel/jawab ponsel) & `RECORD_SELECT` rusak
+
+- **BUG KRITIS yang terbukti di produksi**: setelah migrasi 0073 (`verified_by` FK kedua ke `teachers`), select `teacher:teachers(id, name)` jadi **300 PGRST201 ambigu**. Terverifikasi langsung ke REST API: `?select=id,teacher:teachers(id,name)` → `300` dengan hint dua relasi; berita `teachers!tahfidz_records_teacher_id_fkey` → `200`. **Ini memutus `fetchTahfidz` (tab Setoran), `createTahfidz`, dan `updateTahfidz`.** Solusi: `RECORD_SELECT` kini memakai FK hint eksplisit, plus `BOOK_SELECT` yang menambah `verifier:teachers!tahfidz_records_verified_by_fkey(id, name)` untuk Buku Prestasi. Uji ulang kalau ada FK bernama lain.
+- **`useTabActions` WAJIB dirender**: hasilnya di-portal, kalau tidak di-`{tabActions}` tidak ada yang muncul. `PrestasiTab` memanggilnya lalu membuang hasilnya, jadi Muat ulang/Cetak/Paraf Semua tidak pernah tampil. Pola benar (dipakai tab lain): `const tabActions = useTabActions(...)` lalu `{tabActions}` di awal JSX.
+- **`StatChip` lokal dihapus** — diganti `shared/components/StatChip` dan baris chip dipindah ke atas kartu, persis pola `SetoranTab`/`PresensiTab`/`KelompokTab`. Warna disamakan lintas tab: Ziyadah = emerald, Murojaah = sky.
+- **Logika pindah ke `bookGrid.ts`** (pure, dites): `buildBookGrid`, `buildBookDays`, `computeBookStats`, `describeRecord`, `initialsOf`. Sel hari kini punya `pendingIds[]` + `verifierNames[]`, sehingga **hari dianggap lunas hanya bila semua setorannya diparaf** (sebelumnya satu setoran verified = hari tetap dihitung verified), dan tombol bisa jadi "Paraf sisa (n)".
+- **`PrestasiTab.tsx` 773 → ~418 baris** (patokan <600): tabel ke `components/BookTable.tsx`, lembar cetak ke `components/BookPrint.tsx` (CSS print `.prestasi-print` pindah ke `index.css`, satu tempat dengan `.print-hide`/`.prestasi-sheet`).
+- **Mobile**: `BookTable` punya state sendiri — di bawah `md` render **daftar kartu**, bukan tabel `scroll.x`; bulan tanpa setoran sama sekali → `Empty` (bukan 31 baris/kartu kosong) + `Card loading` saat fetching. label `Segmented` dipersingkat (Semua/Setoran/Belum).
+- **"Lepas paraf" dibatasi santri aktif**: dulu loop `grid.values()` = seluruh kelompok padahal tombolnya ada di kartu santri tunggal. Sekarang ikut `activeIds.verified` + `Popconfirm` ("Ya, Lepas"/"Batal").
+- **Verifikasi**: vitest 406/406 (4 baru di `bookGrid.test.ts`), `tsc -b` bersih, `vite build` sukses, eslint 0 error pada 6 file tersentuh. Uji klik browser **belum**: `agent-browser`/playwright tidak terpasang; dev 5174 merespons 200 dan modul baru terserve. Verifikasi mobile (390/768) dilakukan dengan inspeksi kode, bukan klik.
+
+### 2026-11-29: Lint folder halaqah bersih + jumlah pengurus di tab Kelompok
+
+- **`set-state-in-effect` diatasi dengan pola *adjust state during render*** (bukan efek), sama seperti `PrestasiTab`/`useEntryDrafts`:
+  - `NoteModal`: seed `value` hanya saat identitas `noteTarget` berubah. Karena `noteTarget` adalah `useState`, referensinya stabil selama modal terbuka, jadi ketikan tidak akan di-reset di tengah jalan.
+  - `TahfidzForm`: seed `initialStudentOptions` saat `open ? record : null` berubah, bukan dari deps `[open, record]`.
+- **Peringatan `exhaustive-deps`** di KelompokTab & SetoranTab dibersihkan dengan `useCallback` untuk `resetFilters` plus destructure `const { setPage } = pg` (dep `pg.setPage` tidak diterima lint, dep `pg` membuat fungsi baru tiap render sehingga memorinya percuma). `allGroups` dibungkus `useMemo` sendiri karena `scope.groups ?? []` adalah ekspresi logis yang identitasnya bisa berubah tiap render.
+- **Jumlah pengurus (item "Ditunda" di entri 2026-11-26) dikerjakan**: embed `halaqah_members` di `fetchHalaqah` diubah dari agregat `count` menjadi baris `role, deleted_at`, lalu dihitung di klien lewat `memberRoles.ts` (`summarizeMembers`, `formatRoleCounts`).
+  - **Alasan memilih baris daripada agregat bertopeng**: kandidat `mudabbir:halaqah_members(count).eq(role,mudabbir)` dan `mudabbir.role=eq.mudabbir` tidak bisa dibuktikan (semua tabel diblokir RLS untuk klien anon, `limit=1` selalu `[]`), sedangkan hitungan dari baris adalah logika murni yang bisa ditest.
+  - **Sebonus, perbaikan bug nyata**: `count` embed tidak memfilter `deleted_at`, jadi angka lama bisa melebihi anggota nyata dan tidak sinkron dengan `fetchHalaqahMembers` (MemberDrawer). Kini baris terhapus tidak dihitung.
+  - Kolom "Anggota" tab Kelompok: `n / kapasitas` + progress, lalu baris kecil `2 Mudabbir · 1 Munaqosyah` yang otomatis tersembunyi bila tanpa pengurus (pola `hideIfZero`).
+- **Verifikasi**: `eslint src/features/halaqah` = **0 error, 0 warning** (sebelumnya 2 error + 4 warning); vitest 410/410 (+4 tes `memberRoles.test.ts`), `tsc -b` bersih, `vite build` sukses, dev 5174 → 200. Klik browser belum (agent-browser tidak terpasang).
+
 ### 2026-11-26: Peran anggota halaqah + tingkat Wafa santri (migrasi 0074)
 
 - **`halaqah_members.role`** = enum `student | mudabbir | munaqosyah`, default `student`. Anggota lama otomatis jadi `student` sehingga arti data tidak berubah.
@@ -15,7 +525,7 @@ File hidup untuk agent: catat **keputusan arsitektur** (dengan tanggal), **gotch
 - **Satu sumber label**: `WAFA_LEVEL_LABEL`/`WAFA_LEVEL_ORDER` di `students/types.ts`; `halaqah/types.ts` hanya mengimpor `WafaLevel`. Jangan duplikasi label di dua fitur.
 - **`MemberDrawer`** dipecah tiga bagian (Mentor Mudabbir / Mentor Munaqosyah / Anggota), masing-masing punya pemilih + tombol Tambah sendiri, dan Select per baris untuk memindah peran tanpa keluar kelompok.
 - **`searchStudents` filter `status='active'`** sudah berlaku — alumni/pindah/keluar tidak muncul di pemilih.
-- **Ditunda**: `wafa_progress` (riwayat ujian), rekap "Belum Ujian Wafa", badge Munaqosyah otomatis dari `worship_mastery`, dan jumlah mudabbir di tabel Kelompok (butuh agregasi query baru).
+- **Ditunda**: `wafa_progress` (riwayat ujian), rekap "Belum Ujian Wafa", dan badge Munaqosyah otomatis dari `worship_mastery`. ~~jumlah mudabbir di tabel Kelompok~~ sudah dikerjakan 2026-11-29 (lihat entri "Lint folder halaqah bersih + jumlah pengurus").
 - **Verifikasi**: vitest 402/402, `tsc -b` bersih, `vite build` sukses, eslint file terkait 0 error.
 
 ### 2026-11-26: Buku Prestasi = tampilan harian Setoran (BUKAN tabel baru)
@@ -118,7 +628,7 @@ File hidup untuk agent: catat **keputusan arsitektur** (dengan tanggal), **gotch
 ### 2026-11-24 — Pusat Push Notification & Monitoring Portal Santri (`/admin?tab=portal`)
 
 - **Modal Kirim Push Manual**: `src/features/admin/components/SendPushModal.tsx` + hook `useSendPushNotification` di `src/features/admin/portal.ts`. Admin/developer/manager kini dapat membroadcast pesan push ke semua perangkat santri terdaftar atau memilih santri spesifik langsung dari dashboard admin, tercatat di audit log.
-- **Monitoring Portal Santri (`PortalAccessPage.tsx`)**:
+- **Monitoring Portal Santri (`tabs/PortalAccessTab.tsx`)**:
   - Filter pencarian instan nama santri & kelas pada tabel sesi aktif dan langganan perangkat push.
   - Deteksi dini brute-force login: memunculkan alert peringatan jika ada prefix kode yang gagal login $\ge 3$ kali dalam 7 hari terakhir.
   - StatChip menggunakan animasi pulse saat loading data awal.
@@ -130,7 +640,7 @@ File hidup untuk agent: catat **keputusan arsitektur** (dengan tanggal), **gotch
 - **Edge `create-user` v8**: CORS di-hardening membaca secret `APP_ORIGIN` (whitelist origin tunggal/terdaftar, tolak origin asing dengan 403). Deployed status ACTIVE v8.
 - **Dashboard Ringkasan Admin**:
   - `StatChip.tsx`: animasi skeleton pulse saat loading pertama kali (tanpa layout shift & tanpa tanda strip mentah `–`).
-  - `DashboardPage.tsx`: toggle filter `Tanpa Log` / `Semua` pada Pie Chart distribusi tabel, secara default mengabaikan `audit_logs` dan `api_request_log` agar data operasional madrasah proporsional. Akses `Date.now` dan `useRef` dirapikan agar render murni (*idempotent*).
+  - `tabs/OverviewTab.tsx`: toggle filter `Tanpa Log` / `Semua` pada Pie Chart distribusi tabel, secara default mengabaikan `audit_logs` dan `api_request_log` agar data operasional madrasah proporsional. Akses `Date.now` dan `useRef` dirapikan agar render murni (*idempotent*).
   - `SystemHealth.tsx`: Quick toggle mode maintenance via Switch + `Popconfirm` khusus untuk role `developer`.
 - **Modul Operasional**: Alur notifikasi WhatsApp diverifikasi membaca prioritas `resolveGuardianPhone` (Wali → Ibu → Ayah → Santri) secara *fire-and-forget*. Portal `/check` terverifikasi responsif untuk mobile 390px.
 - **Arsip**: `docs/PLAN-Next-Milestones.md` dipindahkan ke `docs/archive/PLAN-Next-Milestones.md` setelah seluruh checklist terimplementasi & terverifikasi.
@@ -139,7 +649,7 @@ File hidup untuk agent: catat **keputusan arsitektur** (dengan tanggal), **gotch
 
 - **Dipindah**: `PLANNING-AI-ASSISTANT.md` → `docs/archive/PLANNING-AI-ASSISTANT.md` (P0-P3 code-done, `ai-proxy` v9 ACTIVE). Sisa bukan implementasi: uji manual 20 pertanyaan (`docs/AI-EVAL.md`), verifikasi streaming live di browser, dan opsi ringkas history panjang.
 - **Dipindah**: `docs/PLAN-Fase5-Pusat.md` → `docs/archive/PLAN-Fase5-Pusat.md` (6 pusat code-done). Tabel sisa sub-item kini berstatus audit: QR dokumen, spiritual profile, import kemahiran, rekap angket = sudah; radar rapor, profil sekolah per-entity, URL sync tab Mapel = belum; push wali = sebagian (pengumuman jalan, SPP/rapor belum).
-- **Tetap aktif di `docs/`**: `PRD-Sidikmu-Replacement.md`, `GLOSSARY.md`, `AI-EVAL.md`, `PLAN-Admin-Improvements.md` (185 item `[ ]`, perlu rebaseline), `PLAN-Next-Milestones.md` (belum dieksekusi).
+- **Tetap aktif di `docs/`**: `PRD-Sidikmu-Replacement.md`, `GLOSSARY.md`, `AI-EVAL.md`, `PLAN-wafa-progress.md`, `PLAN-Admin-Improvements.md` (175 item `[ ]`, perlu rebaseline).
 - **Tautan**: rujukan Fase 5 di PRD diperbarui ke path arsip. Entri MEMORY historis masih menyebut path lama; dokumennya dipindah, bukan dihapus.
 - **Alasan**: `docs/` hanya berisi plan aktif, sementara plan yang tuntas tetap terbaca di arsip lengkap dengan sisa item.
 
@@ -179,7 +689,7 @@ File hidup untuk agent: catat **keputusan arsitektur** (dengan tanggal), **gotch
 - **Modul yang datanya mati dihidupkan**: tab Nilai Kokurikuler (`documents/tabs/CocurricularTab`, `useCocurricularScores`/`useSaveCocurricularScores`), ledger `inventory_movements` (quantity tidak lagi diedit langsung di form edit; trigger menyinkronkan stok), denda perpustakaan (`book_loans.fine_amount` + `condition_on_return` + `computeFine` Rp1.000/hari), pengingat terlambat manual, ekspor katalog/peminjaman, dan `spp_obligations.due_date` yang kini bisa diisi di `GenerateObligationsModal` (dulu hardcode `null` padahal portal menampilkannya).
 - **Flag yatim**: `cbt.ai_generate` di-seed; `module.cbt_elite` dihapus (tidak dikonsumsi file mana pun).
 - **Gotcha SQL `days` jsonb**: kunci `student_attendance.days` TIDAK di-pad (`"1"`..`"31"`, lihat klien `days[String(day)]`). Jangan pakai `to_char(current_date,'DD')` di SQL (hasil `"01"`); gunakan `(extract(day from current_date))::int::text`. Juga: `having sum(...)` dengan subquery korelasi di Postgres adalah bug — agregasi harus lewat `left join (select obligation_id, sum(amount) ...)` lalu filter di query luar.
-- **Gotcha `edit_file`**: mengganti teks yang diakhiri baris kosong bisa menggeser baris berikutnya ke atas. Setelah edit struktur, baca ulang region dan jalankan `tsc -b` — beberapa kali baru ketahuan dari typecheck. Pola "adjust state at render" (lihat `admin/RolesPage.tsx:180-191`) wajib dipakai untuk deep-link yang membuka modal, karena `react-hooks/set-state-in-effect` menolak `setState` di dalam effect.
+- **Gotcha `edit_file`**: mengganti teks yang diakhiri baris kosong bisa menggeser baris berikutnya ke atas. Setelah edit struktur, baca ulang region dan jalankan `tsc -b` — beberapa kali baru ketahuan dari typecheck. Pola "adjust state at render" (lihat `admin/tabs/RolesTab.tsx:180-191`) wajib dipakai untuk deep-link yang membuka modal, karena `react-hooks/set-state-in-effect` menolak `setState` di dalam effect.
 - **Deploy manual** (bukan `db push`): jalankan `0069_guardian_portal_fixes.sql` di SQL Editor, lalu `supabase functions deploy push-send`, dan isi `app_settings` key `push.vapid_public` (bentuk `{"public":"..."}`). Secret VAPID tetap di Edge (`VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `VAPID_PUBLIC_KEY`).
 - Verifikasi: `tsc -b --force` 0, vitest **315/315** (+9: `guardianPhone` 5, `computeFine` 4), `npm run build` sukses.
 
@@ -243,7 +753,7 @@ File hidup untuk agent: catat **keputusan arsitektur** (dengan tanggal), **gotch
 - **AI key tidak lagi di bundle**: `shared/lib/ai.ts` memanggil Edge Function `ai-proxy` (secret `GROQ_API_KEY`). `.env.example` tidak lagi memuat `VITE_GROQ_API_KEY`. Deploy: `supabase secrets set GROQ_API_KEY=...` + `supabase functions deploy ai-proxy`. **Rotasi kunci lama** karena sudah lama terkompilasi ke bundle produksi.
 - **Scope & limiter RPC** (`0068`): klien memanggil `cbt_force_submit_checked` / `cbt_grade_essays_checked` (cek `is_class_subject_owner`); `eval_start_checked` / `eval_submit_checked` (rate limit `eval_login_attempts` 20/10 menit per prefix token + submit wajib kelas target). Fungsi lama di-revoke dari authenticated/anon.
 - **Halaman PPDB** `features/admissions/` (`/admissions`, tab inbox/arsip, flag `module.ppdb`, perm `admissions:*`): tabel pendaftar, drawer detail + ubah tahap/catatan/arsip, modal konversi → RPC `convert_admission_to_student` (membuat `students` + `student_guardians`, set tahap accepted). `admissions` masuk `TABLE_CONFIG`/`TRASH_TABLES`.
-- **Admin tab "Akses Portal"** (`PortalAccessPage` + `admin/portal.ts`): sesi portal aktif + cabut, percobaan login gagal 7 hari, langganan push + hapus. RPC `admin_portal_sessions`/`admin_portal_attempts`/`admin_revoke_portal_session`/`admin_push_subscriptions`/`admin_delete_push` (developer/admin).
+- **Admin tab "Akses Portal"** (`PortalAccessTab` + `admin/portal.ts`): sesi portal aktif + cabut, percobaan login gagal 7 hari, langganan push + hapus. RPC `admin_portal_sessions`/`admin_portal_attempts`/`admin_revoke_portal_session`/`admin_push_subscriptions`/`admin_delete_push` (developer/admin).
 - **PIN otorisasi kas**: seksi baru di `ProfilePage` memanggil `set_staff_pin` (RPC bcrypt sudah ada, sebelumnya tidak pernah dipanggil UI).
 - **Guard**: route `/gate` kini memakai `ModuleGuard flag="module.gate"`; `/admissions` guarded `admissions:read`.
 - **Push pengumuman**: `announcements/push.ts` fire-and-forget ke Edge `push-send` saat pengumuman diterbitkan; role Edge `push-send` diperluas ke manager.
@@ -277,7 +787,7 @@ File hidup untuk agent: catat **keputusan arsitektur** (dengan tanggal), **gotch
 - Utang "memoize kolom" untuk tabel siswa lunas di level struktur (`useMemo` di hook), tetapi handler shell (openEdit, handleDelete, onTagClick, dll.) belum di-`useCallback` — memo kolom saat ini masih recompute tiap render. Output identik; stabilkan handler bila suatu saat jadi bottleneck.
 
 ### 2026-11-18 — Overhaul StudentsPage (Performa Data, Bundle, A11y, Mobile, dan Fitur Baru)
-- **Konteks & Audit**: 30 temuan diaudit dan diverifikasi di `docs/PLAN-Students-Improvements.md` mencakup Paket A (performa data), B (render/bundle), C (kualitas/a11y/mobile), D (fitur & detail), E (konsistensi copy & hygiene).
+- **Konteks & Audit**: 30 temuan diaudit dan diverifikasi di `docs/archive/PLAN-Students-Improvements.md` mencakup Paket A (performa data), B (render/bundle), C (kualitas/a11y/mobile), D (fitur & detail), E (konsistensi copy & hygiene).
 - **Performa Data (A1-A7)**:
   - `photo_url` (base64 ≤450 KB/baris) dikeluarkan dari query daftar utama (`LIST_SELECT`). Kolom turunan baru `has_photo` di migration `0058_students_has_photo.sql` (`generated always as (photo_url is not null) stored`) dengan runtime fallback ke `LIST_SELECT_LEGACY`.
   - Foto dimuat on-demand per baris tampil via `useStudentPhotos(ids)` di tabel (`StudentsPage`), `AlumniPage`, `CardModal`, dan `DetailDrawer`.
@@ -436,7 +946,7 @@ File hidup untuk agent: catat **keputusan arsitektur** (dengan tanggal), **gotch
   - Web push belum diuji (butuh VAPID keys + HTTPS/SW prod).
 
 ### 2026-11-15 — Fase 5 diplankan: 6 Pusat Kemampuan (bukan paritas per modul)
-- Hasil audit Sidikmu + keputusan user: lanjut bukan paritas — **melampaui 200%** lewat 6 pusat kemampuan (Evaluasi/Kehadiran/Kerohanian/Dokumen/Konektivitas/CBT Elit). **Sumber kebenaran: docs/PLAN-Fase5-Pusat.md** (spesifikasi lengkap per batch, gotcha warisan, urutan eksekusi P6→P1→P5→P2→P3→P4). Batch A (Keuangan SPP, 0046 jalan) & B (CBT lanjutan, 0047 menunggu eksekusi) sudah selesai terlebih dahulu. Eksklusi tetap: AI proctoring kamera, face recognition, elearning.
+- Hasil audit Sidikmu + keputusan user: lanjut bukan paritas — **melampaui 200%** lewat 6 pusat kemampuan (Evaluasi/Kehadiran/Kerohanian/Dokumen/Konektivitas/CBT Elit). **Sumber kebenaran: docs/archive/PLAN-Fase5-Pusat.md** (spesifikasi lengkap per batch, gotcha warisan, urutan eksekusi P6→P1→P5→P2→P3→P4). Batch A (Keuangan SPP, 0046 jalan) & B (CBT lanjutan, 0047 menunggu eksekusi) sudah selesai terlebih dahulu. Eksklusi tetap: AI proctoring kamera, face recognition, elearning.
 
 ### 2026-11-15 — Fase 5 Batch A–B: Keuangan SPP + CBT Lanjutan (PRD v1.17)
 - **Batch A Keuangan SPP** (migrasi `0046_keuangan_spp.sql`, flag `module.keuangan_spp`): `spp_components` / `spp_obligations` / `spp_payments` (ledger tanpa deleted_at, pola assessment_scores). Halaman `/keuangan` 3 tab (Kewajiban/Pembayaran/Tunggakan), generate kewajiban massal per kelas/tingkat. **Gotcha upsert**: `period` WAJIB `not null default ''` agar onConflict kolom biasa cocok — index ekspresi `coalesce(period,'')` TIDAK bisa dipakai PostgREST onConflict. Toggle `auto_spp_wa` + `keuangan/waAuto.ts` konfirmasi pembayaran (sisa dari cache kewajiban sebelum pembayaran).
@@ -1003,7 +1513,7 @@ File hidup untuk agent: catat **keputusan arsitektur** (dengan tanggal), **gotch
 - Aksi massal lain yang tepat untuk drawer anggota: sudah cukup keluarkan massal; ubah peran massal ditolak.
 
 ### 2026-11-14 — RolesPage rework UX (footer sticky, pencarian matrix, swap motion)
-- **Simpan/Reset pindah dari portal `useTabActions` ke footer sticky di kartu matrix**: `position: sticky, bottom: !screens.lg ? 56 : 0` (56 = tinggi BottomNav z90 di mobile — samakan predicate `!screens.lg` dengan MainLayout), bleed `margin: 16px -12px -12px` (body Card `size="small"` = padding 12). `RolesPage` kini **tanpa prop `active`/`useTabActions`** → `AdminPage.tsx`: `<RolesPage />` (beda dari tab admin lain; jangan tambahin balik tanpa alasan aksi header baru).
+- **Simpan/Reset pindah dari portal `useTabActions` ke footer sticky di kartu matrix**: `position: sticky, bottom: !screens.lg ? 56 : 0` (56 = tinggi BottomNav z90 di mobile — samakan predicate `!screens.lg` dengan MainLayout), bleed `margin: 16px -12px -12px` (body Card `size="small"` = padding 12). `RolesTab` kini **tanpa prop `active`/`useTabActions`** → `AdminPage.tsx`: `<RolesTab />` (beda dari tab admin lain; jangan tambahin balik tanpa alasan aksi header baru).
 - Kartu daftar role: footer **selalu dirender** — `[+ Tambah Role (block)] [Edit] [Hapus]` + alasan disabled berupa teks terlihat ("Role terkunci: permission selalu aktif dan tidak bisa diubah."), bukan tooltip tersembunyi (R-27; tombol disabled antD `pointerEvents: 'none'` sehingga tooltip tidak muncul). Ikon `+` kecil di `extra` Card dihapus. Konfirmasi ikut pola "Ya, <verba>".
 - **Pencarian di `RolesMatrix`**: `Input.Search` + `useDebounce(300)`, cocokkan label modul/aksi DAN perm key (`students:create`). Hasil otomatis terbuka via **key-remount Collapse** (`key={q ? 'q:'+q : 'browse'}` + `defaultActiveKey`) — BUKAN state+useEffect: rule `react-hooks/set-state-in-effect` error untuk pattern itu. Saat search, header select-all & tag count memakai **aksi yang tampil** (bukan semua aksi modul). Empty state dua baris bila nihil.
 - **`permissionSummary` pindah ke `shared/rbac/permissions.ts`** — rule `react-refresh/only-export-components`: file komponen hanya boleh export komponen (LockedRoleIcon tetap di RolesMatrix, itu komponen ✓).
@@ -1092,7 +1602,7 @@ File hidup untuk agent: catat **keputusan arsitektur** (dengan tanggal), **gotch
 - **Audit menyeluruh**: import graph `src/` (entry `main.tsx`) 100% reachable — tidak ada dead code/orphan module di src (test `*.test.ts` sah, auto-discovered vitest). Redundansi hanya di luar src.
 - **Dihapus**: folder kosong `node_scripts_tmp/` & `scripts/`; `supabase/reset.sql` (subset dari `reset_apply.sql`); `supabase/patches/` (5 patch one-off, semua sudah applied, efeknya hidup di migrations/state DB); `supabase/apply-services.sql` (varian one-off 0011); `sidikmu-trace.md` (riset sistem lama, sudah terserap PRD); `.opencode/plans/plan-migration.md` (plan migrasi selesai). `dist/` dibuang (regenerasi build).
 - **Gotcha penting: gitignore TIDAK mencegah serve** — file di `public/` di-copy Vite verbatim ke `dist/` walau di-gitignore; `public/FIX REVISI BUKU PANDUAN TAHFIDZ MBS.doc` (~1 MB) selama ini bocor ke build. Fix: dipindah ke `docs/` (di luar public), `.gitignore` diganti rule glob `*.doc`/`*.docx` (root-wide) + `supabase/.temp/`. Kalau perlu aset publik non-kode, letakkan DI LUAR `public/`.
-- **Arsip**: `docs/PLAN-Students-Improvements.md` (selesai & terverifikasi) → `docs/archive/`. `reset_apply.sql` sengaja disimpan sebagai utility rebuild DB.
+- **Arsip**: `PLAN-Students-Improvements.md` (selesai & terverifikasi) → `docs/archive/`. `reset_apply.sql` sengaja disimpan sebagai utility rebuild DB.
 - **Git hygiene**: untrack `supabase/.temp/*` (CLI link state) dan `.zcode/plans/plan-sess_4ab63166-*.md` (ter-track sebelum rule `.zcode/` ada).
 
 ### 2026-11-18 — Normalisasi nilai `?tab=` ke English (rule 8) + perbaikan 4 bug alias/deep-link
@@ -1212,7 +1722,7 @@ File hidup untuk agent: catat **keputusan arsitektur** (dengan tanggal), **gotch
 - **`ChatAssistant`**: kirim `context` ke `askAi`, tampilkan chip Sumber (route app menutup drawer lalu navigate; halaman publik buka tab baru), tombol saran "Di mana data wali?", dan perbaikan kontras teks footer/loading. Target sentuh mobile 44px untuk chip Sumber, saran cepat, input, kirim, dan Coba lagi; desktop kembali 28-32px.
 - **`ai.ts`**: hapus `APP_CONTEXT`/`CHAT_FALLBACK_SYSTEM` yang tidak terpakai; `askAi` sekarang bergantung pada prompt server + context.
 - **`ai-proxy`**: guardrail diperketat: hanya sebut menu/route yang ada di `<konteks_aplikasi>`, dilarang mengarang nama menu/route/nama orang/nomor/nilai. Deployed sebagai versi 8 (ACTIVE).
-- **Dokumen**: `docs/AI-EVAL.md` berisi 20 pertanyaan uji + jebakan; `PLANNING-AI-ASSISTANT.md` P1 ditandai selesai.
+- **Dokumen**: `docs/AI-EVAL.md` berisi 20 pertanyaan uji + jebakan; `docs/archive/PLANNING-AI-ASSISTANT.md` P1 ditandai selesai.
 - **Gotcha**: `retrieveKnowledge` sengaja memakai keyword phrase + token, bukan embedding; tambah sinonim di `keywords` bila ada istilah baru. Entry `akses-admin` sengaja tanpa `perm` agar guru tetap mendapat jawaban "hanya untuk akun berizin" tanpa disarankan membuka `/admin`.
 - **Verifikasi**: eslint file P1 0, `npm run build` sukses, vitest **325/325**. Uji visual 390px/768px dan uji jawaban live masih perlu dilakukan di 5174 dengan akun login.
 
@@ -1222,3 +1732,273 @@ File hidup untuk agent: catat **keputusan arsitektur** (dengan tanggal), **gotch
 - **`shared/lib/ai.ts`**: `askAi` kini `AiResult` (`ok/code/message`); `callAi` tetap mengembalikan string untuk consumer lama; `AbortSignal` diteruskan ke `functions.invoke`. `ChatAssistant`: error bubble + tombol Coba lagi, abort saat drawer ditutup, history 6 pesan tanpa greeting, `requestIdRef` mencegah race antar-request.
 - **Gotcha**: `supabase.functions.invoke` mendukung `signal`; jangan `setState` di body effect (pakai `abortOnly` ref-only, reset state di handler async). 52 error lint yang tersisa sudah ada sebelum P0 (Topbar/useTablePagination/AppModal/ImportWizard).
 - **Verifikasi**: eslint `ai.ts` + `ChatAssistant` 0, `npm run build` sukses, vitest **315/315**. Belum deploy edge/migrasi; urutan aman: jalankan `0070` → deploy `ai-proxy` → frontend.
+
+### 2026-11-30: Redesain LoginPage
+- **Struktur**: `/login` sekarang berdiri sendiri, tidak memakai `PublicShell`/`PortalCard`. Keduanya tetap dipakai `/check`. Tanpa nav dan footer. Desktop panel merek 45% di kiri, form datar di kanan dengan kolom maks 380px. Di bawah 768px panel jadi strip logo saja di atas form (wordmark sudah memuat nama sekolah, jadi teks nama tidak diulang). Breakpoint tablet 768-1023px memakai panel 40% dan padding lebih rapat, bukan desktop yang diperkecil.
+- **Token**: `ConfigProvider` lokal di `LoginPage.tsx` mengubah `colorTextPlaceholder`, `colorTextSecondary`, `colorTextLightSolid`, dan `borderRadius` hanya untuk halaman ini. `providers.tsx` sengaja tidak disentuh agar halaman lain tidak berubah. Radius input dan tombol 8px lewat token, bukan style per elemen.
+- **Teks**: nama sekolah dan headline dipilih pemilik: "Laporanmu" dan "Poin, rapor, dan kehadiran santri di satu tempat." Satu `h1` = "Masuk" di dalam `<main>`, headline panel pakai `level={2}`. `Password` jadi `Kata sandi`, `Masuk ke Akun` jadi `Masuk`. Istilah buangan (`Aplikasi Staf`, `terpadu`, `real-time`) tercatat di `docs/GLOSSARY.md`.
+- **Error**: `useLogin.onError` tidak lagi memunculkan toast. Satu `Alert` inline dengan pesan tetap muncul dari `login.error`, role sudah `alert` dari AntD. Pesan yang sama untuk email salah dan kata sandi salah, sengaja tidak membocorkan akun mana yang benar.
+- **R-26**: tidak ada tautan lupa kata sandi. Alur yang ada hanya `admin/api.ts` `resetPasswordForEmail` dengan `redirectTo` `/login`, tanpa halaman reset. Teks pendek mengarahkan ke admin sekolah.
+- **Kontras (WCAG, dihitung)**: putih di `#4f46e5` 6.288:1, `#475569` di putih 7.578:1, `#64748b` di putih 4.759:1. Placeholder bawaan `#bfbfbf` di putih hanya 1.839:1, sebabnya token `colorTextPlaceholder` diset ke `#64748b`.
+- **Gotcha**: responsivitas memakai `Grid.useBreakpoint()` agar tidak menyentuh `index.css`. `Input.Password iconRender` mengembalikan teks "Lihat"/"Sembunyikan"; wrapper AntD sudah `role="button"`, `tabIndex=0`, Enter/Space. Override locale lewat `ConfigProvider` ternyata tidak mengubah aria-label wrapper di halaman ini, jadi label wrapper disetel ulang lewat `useLayoutEffect` kecil dari state `passwordVisible`. Token `borderRadiusLG` juga harus diisi 8 karena `size="large"` memakai token itu, bukan `borderRadius`.
+
+- **Verifikasi R-35**: Playwright + Chrome di 390/768/1440px. Semua PASS: satu h1, tanpa nav/footer, overflow 0, logo ke `/` dan aset termuat, panel indigo + ubin putih, radius input/tombol 8px, placeholder `#64748b`, autofocus email, Tab ke password → toggle → tombol → tautan, fokus terlihat, toggle Lihat/Sembunyikan mengubah tipe + aria-label, Alert role=alert satu pesan tanpa toast, tautan `/check` dan `/verify`, teks lupa sandi bukan tautan, tanpa error JS/konsol aplikasi. Satu-satunya entri konsol adalah HTTP 400 yang diharapkan dari percobaan login salah. `npm run build` dan `npm run lint` bersih. Login berhasil tidak diuji karena akun uji tidak disediakan.
+
+### 2026-11-30: Pass perapian UI LoginPage dan LandingPage
+- **Login**: label uppercase "LAPORANMU" di panel dibuang karena wordmark sudah memuat nama sekolah. Headline panel diturunkan ke 22-28px dengan line-height 1.3. Alert tetap `role="alert"` tetapi tanpa ikon, supaya error kredensial tidak terasa berat. Dua tautan wali dan teks lupa sandi disatukan dalam satu blok dengan garis pemisah tipis.
+- **Focus**: token `controlOutline` diset `rgba(79, 70, 229, 0.45)` dan `controlOutlineWidth: 2` di `ConfigProvider` login. Nilai bawaan sebelumnya hanya `rgba(55, 5, 255, 0.06)`, terlalu lemah untuk penanda fokus.
+- **Landing hero**: dua radial gradient dan pill "Sistem Manajemen Perilaku Santri" di atas h1 dibuang. Latar jadi `#f8fafc` polos. Dua chip melayang di `HeroPreview` juga dibuang.
+- **Landing struktur**: `StatsStrip` dihapus karena angka 24/7, 100%, dan 5 aspek tidak punya sumber nyata. Seksi "Cara Kerja" dengan empat lingkaran bernomor dihapus. Demo interaktif yang sudah berlabel data ilustrasi naik ke bawah hero. Seksi fitur jadi tiga kartu utama plus daftar ringkas, bukan 12 kartu identik.
+- **Landing CTA dan copy**: band CTA jadi indigo solid tanpa panah, headline "Catat poin santri hari ini." Istilah disatukan: "Masuk" dan "Cek poin anak". Semua em dash di copy landing diganti titik atau koma, termasuk placeholder nilai kosong di demo yang sekarang memakai "-". `docs/GLOSSARY.md` mendapat dua baris untuk "Masuk" dan "Cek poin anak".
+- **Alasan**: perubahan ini mengikuti R-17, R-36, R-05, R-09, R-08, dan R-02. Demo dipertahankan sebagai bukti produk, bukan mockup kosong.
+- **Verifikasi R-35 pass 2**: Playwright + Chrome di 390/768/1440px. Login: fokus `rgba(79,70,229,0.45)` 2px, Alert tanpa ikon, divider footer 1px, overflow 0, tanpa nav/footer. Landing: latar hero `none`, tanpa pill/chip melayang, tanpa em dash dan angka karangan, urutan demo sebelum fitur, 3 kartu fitur, CTA `rgb(79,70,229)`, nol tombol panah, tab demo berubah saat diklik, overflow 0. Error konsol aplikasi 0 setelah `expandIconPosition` diganti `expandIconPlacement`. `tsc`, `npm run lint`, dan `npm run build` bersih.
+
+- **Font LoginPage**: konstanta `FONT_FAMILY` memakai `'Plus Jakarta Sans Variable'` lebih dulu, diikuti `'Plus Jakarta Sans'` dan fallback sistem. Token `fontFamily` di `loginTheme` dan semua inline `fontFamily` memakai konstanta itu. Paket yang terpasang hanya `@fontsource-variable/plus-jakarta-sans`, jadi nama keluarga variabel yang benar adalah `Plus Jakarta Sans Variable`, bukan `Plus Jakarta Sans`. Sebelumnya input jatuh ke Arial karena nama keluarga tidak cocok.
+
+### 2026-12-02 — Tab admin: `*Page.tsx` → `tabs/*Tab.tsx`
+- **Alasan**: semua konten tab admin sudah memakai pola `?tab=`, tetapi nama file masih `Page`. Disamakan dengan `classes/tabs/ArchiveTab.tsx`, `students/tabs/*`, `halaqah/tabs/*` (`AGENTS.md` aturan 8; item F4 `docs/PLAN-code-cleanup.md`).
+- **Peta**: `DashboardPage.tsx` → `tabs/OverviewTab.tsx` (export `AdminDashboardTab` → `OverviewTab`); `Users/Roles/Flags/Automation/Integrations/PortalAccess/Database/Trash/Storage/Media/AuditPage.tsx` → `tabs/*Tab.tsx`; `insights/InsightsPage.tsx` → `admin/tabs/InsightsTab.tsx` (hooks/api/types tetap di `features/insights/`). `AdminPage.tsx` tetap shell route.
+- **Tidak berubah**: key `?tab=`, RBAC, `TabActionsContext`, dan `ALIAS_REDIRECTS` di router. Jadi deep link lama aman.
+- **Import**: file pindah satu level → `../../shared/*` jadi `../../../shared/*`; `./hooks|./api|./types|./usersMeta|./rbac|./trash|./automation|./integrations|./media|./portal|./components/*` jadi `../...`. `InsightsTab` memakai `../../insights/{api,hooks,types,components/InsightCharts}`. Ditangani per file (bukan sed massal).
+- **Sengaja tidak**: `UsersTab.tsx` (796 baris) hanya di-rename — pemecahan <600 baris masuk batch F4. Nama `FlagsTab` dipertahankan (bukan `SettingsTab`) agar tidak rancu dengan `features/settings/SettingsPage` (/school).
+- **Dokumen**: F4 sub-item admin di `docs/PLAN-code-cleanup.md` ditandai `[x]`; referensi file di `docs/PLAN-Admin-Improvements.md` diperbarui. Entri MEMORY sebelum tanggal ini masih memakai nama lama sebagai log historis.
+- **Verifikasi**: `npx tsc -b` bersih; `npm run lint` hanya 2 error + 7 warning pre-existing (`public/CheckPage.tsx`, `shared/components/AuthLayout.tsx`, `teachers/components/DataTab.tsx`), 0 dari admin; `npm run test` **529/529**; `npm run build` sukses.
+
+### 2026-12-03 — AdminPage: 13 tab datar → 5 tab utama + sub-tab pill
+- **Alasan**: bar tab admin sudah 13 item dan meluber di layar sempit. Dikelompokkan menjadi 5 tab utama (`overview`, `users-access`, `system-automation`, `data-storage`, `audit-ai`) dengan bar pill per grup, mengikuti referensi `public/Redesign_Admin_Page/*`.
+- **Sumber tunggal**: `adminTabs.tsx` menyimpan `ADMIN_GROUPS` (key, label, `perm`, `flag`, `render`), `ADMIN_META`, `GROUP_KEYS`/`SUB_KEYS`/`ALL_TAB_KEYS`, `ADMIN_LEGACY`, plus fungsi murni `visibleGroups`, `resolveView`, `defaultSubOf`. `AdminPage.tsx` tinggal shell (147 baris).
+- **Kontrak URL**: nilai `?tab=` tetap **key sub** (`users`, `roles`, `database`, …), bukan key grup. Key grup dan key legacy (`pengguna`, `sampah`, …) ditulis ulang ke sub kanonik lewat effect `replace` di `AdminPage`, jadi bookmark dan `ALIAS_REDIRECTS` lama aman. URL tanpa `tab` sengaja dibiarkan bersih (tidak dipaksa `?tab=overview`).
+- **Gotcha `useUrlTab`**: cabang `rewriteLegacy` di hook bersama TIDAK pernah jalan (kondisinya `legacyTo !== tab`, padahal `legacyTo` didefinisikan sebagai `legacy[rawParam]` dan tidak pernah sama dengan `tab`). Karena itu rewrite legacy dikerjakan di `AdminPage`, hook bersama tidak diubah agar halaman lain tidak terdampak.
+- **Bug pre-existing yang ketemu**: `admin:storage` dipakai tab Penyimpanan tetapi tidak ada di `MODULE_REGISTRY` → `useRbac.can('admin:storage')` selalu false, sehingga tab Penyimpanan tidak pernah tampil untuk role apa pun (termasuk developer). Aksi `storage` ditambahkan ke modul `admin` di `shared/rbac/permissions.ts`.
+- **RBAC/flag**: `visibleGroups(can, apiFlag)` membuang sub tanpa izin dan grup tanpa sub tersisa, jadi tidak pernah ada tab kosong. Sub tak berhak di URL jatuh ke grup pertama yang terlihat.
+- **Kenapa tidak pakai AntD `Tabs`**: `Tabs` menyembunyikan tab yang meluber ke menu "..." (logika `hiddenTabs` di `@rc-component/tabs`), padahal referensi desain meminta bar yang bisa di-scroll. `components/TabBar.tsx` menggantikannya: satu komponen untuk dua varian (`underline` untuk tab utama, `pill` untuk sub-tab), container `overflowX:auto`, `whiteSpace:nowrap`, `flexShrink:0`, `minHeight` 44 di bawah `md`. Scrollbar global sudah disembunyikan di `index.css`.
+- **A11y bar**: `role="tablist"` + tombol `role="tab"` dengan roving `tabIndex` (aktif 0, lain -1), ArrowLeft/ArrowRight/Home/End memindahkan pilihan **dan** fokus, `aria-controls` menunjuk panel miliknya (tab utama → panel sub pertama, pill → panel sub masing-masing). Panel aktif diberi `role="tabpanel"` + `aria-labelledby`.
+- **Aksi tab**: hanya sub yang benar-benar aktif menerima `active=true`, jadi `useTabActions` tidak pernah menaruh dua set tombol di host `PageHeader`. Grup non-aktif tidak di-mount (query tidak jalan di latar); di dalam grup aktif, sub yang pernah dibuka tetap ter-mount dengan atribut `hidden` agar state lokal (mis. `?q=` UsersTab) dan cache query tidak diulang. Pencatatan `visited` memakai penyesuaian state saat render, bukan effect (dilarang `react-hooks/set-state-in-effect`).
+- **Verifikasi**: `npm run build` bersih; `npm test` **557/557** (13 tes `adminTabs.test.ts` + 15 tes shell `AdminPage.test.tsx`); eslint 0 pada file tersentuh. Tes shell menangkap dua regresi nyata: legacy rewrite yang tak pernah jalan di `useUrlTab`, dan permission `admin:storage` yang hilang dari registry. Tidak ada klik-through browser untuk halaman ini karena sesi browser baru selalu mendarat di `/login` dan kredensial uji tidak tersedia; perilaku URL/RBAC/`active`/keyboard diverifikasi lewat tes render jsdom.
+
+### 2026-12-03 — Redesign visual AdminPage + 13 tab (sistem desain admin)
+- **Cakupan**: seluruh `/admin` (shell + 13 tab) memakai satu bahasa desain turunan `public/Redesign_Admin_Page/*`. Logika, hook, query, RBAC, dan kontrak `?tab=` tidak berubah; yang berubah hanya tampilan.
+- **Lapisan UI baru** di `src/features/admin/ui/`:
+  - `Panel` — kartu berbingkai 1px tanpa bayangan (alasan R-12: mockup memisahkan panel dengan garis, bukan elevasi). Props `title/description/extra/footer/flush/heading/bodyStyle`.
+  - `MetricTile` — metrik tipografis (label kecil di atas, angka `tabular-nums` di bawah). `onClick` menjadikannya `<button>`; tanpa `onClick` tetap statis agar tidak lahir kontrol mati (R-26).
+  - `Badge` — pil status tenang (`tone`), varian `pill`/`outline` dan `mono`. Warna hanya menandai status nyata.
+  - `SectionTitle` — H2 pemecah bagian tanpa menambah kartu.
+  - `AdminTokens` — `ConfigProvider` scoped `/admin` (tabel lebih rapat, header abu muda). **Tidak** menyentuh `core/providers.tsx`, jadi 20+ halaman lain aman.
+- **`StatChip` dan AntD `Card` dihapus dari seluruh `admin/tabs/*`** (0 sisa). Semua metrik memakai `MetricTile`, semua panel memakai `Panel`, semua status memakai `Badge`.
+- **`PageHeader` dapat prop opsional `eyebrow`** (label uppercase di atas judul). Tanpa prop itu render identik seperti sebelumnya, sehingga 20 halaman pemakai lain tidak berubah. `AdminPage` mengirim `Administrasi` di Ringkasan dan `Administrasi / <grup>` di grup lain.
+- **Responsif**: tiap tab memakai `Grid.useBreakpoint()`, grid metrik 2 kolom di <768px → 3–5 kolom di desktop; `Panel` header mem-bungkus (`flexWrap`), bukan meluber; `MetricTile` punya `minHeight` 44 di mobile.
+- **Bug pre-existing yang ikut diperbaiki** saat menyentuh file tersebut:
+  - `FlagsTab` merender seluruh halaman **di dalam** `<div style="display:flex">` baris chip (layout rusak). Sudah dirapikan jadi blok bertumpuk.
+  - `FlagsTab` baris flag punya 3 saudara flex (judul, switch, timestamp) sehingga timestamp melayang. Sekarang timestamp di dalam kolom teks.
+  - `AuditTab` merender **blok filter dua kali** (duplikat persis). Disatukan ke satu panel.
+  - `InsightsTab` menampilkan "Salin"/snapshot dua kali (baris kontrol + header). Dipindah ke `extra` panel.
+- **Verifikasi**: `npx tsc -b` bersih; `npm test` **566/566** (+8 tes `ui/ui.test.tsx`, +1 tes `eyebrow`); `npm run build` sukses; `npx eslint src/features/admin src/shared/components/PageHeader.tsx` → 0. **Belum ada klik-through browser**: tanpa kredensial uji, sesi baru selalu jatuh ke `/login`, jadi yang terbukti adalah build/tipe/tes — bukan tampilan di layar. jsdom juga tidak mengukur layout, jadi perilaku responsif belum dibuktikan secara visual.
+
+### 2026-12-03 — Rapikan sisa redesign admin: widget, aturan <600 baris
+- **Dua widget Ringkasan masih memakai `Card`** sehingga tampil beda dari panel lain: `SetupChecklist` dan `SystemHealth` kini memakai `Panel` + `Badge`. Setelah ini **tidak ada `Card` maupun `StatChip` di seluruh `src/features/admin`**.
+- **`UsersTab` sempat membengkak 763 → 809 baris** (melanggar AGENTS.md aturan 7, <600). Dipecah dengan pola yang sudah ada di repo:
+  - `components/UserColumns.tsx` — `buildUserColumns(ctx)` berisi 4 kolom tabel (pola `StudentColumns`).
+  - `hooks/useUserActions.tsx` — simpan edit, lepas link guru, kirim email pemulihan, ubah role massal, seleksi baris, `rowSelection` (pola `useStudentActions`). Guard "role akun sendiri tidak bisa diubah" pindah bersama logikanya.
+  - Hasil: **562 baris** (−247). Hook menerima `notify`/`confirm`/`audit` sebagai callback agar tetap di luar komponen dan mudah diuji.
+- **Warna hardcoded dibuang** dari kolom & widget: `#888`, `#bbb`, `rgba(79,70,229,.1)`, `#4f46e5` → `token.colorTextSecondary`/`colorTextTertiary`/`colorPrimaryBg`.
+- **Verifikasi akhir**: `tsc -b` bersih, `npm test` **566/566**, `npx eslint src/features/admin` 0, `npm run build` sukses.
+
+### 2026-12-03 — Font stack + donut → bar + token warna admin
+- **Font**: stack `'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', -apple-system, …` ternyata sudah dipakai di `body` (`index.css`), token theme (`providers.tsx`), dan `FONT_FAMILY` (`AuthLayout`). Yang bocor adalah **kontrol form**: browser tidak mewariskan `font-family` ke `button/input/select/textarea` (dipaksa font sistem UI), jadi tombol `TabBar` tampil beda. Diperbaiki dengan aturan dasar `button,input,select,textarea { font-family: inherit }` di `index.css` **plus** `font: 'inherit'` di `TabBar`. Gotcha: shorthand `font` me-reset `fontSize`/`fontWeight`, jadi `font` harus ditulis **sebelum** keduanya.
+- **Donut 8 warna → bar horizontal terurut**: mockup anti-slop menandai donut 8 warna sebagai pelanggaran palet (R-01/R-29). `OverviewCharts` kini merender bar terurut dengan panjang relatif + aksen indigo tunggal. Klik bar tetap membuka tab Basis Data (fungsionalitas slice tidak hilang). `PIE_COLORS`/`Cell`/`Pie`/`PieChart` dihapus.
+- **Token warna**: hardcoded `#888/#bbb/#4f46e5/rgba(79,70,229,.1)/rgba(15,23,42,.0x)/#10b981/#9333ea` di `UnlinkedCard`, `UserListMobile`, `UserDrawer`, `PreviewModal`, `MediaTab`, `StorageTab` (ikon file), `UsersTab` diganti token. Sisa literal hanya di `ui/AdminTokens.tsx` (memang tempat definisi theme admin).
+- **Verifikasi**: `tsc -b` bersih, `npm test` **566/566**, eslint 0, `npm run build` sukses.
+
+### 2026-12-03 — Perbaikan dari review screenshot tab Peran & Hak Akses
+- **Deskripsi role tampil dua kali**: `RolesTab` mengirim `description` ke header `Panel` **dan** masih mencetak `<p>{selectedRole.description}</p>` di body. Yang di body dihapus; header jadi satu-satunya sumber.
+- **Chevron Collapse di kiri** (default AntD) membuat label modul menggantung dan **sisa lebar baris jadi ruang kosong besar**. Disetel `expandIconPosition="end"` sesuai mockup; badge `n/n` juga dipindah ke `Badge` agar tidak lagi `Tag` berwarna.
+- **Daftar peran: kartu di dalam kartu**. Tiap role berbingkai penuh di dalam `Panel` yang juga berbingkai. Diubah jadi baris datar dengan rail kiri 2px saat aktif (`aria-current`), sesuai mockup.
+- **Footer sticky matrix meleset 4px** dari tepi panel: `margin -12px` padahal padding body `Panel` 16px → diganti `-16px` + `padding 10px 16px`.
+- **Ikon cari di kanan** (`Input.Search` AntD) padahal mockup di kiri → `Input` + `prefix=<SearchOutlined>`.
+- **Verifikasi**: `tsc -b` bersih, `npm test` **566/566**, eslint 0, `npm run build` sukses. Sumber temuan: screenshot user `/admin?tab=roles`.
+
+### 2026-12-03 — Perbaikan dari review screenshot tab Ringkasan
+- **BUG DATA — bar "Lainnya" selalu di dasar**: `pieData` mengurutkan tabel, tapi bucket `Lainnya` (gabungan sisa tabel) ditempel di akhir tanpa ikut diurutkan. Di layar 89 baris muncul **di bawah** 18 sehingga peringkat menyesatkan. `Lainnya` kini ikut di-sort setelah digabung.
+- **Temuan integritas tidak terurut**: daftar "Perlu Tindakan" mengikuti urutan registry, jadi 10 lalu 15 lalu 121. Sekarang `openIssues` di-sort menurun (`count` desc) — yang paling mendesak di atas.
+- **Kesehatan Sistem renggang**: kontainer baris memakai `justifyContent: space-evenly` supaya tinggi panel setara pasangannya, akibatnya jarak antar baris membengkak tak wajar. Diganti baris rapat dengan garis pemisah (`borderTop`, baris pertama `first` tanpa garis).
+- **Akses Cepat terpotong**: grid `minmax(140px, 1fr)` memaksa 3 kolom sempit sehingga "Kesehatan Database"/"Otomatisasi Tugas" terlipat dan tinggi kartu tidak rata. Diganti daftar baris `flush` (ikon · label+deskripsi · chevron), tinggi seragam 44px.
+- **Verifikasi**: `tsc -b` bersih, `npm test` **566/566**, eslint 0, `npm run build` sukses.
+
+### 2026-12-03 — Kerapatan Ringkasan (review screenshot ke-2)
+- **Akar "kurang compact" bukan padding**: `Row align="stretch"` + `height: '100%'` memaksa Audit Terbaru (5 baris) setinggi Akses Cepat (9 baris) → rongga kosong besar. Mockup memakai `items-start`. Baris bawah diganti `align="top"` dan `height: '100%'` dilepas dari kedua panel.
+- **Skala kerapatan diturunkan** (sebelumnya hampir semua 16px/14px):
+  - `Panel` header `12px 16px` → `10px 14px`, judul 14 → 13.5px; body 16 → 14; footer `10px 16px` → `8px 14px`.
+  - `MetricTile` padding `12px 14px` → `10px 12px`, gap 6 → 4, angka 20 → 19px, radius 14 → 12.
+  - Baris "Perlu Tindakan" `10px 16px` → `8px 14px`; item Audit Terbaru `paddingInline:16` → `8px 14px`.
+  - Grid metrik gap 12 → 10, marginBottom 16 → 14.
+- `SystemHealth`/`SetupChecklist` kehilangan `height:100%` supaya tinggi mengikuti isi, bukan meregang.
+- **Verifikasi**: `tsc -b` bersih, `npm test` **566/566**, eslint 0, `npm run build` sukses.
+
+### 2026-12-03 — FIX: tab Pengguna crash "Should have a queue" (invalid hook call)
+- **Penyebab**: `buildUserColumns` (hasil ekstraksi) memanggil `theme.useToken()` **di dalam** fungsinya, sementara `UsersTab` memanggilnya dari `useMemo`. Hook jadi jalan di dalam callback = hook kondisional → React melempar *"Should have a queue"* saat `/admin?tab=users` dibuka.
+- **Perbaikan**: hook dihapus dari builder; token dikirim sebagai argumen (`UserColumnsCtx.token: UserColumnsToken`), diambil dari `theme.useToken()` di komponen pemanggil dan ditambahkan ke dependency `useMemo`.
+- **Aturan yang lahir dari ini**: fungsi `build*Columns` / helper murni **tidak boleh** memanggil hook apa pun. Hook hanya di komponen. Kalau butuh token/tema, kirim sebagai argumen.
+- **Regresi dijaga**: `components/UserColumns.test.ts` — memastikan builder bisa dipanggil di luar komponen tanpa melempar, mengembalikan 4 kolom, dan aman dipanggil berulang (meniru `useMemo`). Tes ini sudah dibuktikan **gagal** saat hook dikembalikan sementara, lalu **lulus** setelah dihapus.
+- **Kenapa lolos tsc/lint**: `theme.useToken()` sah secara tipe & aturan lint (nama bukan `use*`/bukan custom hook), jadi hanya tes runtime yang bisa menangkapnya.
+- **Verifikasi**: `tsc -b` bersih, `npm test` **569/569** (+3 tes baru), eslint 0, `npm run build` sukses.
+
+### 2026-12-03 — Poles Ringkasan: kurva, grup audit, Akses Cepat
+- **Kurva di bawah nol**: `type="monotone"` **sudah** dipakai sejak awal, jadi bukan bezier default. Penyebab garis tampak menyentuh/menembus nol adalah domain Y yang tidak dipatok. Ditambah `domain={[0, 'auto']}` pada `YAxis` + `baseValue={0}` pada `Area` (mockup memakai `Math.max(0, val)` + garis lurus).
+- **Audit Terbaru penuh LOGIN beruntun**: `auditGroups.ts` baru — `groupAuditLogs()` menggabungkan kejadian identik **berurutan** (aksi + aktor + tabel sama) jadi `LOGIN ×3`, lengkap dengan rentang waktu. `pageSize` dinaikkan 5 → 20 lalu diambil 5 grup pertama, supaya aktivitas lain tetap terlihat. `actionTone()` dipindah ke modul yang sama (dipakai Overview & AuditTab, tidak lagi duplikat).
+- **Akses Cepat menduplikasi tab**: 6 dari 9 tautan menunjuk tab yang sudah ada di bar atas. Kini hanya 3 tujuan lintas modul (Evaluasi, Dokumen Akademik, Ibadah) — tinggi kolom kiri/kanan jadi seimbang.
+- **Verifikasi**: `tsc -b` bersih, `npm test` **575/575** (+6 tes `auditGroups`), eslint 0, `npm run build` sukses.
+
+### 2026-12-03 — Layout Enterprise Ringkasan (grid asimetris 7/5 + 5/7)
+- **Inti masalah "kurang enterprise"**: semua baris memakai lebar setara (50/50 atau `auto-fit`), jadi tidak ada hierarki — semuanya terbaca sama penting. Mockup memakai `grid-cols-12`: baris analitik **7/5** dan baris bawah **5/7**.
+- **Perubahan struktur**:
+  - `OverviewCharts` kini `Row/Col` **lg 14/10** (7:5) bukan `auto-fit minmax(320px,1fr)`; chart tren dapat kolom lebih lebar, distribusi lebih sempit.
+  - Baris bawah: kiri **lg 10** berisi `SystemHealth` + `SetupChecklist` bertumpuk; kanan **lg 14** berisi `Audit Terbaru` + `Akses Cepat` bertumpuk. Sebelumnya dua `Row` terpisah dengan 4 kolom setara.
+  - `Akses Cepat` tidak lagi jadi kolom sendiri (penyebab kolom kiri kosong) — menempel di bawah Audit Terbaru.
+- **Header seksi**: teks "Data diperbarui X mnt lalu" yang tadinya mengambang sendiri kini jadi baris header seksi (label uppercase "METRIK VOLUME" kiri, freshness kanan).
+- **Deskripsi panel Perlu Tindakan**: `Tabel terbesar: …` dipindah ke `Badge` di header; deskripsi jadi kalimat aksi ("Selesaikan langsung dari daftar berikut").
+- **Verifikasi**: `tsc -b` bersih, `npm test` **575/575**, eslint 0, `npm run build` sukses.
+
+### 2026-12-03 — Hapus `eyebrow` dari PageHeader (dekorasi tanpa fungsi)
+- **Temuan**: prop `eyebrow` (label uppercase "ADMINISTRASI / <grup>" di atas judul) hanya dipakai `AdminPage` — **0 dari 20 halaman lain**. Lebih buruk, di tab Ringkasan isinya mengulang judul persis (`ADMINISTRASI` di atas `Administrasi`).
+- **Bukan breadcrumb**: elemennya `<span>` teks mati — tidak bisa diklik, tidak membawa ke induk. Breadcrumb asli (`Breadcrumb` AntD) tetap ada di `MediaTab` untuk navigasi folder bucket, dan itu memang fungsional.
+- **Keputusan**: hapus prop dari `PageHeader` (kembali ke bentuk sebelum ditambahkan), hapus dari `AdminPage`, hapus tes `eyebrow` di `AdminPage.test.tsx`. Tidak ada sisa `eyebrow` di codebase.
+- **Pelajaran**: "mockup memakainya" bukan alasan yang sah untuk mempertahankan elemen. Elemen yang menyerupai navigasi tapi tidak bisa diklik adalah dekorasi menyesatkan (R-26).
+- **Verifikasi**: `tsc -b` bersih, `npm test` **574/574** (−1 tes yang menguji fitur dihapus), eslint 0, `npm run build` sukses.
+
+### 2026-12-03 — FIX: garis ganda di bawah header panel (border tabrakan)
+- **Gejala**: border di bawah header `Akses Cepat` terlihat lebih tebal daripada panel lain; teks baris pertama ("Evaluasi") ikut terpotong.
+- **Penyebab**: panel ber-`flush` tidak punya padding, jadi dua border bertemu. `Panel` header sudah punya `borderBottom`, sementara isi panel menambahkan garis sendiri: `Akses Cepat` memakai `borderTop` manual per baris, `Audit Terbaru` memakai `List` AntD yang menyetel pemisah via CSS. Dua mekanisme berbeda → ketebalan dan posisi tak sama.
+- **Aturan**: untuk panel `flush` yang berisi daftar, **jangan** menambah `borderTop`/`borderBottom` manual. Pakai satu mekanisme saja — `List` AntD (yang sudah menangani separasi) atau `Panel` divisi sendiri. Jangan campur.
+- **Perbaikan**: `Akses Cepat` diubah dari `<div>`+`<button>` ber-`borderTop` menjadi `List` + `List.Item`, sama seperti `Audit Terbaru`.
+- **Verifikasi**: `tsc -b` bersih, `npm test` **54/54** (admin), eslint 0, `npm run build` sukses.
+
+### 2026-12-03 — Aksi ringkasan: hapus duplikasi "Segarkan" di dropdown
+- **Temuan**: "Segarkan semua data" muncul **dua kali** — sebagai tombol kilat berdiri sendiri *dan* item pertama dropdown. Bukan keputusan desain, hanya sisa saat menu ditambah.
+- **Keputusan pola**: ikon + dropdown dipertahankan (bukan tampilkan semua tombol) karena hanya `Segarkan` yang sering dipakai; `Sinkronkan statistik` dan `Buang cache` jarang dan satu di antaranya operasi pemeliharaan. Menaruh semuanya sebagai tombol akan menambah 3 kontrol permanen di header untuk aksi yang dipakai sebulan sekali.
+- **Perubahan**: dropdown tinggal `sync` + `clear`; tombol `More` diberi `Tooltip "Aksi pemeliharaan"` (sebelumnya tanpa label sama sekali) dan `aria-label` diselaraskan.
+- **Verifikasi**: `tsc -b` bersih, `npm test` admin **54/54**, eslint 0, `npm run build` sukses.
+
+### 2026-12-03 — Konfirmasi + penanda bahaya pada "Buang cache admin"
+- **Alasan**: aksi ini memaksa seluruh query admin diambil ulang dari server (halaman berat sesaat). Sebelumnya satu klik di dropdown langsung jalan tanpa konfirmasi.
+- **Perubahan**: item dropdown `Buang cache admin` diberi `danger` + label `colorError`; klik memanggil `confirmClearCache()` → `modal.confirm` berikon `ExclamationCircleFilled` warna `colorWarning`, tombol `Ya, Buang` + `Batal`.
+- **Tombol OK sengaja primary, bukan danger**: aksi ini tidak menghapus data (hanya cache), jadi merah akan melebih-lebihkan risikonya. Merah dipakai di label dropdown untuk menandai "hati-hati", bukan sebagai status destruktif.
+- **Verifikasi**: `tsc -b` bersih, `npm test` admin **54/54**, eslint 0, `npm run build` sukses.
+
+### 2026-12-03 — Selaraskan Pengguna & Akses dengan referensi Stitch
+- **Sumber**: 3 screenshot Stitch (`Pengguna`, `Peran & Hak Akses`, `Akses Portal`). Selisih yang ditemukan:
+  - **Aksi tab ikon telanjang → berlabel**. `Samarkan Email` + `Ekspor XLSX` sekarang tombol berteks (ikon saja di mobile, 44px). Tombol muat-ulang ikon dihapus dari header karena sudah ada di alert error.
+  - **`Tambah Akun` tidak ada di header panel** — aksi utama halaman tersembunyi. Ditambahkan di `extra` Panel (hanya bila `canManage`), membuka `LinkModal` dengan `{ profile: null, teacher: null }`.
+  - **RolesTab: aksi simpan terkubur di footer sticky bawah** → dipindah ke `extra` Panel header (badge `n/n izin`, Reset Default, Simpan Izin), sesuai referensi. Footer sticky dihapus.
+- **Verifikasi**: `tsc -b` bersih, `npm test` **574/574**, eslint 0, `npm run build` sukses.
+
+### 2026-12-03 — UsersTab: proporsi 8:4 di tablet + panel guru berbatas
+- **Breakpoint salah**: kolom `xl={16}`/`xl={8}` membuat kedua kolom **menumpuk penuh** di lebar 992–1199px (tablet landscape), padahal ruangnya cukup untuk 8:4. Diturunkan ke `lg={16}`/`lg={8}` + `align="top"`.
+- **`UnlinkedCard` tanpa batas**: sebelumnya merender SEMUA guru dengan `maxHeight: 560` + scroll internal, yang memotong daftar di tengah tanpa penanda. Diganti: tampil 8 item (`PREVIEW_COUNT`), pencarian nama (muncul bila >8 guru), footer `n dari N guru` + `Lihat semua` / `Ringkas`. Tinggi mengikuti isi, konsisten dengan panel lain.
+- **`UnlinkedCard` diseragamkan**: `Panel` + `Badge` (bukan div berbingkai + `Tag` oranye), avatar inisial 2 huruf, tombol `Hubungkan` gaya teks.
+- **Verifikasi**: `tsc -b` bersih, `npm test` admin **54/54**, eslint 0, `npm run build` sukses.
+
+### 2026-12-03 — Toolbar tabel Pengguna dipisah dari header panel
+- **Keluhan**: baris atas tabel kelihatan berantakan dibanding referensi.
+- **Penyebab**: judul, badge, search, dua filter, dan tombol `Tambah Akun` semuanya ditaruh di `extra` header `Panel`, jadi berdesakan dalam satu baris. Referensi memisahkan: header hanya judul + badge (kiri) dan tombol (kanan); search & filter punya barisnya sendiri.
+- **Perbaikan**: search + dua filter pindah ke baris sendiri di bawah header (`borderBottom` + latar `colorFillQuaternary`), search `flex: 1 1 200px` agar mengisi sisa lebar. Hitungan akun jadi `Badge` di samping judul. Footer tabel ditambah `Menampilkan a–b dari n akun` + `Centang baris untuk aksi massal`.
+- **Ekstraksi**: blok panel (190 baris) dipindah ke `components/UserPanel.tsx`; `UsersTab` turun **621 → 531 baris**.
+- **Verifikasi**: `tsc -b` bersih, `npm test` **576/576**, eslint 0, `npm run build` sukses.
+
+### 2026-12-03 — RolesTab: matriks izin dibingkai (selaras referensi)
+- **Yang sudah benar sebelum ini**: proporsi `lg={8}` + `lg={16}` (referensi 4:8 grid-12), header panel dengan `Edit Info`/`Reset Default`/`Simpan Izin`, badge `n / n izin`, `Key: <kode>` mono, baris role datar dengan rail kiri + `Dipilih`.
+- **Yang diperbaiki**: `Collapse` matriks memakai `ghost` (tanpa bingkai) sehingga modul menyatu dengan panel dan hierarkinya hilang. Diubah ke `bordered` + `borderRadius: 10`; header modul dapat latar `#f8fafc` lewat token `Collapse` di `AdminTokens` (bukan CSS baru). Grid izin `minmax(180px,1fr)` → `minmax(150px,1fr)` dengan `gap: '8px 16px'` supaya jatuh ke 2–3 kolom, bukan 4–5.
+- **Sengaja tidak diikuti dari referensi**: `Hapus Role` dipertahankan di footer daftar role (satu-satunya jalan hapus role); `Edit Info` tetap hanya di header matriks agar tidak ada dua tombol kembar untuk satu aksi.
+- **Verifikasi**: `tsc -b` bersih, `npm test` admin **54/54**, eslint 0, `npm run build` sukses. `RolesTab` 513 baris, `RolesMatrix` 165 baris.
+
+### 2026-12-03 — RolesTab: hapus slop visual (badge berwarna + tombol merah)
+- **Sumber**: pembanding user — versi sendiri ("ai slop") vs referensi netral.
+- **Slop 1 — daftar role penuh warna**: `StatusTag` merender `Tag` berwarna per role (ungu/geekblue/cyan/hijau) + ikon. Diganti `Badge` netral (outline), ikon dihapus; role aktif tetap ditandai rail kiri + teks `Dipilih` berwarna primary. Warna per role tidak menambah informasi apa pun — pemetaannya hanya dekoratif.
+- **Slop 2 — tombol `Hapus Role` merah penuh selebar panel**: aksi sekunder yang jarang, tapi tampil seperti aksi utama. Diganti `type="text"` `size="small"` warna danger, rata kanan.
+- **Header modul matriks tetap putih** meski token `Collapse.headerBg` sudah diset: perlu `classNames: { header: 'rm-module-header' }` per item (antd v6) + dua aturan CSS scoped di `AdminTokens` (disuntik lewat `<style>` di dalam `ConfigProvider`, bukan `index.css` global).
+- **Catatan token**: `fontHeight` **bukan** token Collapse (tsc menolak) — jangan diasumsikan ada.
+- **Verifikasi**: `tsc -b` bersih, `npm test` admin **54/54**, eslint 0, `npm run build` sukses.
+
+### 2026-12-03 — PortalAccessTab: metrik+aksi satu baris, dua panel bawah berdampingan
+- **Selisih 1 — dua bilah toolbar terpisah**: metrik (grid 3) dan bilah pencarian/aksi masing-masing memakai barisnya sendiri + `marginBottom`, sehingga halaman terasa memanjang. Digabung jadi satu baris `space-between`: metrik di kiri (`flex: 1 1 480px`), pencarian + `Kirim Push` + `Muat Ulang` di kanan.
+- **Selisih 2 — tiga panel bertumpuk penuh**: `Percobaan Login Gagal` dan `Langganan Push` sama-sama selebar layar tapi isinya hanya 2–3 kolom, menyisakan ruang kosong besar. Diubah jadi `Row` 10/14 berdampingan di `lg`, bertumpuk di bawahnya.
+- **Selisih 3 — angka pada judul**: referensi menaruh hitungan + rentang di kanan header (`12 sesi aktif · 15 total`, `8 perangkat`). Diganti dari `description` menjadi `Badge` di `extra`; deskripsi sesi kini memuat hitungan aktif.
+- **Verifikasi**: `tsc -b` bersih, `npm test` admin **54/54**, eslint 0, `npm run build` sukses. File 381 baris.
+
+### 2026-12-03 — RolesTab: baris role full-bleed, outline fokus diganti
+- **Gejala**: baris role terpilih tampak seperti kartu berbingkai di dalam panel — kotak penuh dengan sudut membulat, bukan baris.
+- **Penyebab 1**: `Panel` memberi padding body 14px, jadi latar baris terpilih terlihat sebagai kotak terpisah. `bodyStyle={{ padding: 0 }}` membuat baris full-bleed selebar panel.
+- **Penyebab 2**: `borderRadius: 8` pada baris memperkuat kesan kotak. Diganti `0` — status terpilih dibawa rail kiri 2px + latar `colorFillQuaternary`, pola yang sama dengan item sidebar.
+- **Penyebab 3 (yang paling menonjol)**: outline fokus bawaan browser pada `<button>` menggambar kotak penuh di baris yang baru diklik. Diganti `.role-row:focus-visible { outline: none; box-shadow: inset 0 0 0 2px rgba(79,70,229,.55) }` + hover `#f8fafc` — tetap memenuhi R-32 (fokus terlihat), tanpa kotak.
+- **Verifikasi**: `tsc -b` bersih, `npm test` admin **54/54**, eslint 0, `npm run build` sukses.
+
+### 2026-12-03 — RolesTab: garis tebal di bawah header panel (outline ter-clip)
+- **Gejala**: garis gelap tebal persis di bawah header "Daftar Role", selebar panel.
+- **Bukan border**: `Panel` header hanya menggambar `1px` `colorBorderSecondary` (`#eef2f7`, nyaris putih), dan baris role pertama (`idx === 0`) tidak punya `borderTop` sama sekali. Jadi tidak ada sumber 1px gelap di CSS.
+- **Penyebab**: `outline` bawaan browser pada `<button>` digambar **di luar** kotak elemen. Karena baris role sekarang full-bleed dan induk `Panel` memakai `overflow: hidden`, sisi kiri-kanan outline terpotong dan **hanya garis atas+bawah yang terlihat** — terbaca sebagai border tebal. Sebelum full-bleed, outline terlihat sebagai kotak penuh (screenshot sebelumnya).
+- **Perbaikan**: `.role-row { border: none; box-shadow: none }`, `.role-row:active { border: none }`, dan kunci utamanya `.role-row:focus { outline: none }` — bukan hanya `:focus-visible`, karena klik mouse tetap memicu `:focus` dan itulah yang menyisakan garis. Fokus keyboard tetap terlihat lewat ring inset 2px `:focus-visible` (R-32).
+- **Pelajaran**: elemen penuh-lebar di dalam wadah `overflow: hidden` + `outline` = garis hantu. Selalu set `outline: none` di `:focus` untuk baris seperti ini, dan pindahkan indikator fokus ke `box-shadow` inset.
+- **Verifikasi**: `tsc -b` bersih, `npm test` admin **54/54**, eslint 0, `npm run build` sukses.
+
+### 2026-12-03 — RolesTab: padding tombol Hapus + header satu baris
+- **`Hapus Role` menempel tepi panel**: pembungkusnya memakai `marginTop` + `paddingTop` tanpa padding horizontal, sementara baris role memakai 14px. Diganti `padding: '8px 14px'`; catatan "Role terkunci" juga diberi `padding: '0 14px 12px'` karena sebelumnya menempel tepi.
+- **Header terbelah dua saat "Belum disimpan" muncul**: `Panel` header memakai `flexWrap: 'wrap'` dan `Space` di RolesTab juga `wrap` — badge kecil mendorong 3 tombol ke baris kedua. Diperbaiki berlapis: `Panel` header kini kelas `.panel-header` dengan `flex-wrap: nowrap` + `extra` `flex-shrink: 0`; `Space` di RolesTab jadi `wrap={false}`. Di bawah 640px wrap dikembalikan lewat media query supaya tombol tidak meluber.
+- **Verifikasi**: `tsc -b` bersih, `npm test` admin **54/54**, eslint 0, `npm run build` sukses.
+
+### 2026-12-03 — PortalAccessTab: chip berikon, banner berbingkai, aksi ke PageHeader
+- **Metrik → `StatChip`**: `MetricTile` (label di atas, angka besar) diganti `StatChip` (ikon berwarna + angka + label sebaris). Tiga angka pendek tidak butuh blok setinggi itu; chip menghemat ~40px vertikal dan ikon mempercepat pemindaian. Warna: emerald (sesi aktif), rose (gagal), indigo (push).
+- **`Alert` → section berbingkai** (menjawab pertanyaan yang menggantung sebelumnya): `Alert` AntD menaruh ikon di dalam bilah penuh warna sehingga terbaca sebagai galat sistem. Diganti `div` dengan `border: 1px colorWarningBorder` + `background: colorWarningBg` + ikon di luar blok teks, `role="status"`.
+- **Aksi pindah ke PageHeader** via `useTabActions(active, …)`: `Muat Ulang` + `Kirim Push` tidak lagi makan baris sendiri di dalam konten. Di mobile label disembunyikan, ikon 44px.
+- **Kode akses ditopeng**: `maskPrefix()` → `8421••••`. Kode portal yang tampil utuh di layar admin bisa dipakai siapa pun yang melihat layar. Juga dipakai di banner brute-force.
+- **`deviceLabel()` baru** (`src/features/admin/deviceLabel.ts` + test 7): UA mentah → `Chrome · Android · 2201117TY`. Urutan deteksi penting: Edge/Opera/CriOS diperiksa sebelum Chrome/Safari karena UA-nya saling mengandung. UA tak dikenal → `Perangkat tidak dikenal`, bukan tebakan.
+- **Kolom tabel**: `Aksi`/`Hapus` diberi judul (sebelumnya kosong), tombol `Hapus` jadi teks bukan ikon telanjang, baris `Berakhir` menampilkan `—` bukan sel kosong.
+- **Verifikasi**: `tsc -b` bersih, `npm test` admin **61/61** (+7 deviceLabel), eslint 0, `npm run build` sukses.
+
+### 2026-12-03 — Tabel admin: isi sel menempel tepi (token *SM salah sasaran)
+- **Gejala**: data tabel terasa mepet 8px dari sisi kiri/kanan, sementara judul panel 14px — kolom tidak sejajar dengan header panel.
+- **Penyebab**: `adminTheme.components.Table.cellPaddingInline: 14` **tidak berlaku untuk `size="small"`**. Di `node_modules/antd/es/table/style/index.js` token itu hanya memetakan ke `tablePaddingHorizontal` (ukuran default), sedangkan `size.js` membaca `tablePaddingHorizontalSmall` ← `cellPaddingInlineSM` yang default-nya `paddingXS` = **8px**. Semua tabel admin memakai `size="small"`.
+- **Perbaikan**: tambah `cellPaddingInlineSM: 14` dan `cellPaddingBlockSM: 10` di `AdminTokens.tsx`. Berlaku untuk **69 pemakaian `size="small"` di 22 file** admin sekaligus.
+- **Pelajaran**: menyetel token tabel AntD harus lengkap tiga tingkat (`cellPaddingInline`, `*MD`, `*SM`) — atau setidaknya yang benar-benar dipakai. Menyetel satu tingkat memberi rasa aman palsu.
+- **Verifikasi**: `tsc -b` bersih, `npm test` admin **61/61**, eslint 0, `npm run build` sukses.
+
+### 2026-12-03 — Tabel: lebar kolom, radius thead, header panel disamakan
+- **Kolom nama menyerap seluruh sisa ruang** karena tidak punya `width` — nama pendek melebar 600px lebih, sementara `Aksi` (100px) terpotong. Nama diberi `width: 280`, `Aksi` 120, dan `scroll.x` dinaikkan 720 → 940 agar kolom tidak dipaksa menyusut.
+- **`ellipsis: true` di tingkat kolom TIDAK dipakai** untuk kolom dua baris (nama + kelas): ia memaksa sel menjadi satu baris sehingga baris kelas hilang. Pemotongan dilakukan di dalam sel (`overflow/textOverflow/whiteSpace` + `title`), bukan lewat konfigurasi kolom.
+- **Sudut `thead` membulat**: `headerBorderRadius` default `borderRadiusLG` (8px) membuat thead tampak kartu terpisah di dalam panel yang sudah membulat 14px. Diset `0` di `AdminTokens`; Panel yang mengatur kelengkung lewat `overflow: hidden`.
+- **Header panel putih vs `thead` abu-abu** — di referensi keduanya abu-abu **sama persis**, dan itu yang membuatnya menyatu. `Panel.heading` dijadikan default `true`, warnanya dipindah dari token `colorFillQuaternary` (alfa 2% ≈ #fafafa, TIDAK sama dengan #f8fafc) ke kelas `.panel-header--tint` agar identik dengan `headerBg` tabel. Footer mengikuti `heading`.
+- **Gotcha**: komentar di dalam template literal `<style>{\`…\`}</style>` tidak boleh memuat backtick — backtick menutup template lebih awal dan merusak sintaks TSX (error `TS1005`). Tulis nama token tanpa backtick.
+- **Verifikasi**: `tsc -b` bersih, `npm test` admin **61/61**, eslint 0, `npm run build` sukses.
+
+### 2026-12-03 — Grup Sistem & Otomasi: 3 tab disamakan dengan mockup
+- **Target**: `FlagsTab`, `AutomationTab`, `IntegrationsTab` (bukan `settings/SettingsPage.tsx`, yang isinya Notifikasi + PIN Kas). Dipilih user.
+- **Bug nyata ditemukan**: pencarian dan filter kategori di `FlagsTab` **tidak pernah menyaring apa pun** — UI-nya ada, tapi daftar selalu merender `sortedFlags` mentah. Sekarang ada `filteredFlags` yang benar-benar dipakai. Ini jenis bug yang tidak tertangkap tsc/lint karena semuanya type-valid.
+- **Metrik → `StatChip`** di ketiga tab: angka pendek tidak butuh blok `MetricTile` setinggi itu. Chip juga menampilkan status turunan yang sebelumnya terkubur di dalam panel (waktu eksekusi terakhir, key aktif, maintenance).
+- **`FlagsTab`**: layout 16/8. Baris pencarian + Segmented masuk **ke dalam** panel (menyaring satu daftar = kontrolnya menempel daftar), panel kanan berisi Pesan Pemeliharaan + Info Sistem. Daftar dilipat ke 6 baris dengan "Lihat semua" supaya kolom kiri tidak jauh lebih tinggi dari kanan.
+- **`AutomationTab`**: kartu tugas jadi **grid 1/2/3 kolom** (ponsel/tablet/desktop), riwayat jadi panel penuh di bawah. Sebelumnya 10/14 kolom dengan metrik tersembunyi di dalam panel riwayat.
+- **`IntegrationsTab`**: panel Endpoint + Payload digabung jadi satu "Contoh Payload Webhook" di kanan, sejajar dengan Log (14/10). `SAMPLE_PAYLOAD` diganti placeholder `[NAMA PENDAFTAR]` / `628xxxxxxxxxx` karena nama & nomor fiktif terbaca sebagai data santri sungguhan (R-38).
+- **Em dash**: prosa yang saya tulis (toast `selesai — ${summary}`, 3 komentar) diganti titik/koma (R-02). Placeholder nilai kosong `'—'` **dipertahankan** karena itu konvensi repo luas (97 tempat di 39 file), glif data bukan tanda baca prosa.
+- **Gotcha**: `ThemeConfig` tidak mengaktifkan `cssVar`, jadi `var(--ant-color-*)` **tidak ada**. Untuk token di sub-komponen, panggil `theme.useToken()` di komponen itu (bukan variabel CSS).
+- **Gotcha**: `align: 'center'` pada definisi kolom non-`ColumnsType<...>` melebar jadi `string`; perlu `as const`.
+- **Verifikasi**: `npm test` admin **61/61**, eslint 0.
+- **CATATAN PENTING (kejadian nyata)**: saat sesi berjalan, `src/features/report-cards/types.ts` dan `src/features/students/hooks.ts` **berubah di luar kendali sesi ini** (mtime 22:45 & 22:46, ketika file yang saya sentuh terakhir 22:32) — ada proses/sesi lain menulis ke repo yang sama. Akibatnya `tsc -b` gagal di `report-cards`/`students`, bukan di file saya. Jangan "memperbaiki" error itu tanpa tahu konteksnya; verifikasi dulu dengan `git diff` dan mtime.
+
+### 2026-12-04 — Grup Data & Penyimpanan (4 tab) sesuai mockup
+- **Target**: `DatabaseTab`, `TrashTab`, `StorageTab`, `MediaTab`. Semua `MetricTile` → `StatChip`; kini **seluruh admin** bebas `MetricTile` kecuali `OverviewTab`/`InsightsTab` (sengaja, ringkasan angka besar).
+- **Tiga keputusan user** yang menyimpang dari mockup: (a) pill sub-tab **tanpa angka** (menghitung Sampah = RPC memindai ~20 tabel tiap buka halaman), (b) baris Sampah **tanpa "oleh <nama>"** karena kolom `deleted_by` tidak ada di DB, (c) "Kosongkan Sampah" **disertakan** dengan konfirmasi wajib.
+- **Tidak diikuti dari mockup**: "Lengkapi →" (tidak ada rute/filter santri-tanpa-NIS → kontrol mati, R-26), aksi repair ganda di header (duplikat dengan tombol per-temuan), tombol destructive ganda di header+toolbar.
+- **`DatabaseTab`**: chip "Cek Lolos" pakai pecahan `2/4` (persen pindah ke badge panel: `100% · 0 Kritis`). Tabel dapat sorter + paginasi 6 baris dengan `showTotal`. **State mobile = daftar kartu** (nama+key kiri, jumlah kanan) karena tabel 4 kolom di 390px hanya menghasilkan gulir horizontal. Kontrol pencarian/auto-refresh pindah ke baris sendiri di dalam panel.
+- **`TrashTab`**: hapus destruktif kini **berlabel "Hapus"**, bukan ikon telanjang (R-39). `MODULE_COLORS` (19 warna) dihapus → `Badge variant="outline"` netral (R-01/R-29). Retensi jadi `Badge` bernada tapi tetap menyertakan teks "sisa N hari" (warna saja tidak cukup, R-25).
+- **RBAC baru di tab ini**: `trash:restore` dan `trash:purge` sudah terdaftar di `MODULE_REGISTRY` tapi **tidak pernah diperiksa** tab Sampah — siapa pun yang bisa membaca sampah bisa menghapus permanen. Sekarang tombol dan `rowSelection` digerbangi keduanya.
+- **`MediaTab`**: Scan Referensi + Unggah pindah dari PageHeader ke baris kontrol panel (bekerja pada daftar yang sedang dilihat); hanya Muat Ulang tersisa di header. Folder jadi pill (44px). Grid file `auto-fill` → **2/3/4 kolom eksplisit** (`auto-fill` menghasilkan 5-6 kolom di 945px).
+- **`StorageTab`**: hapus per file jadi tombol berteks "Hapus". Grid bucket 1/2/3 kolom dengan `minWidth: 0` (anak flex tanpa itu meluber).
+- **Gotcha**: mengganti import mengembalikan error `TS6133` untuk simbol yang jadi tak terpakai; `--noEmit -p tsconfig.app.json` lebih cepat daripada `tsc -b` saat memeriksa hanya folder admin.
+- **Verifikasi**: `tsc --noEmit` OK, `npm test` admin **61/61**, eslint 0, `npm run build` **sukses** (error sesi lain sudah pulih, jadi build kini bisa dipakai sebagai bukti hijau).
+
+### 2026-12-04 — DatabaseTab: penyelarasan dengan referensi (gelombang 2)
+- **Selisih struktural yang diperbaiki**: `refs_dead_class` dan `refs_dead_dorm` ditampilkan sebagai **dua baris**, padahal `runDetachRefs()` melepas keduanya dalam satu operasi. Akibatnya ada dua baris dengan tombol Perbaiki yang melakukan hal sama, dan skor integritas menghitung satu masalah dua kali. Kini digabung menjadi "Relasi Kelas & Asrama Santri" lewat `integrityGroups.ts` (helper murni + **7 test**).
+- **Skor & Kritis dihitung dari grup**, bukan RPC mentah: `integrityScore()` / `criticalCount()`. Chip "Cek Lolos" juga memakai `passed/groups.length`, jadi angkanya konsisten dengan panel.
+- **Urutan baris integritas**: yang bertemuan di atas, `fixable` lebih dulu, lalu jumlah terbanyak. Baris bersih tetap ditampilkan (bukti sistem sudah diperiksa) tapi jatuh ke bawah.
+- **Tombol Perbaiki → `type="primary"`**: satu-satunya aksi di panel itu, jadi ia aksi utama; abu-abu membuatnya terbaca sebagai sekunder.
+- **Pencarian & Auto-refresh pindah kembali ke `extra` header panel** (sebelumnya saya taruh di baris terpisah, dan itu menyimpang dari referensi). `Space wrap` + `width: isMobile ? '100%' : 200` menjaga tetap rapi di layar sempit.
+- **Ikon sorter selalu terlihat**: AntD memberi `opacityLoading` (0.65) lewat `headerIconColor`, yang **bukan token publik di v6** (`TS2561`). Diatur lewat CSS scoped di `AdminTokens` (`.ant-table .ant-table-column-sorter`), bukan `index.css` global.
+- **Gotcha berulang**: backtick di dalam komentar `<style>{\`…\`}</style>` **kembali** merusak parsing (`TS1005`, 15 error). Ini kedua kalinya. Aturan: nama kelas/token di komentar CSS ditulis TANPA backtick.
+- **Verifikasi**: `tsc --noEmit` OK, `npm test` admin **68/68** (+7), eslint 0, `npm run build` sukses.

@@ -31,6 +31,27 @@ const CRUD = [
 // sidebar agar matrix roles terbaca dengan orientasi yang sama.
 export const MODULE_REGISTRY: RbacModuleMeta[] = [
   { key: 'dashboard', label: 'Dashboard', actions: [{ key: 'read', label: 'Lihat' }] },
+  {
+    key: 'tasks',
+    label: 'Pusat Tugas',
+    actions: [
+      { key: 'read', label: 'Lihat' },
+      { key: 'dismiss', label: 'Sembunyikan' },
+    ],
+  },
+  {
+    key: 'reports',
+    label: 'Laporan',
+    actions: [
+      { key: 'read', label: 'Lihat' },
+      { key: 'export', label: 'Ekspor' },
+    ],
+  },
+  {
+    key: 'warning',
+    label: 'Peringatan Dini',
+    actions: [{ key: 'read', label: 'Lihat' }],
+  },
   // Kesantrian
   { key: 'attendance', label: 'Absensi', actions: CRUD },
   { key: 'leave_permit', label: 'Izin Keluar', actions: CRUD },
@@ -38,6 +59,11 @@ export const MODULE_REGISTRY: RbacModuleMeta[] = [
   { key: 'dorms', label: 'Asrama', actions: CRUD },
   { key: 'health', label: 'Kesehatan', actions: CRUD },
   { key: 'counseling', label: 'Bimbingan Konseling', actions: CRUD },
+  {
+    key: 'office',
+    label: 'Persuratan',
+    actions: [...CRUD, { key: 'numbering', label: 'Aturan Penomoran' }],
+  },
   { key: 'admissions', label: 'PPDB', actions: CRUD },
   { key: 'discipline', label: 'Poin & Disiplin', actions: CRUD },
   // Akademik
@@ -54,8 +80,16 @@ export const MODULE_REGISTRY: RbacModuleMeta[] = [
   { key: 'ekskul', label: 'Ekstrakurikuler', actions: CRUD },
   { key: 'worship', label: 'Ibadah', actions: CRUD },
   { key: 'documents', label: 'Dokumen Akademik', actions: CRUD },
+  {
+    key: 'forms',
+    label: 'Formulir & Kartu',
+    actions: [
+      { key: 'read', label: 'Lihat' },
+      { key: 'print', label: 'Cetak' },
+    ],
+  },
   // Keuangan & Aset
-  { key: 'finance', label: 'Keuangan SPP', actions: CRUD },
+  { key: 'finance', label: 'Biaya & Tagihan', actions: CRUD },
   { key: 'savings', label: 'Tabungan', actions: CRUD },
   { key: 'inventory', label: 'Inventaris', actions: CRUD },
   // Master Data
@@ -64,6 +98,7 @@ export const MODULE_REGISTRY: RbacModuleMeta[] = [
   { key: 'classes', label: 'Kelas', actions: CRUD },
   { key: 'subjects', label: 'Mata Pelajaran', actions: CRUD },
   { key: 'academic_years', label: 'Tahun Akademik', actions: CRUD },
+  { key: 'organization', label: 'Organisasi', actions: CRUD },
   // Sistem umum
   { key: 'announcements', label: 'Pengumuman', actions: CRUD },
   { key: 'school', label: 'Profil Sekolah', actions: CRUD },
@@ -79,6 +114,7 @@ export const MODULE_REGISTRY: RbacModuleMeta[] = [
       { key: 'automation', label: 'Otomasi' },
       { key: 'integrations', label: 'Integrasi API' },
       { key: 'database', label: 'Kesehatan Database' },
+      { key: 'storage', label: 'Penyimpanan' },
       { key: 'audit', label: 'Audit Log' },
     ],
   },
@@ -113,8 +149,8 @@ function operationalPermissions(): string[] {
  * Permission default guru — terbatas pada modul mengajar (CRUD penuh),
  * modul lain hanya lihat. Sinkron dengan matrix di MEMORY.md.
  */
-const TEACHING_MODULES = ['attendance', 'grades', 'cbt', 'tahfidz', 'halaqah', 'report_cards']
-const READ_ONLY_MODULES = ['dashboard', 'students', 'classes', 'schedules', 'subjects', 'teaching_load', 'dorms', 'health', 'counseling', 'admissions', 'discipline', 'leave_permit', 'gate', 'library', 'ekskul', 'finance', 'savings', 'inventory', 'academic_years', 'announcements', 'evaluation', 'worship', 'documents']
+const TEACHING_MODULES = ['attendance', 'grades', 'cbt', 'tahfidz', 'halaqah', 'report_cards', 'forms']
+const READ_ONLY_MODULES = ['dashboard', 'tasks', 'reports', 'warning', 'students', 'classes', 'schedules', 'subjects', 'teaching_load', 'dorms', 'health', 'counseling', 'office', 'admissions', 'discipline', 'leave_permit', 'gate', 'library', 'ekskul', 'finance', 'savings', 'inventory', 'academic_years', 'organization', 'announcements', 'evaluation', 'worship', 'documents']
 
 function teacherPermissions(): string[] {
   const perms: string[] = []

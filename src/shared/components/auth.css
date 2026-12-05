@@ -1,0 +1,117 @@
+/* Gaya bersama untuk LoginPage, CheckPage, dan VerifyPage */
+
+.auth-bg {
+  min-height: 100dvh;
+  background-color: #f8fafc;
+  background-image:
+    linear-gradient(to right, rgba(226, 232, 240, 0.45) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(226, 232, 240, 0.45) 1px, transparent 1px);
+  background-size: 28px 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.auth-card-shadow {
+  box-shadow:
+    0 1px 3px 0 rgba(15, 23, 42, 0.05),
+    0 10px 25px -5px rgba(15, 23, 42, 0.03),
+    0 0 0 1px rgba(226, 232, 240, 0.85);
+}
+
+.clean-input {
+  background-color: #f8fafc !important;
+  border-color: #e2e8f0 !important;
+  transition: all 0.15s ease !important;
+}
+
+.clean-input:hover {
+  background-color: #ffffff !important;
+  border-color: #cbd5e1 !important;
+}
+
+.clean-input:focus,
+.clean-input-focused {
+  background-color: #ffffff !important;
+  border-color: #4f46e5 !important;
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12) !important;
+}
+
+.clean-primary-btn {
+  background-color: #4f46e5 !important;
+  border-color: #4f46e5 !important;
+  font-weight: 600 !important;
+  transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+.clean-primary-btn:hover {
+  background-color: #4338ca !important;
+  border-color: #4338ca !important;
+  box-shadow: 0 2px 8px rgba(79, 70, 229, 0.25) !important;
+}
+
+.clean-primary-btn:active {
+  transform: translateY(1px);
+}
+
+.clean-quick-btn {
+  background-color: #ffffff !important;
+  border-color: #e2e8f0 !important;
+  transition: all 0.15s ease !important;
+}
+
+.clean-quick-btn:hover {
+  border-color: #cbd5e1 !important;
+  background-color: #f8fafc !important;
+}
+
+/* Tombol "Lihat/Sembunyikan" pada input kata sandi */
+.password-toggle {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: #4f46e5;
+  cursor: pointer;
+}
+
+.password-toggle:focus-visible {
+  outline: 2px solid #4f46e5;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* KPI chip (CheckPage) */
+.kpi-chip {
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.kpi-chip:hover {
+  border-color: #c7d2fe !important;
+  background: #f8f9ff !important;
+}
+
+.kpi-chip:focus-visible {
+  outline: 2px solid #4f46e5;
+  outline-offset: 2px;
+}
+
+/* Cetak: sembunyikan kontrol, hapus latar grid */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  .auth-bg {
+    background: none !important;
+    min-height: auto;
+    padding: 0 !important;
+  }
+
+  .auth-card-shadow {
+    box-shadow: none !important;
+  }
+}

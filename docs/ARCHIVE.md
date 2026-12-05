@@ -1,0 +1,112 @@
+# ARCHIVE — Kontrak Arsip per Tahun Ajaran
+
+Status: fondasi aktif lewat migrasi `0086` sampai `0094`. Dokumen ini mengikat semua fitur baru.
+Baca bersama `AGENTS.md`, `SKILLS.md`, dan `MEMORY.md`.
+
+## Kenapa ini wajib
+
+Data sekolah harus tetap benar sepuluh tahun kemudian. Data 2026/2027 harus tetap menunjuk kelas, nilai, absensi, dan tampilan rapor saat periode itu terjadi, walau santri sudah naik kelas atau template rapor berubah. Karena itu setiap data berperiode wajib terikat ke tahun ajaran dan kelas historis, bukan ke kelas sekarang.
+
+## Prinsip yang tidak boleh dilanggar
+
+1. **Tahun ajaran wajib**. Setiap tabel baru yang isinya terikat waktu wajib punya `academic_year_id uuid references academic_years(id)`.
+2. **Isi otomatis di DB**. Tahun diisi trigger, bukan hanya oleh klien. Gunakan `guard_year(kolom_tanggal)` atau `guard_year_month()` yang sudah ada.
+3. **Kelas historis dari enrollment**. Untuk data historis, baca `student_enrollments` atau kolom snapshot `class_id` di tabel data. Jangan memakai `students.class_id` untuk periode lampau.
+4. **Tahun terkunci berarti read-only**. Trigger `guard_year` menolak INSERT, UPDATE, dan DELETE untuk tahun berstatus `is_locked`.
+5. **Final berarti immutable**. Baris rapor dengan `finalized_at` tidak boleh diubah. Hanya RPC `unfinalize_report_cards` yang boleh membuka.
+6. **Snapshot tampilan**. Rapor menyimpan `snapshot` berisi `PrintSettings`, kelas, tahun, musyrif, dan label kriteria saat difinalkan. Cetak ulang memakai snapshot itu.
+7. **Soft delete**. Data operasional memakai `deleted_at`, bukan hard delete.
+8. **Isolasi entity**. Tabel baru ikut pola `entity_id` dan `current_entity_id()`. Header entity hanya dipercaya bila user tercatat di `entity_members`. Staf baru otomatis menjadi anggota entity default saat role aktif.
+9. **Backfill, bukan asumsi**. Migrasi wajib mengisi tahun untuk baris lama dari tanggal atau periode yang ada.
+10. **Uji perubahan**. Tambah test murni untuk helper periode dan jalankan `tsc`, `npm test`, dan `npm run build`.
+
+## Peta cakupan sekarang
+
+Sudah bertahun dan dijaga trigger:
+`student_enrollments`, `classes`, `class_subjects`, `grade_configs`, `assessments`, `assessment_scores`, `student_monthly_reports`, `student_semester_reports`, `student_attendance`, `subject_attendance`, `spp_components`, `spp_obligations`, `spp_payments`, `cocurricular_scores`, `graduation_checks`, `time_slots`, `reports`, `tahfidz_records`, `wafa_progress`, `halaqah_attendance`, `ekskul_attendance`, `savings_transactions`, `book_loans`, `health_logs`, `counseling_logs`, `leave_permits`, `gate_logs`.
+
+Bertahun secara tidak langsung (lewat relasi):
+`schedules` lewat `class_id` ke `classes`, `extracurricular_members` lewat kegiatan dan santri.
+
+Belum bertahun dan perlu audit sebelum dianggap arsip:
+`halaqah_members`, `extracurricular_members`, `announcements`, `inventory_movements`, `savings_accounts`, `books`.
+
+Sejak 0094, tabel berikut punya `academic_year_id` dan trigger kunci:
+`academic_calendar_events`, `admissions` (dari `created_at`), `cbt_exams` (dari `class_subjects`), `cbt_attempts` (dari `cbt_exams`), `suspensions` (dari `start_date`), `official_letters` (dari `issued_date`), `teacher_attendance` (dari `date`).
+
+Entity per lembaga sekarang mencakup juga master (`dorms`, `books`, `point_rules`, `worship_items`, `health_medicines`, `rooms`) dan operasional (`admissions`, `announcements`, `cbt_*`, `instruments`, `worship_*`, `suspensions*`, `official_letters`, `teacher_attendance`, `attendance_machines`, `machine_attendance_logs`, `academic_calendar_events`).
+Masih master platform bersama: `subjects`, `roles`, `feature_flags`, `app_settings`. `school_settings` belum per entity karena PK satu baris; perlu migrasi dan perubahan klien terpisah.
+
+## Siklus hidup periode
+
+1. **Draft**: data boleh diisi dan diedit.
+2. **Final**: rapor difinalkan, snapshot disimpan, edit ditolak.
+3. **Locked**: tahun ajaran ditutup lewat `lock_academic_year`, semua tulis ditolak trigger.
+4. **Unlock**: hanya developer atau admin, lewat RPC, untuk koreksi darurat.
+
+## Checklist tabel berperiode baru
+
+- [ ] Migrasi menambah `academic_year_id` dengan FK ke `academic_years`.
+- [ ] Migrasi menambah `entity_id` dan policy restrictive `entity_scope`.
+- [ ] Backfill baris lama dari kolom tanggal atau periode.
+- [ ] Index pada `academic_year_id` (partial, `where deleted_at is null` bila ada).
+- [ ] Trigger `guard_year` atau `guard_year_month` terpasang.
+- [ ] RLS memakai `is_staff*` dan `entity_id` bila relevan.
+- [ ] Query klien menampilkan pemilih tahun (`useActiveYear` / `YearSelect`) dan memfilter tahun.
+- [ ] Baris historis tidak membaca `students.class_id`.
+- [ ] Bila ada status final, sediakan snapshot dan blokir edit.
+
+## Verifikasi SQL wajib setelah migrasi
+
+```sql
+-- 1. Baris periode yang tahunnya belum terisi
+select 'student_monthly_reports' as tabel, count(*) filter (where academic_year_id is null) as kosong
+  from public.student_monthly_reports
+union all
+select 'student_attendance', count(*) filter (where academic_year_id is null)
+  from public.student_attendance
+union all
+select 'reports', count(*) filter (where academic_year_id is null)
+  from public.reports;
+
+-- 2. Enrollment ganda pada tahun yang sama
+select student_id, academic_year_id, count(*)
+  from public.student_enrollments
+ where deleted_at is null
+ group by 1, 2 having count(*) > 1;
+
+-- 3. Rapor final tanpa snapshot
+select count(*) from public.student_semester_reports
+ where finalized_at is not null and snapshot is null;
+
+-- 4. Kunci tahun bekerja (harus gagal dengan P0001)
+select public.lock_academic_year((select id from public.academic_years order by name desc limit 1));
+```
+
+## Utang teknis (prioritas)
+
+**P1, wajib sebelum disebut matang**
+- Audit cakupan tahun untuk tabel yang belum bertahun.
+- Pertimbangkan `not null` untuk `academic_year_id` pada tabel yang tanggalnya selalu ada, setelah backfill bersih.
+- Snapshot daftar santri dan hasil cetak (PDF atau HTML) saat finalisasi, bukan hanya setting tampilan.
+- Uji isolasi dua entity di staging sebelum produksi.
+
+**Selesai di 0092**
+- Header entity divalidasi lewat `entity_members`.
+- `entity_id` tersebar dan dijaga RLS restrictive di tabel operasional.
+- Bypass finalisasi lewat `set_config` ditutup.
+- `archive_integrity()` tersedia untuk memantau tahun kosong.
+
+**P2, skalabilitas big data**
+- `fetchAllMonthlyRows` dan `fetchAllSemesterRows` menarik seluruh riwayat tanpa batas. Tambah filter tahun wajib atau pagination.
+- Siapkan index komposit `(academic_year_id, period)` untuk tabel besar.
+- Bila volume tumbuh, pertimbangkan partisi per `academic_year_id`.
+- Lengkapi `entity_id` pada tabel operasional agar isolasi lembaga konsisten.
+
+**P3, operasional**
+- Job integritas berkala untuk cek tahun kosong, enrollment ganda, dan final tanpa snapshot.
+- Uji DB di CI (pgTAP atau SQL smoke) selain test klien murni.
+
+## Aturan dokumentasi
+
+Setiap perubahan skema arsip wajib memperbarui dokumen ini dan mencatat keputusan di `MEMORY.md`. Fitur baru yang melewati checklist di atas dianggap belum selesai.

@@ -1,3 +1,5 @@
+> **Status 2026-12-01: selesai dan diarsipkan.** Seluruh item (skala predikat, translit kelas + gelar, `reportNo` LTR, kontras select) sudah terverifikasi di kode.
+
 # Rencana Kerja: Rapikan Penamaan & Konsistensi Rapor Pondok (ID/AR)
 
 Dokumen ini disusun berdasarkan hasil eksplorasi kode riil (Fase 0) dan arahan keputusan user:

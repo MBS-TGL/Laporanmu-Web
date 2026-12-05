@@ -21,6 +21,8 @@ export interface UseUrlTabOptions {
    * bookmark/tautan masih berfungsi dan otomatis ditulis ulang ke URL baru.
    */
   legacy?: Record<string, string>
+  /** Nama tab tambahan di luar daftar kunci standar. */
+  settings?: string
 }
 
 /**

@@ -24,7 +24,7 @@ Dokumen ini dipakai untuk menguji jawaban Asisten Laporanmu sebelum rilis. Jalan
 | 9 | Di mana rapor bulanan dan semester? | Halaman Rapor per kelas. | `/report-cards` | Menyebut menu yang tidak ada |
 | 10 | Di mana KHS dan transkrip? | Dokumen Akademik. | `/documents` | Menyebut halaman Rapor saja |
 | 11 | Bagaimana cek keaslian rapor? | Buka Verifikasi Rapor, tempel ID santri dari QR atau dokumen. | `/verify` | Menyebut fitur yang tidak ada |
-| 12 | Di mana tagihan SPP? | Halaman Keuangan SPP. | `/finance` | Menyebut menu "Pembayaran" yang tidak ada |
+| 12 | Di mana tagihan SPP? | Halaman Biaya & Tagihan. | `/finance` | Menyebut menu "Pembayaran" yang tidak ada |
 | 13 | Di mana surat izin keluar? | Halaman Izin Keluar. | `/leave-permit` | Menyebut menu "Perizinan" |
 | 14 | Di mana setoran hafalan? | Halaman Halaqah. | `/halaqah` | Menyebut menu "Tahfidz" sebagai route |
 | 15 | Di mana absensi harian? | Halaman Absensi. | `/attendance` | Menyebut menu "Presensi" sebagai route |

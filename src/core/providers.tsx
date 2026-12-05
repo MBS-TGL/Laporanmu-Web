@@ -79,7 +79,9 @@ export function AppProviders({ children }: { children: ReactNode }) {
     // opacity tetap jalan agar transisi halaman tidak mendadak (R-39 / DESIGN.md #5).
     <MotionConfig reducedMotion="user">
       <QueryClientProvider client={queryClient}>
-        <ConfigProvider locale={idID} theme={themeConfig}>
+        {/* modal.centered: default antd menambatkan modal di top 100px. Semua modal
+            (termasuk modal.confirm imperatif) center di sini, bukan per pemanggilan. */}
+        <ConfigProvider locale={idID} theme={themeConfig} modal={{ centered: true }}>
           <App>
             <AuthListener />
             {children}

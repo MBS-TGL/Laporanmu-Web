@@ -1,7 +1,7 @@
-import { useEffect, useId, useMemo, useState } from 'react'
-import { Button, Popover, Tooltip } from 'antd'
+import { useEffect, useId, useMemo, useState, type Ref } from 'react'
+import { Button, Popover, Tooltip, theme } from 'antd'
 import { useQuery } from '@tanstack/react-query'
-import { DownOutlined } from '@ant-design/icons'
+import { DownOutlined, StarFilled, StarOutlined } from '@ant-design/icons'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import {
@@ -9,12 +9,14 @@ import {
   NAV_GROUPS,
   filterNavGroups,
   filterNavItems,
+  matchesLocation,
   type NavGroup,
   type NavItem,
 } from '../shared/constants/navItems'
 import { useProfile } from '../shared/hooks/useProfile'
 import { useRbac } from '../shared/rbac/useRbac'
 import { useFlagMap } from '../shared/hooks/useFeatureFlags'
+import { useMenuFavorites, useNavBadges, useToggleMenuFavorite } from '../shared/hooks/useMenu'
 import { collapseTransition, collapseVariants, railTransition } from '../shared/motion'
 import { EntitySwitcher } from './EntitySwitcher'
 import { supabase } from '../lib/supabase'
@@ -40,7 +42,7 @@ function useActiveAcademicYear() {
 
 // ─── Persistensi grup terbuka ───────────────────────────────────────────────
 // Default: semua grup terbuka (key yang belum pernah di-toggle dianggap terbuka).
-// v4: key dinaikkan karena struktur grup berubah (regroup kategori); state lama tidak dipakai lagi.
+// Key tidak dinaikkan agar preferensi pengguna yang sudah ada tetap dipakai.
 const GROUPS_KEY = 'sidebar-groups-open-v4'
 
 function getInitialGroupsOpen(): Record<string, boolean> {
@@ -52,20 +54,59 @@ function getInitialGroupsOpen(): Record<string, boolean> {
   }
 }
 
-// ─── Item navigasi (antd Button — hover/active dari token) ──────────────────
+// ─── Badge angka ────────────────────────────────────────────────────────────
+/**
+ * Pil angka kecil. Digambar manual agar DOM ringan dan tinggi baris tetap.
+ * `pinned` = ada tombol bintang di kanan; pil digeser agar tidak bertumpuk.
+ */
+function CountPill({ value, reserve }: { value: number; reserve: boolean }) {
+  if (value <= 0) return null
+  return (
+    <span
+      style={{
+        minWidth: 18,
+        height: 18,
+        padding: '0 5px',
+        marginLeft: 8,
+        marginRight: reserve ? 22 : 0,
+        borderRadius: 999,
+        background: '#e11d48',
+        color: '#fff',
+        fontSize: 10.5,
+        fontWeight: 700,
+        lineHeight: 1,
+        fontVariantNumeric: 'tabular-nums',
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexShrink: 0,
+      }}
+    >
+      {value > 99 ? '99+' : value}
+    </span>
+  )
+}
+
+// ─── Satu baris navigasi ────────────────────────────────────────────────────
 interface NavItemButtonProps {
   item: NavItem
   active: boolean
-  /** Rail ciut: tanpa label, ikon rata tengah */
+  /** Rail ciut: hanya ikon, label disembunyikan */
   iconOnly?: boolean
-  /** Anak grup: indikator menempel di guide line (left: -4) */
+  /** Anak grup: indikator aktif menempel ke guide line */
   inGroup?: boolean
-  /**
-   * layoutId rail indigo — satu id per instance Sidebar (desktop Sider vs
-   * mobile Drawer terpisah). Kosongkan untuk item di popover (portal lain).
-   */
+  /** layoutId rail indigo — satu id per instance Sidebar */
   railId?: string
+  /** Jumlah butuh tindakan; >0 menampilkan pil angka */
+  badgeCount?: number
+  /** Titik kecil di ikon (dipakai rail untuk menandai grup berisi item) */
+  dot?: boolean
+  /** Tombol sematkan; disembunyikan sampai hover/fokus agar baris tenang */
+  onTogglePin?: () => void
+  pinned?: boolean
   onClick: () => void
+  /** Dipakai Tooltip/Popover antd — wajib diteruskan ke elemen DOM. */
+  ref?: Ref<HTMLDivElement>
 }
 
 function NavItemButton({
@@ -74,12 +115,30 @@ function NavItemButton({
   iconOnly = false,
   inGroup = false,
   railId,
+  badgeCount = 0,
+  dot = false,
+  onTogglePin,
+  pinned = false,
   onClick,
+  ref,
 }: NavItemButtonProps) {
+  const { token } = theme.useToken()
+  const [hovered, setHovered] = useState(false)
+  const [focused, setFocused] = useState(false)
   const Icon = item.icon
+  // Tombol pin hanya terlihat saat baris disentuh atau sedang fokus keyboard.
+  const pinVisible = pinned || hovered || focused
+
   return (
-    <div style={{ position: 'relative' }}>
-      {/* Indikator aktif — bar tipis di tepi kiri; layoutId = rail melompat antar item */}
+    <div
+      ref={ref}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      style={{ position: 'relative' }}
+    >
+      {/* Rail aktif: bar tipis di tepi kiri, melompat antar item via layoutId */}
       {active && railId && (
         <motion.span
           aria-hidden="true"
@@ -87,64 +146,131 @@ function NavItemButton({
           transition={railTransition}
           style={{
             position: 'absolute',
-            top: 4,
-            bottom: 4,
+            top: 5,
+            bottom: 5,
             left: inGroup ? -4 : 0,
             width: 3,
             borderRadius: 999,
-            background: '#4f46e5',
+            background: token.colorPrimary,
+            zIndex: 1,
           }}
         />
       )}
+
       <Button
         type="text"
         onClick={onClick}
         aria-label={iconOnly ? item.label : undefined}
+        aria-current={active ? 'page' : undefined}
         style={{
+          position: 'relative',
           width: '100%',
           height: 38,
           paddingInline: iconOnly ? 0 : 12,
           justifyContent: iconOnly ? 'center' : 'flex-start',
+          textAlign: 'left',
           gap: iconOnly ? 0 : 10,
           fontSize: 14,
-          fontWeight: active ? 600 : 500,
-          color: active ? '#4f46e5' : 'rgba(15, 23, 42, 0.8)',
-          background: active ? 'rgba(79, 70, 229, 0.1)' : undefined,
-          borderRadius: 8,
+          fontWeight: active ? 650 : 500,
+          color: active ? token.colorPrimary : token.colorText,
+          background: active ? token.colorPrimaryBg : hovered ? token.colorFillTertiary : undefined,
+          borderRadius: 9,
           minWidth: 0,
         }}
       >
+        {/* Titik notifikasi khusus rail ikon: di sudut kanan atas tombol, bukan
+            menempel di ikon, agar ikon tetap terbaca. */}
+        {iconOnly && dot && (
+          <span
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              top: 7,
+              right: 7,
+              width: 7,
+              height: 7,
+              borderRadius: 999,
+              background: '#e11d48',
+              boxShadow: `0 0 0 2px ${token.colorBgContainer}`,
+            }}
+          />
+        )}
         <span
           style={{
+            position: 'relative',
             display: 'flex',
             width: 18,
             flexShrink: 0,
             alignItems: 'center',
             justifyContent: 'center',
-            color: active ? '#4f46e5' : '#64748b',
+            color: active ? token.colorPrimary : token.colorTextSecondary,
           }}
         >
-          <Icon style={{ fontSize: 17 }} />
+          <Icon aria-hidden="true" style={{ fontSize: 17 }} />
         </span>
+
         {!iconOnly && (
-          <span
-            style={{
-              overflow: 'hidden',
-              lineHeight: '20px',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {item.label}
-          </span>
+          <>
+            <span
+              style={{
+                flex: 1,
+                minWidth: 0,
+                textAlign: 'left',
+                lineHeight: '20px',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {item.label}
+            </span>
+            <CountPill value={badgeCount} reserve={Boolean(onTogglePin)} />
+          </>
         )}
       </Button>
+
+      {/* Pin di luar <Button>: kontrol interaktif tidak boleh bersarang (a11y).
+          Saat tidak tampil, pointer-events dimatikan agar tidak mencuri klik. */}
+      {!iconOnly && onTogglePin && (
+        <button
+          type="button"
+          aria-label={pinned ? `Lepas favorit ${item.label}` : `Sematkan ${item.label}`}
+          aria-pressed={pinned}
+          title={pinned ? 'Lepas dari favorit' : 'Sematkan ke favorit'}
+          onClick={(event) => {
+            event.stopPropagation()
+            onTogglePin()
+          }}
+          style={{
+            position: 'absolute',
+            right: 6,
+            top: '50%',
+            transform: 'translateY(-50%)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            width: 24,
+            height: 24,
+            padding: 0,
+            border: 'none',
+            borderRadius: 6,
+            background: 'transparent',
+            cursor: 'pointer',
+            color: pinned ? '#d97706' : token.colorTextTertiary,
+            opacity: pinVisible ? 1 : 0,
+            pointerEvents: pinVisible ? 'auto' : 'none',
+            transition: 'opacity 0.15s ease',
+          }}
+        >
+          {pinned ? <StarFilled style={{ fontSize: 12 }} /> : <StarOutlined style={{ fontSize: 12 }} />}
+        </button>
+      )}
     </div>
   )
 }
 
 interface SidebarProps {
-  /** Rail ciut: ikon per kategori dengan flyout Popover */
+  /** Rail ciut: ikon per kategori dengan flyout */
   collapsed?: boolean
   /** Dipanggil setelah item diklik — dipakai drawer mobile untuk menutup diri */
   onNavigate?: () => void
@@ -153,6 +279,7 @@ interface SidebarProps {
 }
 
 export function Sidebar({ collapsed = false, onNavigate, showEntity = false }: SidebarProps) {
+  const { token } = theme.useToken()
   const navigate = useNavigate()
   const location = useLocation()
   const { profile } = useProfile()
@@ -162,8 +289,16 @@ export function Sidebar({ collapsed = false, onNavigate, showEntity = false }: S
   const railId = useId()
   const flagMap = useFlagMap()
   const { can } = useRbac()
+  const badgesQuery = useNavBadges()
+  const favoritesQuery = useMenuFavorites()
+  const toggleFavorite = useToggleMenuFavorite()
+  const badges = badgesQuery.data
+  const favorites = useMemo(() => new Set(favoritesQuery.data ?? []), [favoritesQuery.data])
 
-  const visibleGroups = useMemo(() => filterNavGroups(NAV_GROUPS, role, flagMap, can), [role, flagMap, can])
+  const visibleGroups = useMemo(
+    () => filterNavGroups(NAV_GROUPS, role, flagMap, can),
+    [role, flagMap, can],
+  )
   const visibleDashboard = useMemo(
     () => filterNavItems([DASHBOARD_ITEM], role, flagMap, can)[0] ?? DASHBOARD_ITEM,
     [role, flagMap, can],
@@ -174,13 +309,15 @@ export function Sidebar({ collapsed = false, onNavigate, showEntity = false }: S
     [visibleDashboard, visibleGroups],
   )
 
-  // Item paling spesifik yang cocok dengan path saat ini (mis. /raport/arsip > /raport)
+  // Item paling spesifik yang cocok dengan path saat ini (/rapor/arsip > /rapor)
   const activeItem = useMemo(() => {
-    const matches = allItems.filter(
-      (item) => location.pathname === item.to || location.pathname.startsWith(`${item.to}/`),
-    )
-    return matches.sort((a, b) => b.to.length - a.to.length)[0] ?? null
-  }, [allItems, location.pathname])
+    const matches = allItems.filter((item) => matchesLocation(item.to, location.pathname, location.search))
+    // Item bertab (mis. /teachers?tab=workload) menang atas item path polos.
+    return matches.sort((a, b) => {
+      const tabRank = Number(b.to.includes('?')) - Number(a.to.includes('?'))
+      return tabRank || b.to.length - a.to.length
+    })[0] ?? null
+  }, [allItems, location.pathname, location.search])
 
   const activeGroupKey = useMemo(
     () =>
@@ -190,7 +327,7 @@ export function Sidebar({ collapsed = false, onNavigate, showEntity = false }: S
   )
 
   const [groupsOpen, setGroupsOpen] = useState(getInitialGroupsOpen)
-  // Rail ciut: kategori yang flyout-nya sedang terbuka (hover)
+  // Rail ciut: grup yang flyout-nya sedang terbuka
   const [railOpenKey, setRailOpenKey] = useState<string | null>(null)
 
   useEffect(() => {
@@ -202,11 +339,18 @@ export function Sidebar({ collapsed = false, onNavigate, showEntity = false }: S
   }, [groupsOpen])
 
   // Saat pindah ke halaman di grup yang sedang tertutup, buka grup itu.
-  // Hanya berjalan saat halaman aktif berganti, jadi grup aktif tetap bisa ditutup manual.
-  useEffect(() => {
-    if (!activeGroupKey) return
-    setGroupsOpen((prev) => (prev[activeGroupKey] === false ? { ...prev, [activeGroupKey]: true } : prev))
-  }, [activeGroupKey])
+  const [prevGroupKey, setPrevGroupKey] = useState<string | null>(null)
+  if (activeGroupKey && activeGroupKey !== prevGroupKey) {
+    setPrevGroupKey(activeGroupKey)
+    if (groupsOpen[activeGroupKey] === false) setGroupsOpen({ ...groupsOpen, [activeGroupKey]: true })
+  }
+
+  // Tutup flyout rail saat pindah halaman
+  const [prevPath, setPrevPath] = useState(location.pathname)
+  if (location.pathname !== prevPath) {
+    setPrevPath(location.pathname)
+    if (railOpenKey !== null) setRailOpenKey(null)
+  }
 
   const toggleGroup = (key: string) =>
     setGroupsOpen((prev) => ({ ...prev, [key]: !(prev[key] ?? true) }))
@@ -216,7 +360,10 @@ export function Sidebar({ collapsed = false, onNavigate, showEntity = false }: S
     onNavigate?.()
   }
 
+  const badgeFor = (item: NavItem) => (item.badge ? (badges?.[item.badge] ?? 0) : 0)
+
   const renderNavItem = (item: NavItem, inGroup = false) => {
+    const pinned = favorites.has(item.to)
     const button = (
       <NavItemButton
         item={item}
@@ -224,18 +371,26 @@ export function Sidebar({ collapsed = false, onNavigate, showEntity = false }: S
         iconOnly={collapsed}
         inGroup={inGroup}
         railId={railId}
+        badgeCount={badgeFor(item)}
+        pinned={pinned}
+        onTogglePin={
+          collapsed || !favoritesQuery.isSuccess
+            ? undefined
+            : () => toggleFavorite.mutate({ itemTo: item.to, pinned })
+        }
         onClick={() => goTo(item.to)}
       />
     )
-    // Rail ciut: label hilang, gantikan dengan tooltip di kanan
     return collapsed ? (
-      <Tooltip key={item.to} title={item.label} placement="right" mouseEnterDelay={0.2}>
+      <Tooltip key={item.to} title={item.label} placement="right" mouseEnterDelay={0.15}>
         {button}
       </Tooltip>
     ) : (
       <div key={item.to}>{button}</div>
     )
   }
+
+  const favoriteItems = allItems.filter((item) => favorites.has(item.to))
 
   // ─── Brand ────────────────────────────────────────────────────────────────
   const brand = (
@@ -248,15 +403,14 @@ export function Sidebar({ collapsed = false, onNavigate, showEntity = false }: S
         gap: 10,
         justifyContent: collapsed ? 'center' : 'flex-start',
         padding: collapsed ? 0 : '0 12px',
-        borderBottom: '1px solid #eef2f7',
+        borderBottom: `1px solid ${token.colorBorderSecondary}`,
       }}
     >
       <img
-        title="Laporanmu"
         src="/logo-icon.png"
         alt="Logo Laporanmu"
-        width={36}
-        height={36}
+        width={34}
+        height={34}
         style={{ borderRadius: 9, flexShrink: 0 }}
       />
       {!collapsed && (
@@ -265,7 +419,7 @@ export function Sidebar({ collapsed = false, onNavigate, showEntity = false }: S
             style={{
               fontSize: 14,
               fontWeight: 700,
-              color: '#0f172a',
+              color: token.colorTextHeading,
               whiteSpace: 'nowrap',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
@@ -273,8 +427,15 @@ export function Sidebar({ collapsed = false, onNavigate, showEntity = false }: S
           >
             Laporanmu
           </div>
-          <div style={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.02em', color: '#64748b' }}>
-            {activeYear.data ? `TA ${activeYear.data}` : 'Admin Panel'}
+          <div
+            style={{
+              fontSize: 11.5,
+              fontWeight: 600,
+              letterSpacing: '0.02em',
+              color: token.colorTextSecondary,
+            }}
+          >
+            {activeYear.data ? `TA ${activeYear.data}` : 'Panel Staf'}
           </div>
         </div>
       )}
@@ -290,46 +451,77 @@ export function Sidebar({ collapsed = false, onNavigate, showEntity = false }: S
         minHeight: 0,
         overflowY: 'auto',
         overflowX: 'hidden',
-        scrollbarWidth: 'none',
-        padding: 10,
+        // Jangan set `scrollbarWidth: 'thin'` di sini: index.css sudah
+        // menyembunyikan scrollbar global (::-webkit-scrollbar + *), dan nilai
+        // inline ini menimpanya sehingga bar muncul lagi.
+        padding: collapsed ? '8px 6px' : 10,
         display: 'flex',
         flexDirection: 'column',
-        gap: 3,
+        gap: 2,
       }}
     >
       {renderNavItem(visibleDashboard)}
 
+      {/* Favorit: pintasan ke halaman yang disematkan. Hanya item yang masih
+          lolos filter izin/flag yang dirender. */}
+      {favoriteItems.length > 0 && (
+        <>
+          {!collapsed && (
+            <div
+              style={{
+                fontSize: 11,
+                fontWeight: 700,
+                letterSpacing: '0.06em',
+                textTransform: 'uppercase',
+                color: token.colorTextTertiary,
+                padding: '10px 12px 4px',
+              }}
+            >
+              Favorit
+            </div>
+          )}
+          {favoriteItems.map((item) => renderNavItem(item))}
+        </>
+      )}
+
       {!collapsed && (
         <>
-          {/* Pemisah antara menu utama dan grup fitur */}
           <div
             aria-hidden="true"
-            style={{ height: 1, background: '#e2e8f0', margin: '8px 4px', flexShrink: 0 }}
+            style={{
+              height: 1,
+              background: token.colorBorderSecondary,
+              margin: '8px 4px 4px',
+              flexShrink: 0,
+            }}
           />
 
           {visibleGroups.map((group: NavGroup) => {
             const showChildren = groupsOpen[group.key] ?? true
             return (
-              <div key={group.key} style={{ display: 'flex', flexDirection: 'column', flexShrink: 0 }}>
+              <div
+                key={group.key}
+                style={{ display: 'flex', flexDirection: 'column', flexShrink: 0 }}
+              >
                 <Button
                   type="text"
                   onClick={() => toggleGroup(group.key)}
                   aria-expanded={showChildren}
                   style={{
                     width: '100%',
-                    height: 36,
+                    height: 34,
                     marginTop: 4,
                     paddingInline: 12,
                     justifyContent: 'space-between',
-                    borderRadius: 8,
-                    color: '#64748b',
+                    borderRadius: 9,
+                    color: token.colorTextSecondary,
                   }}
                 >
                   <span
                     style={{
-                      fontSize: 12,
+                      fontSize: 11.5,
                       fontWeight: 700,
-                      letterSpacing: '0.05em',
+                      letterSpacing: '0.06em',
                       textTransform: 'uppercase',
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
@@ -340,8 +532,8 @@ export function Sidebar({ collapsed = false, onNavigate, showEntity = false }: S
                   </span>
                   <DownOutlined
                     style={{
-                      fontSize: 12,
-                      opacity: 0.6,
+                      fontSize: 10,
+                      opacity: 0.55,
                       flexShrink: 0,
                       transform: showChildren ? 'rotate(0deg)' : 'rotate(-90deg)',
                       transition: 'transform 0.2s ease',
@@ -349,8 +541,8 @@ export function Sidebar({ collapsed = false, onNavigate, showEntity = false }: S
                   />
                 </Button>
 
-                {/* Anak grup: indent + guide line sebagai penanda hierarki.
-                    Expand/collapse dianimasikan agar daftar berubah secara kontinu, tidak pop. */}
+                {/* Anak grup: indent + guide line hierarki, dianimasikan agar
+                    daftar berubah kontinu (bukan pop). */}
                 <AnimatePresence initial={false}>
                   {showChildren && (
                     <motion.div
@@ -360,12 +552,12 @@ export function Sidebar({ collapsed = false, onNavigate, showEntity = false }: S
                       variants={collapseVariants}
                       transition={collapseTransition}
                       style={{
-                        margin: '4px 4px 0 10px',
-                        padding: '4px 0 4px 4px',
-                        borderLeft: '1px solid #e2e8f0',
+                        margin: '2px 4px 0 10px',
+                        padding: '2px 0 2px 4px',
+                        borderLeft: `1px solid ${token.colorBorderSecondary}`,
                         display: 'flex',
                         flexDirection: 'column',
-                        gap: 4,
+                        gap: 2,
                         overflow: 'hidden',
                       }}
                     >
@@ -379,28 +571,31 @@ export function Sidebar({ collapsed = false, onNavigate, showEntity = false }: S
         </>
       )}
 
-      {/* Rail ciut: satu ikon per kategori; hover memunculkan flyout berisi itemnya */}
+      {/* Rail ciut: satu ikon per kategori; hover membuka flyout itemnya. */}
       {collapsed &&
         visibleGroups.map((group: NavGroup) => {
           const hasActive = activeGroupKey === group.key
+          const groupBadge = group.items.reduce((sum, item) => sum + badgeFor(item), 0)
           return (
             <Popover
               key={group.key}
               placement="rightTop"
               trigger={['hover', 'click']}
-              mouseEnterDelay={0.15}
+              mouseEnterDelay={0.1}
+              mouseLeaveDelay={0.15}
+              arrow={false}
               open={railOpenKey === group.key}
               onOpenChange={(open) => setRailOpenKey(open ? group.key : null)}
-              styles={{ container: { padding: 6 } }}
+              styles={{ container: { padding: 6, minWidth: 216 } }}
               content={
-                <div style={{ display: 'flex', flexDirection: 'column', minWidth: 200 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                   <div
                     style={{
                       fontSize: 11,
                       fontWeight: 700,
-                      letterSpacing: '0.05em',
+                      letterSpacing: '0.06em',
                       textTransform: 'uppercase',
-                      color: '#64748b',
+                      color: token.colorTextTertiary,
                       padding: '4px 12px 6px',
                     }}
                   >
@@ -411,6 +606,7 @@ export function Sidebar({ collapsed = false, onNavigate, showEntity = false }: S
                       key={item.to}
                       item={item}
                       active={activeItem?.to === item.to}
+                      badgeCount={badgeFor(item)}
                       onClick={() => {
                         goTo(item.to)
                         setRailOpenKey(null)
@@ -425,9 +621,8 @@ export function Sidebar({ collapsed = false, onNavigate, showEntity = false }: S
                 active={hasActive}
                 iconOnly
                 railId={railId}
-                onClick={() =>
-                  setRailOpenKey(railOpenKey === group.key ? null : group.key)
-                }
+                dot={groupBadge > 0}
+                onClick={() => setRailOpenKey(railOpenKey === group.key ? null : group.key)}
               />
             </Popover>
           )

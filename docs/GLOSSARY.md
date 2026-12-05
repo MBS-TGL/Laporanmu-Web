@@ -10,6 +10,7 @@ Kalau ingin memakai istilah baru, tambahkan di sini dulu.
 3. Deskripsi halaman menjawab "untuk apa halaman ini", bukan tutorial klik.
 4. Tanpa em dash. Tanpa titik di akhir deskripsi pendek.
 5. Istilah domain pesantren yang tidak punya padanan tetap dipakai (tahfidz, halaqah, musyrif, ziyadah, murojaah), tetapi jangan dijadikan judul halaman.
+6. Ejaan baku untuk copy UI adalah **Rapor**, bukan "Raport". Identifier dan komentar kode tidak mengikuti aturan ejaan ini.
 
 ## Istilah baku
 
@@ -20,6 +21,7 @@ Kalau ingin memakai istilah baru, tambahkan di sini dulu.
 | Pengajar | **Guru** | Pengajar, Tenaga Pengajar |
 | Rombongan belajar | **Kelas** | Data Kelas, Rombel |
 | Laporan hasil belajar | **Rapor** | Raport |
+| Jenis rapor periodik santri | **Evaluasi Harian Santri** | Rapor Bulanan, Raport Bulanan |
 | Kehadiran | **Absensi** | Presensi (untuk label modul) |
 | Layanan konseling | **Bimbingan Konseling** | BK, Bimbingan & Konseling |
 | Asesmen/angket | **Evaluasi** | Pusat Evaluasi |
@@ -27,16 +29,47 @@ Kalau ingin memakai istilah baru, tambahkan di sini dulu.
 | Pengumuman sekolah | **Pengumuman** | Informasi |
 | Area teknis | **Administrasi** | Dashboard Admin, Admin Panel |
 | Jadwal dan agenda | **Jadwal & Kalender** | Jadwal KBM (bila halaman juga memuat kalender) |
-| Tagihan SPP | **Keuangan SPP** | Keuangan, SPP saja |
+| Biaya dan tagihan santri | **Biaya & Tagihan** | Keuangan, Keuangan SPP, SPP saja, Tagihan & Pembayaran |
 | Rekening santri | **Tabungan** | Tabungan Santri (judul halaman) |
 | Aset sekolah | **Inventaris** | Inventori |
 | Berkas terhapus | **Sampah** | Recycle Bin, Trash |
+| Proses memasukkan data | **Impor** | Import |
+| Proses mengeluarkan data | **Ekspor** | Export |
 | Riwayat perubahan | **Jejak Audit** | Audit Log |
 | Bukti pembayaran | **Kwitansi** | Kuitansi, Receipt, Invoice |
 | Tagihan belum dibayar | **Tunggakan** | Piutang, Arrears |
 | Aksi setelah temuan | **Tindak lanjut** | Follow up, Follow-up |
 | Perubahan stok barang | **Mutasi stok** | Stock movement, Ledger |
 | Denda keterlambatan buku | **Denda** | Fine, Penalti |
+| Kredensial masuk | **Kata sandi** | Password |
+| Halaman akun staf | **Akun Saya** | Profil Saya, Pengaturan Akun |
+| Halaman pengaturan sekolah | **Pengaturan** | Pengaturan Sekolah, Settings |
+| Pengaturan pesan otomatis | **Notifikasi** | Pengaturan WA (sebagai judul halaman) |
+| Daftar tindakan harian staf | **Pusat Tugas** | Task Center, To-do |
+| Rekap dan ekspor periodik | **Laporan** | Report, Rekap saja |
+| Aksi masuk ke aplikasi | **Masuk** | Masuk ke Akun, Masuk Sekarang, Masuk Staf |
+| Halaman pengecekan untuk wali | **Cek poin anak** | Cek Wali Santri |
+| Periode akademik | **Tahun Ajaran** | Tahun Akademik, Periode, TA |
+| Data periode lampau yang disimpan | **Arsip** | Backup, Sampah |
+| Tahun ajaran yang tidak bisa diubah lagi | **Terkunci** | Closed, Locked |
+| Susunan jabatan beserta pemegangnya | **Struktur Organisasi** | Struktur, Bagan, Org Chart |
+| Jabatan fungsional satu orang | **Jabatan** | Posisi, Role |
+| Penetapan pemegang jabatan per tahun ajaran | **Penugasan** | Assignment, Plotting |
+| Pemegang utama jabatan penanda tangan | **Pemegang Utama** | Penanggung Jawab, Signer |
+| Surat keputusan pengangkatan | **SK** | Surat Keputusan, Decree |
+| Halaman arsip surat | **Persuratan** | E-Office, Surat Menyurat, Tata Usaha |
+| Surat yang diterbitkan lembaga | **Surat Keluar** | Outgoing |
+| Surat yang diterima dari luar | **Surat Masuk** | Incoming |
+| Aturan format nomor surat | **Aturan Penomoran** | Numbering, Format Nomor |
+| Dokumen cetak yang diisi tangan | **Formulir & Kartu** | Blanko, Form, Printable |
+| Lembar hadir yang ditandatangani | **Daftar Hadir** | Absensi (untuk modul rekap) |
+| Kartu identitas peserta ujian | **Kartu Ujian** | Kartu Peserta |
+| Label nama tempel | **Label Nama** | Label, Stiker Nama |
+| Surat pengantar keperluan santri | **Surat Rekomendasi** | Surat Pengantar, Referensi |
+
+## Copy yang dibuang
+
+`Aplikasi Staf`, `terpadu`, `real-time`. Jangan dipakai di copy halaman publik maupun label form.
 
 ## Istilah teknis yang tidak boleh muncul di copy pengguna
 
@@ -52,7 +85,7 @@ Ejaan yang dipakai: **hadis** (bukan hadist), **sholat** (konsisten di seluruh U
 
 - Benar: `Santri · Data induk santri aktif`
 - Salah: `Data Siswa · Pusat database seluruh santri aktif`
-- Benar: `Rapor · Rapor bulanan dan semester per kelas`
+- Benar: `Rapor · Evaluasi harian santri dan semester per kelas`
 - Salah: `Raport · Input raport bulanan & semester per kelas`
 - Benar: `Gerbang · Catatan keluar-masuk santri`
 - Salah: `Laporan Gerbang · Log keluar-masuk santri di gerbang`

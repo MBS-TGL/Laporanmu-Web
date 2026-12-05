@@ -19,6 +19,21 @@ const DashboardPage = lazy(() =>
 const LandingPage = lazy(() =>
   import('../features/public/LandingPage').then((m) => ({ default: m.LandingPage })),
 )
+const AccountPage = lazy(() =>
+  import('../features/account/AccountPage').then((m) => ({ default: m.AccountPage })),
+)
+const TasksPage = lazy(() =>
+  import('../features/tasks/TasksPage').then((m) => ({ default: m.TasksPage })),
+)
+const ReportsPage = lazy(() =>
+  import('../features/reports/ReportsPage').then((m) => ({ default: m.ReportsPage })),
+)
+const WarningsPage = lazy(() =>
+  import('../features/warnings/WarningsPage').then((m) => ({ default: m.WarningsPage })),
+)
+const ResetPasswordPage = lazy(() =>
+  import('../features/auth/ResetPasswordPage').then((m) => ({ default: m.ResetPasswordPage })),
+)
 
 const StudentsPage = lazy(() =>
   import('../features/students/StudentsPage').then((m) => ({ default: m.StudentsPage })),
@@ -38,6 +53,9 @@ const DormsPage = lazy(() =>
 const YearsPage = lazy(() =>
   import('../features/academic-years/YearsPage').then((m) => ({ default: m.YearsPage })),
 )
+const OrganizationPage = lazy(() =>
+  import('../features/organization/OrganizationPage').then((m) => ({ default: m.OrganizationPage })),
+)
 const GatePage = lazy(() =>
   import('../features/gate/GatePage').then((m) => ({ default: m.GatePage })),
 )
@@ -56,8 +74,8 @@ const GradesPage = lazy(() =>
 const GradeInput = lazy(() =>
   import('../features/grades/InputPage').then((m) => ({ default: m.InputPage })),
 )
-const ProfilePage = lazy(() =>
-  import('../features/settings/ProfilePage').then((m) => ({ default: m.ProfilePage })),
+const SettingsPage = lazy(() =>
+  import('../features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })),
 )
 const AttendancePage = lazy(() =>
   import('../features/attendance/AttendancePage').then((m) => ({ default: m.AttendancePage })),
@@ -67,6 +85,9 @@ const HealthPage = lazy(() =>
 )
 const CounselingPage = lazy(() =>
   import('../features/counseling/CounselingPage').then((m) => ({ default: m.CounselingPage })),
+)
+const OfficePage = lazy(() =>
+  import('../features/office/OfficePage').then((m) => ({ default: m.OfficePage })),
 )
 const PermitPage = lazy(() =>
   import('../features/leave-permit/PermitPage').then((m) => ({ default: m.PermitPage })),
@@ -132,6 +153,9 @@ const SurveyPage = lazy(() =>
 )
 const DocumentsPage = lazy(() =>
   import('../features/documents/DocumentsPage').then((m) => ({ default: m.DocumentsPage })),
+)
+const FormsPage = lazy(() =>
+  import('../features/print/FormsPage').then((m) => ({ default: m.FormsPage })),
 )
 const PortalPage = lazy(() =>
   import('../features/portal/PortalPage').then((m) => ({ default: m.PortalPage })),
@@ -232,7 +256,10 @@ const ALIAS_REDIRECTS: [path: string, to: string][] = [
   ['points/reports', '/point-reports'],
   ['settings/school', '/school'],
   ['settings/announcements', '/announcements'],
-  ['counseling/letters', '/counseling?tab=surat-resmi'],
+  // Surat pindah ke satu arsip Persuratan; tab BK tetap ada sebagai tampilan
+  // tersaring, jadi tautan lama tidak mati.
+  ['counseling/letters', '/office'],
+  ['official-letters', '/office'],
   // ── hasil penggabungan page se-domain (pola ?tab=) ──
   ['admin/insights', '/admin?tab=insights'],
   ['admin/users', '/admin?tab=users'],
@@ -256,7 +283,6 @@ const ALIAS_REDIRECTS: [path: string, to: string][] = [
   ['attendance/machines', '/attendance?tab=machines'],
   ['grades/leger', '/grades?tab=ledger'],
   ['report-cards/archive', '/report-cards?tab=archive'],
-  ['official-letters', '/counseling?tab=surat-resmi'],
   // Tahfidz digabung ke Halaqah sebagai tab Setoran
   ['tahfidz', '/halaqah?tab=setoran'],
 ]
@@ -270,7 +296,7 @@ export const appRouter = createBrowserRouter([
     element: (
       <ErrorBoundary>
         <PublicGate>
-          <LandingPage />
+          {page(<LandingPage />)}
         </PublicGate>
       </ErrorBoundary>
     ),
@@ -321,6 +347,12 @@ export const appRouter = createBrowserRouter([
     element: <PublicRoute />,
     children: [{ index: true, element: <LoginPage /> }],
   },
+  // Pemulihan kata sandi: ditempatkan seperti /login agar tetap terbuka saat
+  // maintenance. Supabase membuat sesi sementara dari tautan recovery.
+  {
+    path: '/reset-password',
+    element: <ErrorBoundary>{page(<ResetPasswordPage />)}</ErrorBoundary>,
+  },
   {
     element: <ProtectedRoute />,
     children: [
@@ -332,11 +364,15 @@ export const appRouter = createBrowserRouter([
         ),
         children: [
           { path: 'dashboard', ...guarded('dashboard:read', <DashboardPage />) },
+          { path: 'tasks', ...guarded('tasks:read', <TasksPage />) },
+          { path: 'reports', ...guarded('reports:read', <ReportsPage />) },
+          { path: 'warnings', ...guarded('warning:read', <WarningsPage />) },
           { path: 'discipline', ...guarded('discipline:read', <DisiplinPage />) },
           { path: 'students', ...guarded('students:read', <StudentsPage />) },
           { path: 'teachers', ...guarded('teachers:read', <TeachersPage />) },
           { path: 'classes', ...guarded('classes:read', <ClassesPage />) },
           { path: 'academic-years', ...guarded('academic_years:read', <YearsPage />) },
+          { path: 'organization', ...guarded('organization:read', <OrganizationPage />) },
           { path: 'subjects', ...guarded('subjects:read', <SubjectsPage />) },
           // Modul opsional — bisa dimatikan via flag module.* (tab Pengaturan Developer)
           { path: 'inventory', ...guarded('inventory:read', <ModuleGuard flag="module.inventory"><InventoryPage /></ModuleGuard>) },
@@ -358,10 +394,13 @@ export const appRouter = createBrowserRouter([
           { path: 'instruments', ...guarded('evaluation:read', <ModuleGuard flag="module.evaluation"><EvaluationPage /></ModuleGuard>) },
           { path: 'worship', ...guarded('worship:read', <ModuleGuard flag="module.spiritual"><WorshipPage /></ModuleGuard>) },
           { path: 'documents', ...guarded('documents:read', <ModuleGuard flag="module.documents"><DocumentsPage /></ModuleGuard>) },
-          { path: 'school', ...guarded('school:read', <ProfilePage />) },
+          { path: 'forms', ...guarded('forms:read', <FormsPage />) },
+          { path: 'account', element: page(<AccountPage />) },
+          { path: 'school', ...guarded('school:read', <SettingsPage />) },
           { path: 'attendance', ...guarded('attendance:read', <AttendancePage />) },
           { path: 'health', ...guarded('health:read', <ModuleGuard flag="module.health"><HealthPage /></ModuleGuard>) },
           { path: 'counseling', ...guarded('counseling:read', <ModuleGuard flag="module.counseling"><CounselingPage /></ModuleGuard>) },
+          { path: 'office', ...guarded('office:read', <OfficePage />) },
           { path: 'leave-permit', ...guarded('leave_permit:read', <ModuleGuard flag="module.leave_permit"><PermitPage /></ModuleGuard>) },
           { path: 'announcements', ...guarded('announcements:read', <AnnouncementsPage />) },
           {

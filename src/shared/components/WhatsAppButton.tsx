@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { Button, Tooltip, theme } from 'antd'
 import { WhatsAppOutlined } from '@ant-design/icons'
 import { canWhatsApp, waLink } from '../utils/wa'
@@ -9,6 +10,7 @@ interface WhatsAppButtonProps {
   label?: string
   /** Tooltip saat nomor kosong atau tidak valid */
   disabledHint?: string
+  style?: CSSProperties
 }
 
 /**
@@ -20,6 +22,7 @@ export function WhatsAppButton({
   size = 'middle',
   label = 'Chat WhatsApp',
   disabledHint = 'Nomor HP belum tersedia',
+  style,
 }: WhatsAppButtonProps) {
   const { token } = theme.useToken()
   const enabled = canWhatsApp(phone)
@@ -33,6 +36,7 @@ export function WhatsAppButton({
           aria-label={enabled ? label : disabledHint}
           disabled={!enabled}
           icon={<WhatsAppOutlined style={{ color: enabled ? token.colorSuccess : undefined }} />}
+          style={style}
           onClick={() => {
             if (enabled && phone) window.open(waLink(phone), '_blank', 'noopener')
           }}

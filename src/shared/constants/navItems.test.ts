@@ -49,3 +49,58 @@ describe('menu navigasi', () => {
     expect(new Set(paths).size).toBe(paths.length)
   })
 })
+
+/**
+ * Badge yang dipasang di nav wajib punya padanan key di RPC `nav_badges()`
+ * (0095). Key yang salah ketik tidak memicu error di runtime — badge hanya
+ * diam-diam tidak pernah muncul. Daftar ini penjaga kontrak itu.
+ */
+const NAV_BADGE_KEYS = new Set([
+  'leave_overdue',
+  'admissions_new',
+  'spp_arrears',
+  'library_overdue',
+  'counseling_urgent',
+  'students_no_class',
+  'attendance_missing',
+])
+
+describe('badge navigasi', () => {
+  const allItems = [DASHBOARD_ITEM, ...NAV_GROUPS.flatMap((group) => group.items)]
+
+  it('setiap badge merujuk key yang dikembalikan nav_badges()', () => {
+    for (const item of allItems) {
+      if (!item.badge) continue
+      expect(NAV_BADGE_KEYS.has(item.badge), `${item.to} memakai badge tak dikenal: ${item.badge}`).toBe(true)
+    }
+  })
+
+  it('tidak ada dua item memakai key badge yang sama', () => {
+    const keys = allItems.map((item) => item.badge).filter((key): key is string => Boolean(key))
+    expect(new Set(keys).size).toBe(keys.length)
+  })
+})
+
+/**
+ * Ikon kembar dalam satu grup membuat item tak bisa dibedakan saat rail ciut
+ * (label disembunyikan). Dulu diperiksa manual, jadi lolos begitu sesi lain
+ * menambah item. Tes ini penjaganya.
+ */
+describe('ikon navigasi', () => {
+  it.each(NAV_GROUPS.map((group) => [group.label, group] as const))(
+    '%s tidak memakai ikon kembar',
+    (_label, group) => {
+      const names = group.items.map((item) => item.icon.displayName ?? item.icon.name)
+      const dupes = names.filter((name, i) => names.indexOf(name) !== i)
+      expect([...new Set(dupes)], `ikon kembar di grup ${group.label}`).toEqual([])
+    },
+  )
+
+  it('ikon grup tidak boleh sama dengan ikon item di grup itu', () => {
+    for (const group of NAV_GROUPS) {
+      const groupIcon = group.icon.displayName ?? group.icon.name
+      const itemIcons = group.items.map((item) => item.icon.displayName ?? item.icon.name)
+      expect(itemIcons, `ikon grup ${group.label} dipakai juga oleh itemnya`).not.toContain(groupIcon)
+    }
+  })
+})

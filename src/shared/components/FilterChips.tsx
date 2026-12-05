@@ -9,7 +9,15 @@ export interface FilterChip {
 }
 
 /** Baris chip filter aktif yang bisa dihapus satu per satu — template dari StudentsPage */
-export function FilterChips({ chips, marginTop }: { chips: FilterChip[]; marginTop?: number }) {
+export function FilterChips({
+  chips,
+  marginTop,
+  marginBottom,
+}: {
+  chips: FilterChip[]
+  marginTop?: number
+  marginBottom?: number
+}) {
   const { token } = theme.useToken()
   if (chips.length === 0) return null
   return (
@@ -22,7 +30,7 @@ export function FilterChips({ chips, marginTop }: { chips: FilterChip[]; marginT
         display: 'flex',
         flexWrap: 'wrap',
         gap: 6,
-        marginBottom: 12,
+        marginBottom: marginBottom ?? 12,
         marginTop: marginTop ?? 12,
       }}
     >

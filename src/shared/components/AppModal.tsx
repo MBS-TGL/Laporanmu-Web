@@ -2,7 +2,10 @@ import type { ReactNode } from 'react'
 import { Button, Drawer, Grid, Modal, Typography, theme, type ModalProps } from 'antd'
 import { motion } from 'motion/react'
 import { IconBox } from './IconBox'
+import { MODAL_SIZE, type ModalSize } from './ModalSize'
 import { modalBodyTransition, modalBodyVariants } from '../motion'
+
+export type { ModalSize } from './ModalSize'
 
 const { Text } = Typography
 
@@ -14,10 +17,6 @@ export interface AppModalProps extends ModalProps {
   /** Ukuran standar modal — dipakai bila `width` tidak diberikan (default 'md'). */
   size?: ModalSize
 }
-
-/** Skala lebar modal standar aplikasi. `width` eksplisit tetap menang bila diberikan. */
-export type ModalSize = 'sm' | 'md' | 'lg' | 'xl'
-export const MODAL_SIZE: Record<ModalSize, number> = { sm: 480, md: 520, lg: 680, xl: 800 }
 
 // Modal seragam aplikasi. Desktop: Modal centered. Mobile (<768px): otomatis
 // menjadi bottom sheet (Drawer placement="bottom", sudut atas membulat,

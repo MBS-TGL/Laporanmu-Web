@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { AppModal, MODAL_SIZE, type AppModalProps, type ModalSize } from './AppModal'
+import { AppModal, type AppModalProps } from './AppModal'
+import { MODAL_SIZE, type ModalSize } from './ModalSize'
 import { WizardSteps, type WizardStepItem } from './WizardSteps'
 import { swapTransition, swapVariants } from '../motion'
 

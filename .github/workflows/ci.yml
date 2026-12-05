@@ -24,3 +24,25 @@ jobs:
       - name: Lint (non-blocking, utang lama)
         run: npm run lint
         continue-on-error: true
+
+  db-contract:
+    runs-on: ubuntu-latest
+    needs: verify
+    env:
+      DB_URL: ${{ secrets.SUPABASE_STAGING_DB_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lewati tanpa staging DB
+        if: env.DB_URL == ''
+        run: echo "SUPABASE_STAGING_DB_URL belum diset; uji DB dilewati."
+      - name: Pasang psql
+        if: env.DB_URL != ''
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Kontrak skema
+        if: env.DB_URL != ''
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/ci_contract.sql
+      - name: Isolasi multi-tenant
+        if: env.DB_URL != ''
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/verify_multitenant.sql

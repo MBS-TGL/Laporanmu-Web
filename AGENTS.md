@@ -44,9 +44,12 @@ src/
 9. Keunikan nama komponen berlaku **per folder**, bukan global: dua `ImportModal` di folder feature berbeda sah (folder = konteks). Dilarang ada dua nama sama di SATU file/import — kalau perlu, pakai alias import (`ExportModal as SharedExportModal`).
 10. Setelah perubahan signifikan (refactor, pola baru, gotcha baru), **update `MEMORY.md`**.
 11. **Mobile view wajib ikut `antislop-layoutmobile`** (`.opencode/skills/antislop-layoutmobile/SKILL.md`). Layout desktop tidak boleh dipaksakan ke mobile: ukuran, grid, navigasi, dan modal harus punya state mobile sendiri. Verifikasi minimal 390px dan 768px sebelum selesai.
+12. **Arsip adalah kewajiban, bukan fitur opsional.** Setiap tabel baru yang terikat waktu wajib punya `academic_year_id`, backfill dari tanggal, index, dan trigger `guard_year`/`guard_year_month`. Setiap tabel operasional juga wajib `entity_id` dan policy restrictive `entity_scope`; header entity divalidasi lewat `entity_members`. Data historis wajib membaca `student_enrollments` atau snapshot `class_id`, **bukan** `students.class_id`. Rapor final dan tahun terkunci bersifat read-only di DB. Checklist lengkap dan verifikasi SQL: `docs/ARCHIVE.md`.
 
 ## Referensi
 - `SKILLS.md` — playbook + snippet siap-copy untuk tugas umum.
+- `docs/ARCHIVE.md` — kontrak arsip per tahun ajaran (wajib dibaca sebelum menambah tabel atau fitur berperiode).
+- `docs/VERIFY-MULTITENANT.md` — cara menguji isolasi entity, finalisasi, dan kunci tahun di staging.
 - `MEMORY.md` — log keputusan, gotcha, utang teknis. Baca dulu sebelum kerja besar.
 - `DESIGN.md` — arah desain (identitas, palet, tipografi, dial motion). **Untuk kerja UI: baca `DESIGN.md` dulu untuk arah, lalu skill `antislop` sebagai filter.**
 - `docs/GLOSSARY.md` — istilah baku UI (Santri, Rapor, Absensi, dan seterusnya). Wajib dipakai sebelum menulis label, judul, atau copy baru.

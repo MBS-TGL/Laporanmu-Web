@@ -1,22 +1,24 @@
 # PLAN: Perbaikan & Pengembangan Tab Admin (`/admin`)
 
-> Katalog saran lengkap untuk semua tab di `src/features/admin/AdminPage.tsx` + saran khusus `src/features/admin/DashboardPage.tsx`.
+> Katalog saran lengkap untuk semua tab di `src/features/admin/AdminPage.tsx` + saran khusus `src/features/admin/tabs/OverviewTab.tsx`.
 > Status ditandai: `[ ]` belum, `[x]` selesai, `[~]` sedang. Prioritas: **P0** bug nyata, **P1** penting, **P2** penyempurnaan, **P3** nice-to-have.
 >
 > **Sweep status 2026-11-24**: item yang terverifikasi di kode (ronde 0062, portal/push, dsb) ditandai `[x]` meski katalog lama belum di-update. Ronde berjalan: lihat "Ronde 2026-11-24" di bawah.
+>
+> **Rebaseline 2026-12-01**: item yang sudah tercatat selesai di `docs/archive/PLAN-Next-Milestones.md` dan `docs/archive/PLAN-Fase5-Pusat.md` dianggap duplikat/beres (Ringkasan #3/#4/#7 dan N1–N3 sudah `[x]`). Katalog lama tidak dihapus, hanya ditandai.
 
 ## Bug nyata (P0, lintas tab)
 
 | # | Bug | Lokasi | Fix |
 |---|-----|--------|-----|
-| 1 | QUICK_LINKS memakai URL legacy `/admin/database` dll (redirection hop) | `DashboardPage.tsx` | Ganti ke `onNavigateTab()` |
+| 1 | QUICK_LINKS memakai URL legacy `/admin/database` dll (redirection hop) | `tabs/OverviewTab.tsx` | Ganti ke `onNavigateTab()` |
 | 2 | `system.debug_mode` di-seed tapi tidak ada konsumen (flag mati) | DB seed 0023 | Buat panel dev yang membacanya |
 | 3 | MaintenanceGate hanya menutup route di `MainLayout`; route publik & `/login` lolos | `MaintenanceGate.tsx`, `router.tsx` | Gate level router |
-| 4 | Alert error menyebut "migration 0020", migrasi sebenarnya `0023_feature_flags.sql` | `FeatureFlagsPage.tsx` | Perbaiki teks |
+| 4 | Alert error menyebut "migration 0020", migrasi sebenarnya `0023_feature_flags.sql` | `tabs/FlagsTab.tsx` | Perbaiki teks |
 | 5 | Sidebar/Topbar tidak membaca flag; kategori "Modul" hanya 1 flag | `navItems.tsx` | `NavItem.flag` + seed `module.*` |
 | 6 | Maintenance hanya boolean; tanpa pesan kustom/estimasi selesai | flag saja | Tabel `app_settings` |
 
-## Tab Ringkasan / `DashboardPage.tsx` (AdminDashboardTab)
+## Tab Ringkasan / `tabs/OverviewTab.tsx` (OverviewTab)
 
 1. `[x]` **P0** Perbaiki QUICK_LINKS legacy → `onNavigateTab`.
 2. `[x]` **P1** RPC Supabase untuk table stats (saat ini ±36 request per refresh di `fetchTableStats`; kini ±78 dengan 26 tabel — makin penting). — **Ronde 0062**: RPC `admin_table_stats()`, 1 request/refresh.
@@ -29,7 +31,7 @@
 9. `[ ]` **P2** Range 7/14/30 hari persist ke URL (`?range=`).
 10. `[ ]` **P2** Pembanding minggu ini vs minggu lalu (delta ±%) di StatChip.
 11. `[ ]` **P1** Widget Temuan Integritas: 3 teratas + tombol "Perbaiki" inline (reuse `runDetachRefs`).
-12. `[ ]` **P2** Audit terbaru: baris expandable forensik seperti AuditPage.
+12. `[ ]` **P2** Audit terbaru: baris expandable forensik seperti AuditTab.
 13. `[ ]` **P3** Realtime Supabase untuk aktivitas audit (live ticker).
 14. `[ ]` **P2** Widget "Tabel Paling Aktif" (group by `table_name` dari audit_logs).
 15. `[ ]` **P2** Widget "Pengguna Aktif per Hari" (distinct actor).
@@ -44,7 +46,7 @@
 24. `[x]` **P2** Indikator freshness data ("diperbarui x mnt lalu").
 25. `[ ]` **P3** Persist state collapse kartu ke localStorage.
 
-## Tab Pengaturan / `FeatureFlagsPage.tsx`
+## Tab Pengaturan / `tabs/FlagsTab.tsx`
 
 1. `[x]` **P0** Perbaiki teks "migration 0020" → 0023.
 2. `[x]` **P1** CRUD flag penuh: modal buat/edit/hapus, bukan hanya toggle.
@@ -72,7 +74,7 @@
 24. `[ ]` **P2** Error/empty state + retry, skeleton list flag.
 25. `[ ]` **P3** Hapus `hideForRoles` yang tidak terpakai di `NavGroup` atau gunakan.
 
-## Tab Pengguna / `UsersPage.tsx`
+## Tab Pengguna / `tabs/UsersTab.tsx`
 
 1. `[~]` **P1** Pagination + filter server-side untuk profiles (jumlah akun masih kecil; modal link guru kini 2 jalur: buat akun baru / existing).
 2. `[x]` **P1** Edge Function invite user baru — frontend + `supabase/functions/create-user` SELESAI (modal buat-akun: email/nama/role, guru auto-link, hasilkan link set-password); **deployed v8** (CORS `APP_ORIGIN`).
@@ -88,7 +90,7 @@
 12. `[ ]` **P3** Tooltip deskripsi per role (`ROLE_META`).
 13. `[ ]` **P2** Alert akun pending: aksi "kirim ulang reset" per baris.
 14. `[ ]` **P2** Drawer detail: link ke audit tab terfilter user tersebut.
-15. `[ ]` **P2** Filter `user_id` diekspos di UI AuditPage.
+15. `[ ]` **P2** Filter `user_id` diekspos di UI AuditTab.
 16. `[x]` **P1** Link guru: modal dari sisi guru kini default "Buat akun baru" (email/nama/role) — alur lama pilih-akun-existing jadi opsi kedua.
 17. `[ ]` **P3** Deteksi duplikat nama/email saat edit.
 18. `[ ]` **P2** Sorting server-side + virtualisasi tabel.
@@ -102,7 +104,7 @@
 
 > **Redesain layout 2026-11-14 (feedback user "layout jelek")**: kartu filter digabung ke toolbar tabel; kartu "Guru Belum Punya Akun" di-extract ke `components/UnlinkedTeachersCard.tsx` dan berdampingan dengan tabel (Col xl=16/8, stack di mobile); header privasi ikon+tooltip sesuai konvensi; kolom "Terdaftar" & "Guru Terhubung" dilipat ke sel Pengguna (densitas, kolom penentu maju); `scroll.x max-content` memperbaiki overflow horizontal mobile (554→382px, terverifikasi).
 
-## Tab AI Insights / `InsightsPage.tsx`
+## Tab AI Insights / `tabs/InsightsTab.tsx`
 
 1. `[x]` **P1** Hapus cap `students.limit(1000)`, `savings.limit(1000)`, `book_loans.limit(500)` (paginate loop atau RPC agregat). — `fetchAllPages` (ronde 0062).
 2. `[ ]` **P1** RPC agregat server-side (poin per kelas/asrama) mengganti agregasi client.
@@ -130,7 +132,7 @@
 24. `[ ]` **P2** staleTime tuning + background refetch snapshot.
 25. `[ ]` **P2** Simpan hasil saat ganti tab (persist).
 
-## Tab Otomatisasi / `AutomationPage.tsx`
+## Tab Otomatisasi / `tabs/AutomationTab.tsx`
 
 1. `[ ]` **P1** Progress bar nyata: proses per-chunk dengan progress proporsional.
 2. `[x]` **P1** Riwayat eksekusi persist server-side (tabel `task_runs`), bukan localStorage. — ronde 0062.
@@ -158,7 +160,7 @@
 24. `[ ]` **P3** Test unit untuk helper baru.
 25. `[ ]` **P2** Empty/error state riwayat + retry.
 
-## Tab Database / `DatabasePage.tsx`
+## Tab Database / `tabs/DatabaseTab.tsx`
 
 1. `[x]` **P1** Pindahkan 7 cek integritas ke Postgres RPC (tanpa download tabel penuh). — RPC `admin_integrity_checks` (0062).
 2. `[ ]` **P2** Skor integritas berbobot per tingkat keparahan.
@@ -186,7 +188,7 @@
 24. `[ ]` **P3** Navigasi keyboard tabel.
 25. `[ ]` **P3** Responsif mobile untuk tabel.
 
-## Tab Penyimpanan / `StoragePage.tsx`
+## Tab Penyimpanan / `tabs/StorageTab.tsx`
 
 1. `[x]` **P1** Listing rekursif folder untuk file terbesar & orphan scan (gap terbesar tab ini). — `walkBucketFiles` depth 3 (0062).
 2. `[ ]` **P2** Progress scan chunked.
@@ -214,7 +216,7 @@
 24. `[ ]` **P2** Freshness indikator hasil scan.
 25. `[ ]` **P3** Link dari widget Kesehatan Sistem Ringkasan.
 
-## Tab Audit Log / `AuditPage.tsx`
+## Tab Audit Log / `tabs/AuditTab.tsx`
 
 1. `[x]` **P1** Filter persist ke URL (`?q=`, `?source=`, `?action=`, `?table=`, `?user=`, `?from=`, `?to=`, `?p=`).
 2. `[x]` **P2** Ekspor CSV/JSON hasil filter (tercatat sebagai action EXPORT). — batch 1000 (ronde 0062).
@@ -261,10 +263,10 @@ Fase 5 menambah ±14 tabel baru + modul baru. Item di bawah TIDAK ada di katalog
 
 | # | Item | Lokasi |
 |---|------|--------|
-| N1 | `TABLE_CONFIG` tambah tabel baru: instruments, instrument_responses, api_keys, api_request_log, entities, portal_sessions, portal_login_attempts, push_subscriptions, subject_attendance, worship_items/mastery/scores, curriculum_cps/tps, cocurricular_dims/scores, graduation_checks | `admin/api.ts` (kini 26 → ±40) |
-| N2 | `TABLE_LABELS` audit untuk tabel-tabel di atas (saat ini audit menampilkan nama mentah) | `admin/AuditPage.tsx` |
-| N3 | `TRASH_TABLES` tambah tabel soft-delete baru: worship_items, entities, instruments, curriculum_cps/tps, cocurricular_dims (softDelete tersedia di semua) | `admin/trash.ts` |
-| N4 | QUICK_LINKS/pintasan dashboard menunjuk modul baru (Pusat Dokumen, Evaluasi, Ibadah) — opsional | `admin/DashboardPage.tsx` |
+| N1 | `TABLE_CONFIG` tambah tabel baru: instruments, instrument_responses, api_keys, api_request_log, entities, portal_sessions, portal_login_attempts, push_subscriptions, subject_attendance, worship_items/mastery/scores, curriculum_cps/tps, cocurricular_dims/scores, graduation_checks — **selesai ronde 2026-11-19** | `admin/api.ts` (kini 26 → ±40) |
+| N2 | `TABLE_LABELS` audit untuk tabel-tabel di atas (saat ini audit menampilkan nama mentah) — **selesai ronde 2026-11-19** | `admin/tabs/AuditTab.tsx` |
+| N3 | `TRASH_TABLES` tambah tabel soft-delete baru: worship_items, entities, instruments, curriculum_cps/tps, cocurricular_dims (softDelete tersedia di semua) — **selesai ronde 2026-11-19** | `admin/trash.ts` |
+| N4 | QUICK_LINKS/pintasan dashboard menunjuk modul baru (Pusat Dokumen, Evaluasi, Ibadah) — opsional | `admin/tabs/OverviewTab.tsx` |
 | N5 | Kesehatan Sistem: cek integritas baru (API key aktif tanpa pemakaian, push_subscriptions yatim, sesi portal kedaluwarsa) — opsional | RPC integritas (Fase berjalan) |
 
 Status sweep katalog lama (stale vs relevan):
@@ -296,7 +298,7 @@ Ronde eksekusi langsung atas gabungan: performa + katalog N1–N3 + fitur baru +
 - `[x]` **P2** TrashPage: error state + retry (dulu diam-diam tampil "Sampah kosong").
 
 ### Sengaja di-skip (dengan alasan)
-- Memoize columns UsersPage/TrashPage/IntegrationsPage: handler inline membuat identitas kolom tetap berubah tiap render (memo sia-sia), tabel hanya 15 baris client-paginated. Ekstraksi tabel ke komponen terpisah = refactor besar dengan gain kecil; ditunda.
+- Memoize columns UsersTab/TrashTab/IntegrationsTab: handler inline membuat identitas kolom tetap berubah tiap render (memo sia-sia), tabel hanya 15 baris client-paginated. Ekstraksi tabel ke komponen terpisah = refactor besar dengan gain kecil; ditunda.
 - `fetchAuditActivity` tetap client bucketing (bound 2000 baris, dampak kecil).
 
 ### Deferred (kandidat ronde berikutnya)
@@ -312,35 +314,35 @@ Ronde eksekusi langsung atas gabungan: performa + katalog N1–N3 + fitur baru +
 
 Migrasi 0064–0070 **sudah diterapkan** user (konfirmasi sesi ini). Scope: sweep status katalog + sisa P1 lintas tab + P2 Pengguna/Flags/Audit + P1 Insights.
 
-### Fase 1 — Ringkasan / `DashboardPage.tsx`
+### Fase 1 — Ringkasan / `tabs/OverviewTab.tsx`
 - `[ ]` Quick actions dropdown: segarkan, jalankan `sync_stats`, buang cache query admin.
 - `[ ]` Widget Temuan Integritas: 3 teratas + tombol "Perbaiki" inline (ekstrak `useDetachRefs` ke `hooks.ts`).
 - `[ ]` Verifikasi/perbaiki responsif grid chart 390px.
 
-### Fase 2 — Otomatisasi / `AutomationPage.tsx`, `api.ts`
+### Fase 2 — Otomatisasi / `tabs/AutomationTab.tsx`, `api.ts`
 - `[ ]` RBAC per task: destruktif hanya developer/admin (guard di UI + handler).
 - `[ ]` `chunk()` di `runDetachRefs` (`.in('id', ids)` per 500).
 
-### Fase 3 — Penyimpanan / `StoragePage.tsx`, `api.ts`, migrasi `0071`
+### Fase 3 — Penyimpanan / `tabs/StorageTab.tsx`, `api.ts`, migrasi `0071`
 - `[ ]` Orphan → pindah ke folder `_trash` (copy + remove), tombol "Hapus permanen" terpisah.
 - `[ ]` Migrasi `0071_storage_refs.sql`: UNION kolom URL modul baru ke `admin_storage_refs()`.
 - `[ ]` Teks paragraf scan disesuaikan (kini menyebut root-only, padahal walk depth 3).
 
-### Fase 4 — Pengguna / `UsersPage.tsx`
+### Fase 4 — Pengguna / `tabs/UsersTab.tsx`
 - `[ ]` Filter persist ke URL (`?q=`, `?role=`).
 - `[ ]` Bulk ganti role (`rowSelection` + `ActionBar`), guard akun sendiri/developer, `logAudit` per baris.
 
-### Fase 5 — Pengaturan / `FlagsPage.tsx`
+### Fase 5 — Pengaturan / `tabs/FlagsTab.tsx`
 - `[ ]` `updated_by` + `updated_at` per baris.
 - `[ ]` Invalidasi ter-target (ganti `qc.invalidateQueries()` blanket).
 - `[ ]` Popconfirm flag kritis `system.*`; sort `updated_at`; skeleton list.
 
-### Fase 6 — Audit / `AuditPage.tsx`
+### Fase 6 — Audit / `tabs/AuditTab.tsx`
 - `[ ]` Input deep-link `record_id` (param URL + api).
 - `[ ]` Error state + retry `logsQuery`.
 - `[ ]` Shortcut R refetch.
 
-### Fase 7 — Insights / `InsightsPage.tsx`
+### Fase 7 — Insights / `tabs/InsightsTab.tsx`
 - `[ ]` Tabel top-N santri berisiko + alasan (client-side dari snapshot).
 
 ### Ditunda (butuh migrasi/Edge lanjutan)
