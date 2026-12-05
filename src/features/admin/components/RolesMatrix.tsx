@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
-import { Collapse, Checkbox, Empty, Input, Tag, Tooltip, theme } from 'antd'
-import { LockOutlined } from '@ant-design/icons'
+import { Collapse, Checkbox, Empty, Input, Tooltip, theme } from 'antd'
+import { LockOutlined, SearchOutlined } from '@ant-design/icons'
 import { MODULE_REGISTRY, type RbacModuleMeta, type RbacActionMeta } from '../../../shared/rbac/permissions'
 import { useDebounce } from '../../../shared/hooks/useDebounce'
+import { Badge } from '../ui'
 
 interface RolesMatrixProps {
   /** Permission efektif role saat ini (override DB ?? default kode). */
@@ -63,8 +64,9 @@ export function RolesMatrix({ value, onChange, locked = false }: RolesMatrixProp
 
   return (
     <div>
-      <Input.Search
+      <Input
         allowClear
+        prefix={<SearchOutlined style={{ color: token.colorTextTertiary }} />}
         placeholder="Cari permission (mis. Absensi, students:create)"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
@@ -85,18 +87,33 @@ export function RolesMatrix({ value, onChange, locked = false }: RolesMatrixProp
         />
       ) : (
         <Collapse
-          ghost
+          // Bukan `ghost`: mockup membungkus daftar modul dalam satu kotak
+          // berbingkai, dengan header tiap modul berlatar abu muda. Tanpa
+          // bingkai, modul menyatu dengan panel dan hierarkinya hilang.
+          bordered
+          expandIconPosition="end"
           key={q ? `q:${q}` : 'browse'}
           defaultActiveKey={q ? visible.map((v) => v.module.key) : defaultOpen}
+          style={{ background: token.colorBgContainer, borderRadius: 10, overflow: 'hidden' }}
           items={visible.map(({ module, actions }) => {
             const perms = actions.map((a) => `${module.key}:${a.key}`)
             const checkedCount = perms.filter((p) => value.has(p)).length
             const allChecked = checkedCount === perms.length
             return {
               key: module.key,
+              style: {
+                background: token.colorBgContainer,
+                // Header tiap modul: bidang abu muda seperti referensi, agar
+                // batas modul terbaca tanpa menambah border tebal.
+                borderBottom: `1px solid ${token.colorBorderSecondary}`,
+              },
+              // `classNames` (antd v6) menyasar header panel secara langsung;
+              // token Collapse global saja tidak cukup karena tiap instance
+              // di-reset oleh style panel.
+              classNames: { header: 'rm-module-header' },
               label: (
                 <div
-                  style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}
+                  style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', paddingBlock: 2 }}
                   onClick={(e) => e.stopPropagation()}
                 >
                   <Checkbox
@@ -106,17 +123,21 @@ export function RolesMatrix({ value, onChange, locked = false }: RolesMatrixProp
                     onChange={(e) => toggleModule(module.key, actions, e.target.checked)}
                     aria-label={`Pilih semua ${module.label}`}
                   />
-                  <span style={{ fontWeight: 600 }}>{module.label}</span>
-                  <Tag
-                    color={checkedCount === perms.length ? 'success' : checkedCount > 0 ? 'processing' : 'default'}
-                    style={{ borderRadius: 6, fontSize: 11, lineHeight: '16px', marginInlineEnd: 0 }}
-                  >
+                  <span style={{ fontWeight: 600, fontSize: 13 }}>{module.label}</span>
+                  <Badge tone={allChecked ? 'success' : checkedCount > 0 ? 'primary' : 'neutral'} mono>
                     {checkedCount}/{perms.length}
-                  </Tag>
+                  </Badge>
                 </div>
               ),
               children: (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 8, paddingLeft: 4 }}>
+                <div
+                  style={{
+                    display: 'grid',
+                    // 2 kolom di ponsel, 3 di panel lebar — seperti referensi.
+                    gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))',
+                    gap: '8px 16px',
+                  }}
+                >
                   {actions.map((action) => {
                     const perm = `${module.key}:${action.key}`
                     return (
@@ -127,7 +148,7 @@ export function RolesMatrix({ value, onChange, locked = false }: RolesMatrixProp
                         onChange={(e) => togglePerm(perm, e.target.checked)}
                       >
                         <Tooltip title={perm}>
-                          <span>{action.label}</span>
+                          <span style={{ fontSize: 13 }}>{action.label}</span>
                         </Tooltip>
                       </Checkbox>
                     )
@@ -136,18 +157,18 @@ export function RolesMatrix({ value, onChange, locked = false }: RolesMatrixProp
               ),
             }
           })}
-          style={{ background: token.colorBgContainer }}
         />
       )}
     </div>
   )
 }
 
-/** Ikon kunci untuk role terkunci — dipakai sidebar RolesPage. */
+/** Ikon kunci untuk role terkunci — dipakai sidebar RolesTab. */
 export function LockedRoleIcon() {
+  const { token } = theme.useToken()
   return (
     <Tooltip title="Role developer terkunci: selalu mendapat semua permission">
-      <LockOutlined style={{ color: '#9333ea', fontSize: 12 }} />
+      <LockOutlined style={{ color: token.colorTextTertiary, fontSize: 12 }} />
     </Tooltip>
   )
 }

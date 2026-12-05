@@ -1,5 +1,5 @@
 // ------------------------------------------------------------
-// Logika murni Otomasi (AutomationPage) — runner pemeliharaan
+// Logika murni Otomasi (AutomationTab) — runner pemeliharaan
 // manual. Dipisah agar bisa dites Vitest tanpa Supabase maupun
 // localStorage (pola students/wa.test.ts).
 // ------------------------------------------------------------
@@ -86,7 +86,7 @@ export function formatDuration(ms: number): string {
 // ------------------------------------------------------------
 // Riwayat lama di localStorage. Sejak migrasi 0062 riwayat
 // ditulis ke server, jadi entri lokal hanya dibaca sekali untuk
-// diunggah lalu dibuang (lihat AutomationPage).
+// diunggah lalu dibuang (lihat AutomationTab).
 // ------------------------------------------------------------
 
 const LEGACY_STORAGE_KEY = 'laporanmu_task_logs'

@@ -1,29 +1,29 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   App,
   Button,
-  Card,
   Col,
   Input,
   Row,
   Select,
-  Space,
   Table,
-  Tag,
   Typography,
+  theme,
   type TableColumnsType,
 } from 'antd'
 import { DownloadOutlined, ReloadOutlined } from '@ant-design/icons'
 import { useSearchParams } from 'react-router-dom'
 import dayjs from 'dayjs'
-import { useAuditLogs, useProfiles } from './hooks'
-import { fetchAuditLogsForExport, TABLE_LABELS } from './api'
-import { logAudit } from '../../shared/utils/auditLogger'
-import { useDebounce } from '../../shared/hooks/useDebounce'
-import { useShortcuts, type ShortcutItem } from '../../shared/hooks/useShortcuts'
-import { downloadCsv } from '../../shared/utils/csv'
-import { ShortcutsModal } from '../../shared/components/ShortcutsModal'
-import type { AuditLog } from './types'
+import { useAuditLogs, useProfiles } from '../hooks'
+import { fetchAuditLogsForExport, TABLE_LABELS } from '../api'
+import { logAudit } from '../../../shared/utils/auditLogger'
+import { useDebounce } from '../../../shared/hooks/useDebounce'
+import { useShortcuts, type ShortcutItem } from '../../../shared/hooks/useShortcuts'
+import { downloadCsv } from '../../../shared/utils/csv'
+import { ShortcutsModal } from '../../../shared/components/ShortcutsModal'
+import { Badge, Panel } from '../ui'
+import { actionTone } from '../auditGroups'
+import type { AuditLog } from '../types'
 
 const ACTION_OPTIONS = [
   { value: 'INSERT', label: 'Tambah' },
@@ -33,19 +33,8 @@ const ACTION_OPTIONS = [
   { value: 'EXPORT', label: 'Ekspor' },
 ]
 
-const ACTION_COLOR: Record<string, string> = {
-  INSERT: 'green',
-  UPDATE: 'blue',
-  DELETE: 'red',
-  SYNC: 'purple',
-  EXPORT: 'orange',
-  LOGIN: 'geekblue',
-  LOGOUT: 'default',
-  EXECUTE: 'geekblue',
-  BROADCAST: 'cyan',
-}
-
-export function AuditPage() {
+export function AuditTab() {
+  const { token } = theme.useToken()
   const { message } = App.useApp()
   const [searchParams, setSearchParams] = useSearchParams()
   const action = searchParams.get('action') ?? undefined
@@ -76,12 +65,20 @@ export function AuditPage() {
 
   const [searchInput, setSearchInput] = useState(search)
   const debouncedSearch = useDebounce(searchInput)
-  useEffect(() => {
+  const [prevSearch, setPrevSearch] = useState(search)
+  if (search !== prevSearch) {
+    setPrevSearch(search)
     setSearchInput(search)
-  }, [search])
+  }
+  // Nilai terbaru dibaca lewat ref agar efek debounce tidak meng-loop saat
+  // applyFilters mengubah URL (dan dengan itu `search`).
+  const latestRef = useRef({ search, applyFilters })
   useEffect(() => {
-    if ((debouncedSearch || undefined) !== (search || undefined)) {
-      applyFilters({ q: debouncedSearch || undefined })
+    latestRef.current = { search, applyFilters }
+  })
+  useEffect(() => {
+    if ((debouncedSearch || undefined) !== (latestRef.current.search || undefined)) {
+      latestRef.current.applyFilters({ q: debouncedSearch || undefined })
     }
   }, [debouncedSearch])
 
@@ -113,7 +110,7 @@ export function AuditPage() {
         title: 'Aksi',
         key: 'action',
         width: 100,
-        render: (_, l) => <Tag color={ACTION_COLOR[l.action] ?? 'default'}>{l.action}</Tag>,
+        render: (_, l) => <Badge tone={actionTone(l.action)} mono>{l.action}</Badge>,
       },
       {
         title: 'Subjek',
@@ -150,7 +147,7 @@ export function AuditPage() {
           </div>
         ),
       },
-      { title: 'Sumber', dataIndex: 'source', key: 'source', width: 110, render: (v: string) => <Tag>{v}</Tag> },
+      { title: 'Sumber', dataIndex: 'source', key: 'source', width: 110, render: (v: string) => <Badge variant="outline" mono>{v}</Badge> },
     ],
     [],
   )
@@ -272,116 +269,12 @@ export function AuditPage() {
 
   return (
     <div>
-      <Card>
-        <Row gutter={[12, 12]}>
-          <Col xs={24} sm={12} lg={6}>
-            <Input
-              placeholder="Cari pelaku / tabel / aksi"
-              allowClear
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-            />
-          </Col>
-          <Col xs={12} sm={6} lg={4}>
-            <Select
-              placeholder="Aksi"
-              allowClear
-              style={{ width: '100%' }}
-              value={action}
-              onChange={(v) => applyFilters({ action: v ?? undefined })}
-              options={ACTION_OPTIONS}
-            />
-          </Col>
-          <Col xs={12} sm={6} lg={4}>
-            <Select
-              placeholder="Tabel"
-              allowClear
-              style={{ width: '100%' }}
-              value={tableName}
-              onChange={(v) => applyFilters({ table: v ?? undefined })}
-              options={Object.entries(TABLE_LABELS).map(([value, label]) => ({ value, label }))}
-            />
-          </Col>
-          <Col xs={12} sm={6} lg={6}>
-            <Select
-              placeholder="Pengguna (pelaku)"
-              allowClear
-              style={{ width: '100%' }}
-              value={userId}
-              onChange={(v) => applyFilters({ user: v ?? undefined })}
-              loading={profilesQuery.isLoading}
-              options={profiles.map((p) => ({ value: p.id, label: `${p.name} (${p.email})` }))}
-            />
-          </Col>
-          <Col xs={12} sm={6} lg={4}>
-            <Input
-              placeholder="Record ID (deep-link)"
-              allowClear
-              style={{ width: '100%' }}
-              value={recordId ?? ''}
-              onChange={(e) => applyFilters({ recordId: e.target.value.trim() || undefined })}
-            />
-          </Col>
-        </Row>
-      </Card>
-      <Card>
-        <Row gutter={[12, 12]}>
-          <Col xs={24} sm={12} lg={6}>
-            <Input
-              placeholder="Cari pelaku / tabel / aksi"
-              allowClear
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-            />
-          </Col>
-          <Col xs={12} sm={6} lg={4}>
-            <Select
-              placeholder="Aksi"
-              allowClear
-              style={{ width: '100%' }}
-              value={action}
-              onChange={(v) => applyFilters({ action: v ?? undefined })}
-              options={ACTION_OPTIONS}
-            />
-          </Col>
-          <Col xs={12} sm={6} lg={4}>
-            <Select
-              placeholder="Tabel"
-              allowClear
-              style={{ width: '100%' }}
-              value={tableName}
-              onChange={(v) => applyFilters({ table: v ?? undefined })}
-              options={Object.entries(TABLE_LABELS).map(([value, label]) => ({ value, label }))}
-            />
-          </Col>
-          <Col xs={12} sm={6} lg={6}>
-            <Select
-              placeholder="Pengguna (pelaku)"
-              allowClear
-              style={{ width: '100%' }}
-              value={userId}
-              onChange={(v) => applyFilters({ user: v ?? undefined })}
-              loading={profilesQuery.isLoading}
-              options={profiles.map((p) => ({ value: p.id, label: `${p.name} (${p.email})` }))}
-            />
-          </Col>
-          <Col xs={12} sm={6} lg={4}>
-            <Input
-              placeholder="Record ID (deep-link)"
-              allowClear
-              style={{ width: '100%' }}
-              value={recordId ?? ''}
-              onChange={(e) => applyFilters({ recordId: e.target.value.trim() || undefined })}
-            />
-          </Col>
-        </Row>
-      </Card>
-
-      <Space direction="vertical" size="middle" style={{ width: '100%', marginTop: 16 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <Typography.Text type="secondary" style={{ fontSize: 12.5 }}>
-            Total {total} entri
-          </Typography.Text>
+      <Panel
+        title="Jejak Audit"
+        description={`Total ${total.toLocaleString('id-ID')} entri tercatat`}
+        flush
+        style={{ marginBottom: 16 }}
+        extra={
           <Button
             size="small"
             icon={<DownloadOutlined />}
@@ -391,31 +284,81 @@ export function AuditPage() {
           >
             Ekspor CSV
           </Button>
-        </div>
-        <Space style={{ marginTop: 8 }}>
-          <ShortcutsModal open={shortcuts.isOpen} onClose={shortcuts.close} sections={shortcuts.sections} />
-        </Space>
-      </Space>
+        }
+      >
+        <Row gutter={[8, 8]} style={{ padding: '12px 16px', borderBottom: `1px solid ${token.colorBorderSecondary}` }}>
+          <Col xs={24} sm={12} lg={6}>
+            <Input
+              placeholder="Cari pelaku / tabel / aksi"
+              allowClear
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+            />
+          </Col>
+          <Col xs={12} sm={6} lg={4}>
+            <Select
+              placeholder="Aksi"
+              allowClear
+              style={{ width: '100%' }}
+              value={action}
+              onChange={(v) => applyFilters({ action: v ?? undefined })}
+              options={ACTION_OPTIONS}
+            />
+          </Col>
+          <Col xs={12} sm={6} lg={5}>
+            <Select
+              placeholder="Tabel"
+              allowClear
+              style={{ width: '100%' }}
+              value={tableName}
+              onChange={(v) => applyFilters({ table: v ?? undefined })}
+              options={Object.entries(TABLE_LABELS).map(([value, label]) => ({ value, label }))}
+            />
+          </Col>
+          <Col xs={12} sm={6} lg={5}>
+            <Select
+              placeholder="Pengguna (pelaku)"
+              allowClear
+              style={{ width: '100%' }}
+              value={userId}
+              onChange={(v) => applyFilters({ user: v ?? undefined })}
+              loading={profilesQuery.isLoading}
+              options={profiles.map((p) => ({ value: p.id, label: `${p.name} (${p.email})` }))}
+            />
+          </Col>
+          <Col xs={12} sm={6} lg={4}>
+            <Input
+              placeholder="Record ID"
+              allowClear
+              style={{ width: '100%' }}
+              value={recordId ?? ''}
+              onChange={(e) => applyFilters({ recordId: e.target.value.trim() || undefined })}
+            />
+          </Col>
+        </Row>
 
-      <Table<AuditLog>
-        rowKey="id"
-        columns={columns}
-        dataSource={logsQuery.data?.data ?? []}
-        loading={logsQuery.isLoading}
-        locale={{ emptyText: 'Belum ada aktivitas tercatat' }}
-        expandable={{
-          expandedRowRender,
-          rowExpandable: () => true,
-        }}
-        pagination={{
-          current: page,
-          pageSize,
-          total,
-          showSizeChanger: false,
-          onChange: setPage,
-        }}
-        scroll={{ x: true }}
-      />
+        <Table<AuditLog>
+          rowKey="id"
+          columns={columns}
+          dataSource={logsQuery.data?.data ?? []}
+          loading={logsQuery.isLoading}
+          locale={{ emptyText: 'Belum ada aktivitas tercatat' }}
+          expandable={{
+            expandedRowRender,
+            rowExpandable: () => true,
+          }}
+          pagination={{
+            current: page,
+            pageSize,
+            total,
+            showSizeChanger: false,
+            onChange: setPage,
+          }}
+          scroll={{ x: true }}
+        />
+      </Panel>
+
+      <ShortcutsModal open={shortcuts.isOpen} onClose={shortcuts.close} sections={shortcuts.sections} />
     </div>
   )
 }

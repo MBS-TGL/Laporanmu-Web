@@ -1,8 +1,9 @@
 import { useMemo } from 'react'
-import { Card, Progress, Skeleton, Typography, theme } from 'antd'
+import { Progress, Skeleton, Typography, theme } from 'antd'
 import { CheckCircleOutlined, MinusCircleOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from '../../../lib/supabase'
+import { Badge, Panel } from '../ui'
 import { useIntegrityIssues, useTableStats } from '../hooks'
 
 /**
@@ -65,15 +66,13 @@ export function SetupChecklist() {
   const allDone = doneCount === steps.length
 
   return (
-    <Card
+    <Panel
       title="Checklist Setup Sekolah"
-      size="small"
-      style={{ height: '100%' }}
-      styles={{ body: { display: 'flex', flexDirection: 'column' } }}
+      description="Langkah dasar sebelum aplikasi dipakai operasional"
       extra={
-        <Typography.Text type="secondary" style={{ fontSize: 12, fontVariantNumeric: 'tabular-nums' }}>
+        <Badge tone={allDone ? 'success' : 'neutral'} mono>
           {doneCount}/{steps.length}
-        </Typography.Text>
+        </Badge>
       }
     >
       <Progress
@@ -103,6 +102,6 @@ export function SetupChecklist() {
           Lengkapi lewat menu Pengaturan Sekolah, Tahun Akademik, Kelas, dan Guru di sidebar.
         </Typography.Text>
       )}
-    </Card>
+    </Panel>
   )
 }

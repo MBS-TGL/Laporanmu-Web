@@ -15,16 +15,14 @@ export function useLogin() {
   const { message } = App.useApp()
 
   return useMutation({
-    mutationFn: ({ email, password }: { email: string; password: string }) => signIn(email, password),
+    mutationFn: ({ email, password }: { email: string; password: string; remember?: boolean }) =>
+      signIn(email, password),
     onSuccess: async ({ user }) => {
       await invalidateAuth()
       // Tanda jejak login untuk kolom "Login Terakhir" (RPC admin_last_logins)
       void logAudit({ action: 'LOGIN', source: 'AUTH', tableName: 'profiles', recordId: user?.id ?? null })
       message.success('Berhasil masuk')
       navigate('/dashboard', { replace: true })
-    },
-    onError: (error: Error) => {
-      message.error(error.message || 'Gagal masuk. Periksa email dan password.')
     },
   })
 }

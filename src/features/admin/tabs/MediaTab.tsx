@@ -1,21 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { App, Alert, Breadcrumb, Button, Card, Empty, Input, Pagination, Select, Skeleton, Space, Tag, Tooltip, theme } from 'antd'
+import { App, Alert, Breadcrumb, Button, Empty, Grid, Input, Pagination, Select, Skeleton, Space, Tooltip, theme } from 'antd'
 import {
   CloudUploadOutlined,
   FileImageOutlined,
-  FileOutlined,
   FolderOutlined,
   ReloadOutlined,
   ScanOutlined,
   SearchOutlined,
 } from '@ant-design/icons'
-import { useDebounce } from '../../shared/hooks/useDebounce'
-import { StatChip } from '../../shared/components/StatChip'
-import { StatusTag } from '../../shared/components/StatusTag'
-import { useTabActions } from '../../shared/components/ActionsSlot'
-import { useRbac } from '../../shared/rbac/useRbac'
-import { getMediaFileUrl, useBucketsMedia, useBucketFiles, useMediaReferenceScan, useUploadMedia, useDeleteMedia, type MediaFile } from './media'
-import { PreviewModal } from './components/PreviewModal'
+import { useDebounce } from '../../../shared/hooks/useDebounce'
+import { StatusTag } from '../../../shared/components/StatusTag'
+import { useTabActions } from '../../../shared/components/ActionsSlot'
+import { useRbac } from '../../../shared/rbac/useRbac'
+import { StatChip } from '../../../shared/components/StatChip'
+import { Panel } from '../ui'
+import { getMediaFileUrl, useBucketsMedia, useBucketFiles, useMediaReferenceScan, useUploadMedia, useDeleteMedia, type MediaFile } from '../media'
+import { PreviewModal } from '../components/PreviewModal'
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
@@ -29,15 +29,17 @@ function formatSize(bytes: number): string {
  * referensi (kolom URL di MEDIA_REF_SOURCES); hapus tetap tersedia
  * untuk file terpakai lewat konfirmasi eksplisit dengan peringatan.
  */
-export function MediaPage({ active }: { active: boolean }) {
+export function MediaTab({ active }: { active: boolean }) {
   const { message } = App.useApp()
   const { token } = theme.useToken()
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const { can } = useRbac()
   const canUpload = can('media:upload')
   const canDelete = can('media:delete')
 
   const bucketsQuery = useBucketsMedia({ enabled: active })
-  const buckets = bucketsQuery.data ?? []
+  const buckets = useMemo(() => bucketsQuery.data ?? [], [bucketsQuery.data])
   const [bucketName, setBucketName] = useState<string | null>(null)
   const [prefix, setPrefix] = useState('')
   const [search, setSearch] = useState('')
@@ -60,9 +62,11 @@ export function MediaPage({ active }: { active: boolean }) {
   }, [active])
 
   // Bucket default = bucket pertama yang terbaca
-  useEffect(() => {
-    if (!bucketName && buckets.length > 0) setBucketName(buckets[0].name)
-  }, [buckets, bucketName])
+  const [pickedDefault, setPickedDefault] = useState(false)
+  if (!bucketName && !pickedDefault && buckets.length > 0) {
+    setPickedDefault(true)
+    setBucketName(buckets[0].name)
+  }
 
   const listing = filesQuery.data
   const allFiles = useMemo(() => listing?.files ?? [], [listing])
@@ -76,9 +80,11 @@ export function MediaPage({ active }: { active: boolean }) {
   // dirender sekaligus (thumbnail image + signed URL per item).
   const PAGE_SIZE = 60
   const [page, setPage] = useState(1)
-  useEffect(() => {
+  const [prevFiltered, setPrevFiltered] = useState(filteredFiles)
+  if (filteredFiles !== prevFiltered) {
+    setPrevFiltered(filteredFiles)
     setPage(1) // daftar berubah (folder/filter) → kembali ke halaman pertama
-  }, [filteredFiles])
+  }
   const pageFiles = useMemo(
     () => filteredFiles.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
     [filteredFiles, page],
@@ -94,6 +100,10 @@ export function MediaPage({ active }: { active: boolean }) {
   )
 
   const breadcrumbParts = prefix ? prefix.split('/') : []
+  // Grid file punya tiga keadaan: 2 kolom ponsel, 3 tablet, 4 desktop.
+  // `auto-fill` dulu menghasilkan 5-6 kolom di 945px, sehingga thumbnail
+  // kecil dan nama file terpotong.
+  const gridCols = isMobile ? 'repeat(2, minmax(0, 1fr))' : screens.lg ? 'repeat(4, minmax(0, 1fr))' : 'repeat(3, minmax(0, 1fr))'
   const openFolder = (folder: string) => {
     setPrefix(prefix ? `${prefix}/${folder}` : folder)
     setSearch('')
@@ -126,28 +136,22 @@ export function MediaPage({ active }: { active: boolean }) {
     }
   }
 
+  // Hanya "Muat Ulang" yang tetap di PageHeader. Scan Referensi & Unggah
+  // bekerja pada daftar file yang sedang dilihat, jadi tempatnya di panel
+  // daftar itu, bukan di judul halaman.
   const headerActions = useTabActions(
     active,
-    <Space wrap>
-      {refsScan.isFetched && (
-        <Tooltip title={refsScan.data?.failedTables.length ? `Scan belum lengkap: ${refsScan.data.failedTables.join(', ')}` : 'Perbarui hasil scan referensi'}>
-          <Button icon={<ScanOutlined />} loading={refsScan.isFetching} onClick={() => void refsScan.refetch()}>
-            Scan Referensi
-          </Button>
-        </Tooltip>
-      )}
-      {canUpload && (
-        <Button
-          type="primary"
-          icon={<CloudUploadOutlined />}
-          loading={uploadMutation.isPending}
-          disabled={!activeBucket}
-          onClick={() => uploadInputRef.current?.click()}
-        >
-          Unggah
-        </Button>
-      )}
-    </Space>,
+    <Tooltip title="Muat ulang daftar file">
+      <Button
+        icon={<ReloadOutlined spin={filesQuery.isFetching} />}
+        loading={filesQuery.isFetching && !filesQuery.data}
+        onClick={() => void filesQuery.refetch()}
+        aria-label="Muat ulang daftar file"
+        style={isMobile ? { width: 44, height: 44 } : undefined}
+      >
+        {isMobile ? null : 'Muat Ulang'}
+      </Button>
+    </Tooltip>,
   )
 
   if (bucketsQuery.isPending) {
@@ -195,88 +199,147 @@ export function MediaPage({ active }: { active: boolean }) {
         />
       )}
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>
-        <StatChip icon={<FileOutlined />} label="File di folder ini" value={allFiles.length} color="indigo" loading={filesQuery.isPending} />
-        <StatChip icon={<CloudUploadOutlined />} label="Total ukuran" value={formatSize(totalSize)} color="sky" loading={filesQuery.isPending} />
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
+        <StatChip
+          icon={<FileImageOutlined />}
+          label="File di Folder Ini"
+          value={allFiles.length}
+          color="indigo"
+          loading={filesQuery.isPending}
+        />
+        <StatChip
+          icon={<CloudUploadOutlined />}
+          label="Total Ukuran"
+          value={formatSize(totalSize)}
+          color="slate"
+          loading={filesQuery.isPending}
+        />
         <StatChip
           icon={<ScanOutlined />}
-          label="Tidak terpakai"
+          label="Tidak Terpakai"
           value={unusedCount === null ? 'Belum discan' : unusedCount}
-          color={unusedCount === 0 ? 'emerald' : 'amber'}
+          color={unusedCount === null ? 'slate' : unusedCount === 0 ? 'emerald' : 'amber'}
           loading={filesQuery.isPending}
         />
       </div>
 
-      <Card size="small">
-        <Space wrap size="middle" style={{ width: '100%', justifyContent: 'space-between', marginBottom: 14 }}>
-          <Space wrap size="small">
-            <Select
-              value={activeBucket?.name ?? undefined}
-              onChange={(name: string) => {
-                setBucketName(name)
-                setPrefix('')
-              }}
-              style={{ minWidth: 180 }}
-              aria-label="Pilih bucket"
-              options={buckets.map((b) => ({
-                value: b.name,
-                label: (
-                  <Space size={6}>
-                    <span>{b.name}</span>
-                    <Tag color={b.public ? 'success' : 'default'} style={{ borderRadius: 6, fontSize: 10, lineHeight: '14px', marginInlineEnd: 0 }}>
-                      {b.public ? 'Publik' : 'Privat'}
-                    </Tag>
-                  </Space>
-                ),
-              }))}
-            />
-            <Breadcrumb
-              items={[
-                {
-                  title: (
-                    <Button type="link" style={{ padding: 0, height: 'auto' }} onClick={() => setPrefix('')}>
-                      {activeBucket?.name}
-                    </Button>
-                  ),
-                },
-                ...breadcrumbParts.map((part, i) => ({
-                  title: (
-                    <Button type="link" style={{ padding: 0, height: 'auto' }} onClick={() => navigateTo(i + 1)}>
-                      {part}
-                    </Button>
-                  ),
-                })),
-              ]}
-            />
+      <Panel
+        title="Berkas Media"
+        description="Cek referensi sebelum menghapus agar tautan tidak putus"
+        flush
+      >
+        {/* Satu baris kontrol: bucket, pencarian, lalu aksi yang bekerja pada
+            daftar ini (scan referensi & unggah). */}
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: 8,
+            padding: '10px 16px',
+            borderBottom: `1px solid ${token.colorBorderSecondary}`,
+          }}
+        >
+          <Select
+            value={activeBucket?.name ?? undefined}
+            onChange={(name: string) => {
+              setBucketName(name)
+              setPrefix('')
+            }}
+            style={{ minWidth: 170, maxWidth: '100%' }}
+            aria-label="Pilih bucket"
+            options={buckets.map((b) => ({
+              value: b.name,
+              label: `${b.name} (${b.public ? 'Publik' : 'Privat'})`,
+            }))}
+          />
+          <Input
+            placeholder="Cari nama file…"
+            allowClear
+            prefix={<SearchOutlined style={{ color: token.colorTextTertiary }} />}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            aria-label="Cari nama file"
+            style={{ flex: '1 1 200px', minWidth: 0, maxWidth: isMobile ? '100%' : 260 }}
+          />
+          <Space wrap size={8} style={{ marginLeft: 'auto' }}>
+            <Button
+              icon={<ScanOutlined />}
+              loading={refsScan.isFetching}
+              onClick={() => void refsScan.refetch()}
+              aria-label="Scan referensi file"
+            >
+              {isMobile ? null : 'Scan Referensi'}
+            </Button>
+            {canUpload && (
+              <Button
+                type="primary"
+                icon={<CloudUploadOutlined />}
+                loading={uploadMutation.isPending}
+                disabled={!activeBucket}
+                onClick={() => uploadInputRef.current?.click()}
+              >
+                {isMobile ? null : 'Unggah'}
+              </Button>
+            )}
           </Space>
-          <Space wrap>
-            <Input
-              placeholder="Cari nama file"
-              allowClear
-              prefix={<SearchOutlined style={{ color: token.colorTextQuaternary }} />}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              style={{ width: 220, maxWidth: '100%' }}
-            />
-            <Tooltip title="Muat ulang daftar file">
-              <Button icon={<ReloadOutlined />} loading={filesQuery.isFetching} onClick={() => filesQuery.refetch()} aria-label="Muat ulang" />
-            </Tooltip>
-          </Space>
-        </Space>
+        </div>
 
-        {/* ── Folder anak ── */}
+        <div style={{ padding: '10px 16px', borderBottom: `1px solid ${token.colorBorderSecondary}` }}>
+          <Breadcrumb
+            items={[
+              {
+                title: (
+                  <Button type="link" style={{ padding: 0, height: 'auto' }} onClick={() => setPrefix('')}>
+                    {activeBucket?.name}
+                  </Button>
+                ),
+              },
+              ...breadcrumbParts.map((part, i) => ({
+                title: (
+                  <Button type="link" style={{ padding: 0, height: 'auto' }} onClick={() => navigateTo(i + 1)}>
+                    {part}
+                  </Button>
+                ),
+              })),
+            ]}
+          />
+        </div>
+        <div style={{ padding: 16 }}>
+
+        {/* ── Folder anak: pill, bukan tombol berbingkai, supaya bentuknya
+            sejalan dengan pill sub-tab di atas halaman. ── */}
         {listing && listing.folders.length > 0 && debouncedSearch === '' && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
             {listing.folders.map((folder) => (
-              <Button key={folder} icon={<FolderOutlined />} onClick={() => openFolder(folder)}>
+              <button
+                key={folder}
+                type="button"
+                onClick={() => openFolder(folder)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  minHeight: 44,
+                  padding: '4px 12px',
+                  borderRadius: 999,
+                  border: `1px solid ${token.colorBorderSecondary}`,
+                  background: token.colorBgContainer,
+                  color: token.colorTextSecondary,
+                  font: 'inherit',
+                  fontSize: 13,
+                  cursor: 'pointer',
+                }}
+              >
+                <FolderOutlined aria-hidden="true" />
                 {folder}
-              </Button>
+              </button>
             ))}
           </div>
         )}
 
         {filesQuery.isPending ? (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: gridCols, gap: 12 }}>
             {Array.from({ length: 8 }).map((_, i) => (
               <Skeleton.Node key={i} active style={{ width: '100%', height: 150 }} />
             ))}
@@ -296,7 +359,7 @@ export function MediaPage({ active }: { active: boolean }) {
           />
         ) : (
           <>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 12 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: gridCols, gap: 12 }}>
               {pageFiles.map((file) => {
               const referenced = isReferenced(file)
               return (
@@ -328,7 +391,7 @@ export function MediaPage({ active }: { active: boolean }) {
                       aspectRatio: '1 / 1',
                       borderRadius: 8,
                       overflow: 'hidden',
-                      background: 'rgba(15, 23, 42, 0.04)',
+                      background: token.colorFillQuaternary,
                       display: 'grid',
                       placeItems: 'center',
                       marginBottom: 8,
@@ -365,7 +428,8 @@ export function MediaPage({ active }: { active: boolean }) {
             )}
           </>
         )}
-      </Card>
+        </div>
+      </Panel>
 
       <PreviewModal
         file={previewFile}
@@ -385,9 +449,16 @@ function Thumb({ file, isPublicBucket }: { file: MediaFile; isPublicBucket: bool
   const [url, setUrl] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
 
-  useEffect(() => {
+  const [prevFile, setPrevFile] = useState(file)
+  const [prevPublic, setPrevPublic] = useState(isPublicBucket)
+  if (file !== prevFile || isPublicBucket !== prevPublic) {
+    setPrevFile(file)
+    setPrevPublic(isPublicBucket)
     setUrl(null)
     setFailed(false)
+  }
+
+  useEffect(() => {
     if (!file.isImage) return
     let cancelled = false
     getMediaFileUrl(file.bucket, file.path, isPublicBucket)
@@ -414,5 +485,5 @@ function Thumb({ file, isPublicBucket }: { file: MediaFile; isPublicBucket: bool
       />
     )
   }
-  return <FileImageOutlined style={{ fontSize: 36, color: 'rgba(15, 23, 42, 0.3)' }} aria-hidden="true" />
+  return <FileImageOutlined style={{ fontSize: 36, color: 'currentColor' }} aria-hidden="true" />
 }

@@ -1,10 +1,15 @@
-import { Alert, Avatar, Button, Empty, Skeleton, Space, Tag, Tooltip, theme } from 'antd'
-import { CheckCircleOutlined, DisconnectOutlined, LinkOutlined, ReloadOutlined } from '@ant-design/icons'
+import { useMemo, useState } from 'react'
+import { Alert, Avatar, Button, Empty, Input, Skeleton, Space, Tooltip, theme } from 'antd'
+import { CheckCircleOutlined, DisconnectOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons'
+import { Badge, Panel } from '../ui'
 import type { TeacherLinkBrief } from '../api'
 
+/** Berapa guru yang tampil sebelum "Lihat semua" — panel samping tak boleh
+ *  memanjang tanpa batas saat guru yang belum tertaut banyak. */
+const PREVIEW_COUNT = 8
+
 // Panel "Guru Belum Punya Akun Terhubung" — antrian kerja utama halaman
-// Pengguna. Dirancang sebagai kartu samping (di samping tabel akun di xl):
-// tinggi dibatasi + scroll agar tidak mendorong konten lain jauh ke bawah.
+// Pengguna, diletakkan sebagai kartu samping tabel akun.
 export function UnlinkedCard({
   teachers,
   loading,
@@ -21,41 +26,54 @@ export function UnlinkedCard({
   onLink: (teacher: TeacherLinkBrief) => void
 }) {
   const { token } = theme.useToken()
+  const [query, setQuery] = useState('')
+  const [expanded, setExpanded] = useState(false)
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    if (!q) return teachers
+    return teachers.filter((t) => `${t.name} ${t.nbm ?? ''}`.toLowerCase().includes(q))
+  }, [teachers, query])
+
+  // Pencarian selalu menampilkan semua hasil; tanpa pencarian dibatasi pratinjau.
+  const shown = expanded || query ? filtered : filtered.slice(0, PREVIEW_COUNT)
+  const remaining = filtered.length - shown.length
 
   return (
-    <div
-      style={{
-        border: `1px solid ${token.colorBorderSecondary}`,
-        borderRadius: 12,
-        background: token.colorBgContainer,
-        display: 'flex',
-        flexDirection: 'column',
-        maxHeight: 560,
-      }}
+    <Panel
+      title={
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <DisconnectOutlined style={{ color: token.colorWarning }} />
+          Guru Belum Punya Akun
+        </span>
+      }
+      extra={
+        teachers.length > 0 ? (
+          <Badge tone={teachers.length > 0 ? 'warning' : 'success'} mono>
+            {teachers.length}
+          </Badge>
+        ) : undefined
+      }
+      flush
     >
-      {/* Kepala panel: judul + jumlah, alasan bisnisnya */}
-      <div style={{ padding: '14px 16px 10px', borderBottom: `1px solid ${token.colorBorderSecondary}` }}>
-        <Space size={8} align="center">
-          <DisconnectOutlined style={{ color: token.colorTextTertiary }} />
-          <span style={{ fontWeight: 600, fontSize: 14 }}>Guru Belum Punya Akun</span>
-          {teachers.length > 0 && (
-            <Tag color="orange" style={{ borderRadius: 999, marginInlineEnd: 0 }}>
-              {teachers.length}
-            </Tag>
-          )}
-        </Space>
-        <div style={{ fontSize: 12.5, color: token.colorTextSecondary, marginTop: 4 }}>
-          Guru aktif pada <code style={{ fontSize: 11 }}>teachers</code> yang belum punya akun pengguna
+      {teachers.length > PREVIEW_COUNT && (
+        <div style={{ padding: '10px 14px', borderBottom: `1px solid ${token.colorBorderSecondary}` }}>
+          <Input
+            size="small"
+            allowClear
+            placeholder="Cari nama guru…"
+            prefix={<SearchOutlined style={{ color: token.colorTextTertiary }} />}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
         </div>
-      </div>
+      )}
 
-      {/* Isi: scroll saat daftar panjang */}
-      <div style={{ overflowY: 'auto', flex: 1, padding: '6px 0' }}>
-        {isError ? (
+      {isError ? (
+        <div style={{ padding: 14 }}>
           <Alert
             type="error"
             showIcon
-            style={{ margin: '12px 16px' }}
             message="Gagal memuat data guru"
             action={
               <Button size="small" icon={<ReloadOutlined />} onClick={onRetry}>
@@ -63,58 +81,109 @@ export function UnlinkedCard({
               </Button>
             }
           />
-        ) : loading ? (
-          <div style={{ padding: '10px 16px' }}>
-            <Skeleton avatar active paragraph={{ rows: 1 }} />
-            <Skeleton avatar active paragraph={{ rows: 1 }} />
-            <Skeleton avatar active paragraph={{ rows: 1 }} />
-          </div>
-        ) : teachers.length === 0 ? (
-          <div style={{ padding: '28px 16px', textAlign: 'center' }}>
-            <Empty
-              image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description={
-                <Space size={6}>
-                  <CheckCircleOutlined style={{ color: '#10b981' }} />
-                  <span style={{ fontSize: 13 }}>Semua guru sudah terhubung ke akun</span>
-                </Space>
-              }
-            />
-          </div>
-        ) : (
-          teachers.map((t, idx) => (
+        </div>
+      ) : loading ? (
+        <div style={{ padding: '12px 14px' }}>
+          <Skeleton avatar active paragraph={{ rows: 1 }} />
+          <Skeleton avatar active paragraph={{ rows: 1 }} />
+          <Skeleton avatar active paragraph={{ rows: 1 }} />
+        </div>
+      ) : teachers.length === 0 ? (
+        <div style={{ padding: '28px 14px', textAlign: 'center' }}>
+          <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description={
+              <Space size={6}>
+                <CheckCircleOutlined style={{ color: token.colorSuccess }} />
+                <span style={{ fontSize: 13 }}>Semua guru sudah terhubung ke akun</span>
+              </Space>
+            }
+          />
+        </div>
+      ) : shown.length === 0 ? (
+        <div style={{ padding: '20px 14px', textAlign: 'center', fontSize: 12.5, color: token.colorTextSecondary }}>
+          Tidak ada guru yang cocok dengan pencarian.
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
+          {shown.map((t, idx) => (
             <div
               key={t.id}
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: 12,
-                padding: '10px 16px',
-                borderTop: idx === 0 ? 'none' : `1px solid ${token.colorBorderSecondary}`,
+                gap: 10,
+                padding: '8px 14px',
+                borderTop: idx === 0 ? undefined : `1px solid ${token.colorBorderSecondary}`,
               }}
             >
-              <Avatar style={{ background: 'rgba(79,70,229,0.1)', color: '#4f46e5', fontWeight: 700, flexShrink: 0 }}>
-                {(t.name || '?').charAt(0).toUpperCase()}
+              <Avatar
+                size={28}
+                style={{ background: token.colorFillSecondary, color: token.colorTextSecondary, fontSize: 11, fontWeight: 600, flexShrink: 0 }}
+              >
+                {initials(t.name)}
               </Avatar>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 600, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <Tooltip title={[t.nbm, t.email].filter(Boolean).join(' · ') || 'Tanpa NBM & email'}>
+                <span
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    fontSize: 13,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
                   {t.name}
-                </div>
-                <div style={{ fontSize: 12, color: token.colorTextSecondary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {[t.nbm, t.email].filter(Boolean).join(' · ') || 'Tanpa NBM & email'}
-                </div>
-              </div>
+                </span>
+              </Tooltip>
               {canManage && (
-                <Tooltip title="Buat akun baru atau pilih akun existing">
-                  <Button size="small" icon={<LinkOutlined />} onClick={() => onLink(t)} style={{ flexShrink: 0 }}>
-                    Hubungkan
-                  </Button>
-                </Tooltip>
+                <Button size="small" onClick={() => onLink(t)} style={{ flexShrink: 0 }}>
+                  Hubungkan
+                </Button>
               )}
             </div>
-          ))
-        )}
-      </div>
-    </div>
+          ))}
+        </div>
+      )}
+
+      {teachers.length > 0 && !isError && !loading && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+            padding: '8px 14px',
+            borderTop: `1px solid ${token.colorBorderSecondary}`,
+            background: token.colorFillQuaternary,
+            fontSize: 12,
+            color: token.colorTextSecondary,
+          }}
+        >
+          <span style={{ fontVariantNumeric: 'tabular-nums' }}>
+            {shown.length} dari {filtered.length} guru
+          </span>
+          {remaining > 0 && (
+            <Button type="link" size="small" style={{ padding: 0, height: 'auto', fontSize: 12 }} onClick={() => setExpanded(true)}>
+              Lihat semua ({filtered.length})
+            </Button>
+          )}
+          {expanded && !query && remaining === 0 && filtered.length > PREVIEW_COUNT && (
+            <Button type="link" size="small" style={{ padding: 0, height: 'auto', fontSize: 12 }} onClick={() => setExpanded(false)}>
+              Ringkas
+            </Button>
+          )}
+        </div>
+      )}
+    </Panel>
   )
+}
+
+/** Inisial 2 huruf pertama dari nama guru untuk avatar ringkas. */
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return '?'
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+  return (parts[0][0] + parts[1][0]).toUpperCase()
 }

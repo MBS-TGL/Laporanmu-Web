@@ -1,4 +1,4 @@
-import { Avatar, Button, Checkbox, Empty, List, Pagination, Space, Tag, Typography } from 'antd'
+import { Avatar, Button, Checkbox, Empty, List, Pagination, Space, Tag, Typography, theme } from 'antd'
 import type { AdminProfile } from '../types'
 import { roleMetaOf, type UserRoleMeta } from '../usersMeta'
 
@@ -31,6 +31,7 @@ export function UserListMobile({
   onOpen,
   onPageChange,
 }: UserListMobileProps) {
+  const { token } = theme.useToken()
   const selectableSet = new Set(selectableIds)
   return (
     <div style={{ marginTop: 12 }}>
@@ -54,7 +55,7 @@ export function UserListMobile({
                     />
                   </div>
                 )}
-                <Avatar style={{ flexShrink: 0, background: 'rgba(79,70,229,0.1)', color: '#4f46e5', fontWeight: 700 }}>
+                <Avatar style={{ flexShrink: 0, background: token.colorPrimaryBg, color: token.colorPrimary, fontWeight: 700 }}>
                   {(user.name || '?').charAt(0).toUpperCase()}
                 </Avatar>
                 <div style={{ flex: 1, minWidth: 0 }}>

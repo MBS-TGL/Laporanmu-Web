@@ -3,14 +3,14 @@ import {
   Alert,
   App,
   Button,
-  Card,
+  Col,
   Empty,
   Input,
   Popconfirm,
+  Row,
   Space,
   Spin,
   Table,
-  Tag,
   Tooltip,
   Typography,
   theme,
@@ -22,35 +22,41 @@ import {
   KeyOutlined,
   PlusOutlined,
   ReloadOutlined,
+  SafetyCertificateOutlined,
   StopOutlined,
 } from '@ant-design/icons'
 import dayjs from 'dayjs'
-import { StatChip } from '../../shared/components/StatChip'
-import { AppModal } from '../../shared/components/AppModal'
-import { ModalFooter } from '../../shared/components/ModalFooter'
-import { useTabActions } from '../../shared/components/ActionsSlot'
-import { useApiKeys, useApiKeyUsage, useCreateApiKey, useRevokeApiKey, useApiRequestLogs, type ApiRequestLogRow } from './integrations'
+import { AppModal } from '../../../shared/components/AppModal'
+import { ModalFooter } from '../../../shared/components/ModalFooter'
+import { useTabActions } from '../../../shared/components/ActionsSlot'
+import { StatChip } from '../../../shared/components/StatChip'
+import { Badge, Panel } from '../ui'
+import { useApiKeys, useApiKeyUsage, useCreateApiKey, useRevokeApiKey, useApiRequestLogs, type ApiRequestLogRow } from '../integrations'
 
-/** Contoh payload webhook — nama field persis seperti RPC ppdb_admission_upsert. */
+/**
+ * Contoh payload webhook. Nama field persis seperti RPC `ppdb_admission_upsert`.
+ * Nilainya sengaja placeholder (`CONTOH`, `xxxx`) supaya tidak terbaca sebagai
+ * data santri sungguhan. Yang penting di sini hanya bentuk field-nya.
+ */
 const SAMPLE_PAYLOAD = `curl -X POST "$SUPABASE_URL/functions/v1/ppdb-webhook" \\
   -H "x-api-key: lmk_xxxxxxxxxxxx..." \\
   -H "Content-Type: application/json" \\
   -d '{
     "registration_number": "PPDB-2026-0001",
-    "full_name": "Ahmad Fauzan",
+    "full_name": "[NAMA PENDAFTAR]",
     "gender": "L",
-    "birth_place": "Tangerang",
+    "birth_place": "[KOTA]",
     "birth_date": "2013-05-17",
-    "origin_school": "SDN 1",
+    "origin_school": "[SEKOLAH ASAL]",
     "target_grade": "7",
-    "parent_name": "Bpk. Hasan",
-    "parent_phone": "62812xxxxxxx"
+    "parent_name": "[NAMA ORANG TUA]",
+    "parent_phone": "628xxxxxxxxxx"
   }'`
 
-/** Webhook dipanggil server eksternal (bukan user Supabase) — wajib no-verify-jwt. */
+/** Webhook dipanggil server eksternal (bukan user Supabase), wajib no-verify-jwt. */
 const DEPLOY_COMMAND = "supabase functions deploy ppdb-webhook --no-verify-jwt"
 
-export function IntegrationsPage({ active }: { active: boolean }) {
+export function IntegrationsTab({ active }: { active: boolean }) {
   const { message } = App.useApp()
   const { token } = theme.useToken()
   const keysQuery = useApiKeys()
@@ -62,7 +68,7 @@ export function IntegrationsPage({ active }: { active: boolean }) {
   const [createOpen, setCreateOpen] = useState(false)
   const [createdKey, setCreatedKey] = useState<string | null>(null)
 
-  // Log permintaan webhook — server-paginated, 10/halaman
+  // Log permintaan webhook: server-paginated, 10 per halaman
   const LOG_PAGE_SIZE = 10
   const [logPage, setLogPage] = useState(1)
   const logsQuery = useApiRequestLogs(logPage, LOG_PAGE_SIZE)
@@ -87,11 +93,15 @@ export function IntegrationsPage({ active }: { active: boolean }) {
         width: 90,
         render: (v: number | null) =>
           v === null ? (
-            <Tag>?</Tag>
+            <Badge variant="outline">?</Badge>
           ) : (
-            <Tag color={v < 400 ? 'success' : v < 500 ? 'warning' : 'error'} style={{ borderRadius: 6 }}>
+            <Badge
+              tone={v < 400 ? 'success' : v < 500 ? 'warning' : 'error'}
+              variant="outline"
+              mono
+            >
               {v}
-            </Tag>
+            </Badge>
           ),
       },
       {
@@ -162,33 +172,27 @@ export function IntegrationsPage({ active }: { active: boolean }) {
       title: 'Status',
       dataIndex: 'revoked_at',
       width: 110,
-      render: (revokedAt: string | null) =>
-        revokedAt ? (
-          <Tag color="error" style={{ borderRadius: 999 }}>
-            Dicabut
-          </Tag>
-        ) : (
-          <Tag color="success" style={{ borderRadius: 999 }}>
-            Aktif
-          </Tag>
-        ),
+      render: (revokedAt: string | null) => (
+        <Badge tone={revokedAt ? 'error' : 'success'}>{revokedAt ? 'Dicabut' : 'Aktif'}</Badge>
+      ),
     },
     {
-      title: 'Terakhir dipakai',
+      title: 'Terakhir Dipakai',
       dataIndex: 'last_used_at',
-      width: 160,
+      width: 170,
       render: (v: string | null) => (v ? dayjs(v).format('DD MMM YYYY HH:mm') : 'Belum pernah'),
     },
     {
       title: 'Dibuat',
       dataIndex: 'created_at',
-      width: 140,
+      width: 130,
       render: (v: string) => dayjs(v).format('DD MMM YYYY'),
     },
     {
       title: 'Aksi',
       key: 'actions',
-      width: 100,
+      width: 110,
+      align: 'center' as const,
       render: (_: unknown, row: { id: string; name: string; revoked_at: string | null }) =>
         row.revoked_at ? (
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
@@ -222,6 +226,8 @@ export function IntegrationsPage({ active }: { active: boolean }) {
   return (
     <div>
       {actions}
+
+      {/* Tiga chip ringkas: jumlah key, yang masih aktif, dan trafik 24 jam. */}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
         <StatChip
           icon={<KeyOutlined />}
@@ -231,7 +237,7 @@ export function IntegrationsPage({ active }: { active: boolean }) {
           loading={keysQuery.isPending}
         />
         <StatChip
-          icon={<ApiOutlined />}
+          icon={<SafetyCertificateOutlined />}
           label="Key Aktif"
           value={(keysQuery.data ?? []).filter((k) => !k.revoked_at).length}
           color="emerald"
@@ -246,33 +252,36 @@ export function IntegrationsPage({ active }: { active: boolean }) {
         />
       </div>
 
-      <Card
-        title={
-          <Space>
-            <KeyOutlined />
-            API Key Webhook PPDB
-          </Space>
-        }
+      <Panel
+        title="Kunci API & Webhook PPDB"
+        description={`Endpoint: /functions/v1/ppdb-webhook · Raw key hanya tampil sekali saat dibuat`}
         style={{ marginBottom: 16 }}
+        flush
+        extra={
+          <Tooltip title="Raw key hanya bisa dilihat sekali. Simpan di tempat aman.">
+            <Button type="primary" size="small" icon={<PlusOutlined />} onClick={openCreate}>
+              Buat Key
+            </Button>
+          </Tooltip>
+        }
       >
-        <Typography.Paragraph type="secondary" style={{ fontSize: 13, marginBottom: 12 }}>
-          Key dipakai web formulir PPDB untuk mengirim pendaftar ke webhook. Raw key hanya tampil sekali saat dibuat;
-          sistem menyimpan hash-nya. Pendaftar yang sama (nomor registrasi sama) diperbarui, bukan diduplikasi.
-        </Typography.Paragraph>
         {keysQuery.isPending ? (
           <div style={{ textAlign: 'center', padding: 24 }}>
             <Spin />
           </div>
         ) : keysQuery.isError ? (
-          <Alert
-            type="error"
-            showIcon
-            message="Gagal memuat API key"
-            description="Pastikan migration 0051_ppdb_webhook.sql sudah diterapkan di Supabase."
-          />
+          <div style={{ padding: 16 }}>
+            <Alert
+              type="error"
+              showIcon
+              message="Gagal memuat API key"
+              description="Pastikan migration 0051_ppdb_webhook.sql sudah diterapkan di Supabase."
+            />
+          </div>
         ) : keysQuery.data.length === 0 ? (
           <Empty
             image={Empty.PRESENTED_IMAGE_SIMPLE}
+            style={{ padding: 24 }}
             description="Belum ada API key. Buat key pertama, lalu pasang di web formulir PPDB."
           />
         ) : (
@@ -282,89 +291,108 @@ export function IntegrationsPage({ active }: { active: boolean }) {
             columns={columns}
             dataSource={keysQuery.data}
             pagination={false}
-            scroll={{ x: 640 }}
+            scroll={{ x: 700 }}
           />
         )}
-      </Card>
+      </Panel>
 
-      <Card
-        title={
-          <Space>
-            <ApiOutlined />
-            Endpoint Webhook
-          </Space>
-        }
-      >
-        <Space direction="vertical" size={10} style={{ width: '100%' }}>
-          <Alert
-            type="info"
-            showIcon
-            message="Satu kali deploy perubahan ini"
-            description={
-              <Typography.Text style={{ fontSize: 12.5 }}>
-                Jalankan <code>{DEPLOY_COMMAND}</code> di terminal. Tanpa <code>--no-verify-jwt</code>, permintaan dari
-                server formulir eksternal ditolak Supabase sebelum sampai ke function. Rate limit otomatis: maksimal 30
-                permintaan per menit per key.
-              </Typography.Text>
-            }
-          />
-          <div>
-            <Typography.Text strong style={{ fontSize: 12.5 }}>
-              URL (ganti dengan project ref Anda)
-            </Typography.Text>
-            <pre style={codeStyle(token)}>
-              POST {'{SUPABASE_URL}'}/functions/v1/ppdb-webhook{'\n'}Header: x-api-key: &lt;API key&gt;
-            </pre>
-          </div>
-          <div>
-            <Typography.Text strong style={{ fontSize: 12.5 }}>
-              Contoh permintaan
-            </Typography.Text>
-            <pre style={codeStyle(token)}>{SAMPLE_PAYLOAD}</pre>
-          </div>
-        </Space>
-      </Card>
+      {/* Dua panel sejajar: log (kiri, lebih lebar karena 4 kolom) dan contoh
+          payload (kanan). Bertumpuk penuh membuat halaman memanjang padahal
+          keduanya dibaca bergantian. */}
+      <Row gutter={[16, 16]} align="top">
+        <Col xs={24} lg={14}>
+          <Panel title="Log Permintaan Webhook" description="7 hari terakhir · 10 entri terbaru" flush>
+            {logsQuery.isPending ? (
+              <div style={{ textAlign: 'center', padding: 24 }}>
+                <Spin />
+              </div>
+            ) : logsQuery.isError ? (
+              <div style={{ padding: 16 }}>
+                <Alert type="error" showIcon message="Gagal memuat log permintaan" description={String(logsQuery.error)} />
+              </div>
+            ) : (logsQuery.data?.data.length ?? 0) === 0 ? (
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                style={{ padding: 24 }}
+                description="Belum ada permintaan webhook dalam 7 hari terakhir."
+              />
+            ) : (
+              <Table<ApiRequestLogRow>
+                rowKey="id"
+                size="small"
+                columns={logColumns}
+                dataSource={logsQuery.data.data}
+                scroll={{ x: 'max-content' }}
+                pagination={{
+                  current: logPage,
+                  pageSize: LOG_PAGE_SIZE,
+                  total: logsQuery.data.total,
+                  showSizeChanger: false,
+                  onChange: setLogPage,
+                }}
+              />
+            )}
+          </Panel>
+        </Col>
 
-      <Card
-        title={
-          <Space>
-            <ApiOutlined />
-            Log Permintaan (7 hari terakhir)
-          </Space>
-        }
-      >
-        <Typography.Paragraph type="secondary" style={{ fontSize: 13, marginBottom: 12 }}>
-          Jejak setiap permintaan webhook: waktu, path, status HTTP, dan IP sumber — untuk diagnosa
-          kegagalan pengiriman PPDB.
-        </Typography.Paragraph>
-        {logsQuery.isPending ? (
-          <div style={{ textAlign: 'center', padding: 24 }}>
-            <Spin />
-          </div>
-        ) : logsQuery.isError ? (
-          <Alert type="error" showIcon message="Gagal memuat log permintaan" description={String(logsQuery.error)} />
-        ) : (logsQuery.data?.data.length ?? 0) === 0 ? (
-          <Empty
-            image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description="Belum ada permintaan webhook dalam 7 hari terakhir."
-          />
-        ) : (
-          <Table<ApiRequestLogRow>
-            rowKey="id"
-            size="small"
-            columns={logColumns}
-            dataSource={logsQuery.data.data}
-            scroll={{ x: 'max-content' }}
-            pagination={{
-              current: logPage,
-              pageSize: LOG_PAGE_SIZE,
-              total: logsQuery.data.total,
-              showSizeChanger: false,
-              onChange: setLogPage,
-            }}
-          />
-        )}
-      </Card>
+        <Col xs={24} lg={10}>
+          <Panel
+            title="Contoh Payload Webhook"
+            description="Satu kali deploy perubahan ini agar permintaan eksternal diterima"
+            extra={<Badge variant="outline">no-verify-jwt</Badge>}
+          >
+            <Space direction="vertical" size={10} style={{ width: '100%' }}>
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 600, color: token.colorTextSecondary, marginBottom: 4 }}>
+                  Perintah deploy
+                </div>
+                <pre style={codeStyle(token)}>{DEPLOY_COMMAND}</pre>
+              </div>
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 600, color: token.colorTextSecondary, marginBottom: 4 }}>
+                  URL endpoint
+                </div>
+                <pre style={codeStyle(token)}>
+                  POST {'{SUPABASE_URL}'}/functions/v1/ppdb-webhook{'\n'}Header: x-api-key: &lt;API key&gt;
+                </pre>
+              </div>
+              <div>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                    marginBottom: 4,
+                  }}
+                >
+                  <span style={{ fontSize: 12, fontWeight: 600, color: token.colorTextSecondary }}>
+                    Contoh permintaan
+                  </span>
+                  <Button
+                    size="small"
+                    type="text"
+                    icon={<CopyOutlined />}
+                    onClick={() => {
+                      void navigator.clipboard.writeText(SAMPLE_PAYLOAD)
+                      message.success('Contoh payload disalin')
+                    }}
+                  >
+                    Salin
+                  </Button>
+                </div>
+                <pre style={codeStyle(token)}>{SAMPLE_PAYLOAD}</pre>
+              </div>
+              <Alert
+                type="info"
+                showIcon
+                message="Rate limit 30 permintaan per menit per key"
+                description="Tanpa --no-verify-jwt, permintaan dari server formulir eksternal ditolak Supabase sebelum sampai ke function."
+              />
+            </Space>
+          </Panel>
+        </Col>
+      </Row>
 
       <AppModal
         title={createdKey ? 'API Key Dibuat' : 'Buat API Key'}

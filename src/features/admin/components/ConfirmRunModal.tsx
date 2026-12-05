@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Input, Skeleton, Space, Typography } from 'antd'
 import { ExclamationCircleOutlined } from '@ant-design/icons'
 import { AppModal } from '../../../shared/components/AppModal'
@@ -43,9 +43,11 @@ export function ConfirmRunModal({
   const [confirmText, setConfirmText] = useState('')
 
   // Reset ketikan tiap kali modal dibuka
-  useEffect(() => {
+  const [prevOpen, setPrevOpen] = useState(open)
+  if (open !== prevOpen) {
+    setPrevOpen(open)
     if (open) setConfirmText('')
-  }, [open])
+  }
 
   const ready = confirmText.trim() === confirmWord
 

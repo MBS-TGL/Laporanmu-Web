@@ -142,7 +142,7 @@ export async function setTeacherProfileLink(teacherId: string, profileId: string
  * Kirim email pemulihan password ke akun — client-side via Supabase Auth.
  */
 export async function sendPasswordResetEmail(email: string): Promise<void> {
-  const redirectTo = `${window.location.origin}/login`
+  const redirectTo = `${window.location.origin}/reset-password?mode=recovery`
   const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo })
   if (error) throw error
 }
@@ -171,6 +171,8 @@ export interface CreateStaffUserInput {
   sendInvite?: boolean
   /** Password kustom (min 8 karakter) — bila diisi, akun langsung bisa login */
   password?: string
+  /** Tujuan tautan set-password (default: /reset-password?mode=recovery di origin ini) */
+  redirectTo?: string
 }
 
 export interface CreateStaffUserResult {
@@ -182,7 +184,11 @@ export interface CreateStaffUserResult {
 }
 
 export async function createStaffUser(input: CreateStaffUserInput): Promise<CreateStaffUserResult> {
-  const { data, error } = await supabase.functions.invoke('create-user', { body: input })
+  const body = {
+    ...input,
+    redirectTo: input.redirectTo ?? `${window.location.origin}/reset-password?mode=recovery`,
+  }
+  const { data, error } = await supabase.functions.invoke('create-user', { body })
   if (error) {
     // Non-2xx dari Edge Function = FunctionsHttpError: pesan asli ada di body
     // (context), error.message-nya hanya "returned a non-2xx status code".
@@ -227,6 +233,7 @@ export const TABLE_CONFIG: TableDef[] = [
   { key: 'subjects', label: 'Mata Pelajaran', softDelete: true },
   { key: 'schedules', label: 'Jadwal KBM', softDelete: true },
   { key: 'tahfidz_records', label: 'Setoran Tahfidz', softDelete: true },
+  { key: 'wafa_progress', label: 'Riwayat Wafa', softDelete: true },
   { key: 'halaqah_groups', label: 'Halaqah', softDelete: true },
   { key: 'extracurriculars', label: 'Ekstrakurikuler', softDelete: true },
   { key: 'books', label: 'Buku Perpustakaan', softDelete: true },
@@ -282,12 +289,12 @@ const AUDIT_TABLE_EXTRA_LABELS: Record<string, string> = {
   role_permissions: 'Permission Role',
   roles: 'Roles',
   rooms: 'Ruang',
-  spp_components: 'Komponen SPP',
-  spp_obligations: 'Tagihan SPP',
-  spp_payments: 'Pembayaran SPP',
+  spp_components: 'Komponen Biaya',
+  spp_obligations: 'Tagihan Santri',
+  spp_payments: 'Pembayaran Tagihan',
   'storage.objects': 'Penyimpanan',
   student_guardians: 'Wali Santri',
-  student_monthly_reports: 'Rapor Bulanan',
+  student_monthly_reports: 'Evaluasi Harian Santri',
   student_semester_reports: 'Rapor Semester',
   substitution_logs: 'Log Penggantian Jadwal',
   suspension_followups: 'Tindak Lanjut Skorsing',
@@ -300,7 +307,7 @@ const AUDIT_TABLE_EXTRA_LABELS: Record<string, string> = {
   wa_settings: 'Pengaturan WA',
 }
 
-/** Satu sumber label tabel untuk viewer audit (AuditPage) — gabungan TABLE_CONFIG + ekstra. */
+/** Satu sumber label tabel untuk viewer audit (AuditTab) — gabungan TABLE_CONFIG + ekstra. */
 export const TABLE_LABELS: Record<string, string> = {
   ...Object.fromEntries(TABLE_CONFIG.map((c) => [c.key, c.label])),
   ...AUDIT_TABLE_EXTRA_LABELS,
@@ -557,7 +564,7 @@ export async function moveStorageFilesToTrash(bucket: string, names: string[]): 
 }
 
 // ------------------------------------------------------------
-// Runner Otomasi (dijalankan manual dari AutomationPage)
+// Runner Otomasi (dijalankan manual dari AutomationTab)
 // ------------------------------------------------------------
 export async function runSyncStats(): Promise<Record<string, number>> {
   const [students, reports, classes, attendance] = await Promise.all([

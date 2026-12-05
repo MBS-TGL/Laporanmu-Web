@@ -121,7 +121,7 @@ export function SendPushModal({ open, onClose, subscriptions }: SendPushModalPro
             options={[
               { label: 'Umum (General)', value: 'general' },
               { label: 'Pengumuman (Announcement)', value: 'announcement' },
-              { label: 'Keuangan / SPP', value: 'spp' },
+              { label: 'Biaya & Tagihan', value: 'spp' },
               { label: 'Rapor / Akademik', value: 'report' },
             ]}
           />

@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import dayjs from 'dayjs'
 import { supabase } from '../../lib/supabase'
 import { hardDelete } from '../../shared/api/crud'
 import { logAudit } from '../../shared/utils/auditLogger'
+import { WAFA_LEVEL_LABEL, type WafaLevel } from '../students/types'
 
 // ------------------------------------------------------------
 // Sampah terpusat — agregasi baris soft-deleted (deleted_at IS NOT NULL)
@@ -46,6 +48,18 @@ export const TRASH_TABLES: TrashTableDef[] = [
       const studentName = (r.students as { name?: string } | null)?.name
       const ayat = r.from_ayat && r.to_ayat ? ` (${r.from_ayat}-${r.to_ayat})` : ''
       return [String(r.surah ?? '') + ayat, studentName].filter(Boolean).join(' · ') || 'Setoran Tahfidz'
+    },
+  },
+  {
+    table: 'wafa_progress',
+    label: 'Riwayat Wafa',
+    select: 'level, exam_date, students(name)',
+    title: (r) => {
+      const studentName = (r.students as { name?: string } | null)?.name
+      const rawLevel = String(r.level ?? '')
+      const level = WAFA_LEVEL_LABEL[r.level as WafaLevel] ?? rawLevel
+      const exam = r.exam_date ? dayjs(String(r.exam_date)).format('DD MMM YYYY') : ''
+      return [studentName, level, exam].filter(Boolean).join(' · ') || 'Riwayat Wafa'
     },
   },
   { table: 'halaqah_groups', label: 'Halaqah', select: 'name', title: (r) => String(r.name ?? '') },

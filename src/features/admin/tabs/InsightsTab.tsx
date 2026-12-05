@@ -3,7 +3,7 @@ import {
   Alert,
   App,
   Button,
-  Card,
+  Grid,
   Segmented,
   Space,
   Spin,
@@ -13,28 +13,24 @@ import {
 } from 'antd'
 import { motion } from 'motion/react'
 import {
-  BookOutlined,
   BulbOutlined,
   CopyOutlined,
   ExportOutlined,
   FallOutlined,
   SyncOutlined,
-  TeamOutlined,
   ThunderboltOutlined,
-  WalletOutlined,
 } from '@ant-design/icons'
-import { IconBox } from '../../shared/components/IconBox'
-import { StatChip } from '../../shared/components/StatChip'
-import { useTabActions } from '../../shared/components/ActionsSlot'
-import { useFlag } from '../../shared/hooks/useFeatureFlags'
-import { swapTransition, swapVariants } from '../../shared/motion'
-import { MODEL } from '../../shared/lib/ai'
+import { IconBox } from '../../../shared/components/IconBox'
+import { useTabActions } from '../../../shared/components/ActionsSlot'
+import { MetricTile, Panel } from '../ui'
+import { useFlag } from '../../../shared/hooks/useFeatureFlags'
+import { swapTransition, swapVariants } from '../../../shared/motion'
+import { MODEL } from '../../../shared/lib/ai'
 import dayjs from 'dayjs'
-import { HistoryOutlined } from '@ant-design/icons'
-import { buildInsightPrompt, generateInsight, saveInsightLog } from './api'
-import { InsightCharts } from './components/InsightCharts'
-import { useInvalidateInsightLogs, useInsightLogs, useSnapshot } from './hooks'
-import type { InsightPreset } from './types'
+import { buildInsightPrompt, generateInsight, saveInsightLog } from '../../insights/api'
+import { InsightCharts } from '../../insights/components/InsightCharts'
+import { useInvalidateInsightLogs, useInsightLogs, useSnapshot } from '../../insights/hooks'
+import type { InsightPreset } from '../../insights/types'
 
 const PRESETS: { key: InsightPreset; label: string; icon: React.ReactNode }[] = [
   { key: 'general', label: 'Ringkasan Umum', icon: <BulbOutlined /> },
@@ -101,9 +97,11 @@ function InsightText({ text }: { text: string }) {
   return <div style={{ color: token.colorText }}>{blocks}</div>
 }
 
-export function InsightsPage({ active }: { active: boolean }) {
+export function InsightsTab({ active }: { active: boolean }) {
   const { message } = App.useApp()
   const { token } = theme.useToken()
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const aiEnabled = useFlag('insights.ai_enabled', true)
 
   const snapshotQuery = useSnapshot()
@@ -175,40 +173,18 @@ export function InsightsPage({ active }: { active: boolean }) {
 
   const chips = useMemo(
     () => [
+      { label: 'Santri Aktif', value: snapshot?.studentTotal ?? '…' },
+      { label: 'Poin Berisiko', value: snapshot?.studentRisk ?? '…' },
+      { label: 'Setoran Tahfidz 7 Hari', value: snapshot?.tahfidz7d ?? '…' },
       {
-        icon: <TeamOutlined />,
-        label: 'Santri Aktif',
-        value: snapshot?.studentTotal ?? '…',
-        color: 'indigo' as const,
-      },
-      {
-        icon: <FallOutlined />,
-        label: 'Poin Berisiko',
-        value: snapshot?.studentRisk ?? '…',
-        color: 'rose' as const,
-      },
-      {
-        icon: <ThunderboltOutlined />,
-        label: 'Setoran Tahfidz 7 Hari',
-        value: snapshot?.tahfidz7d ?? '…',
-        color: 'emerald' as const,
-      },
-      {
-        icon: <WalletOutlined />,
         label: 'Saldo Tabungan',
         value: snapshot
           ? new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(
               snapshot.savingsBalance,
             )
           : '…',
-        color: 'sky' as const,
       },
-      {
-        icon: <BookOutlined />,
-        label: 'Buku Terlambat',
-        value: snapshot?.booksOverdue ?? '…',
-        color: 'amber' as const,
-      },
+      { label: 'Buku Terlambat', value: snapshot?.booksOverdue ?? '…' },
     ],
     [snapshot],
   )
@@ -240,14 +216,19 @@ export function InsightsPage({ active }: { active: boolean }) {
         />
       )}
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: isMobile ? 'repeat(2, minmax(0, 1fr))' : 'repeat(5, minmax(0, 1fr))',
+          gap: 12,
+          marginBottom: 16,
+        }}
+      >
         {chips.map((chip) => (
-          <StatChip
+          <MetricTile
             key={chip.label}
-            icon={chip.icon}
             label={chip.label}
             value={chip.value}
-            color={chip.color}
             loading={snapshotQuery.isPending}
           />
         ))}
@@ -255,7 +236,21 @@ export function InsightsPage({ active }: { active: boolean }) {
 
       {snapshot && !snapshotQuery.isPending && <InsightCharts snapshot={snapshot} />}
 
-      <Card>
+      <Panel
+        title="Analisis AI"
+        description={
+          snapshot
+            ? `Snapshot ${new Date(snapshot.generatedAt).toLocaleTimeString('id-ID')}`
+            : 'Pilih perspektif lalu hasilkan insight'
+        }
+        extra={
+          result && !generating ? (
+            <Button size="small" icon={<CopyOutlined />} onClick={() => void handleCopy()}>
+              Salin
+            </Button>
+          ) : undefined
+        }
+      >
         {/*
           Baris kontrol: selector perspektif (Segmented — aktif = indigo, satu baris rapi,
           memilih = langsung menghasilkan; perilaku lama dipertahankan) di kiri, status
@@ -281,20 +276,6 @@ export function InsightsPage({ active }: { active: boolean }) {
               disabled={generating || !snapshot}
               options={PRESETS.map((p) => ({ value: p.key, label: p.label, icon: p.icon }))}
             />
-          </Space>
-          <Space wrap size={10}>
-            {snapshot && (
-              <Tooltip title="Waktu data ringkasan diambil. Segarkan lewat tombol muat ulang di kanan atas.">
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                  Snapshot {new Date(snapshot.generatedAt).toLocaleTimeString('id-ID')}
-                </Typography.Text>
-              </Tooltip>
-            )}
-            {result && !generating && (
-              <Button icon={<CopyOutlined />} onClick={() => void handleCopy()}>
-                Salin
-              </Button>
-            )}
           </Space>
         </div>
 
@@ -331,21 +312,24 @@ export function InsightsPage({ active }: { active: boolean }) {
             </div>
           )}
         </motion.div>
-      </Card>
+      </Panel>
 
       {/* Riwayat snapshot server-side — klik untuk membuka kembali hasil */}
       {historyQuery.data && historyQuery.data.length > 0 && (
-        <Card
-          title={
-            <Space>
-              <HistoryOutlined />
-              Riwayat Analisis
-            </Space>
-          }
-          size="small"
+        <Panel
+          title="Riwayat Analisis"
+          description={`${historyQuery.data.length} analisis tersimpan`}
           style={{ marginTop: 16 }}
+          flush
         >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 4,
+              padding: 8,
+            }}
+          >
             {historyQuery.data.map((entry) => (
               <button
                 key={entry.id}
@@ -380,7 +364,7 @@ export function InsightsPage({ active }: { active: boolean }) {
               </button>
             ))}
           </div>
-        </Card>
+        </Panel>
       )}
     </div>
   )

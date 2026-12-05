@@ -202,7 +202,7 @@ export function useDeleteRole() {
 }
 
 // ------------------------------------------------------------
-// Helper state matrix — dipakai RolesPage & RolesMatrix
+// Helper state matrix — dipakai RolesTab & RolesMatrix
 // ------------------------------------------------------------
 
 /** Map role → set permission: baris override DB, bila tidak ada fallback default kode. */

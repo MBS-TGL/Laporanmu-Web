@@ -1,11 +1,12 @@
 import { useMemo } from 'react'
-import { Button, Card, Popconfirm, Skeleton, Switch, Tag, Typography, message, theme } from 'antd'
+import { Button, Popconfirm, Skeleton, Switch, Typography, message, theme } from 'antd'
 import { ApiOutlined, LockOutlined, ToolOutlined, WarningOutlined } from '@ant-design/icons'
 import dayjs from 'dayjs'
 import { useQuery } from '@tanstack/react-query'
 import { useFeatureFlags, useToggleFlag } from '../../../shared/hooks/useFeatureFlags'
 import { useRbac } from '../../../shared/rbac/useRbac'
 import { fetchTableCount } from '../api'
+import { Badge, Panel } from '../ui'
 import { useAutomationRuns, useIntegrityIssues } from '../hooks'
 import { AUTOMATIONS } from '../automation'
 
@@ -57,15 +58,14 @@ export function SystemHealth({ active, onOpenDatabase }: SystemHealthProps) {
   const latencyColor = (pingQuery.data ?? 0) <= 300 ? 'success' : (pingQuery.data ?? 0) <= 800 ? 'warning' : 'error'
 
   return (
-    <Card
+    <Panel
       title="Kesehatan Sistem"
-      size="small"
-      style={{ height: '100%' }}
-      styles={{ body: { display: 'flex', flexDirection: 'column' } }}
+      description="Latensi, maintenance, dan tugas terakhir"
     >
-      {/* Baris menyebar mengisi tinggi kartu agar setara dengan pasangannya */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, flex: 1, justifyContent: 'space-evenly' }}>
-        <Row icon={<ApiOutlined />} label="Latensi Database" token={token}>
+      {/* Baris dipisah garis, bukan direnggangkan: `space-evenly` membuat
+          jarak antar baris membengkak saat tinggi panel mengikuti pasangannya. */}
+      <div style={{ display: 'flex', flexDirection: 'column' }}>
+        <Row first icon={<ApiOutlined />} label="Latensi Database" token={token}>
           {pingQuery.isPending ? (
             <Skeleton.Input active size="small" style={{ width: 70, height: 22 }} />
           ) : pingQuery.isError ? (
@@ -73,17 +73,15 @@ export function SystemHealth({ active, onOpenDatabase }: SystemHealthProps) {
               tidak terukur
             </Typography.Text>
           ) : (
-            <Tag color={latencyColor} style={{ borderRadius: 999, fontVariantNumeric: 'tabular-nums', marginInlineEnd: 0 }}>
+            <Badge tone={latencyColor === 'success' ? 'success' : latencyColor === 'warning' ? 'warning' : 'error'} mono>
               {pingQuery.data} ms
-            </Tag>
+            </Badge>
           )}
         </Row>
 
         <Row icon={<LockOutlined />} label="Mode Maintenance" token={token}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-            <Tag color={maintenance ? 'error' : 'default'} style={{ borderRadius: 999, marginInlineEnd: 0 }}>
-              {maintenance ? 'Aktif' : 'Nonaktif'}
-            </Tag>
+            <Badge tone={maintenance ? 'error' : 'neutral'}>{maintenance ? 'Aktif' : 'Nonaktif'}</Badge>
             {isDeveloper && maintenanceFlag && (
               <Popconfirm
                 title={maintenance ? 'Matikan Mode Maintenance?' : 'Aktifkan Mode Maintenance?'}
@@ -137,12 +135,9 @@ export function SystemHealth({ active, onOpenDatabase }: SystemHealthProps) {
             <Skeleton.Input active size="small" style={{ width: 90, height: 22 }} />
           ) : (
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
-              <Tag
-                color={openIssues.length > 0 ? 'warning' : 'success'}
-                style={{ borderRadius: 999, fontVariantNumeric: 'tabular-nums', marginInlineEnd: 0 }}
-              >
+              <Badge tone={openIssues.length > 0 ? 'warning' : 'success'} mono>
                 {openIssues.length} jenis
-              </Tag>
+              </Badge>
               <Button type="link" size="small" style={{ padding: 0, height: 'auto', fontSize: 12 }} onClick={onOpenDatabase}>
                 Lihat
               </Button>
@@ -167,7 +162,7 @@ export function SystemHealth({ active, onOpenDatabase }: SystemHealthProps) {
           )}
         </Row>
       </div>
-    </Card>
+    </Panel>
   )
 }
 
@@ -175,15 +170,28 @@ function Row({
   icon,
   label,
   token,
+  first,
   children,
 }: {
   icon: React.ReactNode
   label: string
-  token: { colorTextSecondary: string; colorPrimary: string }
+  token: { colorTextSecondary: string; colorPrimary: string; colorBorderSecondary: string }
+  /** Baris pertama tanpa garis atas — garis hanya pemisah antarbaris. */
+  first?: boolean
   children: React.ReactNode
 }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 12,
+        flexWrap: 'wrap',
+        padding: '10px 0',
+        borderTop: first ? undefined : `1px solid ${token.colorBorderSecondary}`,
+      }}
+    >
       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
         <span style={{ color: token.colorPrimary, display: 'inline-flex' }}>{icon}</span>
         <Typography.Text style={{ fontSize: 12.5, color: token.colorTextSecondary }}>{label}</Typography.Text>

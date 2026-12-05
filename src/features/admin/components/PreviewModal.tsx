@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { App, Button, Popconfirm, Space, Typography } from 'antd'
+import { App, Button, Popconfirm, Space, Typography, theme } from 'antd'
 import { CopyOutlined, DownloadOutlined, DeleteOutlined, FileImageOutlined } from '@ant-design/icons'
 import { AppModal } from '../../../shared/components/AppModal'
 import { StatusTag } from '../../../shared/components/StatusTag'
@@ -27,13 +27,21 @@ function formatSize(bytes: number): string {
 /** Preview satu file media: gambar inline, metadata, copy link, unduh, hapus. */
 export function PreviewModal({ file, isPublicBucket, referenced, canDelete = true, onClose, onDelete, deleting }: PreviewModalProps) {
   const { message } = App.useApp()
+  const { token } = theme.useToken()
   const [url, setUrl] = useState<string | null>(null)
   const [urlError, setUrlError] = useState(false)
 
   // Signed URL dibuat tiap kali file berubah — modal privat tak memakai URL basi
-  useEffect(() => {
+  const [prevFile, setPrevFile] = useState(file)
+  const [prevPublic, setPrevPublic] = useState(isPublicBucket)
+  if (file !== prevFile || isPublicBucket !== prevPublic) {
+    setPrevFile(file)
+    setPrevPublic(isPublicBucket)
     setUrl(null)
     setUrlError(false)
+  }
+
+  useEffect(() => {
     if (!file) return
     let cancelled = false
     getMediaFileUrl(file.bucket, file.path, isPublicBucket)
@@ -70,7 +78,7 @@ export function PreviewModal({ file, isPublicBucket, referenced, canDelete = tru
       footer={null}
       width={720}
     >
-      <div style={{ display: 'flex', justifyContent: 'center', background: 'rgba(15, 23, 42, 0.03)', borderRadius: 12, padding: 16, minHeight: 220 }}>
+      <div style={{ display: 'flex', justifyContent: 'center', background: token.colorFillQuaternary, borderRadius: 12, padding: 16, minHeight: 220 }}>
         {file.isImage && url ? (
           <img
             src={url}
@@ -80,7 +88,7 @@ export function PreviewModal({ file, isPublicBucket, referenced, canDelete = tru
         ) : urlError ? (
           <Text type="danger">Gagal memuat pratinjau (akses bucket ditolak)</Text>
         ) : (
-          <FileImageOutlined style={{ fontSize: 64, color: 'rgba(15, 23, 42, 0.25)', alignSelf: 'center' }} />
+          <FileImageOutlined style={{ fontSize: 64, color: token.colorTextQuaternary, alignSelf: 'center' }} />
         )}
       </div>
 

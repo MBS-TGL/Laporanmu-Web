@@ -1,4 +1,4 @@
-import { App, Button, Descriptions, Drawer, Empty, Space, Spin, Tag, Typography } from 'antd'
+import { App, Button, Descriptions, Drawer, Empty, Space, Spin, Tag, Typography, theme } from 'antd'
 import {
   EditOutlined,
   LinkOutlined,
@@ -40,6 +40,7 @@ export function UserDrawer({
   onResetPassword,
 }: UserDrawerProps) {
   const { message } = App.useApp()
+  const { token } = theme.useToken()
 
   const activityQuery = useAuditLogs({
     userId: profile?.id,
@@ -72,8 +73,8 @@ export function UserDrawer({
                 width: 52,
                 height: 52,
                 borderRadius: 14,
-                background: 'rgba(79, 70, 229, 0.1)',
-                color: '#4f46e5',
+                background: token.colorPrimaryBg,
+                color: token.colorPrimary,
                 display: 'grid',
                 placeItems: 'center',
                 fontSize: 20,
@@ -172,14 +173,14 @@ export function UserDrawer({
                       fontSize: 12.5,
                       padding: '6px 10px',
                       borderRadius: 8,
-                      background: 'rgba(15, 23, 42, 0.03)',
+                      background: token.colorFillQuaternary,
                     }}
                   >
                     <StatusTag color={log.action === 'DELETE' ? 'red' : log.action === 'INSERT' ? 'green' : 'blue'}>
                       {log.action}
                     </StatusTag>
                     <span style={{ fontWeight: 500 }}>{log.table_name ?? '-'}</span>
-                    <span style={{ marginLeft: 'auto', color: 'rgba(0,0,0,0.45)', fontSize: 12 }}>
+                    <span style={{ marginLeft: 'auto', color: token.colorTextSecondary, fontSize: 12 }}>
                       {new Date(log.created_at).toLocaleString('id-ID', {
                         day: '2-digit',
                         month: 'short',

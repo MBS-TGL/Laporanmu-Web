@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Alert, App, Button, Card, Col, Form, Grid, Input, InputNumber, Popconfirm, Row, Select, Space, Spin, Tag, Tooltip, theme } from 'antd'
+import { Alert, App, Button, Col, Form, Grid, Input, InputNumber, Popconfirm, Row, Select, Space, Spin, theme } from 'antd'
 import { SafetyCertificateOutlined, PlusOutlined, EditOutlined, DeleteOutlined, UndoOutlined } from '@ant-design/icons'
 import { motion } from 'motion/react'
-import { swapTransition, swapVariants } from '../../shared/motion'
-import { AppModal } from '../../shared/components/AppModal'
-import { StatusTag } from '../../shared/components/StatusTag'
-import { roleMetaOf, ROLE_META } from './usersMeta'
+import { swapTransition, swapVariants } from '../../../shared/motion'
+import { AppModal } from '../../../shared/components/AppModal'
+import { StatusTag } from '../../../shared/components/StatusTag'
+import { Badge, Panel } from '../ui'
+import { useTabActions } from '../../../shared/components/ActionsSlot'
+import { ROLE_META } from '../usersMeta'
 import {
   useRoles,
   useRolePermissionMap,
@@ -17,9 +19,9 @@ import {
   useDeleteRole,
   effectivePermissions,
   type RbacRole,
-} from './rbac'
-import { defaultPermissionsForRole, permissionSummary } from '../../shared/rbac/permissions'
-import { RolesMatrix, LockedRoleIcon } from './components/RolesMatrix'
+} from '../rbac'
+import { defaultPermissionsForRole, permissionSummary } from '../../../shared/rbac/permissions'
+import { RolesMatrix, LockedRoleIcon } from '../components/RolesMatrix'
 
 // Preset warna tag AntD yang dipakai aplikasi — role baru hanya boleh
 // memilih dari sini agar badge role konsisten dengan seluruh UI.
@@ -152,7 +154,7 @@ function RoleFormModal({
  * Override tersimpan di tabel role_permissions; role tanpa override
  * memakai default kode (shared/rbac/permissions.ts).
  */
-export function RolesPage() {
+export function RolesTab({ active }: { active: boolean }) {
   const { message, modal } = App.useApp()
   const { token } = theme.useToken()
   const screens = Grid.useBreakpoint()
@@ -191,6 +193,9 @@ export function RolesPage() {
   }
 
   const userCounts = userCountsQuery.data ?? {}
+  // Ringkasan header mockup: total pengguna lintas role + total permission sah.
+  const totalUsers = Object.values(userCounts).reduce((sum, n) => sum + n, 0)
+  const totalPerms = permissionSummary(new Set()).total
 
   const switchRole = (key: string) => {
     if (key === selectedRole?.key) return
@@ -254,10 +259,29 @@ export function RolesPage() {
 
   const canManageRole = tablesReady && !!selectedRole && !selectedRole.is_locked
 
+  // Aksi utama halaman diportal ke kanan judul shell (mockup: "Tambah Role").
+  const actions = useTabActions(
+    active,
+    <Button
+      type="primary"
+      icon={<PlusOutlined />}
+      disabled={!tablesReady}
+      onClick={() => {
+        setEditingRole(null)
+        setFormOpen(true)
+      }}
+    >
+      Tambah Role
+    </Button>,
+  )
+
   if (rolesQuery.isPending) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', padding: 64 }}>
-        <Spin size="large" />
+      <div>
+        {actions}
+        <div style={{ display: 'flex', justifyContent: 'center', padding: 64 }}>
+          <Spin size="large" />
+        </div>
       </div>
     )
   }
@@ -266,6 +290,7 @@ export function RolesPage() {
 
   return (
     <div>
+      {actions}
       {!tablesReady && (
         <Alert
           type="warning"
@@ -278,124 +303,186 @@ export function RolesPage() {
 
       <Row gutter={[16, 16]}>
         {/* ── Daftar role ── */}
-        <Col xs={24} lg={6}>
-          <Card
-            size="small"
-            styles={{ body: { display: 'flex', flexDirection: 'column', gap: 6 } }}
-            title="Role"
+        <Col xs={24} lg={8}>
+          <Panel
+            title={`Daftar Role (${roles.length})`}
+            extra={
+              <span style={{ fontSize: 12, color: token.colorTextSecondary, fontVariantNumeric: 'tabular-nums' }}>
+                {totalUsers} pengguna
+              </span>
+            }
+            // Padding 0: baris role harus selebar panel (full-bleed) seperti
+            // referensi. Dengan padding, latar baris terpilih jadi kotak
+            // terpisah di dalam panel — persis kesan "kartu dalam kartu".
+            bodyStyle={{ padding: 0, display: 'flex', flexDirection: 'column' }}
           >
-            {roles.map((role) => {
-              const meta = roleMetaOf(role.key)
+            {roles.map((role, idx) => {
               const isActive = selectedRole?.key === role.key
               const permCount = effectivePermissions(role.key, permRows).size
               return (
                 <button
                   key={role.key}
                   type="button"
+                  className="role-row"
                   onClick={() => switchRole(role.key)}
+                  aria-current={isActive ? 'true' : undefined}
                   style={{
                     display: 'flex',
-                    alignItems: 'center',
+                    alignItems: 'flex-start',
                     gap: 10,
                     width: '100%',
-                    padding: '8px 10px',
+                    minHeight: 44,
+                    padding: '10px 14px',
                     textAlign: 'left',
-                    fontFamily: 'inherit',
+                    font: 'inherit',
                     fontSize: 13,
-                    borderRadius: 10,
-                    border: `1px solid ${isActive ? token.colorPrimary : token.colorBorderSecondary}`,
-                    background: isActive ? token.colorPrimaryBg : 'transparent',
+                    // Baris datar full-bleed: tanpa radius, tanpa kotak. Status
+                    // terpilih dibawa rail kiri 2px + latar tipis — sama seperti
+                    // navigasi sidebar, bukan kartu di dalam kartu.
+                    borderRadius: 0,
+                    border: 'none',
+                    borderLeft: `2px solid ${isActive ? token.colorPrimary : 'transparent'}`,
+                    borderTop: idx === 0 ? undefined : `1px solid ${token.colorBorderSecondary}`,
+                    background: isActive ? token.colorFillQuaternary : 'transparent',
                     cursor: 'pointer',
-                    transition: 'border-color 0.2s, background 0.2s',
+                    transition: 'background 0.15s',
                   }}
                 >
-                  <StatusTag color={meta.color} icon={meta.icon}>
-                    {role.label}
-                  </StatusTag>
-                  <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6, color: token.colorTextSecondary, fontSize: 12 }}>
-                    <span style={{ fontVariantNumeric: 'tabular-nums' }}>
-                      {permCount} perm · {userCounts[role.key] ?? 0} user
-                    </span>
-                    {role.is_locked && <LockedRoleIcon />}
-                  </span>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      {/* Netral, tanpa ikon: setiap role punya warna sendiri
+                          (ungu, biru, hijau) dan itu membuat daftar terlihat
+                          ramai tanpa menambah informasi. */}
+                      <Badge tone={isActive ? 'primary' : 'neutral'} variant="outline">
+                        {role.label}
+                      </Badge>
+                      {role.is_locked && <LockedRoleIcon />}
+                      {isActive && (
+                        <span style={{ fontSize: 12, fontWeight: 600, color: token.colorPrimary }}>Dipilih</span>
+                      )}
+                    </div>
+                    <div style={{ marginTop: 3, fontSize: 12, color: token.colorTextSecondary }}>
+                      {userCounts[role.key] ?? 0} pengguna ·{' '}
+                      {role.is_locked ? 'Akses penuh terkunci' : `${permCount} / ${totalPerms} izin aktif`}
+                    </div>
+                  </div>
                 </button>
               )
             })}
-            {/* Aksi role selalu terlihat — alasan disabled ditulis, bukan disembunyikan. */}
+            {/* Aksi sekunder: tautan teks kecil, bukan tombol merah selebar
+                panel. `padding` disamakan dengan baris role (14px) supaya
+                tombol tidak menempel ke tepi panel. */}
             <div
               style={{
                 display: 'flex',
-                flexDirection: 'column',
-                gap: 8,
-                marginTop: 4,
-                paddingTop: 10,
+                justifyContent: 'flex-end',
+                padding: '8px 14px',
                 borderTop: `1px solid ${token.colorBorderSecondary}`,
               }}
             >
-              <Button
-                type="primary"
-                icon={<PlusOutlined />}
-                disabled={!tablesReady}
-                onClick={() => {
-                  setEditingRole(null)
-                  setFormOpen(true)
-                }}
-                block
+              <Popconfirm
+                title={`Hapus role ${selectedRole?.label ?? ''}?`}
+                description="Role tanpa pengguna saja yang bisa dihapus."
+                okText="Ya, Hapus"
+                cancelText="Batal"
+                onConfirm={removeRole}
               >
-                Tambah Role
-              </Button>
-              <div style={{ display: 'flex', gap: 8 }}>
                 <Button
-                  icon={<EditOutlined />}
+                  type="text"
+                  size="small"
+                  danger
+                  icon={<DeleteOutlined />}
                   disabled={!canManageRole}
-                  style={{ flex: 1 }}
-                  aria-label={selectedRole ? `Edit role ${selectedRole.label}` : 'Edit role'}
-                  onClick={() => {
-                    setEditingRole(selectedRole)
-                    setFormOpen(true)
-                  }}
+                  loading={deleteMutation.isPending}
+                  style={{ paddingInline: 8 }}
+                  aria-label={selectedRole ? `Hapus role ${selectedRole.label}` : 'Hapus role'}
                 >
-                  Edit
+                  Hapus Role
                 </Button>
-                <Popconfirm
-                  title={`Hapus role ${selectedRole?.label ?? ''}?`}
-                  description="Role tanpa pengguna saja yang bisa dihapus."
-                  okText="Ya, Hapus"
-                  cancelText="Batal"
-                  onConfirm={removeRole}
-                >
-                  <Button
-                    danger
-                    icon={<DeleteOutlined />}
-                    disabled={!canManageRole}
-                    loading={deleteMutation.isPending}
-                    style={{ flex: 1 }}
-                    aria-label={selectedRole ? `Hapus role ${selectedRole.label}` : 'Hapus role'}
-                  >
-                    Hapus
-                  </Button>
-                </Popconfirm>
-              </div>
-              {tablesReady && selectedRole?.is_locked && (
-                <span style={{ fontSize: 12, lineHeight: 1.5, color: token.colorTextSecondary }}>
-                  Role terkunci: permission selalu aktif dan tidak bisa diubah.
-                </span>
-              )}
+              </Popconfirm>
             </div>
-          </Card>
+            {tablesReady && selectedRole?.is_locked && (
+              <div style={{ padding: '0 14px 12px', fontSize: 12, lineHeight: 1.5, color: token.colorTextSecondary }}>
+                Role terkunci: permission selalu aktif dan tidak bisa diubah.
+              </div>
+            )}
+          </Panel>
         </Col>
 
         {/* ── Matrix permission ── */}
-        <Col xs={24} lg={18}>
-          <Card
-            ref={matrixRef}
-            size="small"
-            style={{ scrollMarginTop: 64 }}
-            title={selectedRole ? `Permission: ${selectedRole.label}` : 'Permission'}
-          >
+        <Col xs={24} lg={16}>
+          <div ref={matrixRef} style={{ scrollMarginTop: 64 }}>
+            <Panel
+              title={
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  {selectedRole ? `Matriks Izin: ${selectedRole.label}` : 'Matriks Izin'}
+                  {selectedRole && (
+                    <Badge variant="outline" mono>
+                      {summary.checked} / {summary.total} izin
+                    </Badge>
+                  )}
+                </span>
+              }
+              description={
+                selectedRole ? (
+                  <span>
+                    Key: <code style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 11.5 }}>{selectedRole.key}</code>
+                    {' · '}
+                    {selectedRole.description ?? 'Atur hak baca, tulis, dan hapus per modul'}
+                  </span>
+                ) : (
+                  'Atur hak baca, tulis, dan hapus per modul'
+                )
+              }
+              // Aksi simpan di header panel (bukan footer bawah): pengguna
+              // langsung melihat cara menyimpan tanpa harus scroll dulu.
+              // `wrap={false}`: badge "Belum disimpan" tidak boleh mendorong
+              // tombol ke baris kedua — header harus tetap satu baris.
+              extra={
+                selectedRole ? (
+                  <Space size={8} wrap={false}>
+                    {dirty && <Badge tone="warning">Belum disimpan</Badge>}
+                    {selectedRole.is_locked ? (
+                      <Badge>Hanya baca</Badge>
+                    ) : (
+                      <>
+                        <Button
+                          icon={<EditOutlined />}
+                          disabled={!canManageRole}
+                          onClick={() => {
+                            setEditingRole(selectedRole)
+                            setFormOpen(true)
+                          }}
+                        >
+                          Edit Info
+                        </Button>
+                        <Button
+                          icon={<UndoOutlined />}
+                          disabled={
+                            !tablesReady ||
+                            (!dirty && !effectiveRoleDiffersFromDefault(selectedRole.key, permRows))
+                          }
+                          onClick={confirmReset}
+                        >
+                          Reset Default
+                        </Button>
+                        <Button
+                          type="primary"
+                          disabled={!dirty}
+                          loading={saveMutation.isPending}
+                          onClick={save}
+                        >
+                          Simpan Izin
+                        </Button>
+                      </>
+                    )}
+                  </Space>
+                ) : undefined
+              }
+            >
             {selectedRole ? (
               <>
-                {/* Ganti role: konten baru fade-up singkat tanpa menunggu exit (pola InsightsPage). */}
+                {/* Ganti role: konten baru fade-up singkat tanpa menunggu exit (pola InsightsTab). */}
                 <motion.div
                   key={selectedRole.key}
                   variants={swapVariants}
@@ -403,9 +490,6 @@ export function RolesPage() {
                   animate="animate"
                   transition={swapTransition}
                 >
-                  {selectedRole.description && (
-                    <p style={{ marginTop: 0, color: token.colorTextSecondary, fontSize: 13 }}>{selectedRole.description}</p>
-                  )}
                   <RolesMatrix
                     value={draft}
                     onChange={(next) => {
@@ -415,61 +499,12 @@ export function RolesPage() {
                     locked={!tablesReady || selectedRole.is_locked}
                   />
                 </motion.div>
-
-                {/* Footer aksi menempel di bawah viewport selama matrix terlihat;
-                    di mobile naik 56px agar tidak tertimpa BottomNav (pola MainLayout). */}
-                <div
-                  style={{
-                    position: 'sticky',
-                    bottom: !screens.lg ? 56 : 0,
-                    zIndex: 5,
-                    margin: '16px -12px -12px',
-                    padding: '10px 12px',
-                    background: token.colorBgContainer,
-                    borderTop: `1px solid ${token.colorBorderSecondary}`,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 12,
-                    flexWrap: 'wrap',
-                  }}
-                >
-                  <Space wrap size={8}>
-                    <Tooltip title={`${summary.checked} dari ${summary.total} permission aktif`}>
-                      <span style={{ display: 'inline-flex', cursor: 'help' }}>
-                        <Tag style={{ borderRadius: 6, marginInlineEnd: 0, fontVariantNumeric: 'tabular-nums' }}>
-                          {summary.checked}/{summary.total}
-                        </Tag>
-                      </span>
-                    </Tooltip>
-                    {dirty && (
-                      <Tag color="warning" style={{ borderRadius: 6, marginInlineEnd: 0 }}>
-                        Belum disimpan
-                      </Tag>
-                    )}
-                  </Space>
-                  {selectedRole.is_locked ? (
-                    <span style={{ fontSize: 12, color: token.colorTextSecondary }}>Hanya baca</span>
-                  ) : (
-                    <Space wrap>
-                      <Button
-                        icon={<UndoOutlined />}
-                        disabled={!tablesReady || (!dirty && !effectiveRoleDiffersFromDefault(selectedRole.key, permRows))}
-                        onClick={confirmReset}
-                      >
-                        Reset Default
-                      </Button>
-                      <Button type="primary" disabled={!dirty} loading={saveMutation.isPending} onClick={save}>
-                        Simpan
-                      </Button>
-                    </Space>
-                  )}
-                </div>
               </>
             ) : (
               <Alert type="info" showIcon message="Pilih role di kiri untuk mengatur permission-nya." />
             )}
-          </Card>
+            </Panel>
+          </div>
         </Col>
       </Row>
 
