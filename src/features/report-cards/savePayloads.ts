@@ -48,10 +48,12 @@ export function buildMonthlyPayload(args: {
   saved: MonthlyReport | undefined
   month: number
   year: number
+  academicYearId?: string | null
+  classId?: string | null
   musyrifName: string | null
   updatedBy: string | null
 }): MonthlyReportPayload | null {
-  const { studentId, draft, saved, month, year, musyrifName, updatedBy } = args
+  const { studentId, draft, saved, month, year, academicYearId, classId, musyrifName, updatedBy } = args
   const merged: MonthlyDraft = {
     character_score: saved?.character_score ?? null,
     worship_score: saved?.worship_score ?? null,
@@ -80,6 +82,8 @@ export function buildMonthlyPayload(args: {
     student_id: studentId,
     month,
     year,
+    academic_year_id: academicYearId ?? saved?.academic_year_id ?? null,
+    class_id: classId ?? saved?.class_id ?? null,
     musyrif_name: musyrifName,
     character_score: merged.character_score ?? null,
     worship_score: merged.worship_score ?? null,
@@ -161,10 +165,11 @@ export function buildSemesterPayload(args: {
   reportType: SemesterType
   semester: 1 | 2
   academicYearId: string
+  classId?: string | null
   musyrifName: string | null
   updatedBy: string | null
 }): SemesterReportPayload | null {
-  const { studentId, draft, saved, reportType, semester, academicYearId, musyrifName, updatedBy } = args
+  const { studentId, draft, saved, reportType, semester, academicYearId, classId, musyrifName, updatedBy } = args
   const scores = { ...(saved?.scores ?? {}), ...draft?.scores }
   const extras = {
     weight_kg: draft?.weight_kg ?? saved?.extras?.weight_kg ?? null,
@@ -184,6 +189,7 @@ export function buildSemesterPayload(args: {
     report_type: reportType,
     semester,
     academic_year_id: academicYearId,
+    class_id: classId ?? saved?.class_id ?? null,
     scores,
     extras,
     musyrif_name: musyrifName,

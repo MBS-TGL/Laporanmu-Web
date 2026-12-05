@@ -3,6 +3,7 @@ import { RAPORT_AR_FONT } from './fonts'
 
 interface SignatureBlockProps {
   label: string
+  labelKey?: string
   topLabel?: string
   nama: string
   mode: 'basah' | 'qrcode'
@@ -12,6 +13,7 @@ interface SignatureBlockProps {
 
 export function SignatureBlock({
   label,
+  labelKey,
   topLabel,
   nama,
   mode,
@@ -45,6 +47,7 @@ export function SignatureBlock({
             color: '#111827',
             textAlign: 'center',
             lineHeight: 1.3,
+            whiteSpace: 'pre-line',
             pointerEvents: 'none',
           }}
         >
@@ -53,6 +56,7 @@ export function SignatureBlock({
       )}
 
       <div
+        data-label-key={labelKey}
         style={{
           width: '100%',
           height: isAr ? '42px' : '40px',

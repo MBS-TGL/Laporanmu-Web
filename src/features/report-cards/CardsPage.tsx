@@ -8,7 +8,6 @@ import {
   Select,
   Skeleton,
   Space,
-  Tag,
   Tooltip,
   Typography,
   theme,
@@ -26,6 +25,7 @@ import {
   SearchOutlined,
   TeamOutlined,
 } from '@ant-design/icons'
+import { TemplateTab } from './components/TemplateTab'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { PageHeader } from '../../shared/components/PageHeader'
 import { ShellItem, ShellStagger } from '../../shared/components/ShellMotion'
@@ -39,7 +39,7 @@ import {
   calcAverage,
   SEMESTER_KKM,
 } from './constants'
-import { useAllMonthlyRows, useAllSemesterRows, useAllStudentClasses, useReportCardClasses } from './hooks'
+import { useAllSemesterRows, useAllStudentClasses, useMonthlyRowsForMonth, useReportCardClasses } from './hooks'
 import { useAcademicYearsBrief } from '../classes/hooks'
 import { ArchivePage } from './ArchivePage'
 import { useUrlTab } from '../../shared/hooks/useUrlTab'
@@ -146,14 +146,16 @@ function ReportCardsTab() {
 
   const classesQuery = useReportCardClasses()
   const studentClassesQuery = useAllStudentClasses()
-  const monthlyQuery = useAllMonthlyRows()
-  const semesterQuery = useAllSemesterRows(semesterType)
   const yearsQuery = useAcademicYearsBrief()
 
   // Default tahun ajaran semester = tahun ajaran aktif (bukan tebakan dari kelas pertama)
   const activeYear = (yearsQuery.data ?? []).find((y) => y.is_active)
   const ay = ayState || activeYear?.id || ''
   const ayName = (yearsQuery.data ?? []).find((y) => y.id === ay)?.name
+
+  // Hanya periode terpilih yang diambil, bukan seluruh riwayat.
+  const monthlyQuery = useMonthlyRowsForMonth(month, year)
+  const semesterQuery = useAllSemesterRows(semesterType, ay || undefined)
 
   useEffect(() => {
     setSearchParams(
@@ -335,7 +337,6 @@ function ReportCardsTab() {
 
   return (
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
-      {/* Periode + ringkasan dalam satu baris */}
       <div
         style={{
           display: 'flex',
@@ -410,6 +411,31 @@ function ReportCardsTab() {
         <SummaryStrip items={items} />
       </div>
 
+      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+        <Input
+          allowClear
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          prefix={<SearchOutlined />}
+          placeholder="Cari kelas atau wali kelas"
+          style={{ flex: '1 1 240px', maxWidth: 320 }}
+          aria-label="Cari kelas"
+        />
+        <Segmented<Program>
+          value={program}
+          onChange={setProgram}
+          aria-label="Filter program"
+          options={[
+            { value: 'all', label: 'Semua' },
+            { value: 'boarding', label: 'Boarding' },
+            { value: 'reguler', label: 'Reguler' },
+          ]}
+        />
+        <Typography.Text type="secondary" style={{ fontSize: 12.5, marginLeft: 'auto' }}>
+          {hint}
+        </Typography.Text>
+      </div>
+
       {lastOpened && items.some((item) => item.name === lastOpened.className) ? (
         <div
           style={{
@@ -446,50 +472,6 @@ function ReportCardsTab() {
           </Space>
         </div>
       ) : null}
-
-      {/* Cari + filter */}
-      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-        <Input
-          allowClear
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          prefix={<SearchOutlined />}
-          placeholder="Cari kelas atau wali kelas"
-          style={{ width: 280, maxWidth: '100%' }}
-          aria-label="Cari kelas"
-        />
-        <Space size={8}>
-          {(
-            [
-              ['all', 'Semua'],
-              ['boarding', 'Boarding'],
-              ['reguler', 'Reguler'],
-            ] as [Program, string][]
-          ).map(([key, label]) => (
-            <Tag.CheckableTag
-              key={key}
-              checked={program === key}
-              onChange={() => setProgram(key)}
-              style={{
-                marginInlineEnd: 0,
-                height: token.controlHeight,
-                display: 'inline-flex',
-                alignItems: 'center',
-                paddingInline: 14,
-                fontSize: token.fontSize,
-                lineHeight: 1,
-                borderRadius: token.borderRadius,
-                border: `1px solid ${program === key ? 'transparent' : token.colorBorder}`,
-              }}
-            >
-              {label}
-            </Tag.CheckableTag>
-          ))}
-        </Space>
-        <Typography.Text type="secondary" style={{ fontSize: 12.5, marginLeft: 'auto' }}>
-          {hint}
-        </Typography.Text>
-      </div>
 
       {/* Daftar kelas */}
       {loading ? (
@@ -680,6 +662,7 @@ function ClassRow({
 export function CardsPage() {
   const { tab, setTab } = useUrlTab('report-cards', {
     legacy: { raport: 'report-cards', arsip: 'archive' },
+    settings: 'template',
   })
   const archive = tab === 'archive'
 
@@ -687,28 +670,39 @@ export function CardsPage() {
     <ShellStagger>
       <ShellItem>
         <PageHeader
-          title={archive ? 'Arsip Rapor' : 'Rapor'}
+          title={
+            archive ? 'Arsip Rapor' : 
+            tab === 'template' ? 'Desain Rapor' : 
+            'Rapor'
+          }
           subtitle={
             archive
-              ? 'Riwayat rapor per periode'
-              : 'Rapor bulanan dan semester per kelas'
+              ? 'Pantau kelengkapan pengisian, status finalisasi, dan cetak ulang arsip rapor bulanan maupun semester.'
+              : tab === 'template'
+                ? 'Atur susunan blok, teks, dan logo pada cetak rapor'
+                : 'Rapor bulanan dan semester per kelas'
           }
           extra={
-            archive ? (
+            archive || tab === 'template' ? (
               <Button icon={<ArrowLeftOutlined />} onClick={() => setTab('report-cards')}>
                 Kembali ke Rapor
               </Button>
             ) : (
-              <Button icon={<HistoryOutlined />} onClick={() => setTab('archive')}>
-                Riwayat Arsip
-              </Button>
+              <>
+                <Button icon={<HistoryOutlined />} onClick={() => setTab('archive')}>
+                  Riwayat Arsip
+                </Button>
+                <Button icon={<EditOutlined />} onClick={() => setTab('template')}>
+                  Desain Rapor
+                </Button>
+              </>
             )
           }
         />
       </ShellItem>
-      <ShellItem>
-        <div key={tab}>{archive ? <ArchivePage /> : <ReportCardsTab />}</div>
-      </ShellItem>
-    </ShellStagger>
+        <ShellItem>
+          <div key={tab}>{archive ? <ArchivePage /> : tab === 'template' ? <TemplateTab /> : <ReportCardsTab />}</div>
+        </ShellItem>
+      </ShellStagger>
   )
 }

@@ -62,15 +62,28 @@ export function getPrintCriteria(
   type: ReportCardType,
   grade: string | null,
   className?: string | null,
+  overrides?: Record<string, { id?: string; ar?: string }> | null,
 ): PrintCriterion[] {
-  if (type === 'monthly') return MONTHLY_CRITERIA
-  return getCriteria(type, grade, className).map((criterion) => ({
-    key: criterion.key,
-    id: criterion.label,
-    ar: arabicNameFor(criterion.key),
-    desc: criterion.desc,
-    practical: PRACTICAL_KEYS.has(criterion.key),
-  }))
+  const base =
+    type === 'monthly'
+      ? MONTHLY_CRITERIA
+      : getCriteria(type, grade, className).map((criterion) => ({
+          key: criterion.key,
+          id: criterion.label,
+          ar: arabicNameFor(criterion.key),
+          desc: criterion.desc,
+          practical: PRACTICAL_KEYS.has(criterion.key),
+        }))
+  if (!overrides) return base
+  return base.map((criterion) => {
+    const override = overrides[criterion.key]
+    if (!override) return criterion
+    return {
+      ...criterion,
+      id: override.id?.trim() || criterion.id,
+      ar: override.ar?.trim() || criterion.ar,
+    }
+  })
 }
 
 export function getPrintFlags(type: ReportCardType): PrintFlags {

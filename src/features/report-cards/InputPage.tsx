@@ -22,6 +22,7 @@ import {
   CopyOutlined,
   FilterOutlined,
   LoadingOutlined,
+  LockOutlined,
   PrinterOutlined,
   QuestionCircleOutlined,
   RedoOutlined,
@@ -46,6 +47,7 @@ import { MobileEntry } from './components/MobileEntry'
 import { BulkFillModal, type BulkFillValues } from './components/BulkFillModal'
 import {
   BULANAN_MAX_SCORE,
+  academicYearFromMonth,
   calcAverage,
   getCriteria,
   getScoreWithFallback,
@@ -56,15 +58,19 @@ import {
   periodKey,
   REPORT_CARD_TYPE_LABEL,
   SEMESTER_MAX_SCORE,
+  applyCriterionLabels,
 } from './constants'
+import { resolvePrintLabels } from './print/resolveLabels'
+import { toV1ReportType } from './print/predicates'
 import {
   useBehaviorForMonth,
   useMonthlyRows,
   useReportCardClasses,
   useReportCardStudents,
   useResetMonthlyPeriod,
-  useResetSemesterPeriod,
   useSaveMonthly,
+  useSchoolSettings,
+  useResetSemesterPeriod,
   useSaveSemester,
   useSemesterRows,
   useTahfidzForRange,
@@ -132,6 +138,10 @@ export function InputPage() {
   const yearsQuery = useAcademicYearsBrief()
   const activeYear = (yearsQuery.data ?? []).find((y) => y.is_active)
   const effectiveAy = ay || activeYear?.id || ''
+  // Tahun ajaran untuk rapor bulanan diturunkan dari bulan (Juli = tahun baru),
+  // bukan dari tahun aktif — supaya mengisi arsip lama tetap menyimpan tahun yang benar.
+  const monthAy =
+    (yearsQuery.data ?? []).find((y) => y.name === academicYearFromMonth(month, year))?.id ?? ''
 
   const classesQuery = useReportCardClasses()
   const classRow = (classesQuery.data ?? []).find((c) => c.id === classId)
@@ -191,6 +201,11 @@ export function InputPage() {
     () => new Map((semesterQuery.data ?? []).map((r) => [r.student_id, r])),
     [semesterQuery.data],
   )
+  const finalizedCount = useMemo(() => {
+    const rows = isMonthly ? [...savedMonthlyById.values()] : [...savedSemesterById.values()]
+    return rows.filter((row) => row.finalized_at).length
+  }, [isMonthly, savedMonthlyById, savedSemesterById])
+  const allFinalized = students.length > 0 && finalizedCount >= students.length
   const behaviorByStudent = useMemo(() => {
     const map = new Map<string, { negative: number; positive: number; items: string[] }>()
     for (const item of behaviorQuery.data ?? []) {
@@ -207,7 +222,15 @@ export function InputPage() {
     return map
   }, [behaviorQuery.data])
 
-  const criteria = useMemo(() => getCriteria(type, grade, classRow?.name), [type, grade, classRow?.name])
+  const settingsQuery = useSchoolSettings()
+  const criteriaLabels = resolvePrintLabels(
+    { report_labels: settingsQuery.data?.report_labels },
+    toV1ReportType(type),
+  ).criteria_labels
+  const criteria = useMemo(
+    () => applyCriterionLabels(getCriteria(type, grade, classRow?.name), criteriaLabels),
+    [type, grade, classRow?.name, criteriaLabels],
+  )
   const maxScore = isMonthly ? BULANAN_MAX_SCORE : SEMESTER_MAX_SCORE
   const musyrifName = musyrif || classRow?.homeroom_teacher?.name || null
   const updatedBy = sessionQuery.data?.user?.id ?? null
@@ -221,7 +244,8 @@ export function InputPage() {
     month,
     year,
     semester,
-    ay: effectiveAy,
+    ay: isMonthly ? monthAy : effectiveAy,
+    classId,
     musyrifName,
     updatedBy,
     savedMonthlyById,
@@ -849,6 +873,21 @@ export function InputPage() {
       />
 
       <SetupBar classId={classId} homeroomTeacherName={classRow?.homeroom_teacher?.name ?? null} />
+
+      {finalizedCount > 0 && (
+        <Alert
+          type={allFinalized ? 'success' : 'warning'}
+          showIcon
+          icon={<LockOutlined />}
+          message={
+            allFinalized
+              ? 'Rapor periode ini sudah difinalkan — data dikunci.'
+              : `${finalizedCount} rapor periode ini sudah difinalkan.`
+          }
+          description="Untuk mengubah, buka finalisasi dari halaman Pratinjau & Cetak (khusus admin)."
+          style={{ marginBottom: 16 }}
+        />
+      )}
 
       {!isMonthly && !yearsQuery.isPending && !effectiveAy && (
         <Alert

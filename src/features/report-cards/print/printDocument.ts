@@ -57,8 +57,8 @@ export function printBaseCss(pageSize: 'a4' | 'f4'): string {
       page-break-after: auto;
       break-after: auto;
     }
-    .raport-card-body { flex: 1 1 auto; min-height: 0; }
-    .raport-card-footer { flex-shrink: 0; margin-top: auto; }
+    .raport-card-body { flex: 1 1 auto; min-height: 0; display: flex !important; flex-direction: column !important; }
+    .raport-card-footer { flex-shrink: 0; margin-top: auto; display: flex !important; flex-direction: column !important; }
     .raport-print-metadata { font-family: ${RAPORT_SANS} !important; }
     .school-name-ar, .school-subtitle-ar, [dir="rtl"] {
       font-family: ${RAPORT_AR_FONT} !important;
@@ -101,6 +101,19 @@ export function buildPrintDocument(args: {
 }
 
 /** Cetak lewat jendela mandiri (pola v1): preview dan hasil cetak memakai CSS yang sama. */
+/** Tunggu gambar logo selesai dimuat supaya tidak hilang saat dicetak. */
+async function waitForImages(win: Window): Promise<void> {
+  const images = Array.from(win.document.images)
+  if (images.length === 0) return
+  const decoded = Promise.all(
+    images.map((image) =>
+      image.complete ? Promise.resolve() : image.decode().catch(() => undefined),
+    ),
+  )
+  const timeout = new Promise<void>((resolve) => window.setTimeout(resolve, 1500))
+  await Promise.race([decoded, timeout])
+}
+
 export function printCards(args: {
   cardsHtml: string
   pageSize: 'a4' | 'f4'
@@ -127,11 +140,12 @@ export function printCards(args: {
         } catch {
           // Abaikan bila load font spesifik gagal, lanjut print buffer
         }
-        window.setTimeout(run, 400)
+        await waitForImages(win)
+        window.setTimeout(run, 200)
       })
       .catch(() => window.setTimeout(run, 600))
   } else {
-    window.setTimeout(run, 600)
+    void waitForImages(win).then(() => window.setTimeout(run, 200))
   }
   return true
 }

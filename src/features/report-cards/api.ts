@@ -6,11 +6,52 @@ import type {
   MonthlyReportPayload,
   ReportCardClass,
   ReportCardStudent,
+  ReportSnapshot,
   SchoolSettings,
   SemesterReport,
   SemesterReportPayload,
   SemesterType,
 } from './types'
+
+export interface FinalizeReportsArgs {
+  kind: 'monthly' | 'semester'
+  studentIds: string[]
+  snapshot?: ReportSnapshot | null
+  month?: number | null
+  year?: number | null
+  semester?: 1 | 2 | null
+  academicYearId?: string | null
+  reportType?: SemesterType | null
+}
+
+export async function finalizeReportCards(args: FinalizeReportsArgs): Promise<number> {
+  const { data, error } = await supabase.rpc('finalize_report_cards', {
+    p_kind: args.kind,
+    p_student_ids: args.studentIds,
+    p_snapshot: args.snapshot ?? null,
+    p_month: args.month ?? null,
+    p_year: args.year ?? null,
+    p_semester: args.semester ?? null,
+    p_academic_year_id: args.academicYearId ?? null,
+    p_report_type: args.reportType ?? null,
+  })
+  if (error) throw error
+  return (data as number) ?? 0
+}
+
+export async function unfinalizeReportCards(args: Omit<FinalizeReportsArgs, 'snapshot'>): Promise<number> {
+  const { data, error } = await supabase.rpc('unfinalize_report_cards', {
+    p_kind: args.kind,
+    p_student_ids: args.studentIds,
+    p_month: args.month ?? null,
+    p_year: args.year ?? null,
+    p_semester: args.semester ?? null,
+    p_academic_year_id: args.academicYearId ?? null,
+    p_report_type: args.reportType ?? null,
+  })
+  if (error) throw error
+  return (data as number) ?? 0
+}
 
 // ------------------------------------------------------------
 // Kelas & siswa
@@ -65,6 +106,23 @@ export async function fetchMonthlyRows(studentIds: string[], month: number, year
   return (data ?? []) as MonthlyReport[]
 }
 
+/** Snapshot roster satu kelas/periode; dipakai agar cetak arsip tetap lengkap. */
+export async function fetchMonthlySnapshotsByClass(
+  classId: string,
+  month: number,
+  year: number,
+): Promise<Pick<MonthlyReport, 'student_id' | 'snapshot'>[]> {
+  const { data, error } = await supabase
+    .from('student_monthly_reports')
+    .select('student_id, snapshot')
+    .eq('class_id', classId)
+    .eq('month', month)
+    .eq('year', year)
+
+  if (error) throw error
+  return (data ?? []) as Pick<MonthlyReport, 'student_id' | 'snapshot'>[]
+}
+
 /** Semua raport bulanan satu siswa (dipakai drawer detail siswa) */
 export async function fetchMonthlyRowsByStudent(studentId: string): Promise<MonthlyReport[]> {
   const { data, error } = await supabase
@@ -109,13 +167,19 @@ export async function fetchMonthlyRowsForMonth(month: number, year: number): Pro
   return (data ?? []) as MonthlyReport[]
 }
 
-// Seluruh riwayat bulanan (untuk arsip)
-export async function fetchAllMonthlyRows(): Promise<MonthlyReport[]> {
-  const { data, error } = await supabase
+// Riwayat bulanan untuk arsip, wajib dibatasi per tahun ajaran agar tidak
+// menarik seluruh riwayat. Limit 5000 adalah jaring pengaman.
+const ARCHIVE_ROW_LIMIT = 5000
+
+export async function fetchAllMonthlyRows(academicYearId?: string): Promise<MonthlyReport[]> {
+  let query = supabase
     .from('student_monthly_reports')
-    .select('student_id, month, year, musyrif_name, character_score, worship_score, cleanliness_score, quran_score, language_score')
+    .select('student_id, month, year, academic_year_id, class_id, musyrif_name, character_score, worship_score, cleanliness_score, quran_score, language_score')
+  if (academicYearId) query = query.eq('academic_year_id', academicYearId)
+  const { data, error } = await query
     .order('year', { ascending: false })
     .order('month', { ascending: false })
+    .limit(ARCHIVE_ROW_LIMIT)
 
   if (error) throw error
   return (data ?? []) as MonthlyReport[]
@@ -143,6 +207,24 @@ export async function fetchSemesterRows(
   return (data ?? []) as SemesterReport[]
 }
 
+export async function fetchSemesterSnapshotsByClass(
+  classId: string,
+  reportType: SemesterType,
+  semester: 1 | 2,
+  academicYearId: string,
+): Promise<Pick<SemesterReport, 'student_id' | 'snapshot'>[]> {
+  const { data, error } = await supabase
+    .from('student_semester_reports')
+    .select('student_id, snapshot')
+    .eq('class_id', classId)
+    .eq('report_type', reportType)
+    .eq('semester', semester)
+    .eq('academic_year_id', academicYearId)
+
+  if (error) throw error
+  return (data ?? []) as Pick<SemesterReport, 'student_id' | 'snapshot'>[]
+}
+
 export async function upsertSemesterRows(payload: SemesterReportPayload[]): Promise<void> {
   if (payload.length === 0) return
   const { error } = await supabase
@@ -168,11 +250,16 @@ export async function deleteSemesterPeriod(
   if (error) throw error
 }
 
-export async function fetchAllSemesterRows(reportType: SemesterType): Promise<SemesterReport[]> {
-  const { data, error } = await supabase
+export async function fetchAllSemesterRows(
+  reportType: SemesterType,
+  academicYearId?: string,
+): Promise<SemesterReport[]> {
+  let query = supabase
     .from('student_semester_reports')
-    .select('student_id, report_type, semester, academic_year_id, scores')
+    .select('student_id, report_type, semester, academic_year_id, class_id, scores')
     .eq('report_type', reportType)
+  if (academicYearId) query = query.eq('academic_year_id', academicYearId)
+  const { data, error } = await query.limit(ARCHIVE_ROW_LIMIT)
 
   if (error) throw error
   return (data ?? []) as SemesterReport[]
@@ -240,21 +327,13 @@ export async function fetchTahfidzForRange(
 // Profil sekolah
 // ------------------------------------------------------------
 export async function fetchSchoolSettings(): Promise<SchoolSettings> {
-  const { data, error } = await supabase
-    .from('school_settings')
-    .select('*')
-    .eq('id', true)
-    .single()
-
+  const { data, error } = await supabase.rpc('current_school_settings').maybeSingle()
   if (error) throw error
+  if (!data) throw new Error('Profil sekolah belum diatur')
   return data as SchoolSettings
 }
 
-export async function upsertSchoolSettings(values: SchoolSettings, updatedBy: string | null): Promise<void> {
-  const { error } = await supabase.from('school_settings').upsert({
-    id: true,
-    ...values,
-    updated_by: updatedBy,
-  })
+export async function upsertSchoolSettings(values: SchoolSettings): Promise<void> {
+  const { error } = await supabase.rpc('save_school_settings', { p_values: values })
   if (error) throw error
 }

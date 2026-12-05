@@ -228,6 +228,53 @@ export const BULANAN_CRITERIA: Criterion[] = [
   { key: 'language_score', label: 'Bahasa' },
 ]
 
+export interface CriterionLabelOverride {
+  id?: string
+  ar?: string
+}
+
+/**
+ * Satu aspek bulanan punya dua kunci: `screenKey` di tabel input (kolom DB) dan
+ * `printKey` di kertas cetak. Editor pengaturan menulis override ke keduanya
+ * supaya label layar dan cetak tidak pernah berbeda.
+ */
+export const MONTHLY_ASPECTS: {
+  screenKey: string
+  printKey: string
+  label: string
+  ar: string
+}[] = [
+  { screenKey: 'character_score', printKey: 'nilai_akhlak', label: 'Akhlak', ar: 'الأخلاق' },
+  { screenKey: 'worship_score', printKey: 'nilai_ibadah', label: 'Ibadah', ar: 'العبادة' },
+  {
+    screenKey: 'cleanliness_score',
+    printKey: 'nilai_kebersihan',
+    label: 'Kebersihan',
+    ar: 'النظافة',
+  },
+  {
+    screenKey: 'quran_score',
+    printKey: 'nilai_quran',
+    label: "Al-Qur'an",
+    ar: 'تحسين القراءة وحفظ القرآن',
+  },
+  { screenKey: 'language_score', printKey: 'nilai_bahasa', label: 'Bahasa', ar: 'اللغة' },
+]
+
+/** Terapkan nama aspek yang diedit di pengaturan ke daftar kriteria layar. */
+export function applyCriterionLabels(
+  criteria: Criterion[],
+  overrides?: Record<string, CriterionLabelOverride> | null,
+): Criterion[] {
+  if (!overrides || Object.keys(overrides).length === 0) return criteria
+  return criteria.map((criterion) => {
+    const override = overrides[criterion.key]
+    const label = override?.id?.trim()
+    if (!label) return criterion
+    return { ...criterion, label, shortLabel: label }
+  })
+}
+
 // Kriteria raport semester — SMP = tingkat 7-9, SMA = 10-12
 export const SEMESTER_CRITERIA: Record<SemesterType, { smp: Criterion[]; sma: Criterion[] }> = {
   pondok_oral: {

@@ -48,7 +48,6 @@ export const LABEL = {
     gradeScale: 'نظام التقدير',
     musyrif: 'مربي الفصل',
     guardian: 'ولي الأمر',
-    reportTitle: 'تقرير شهري',
     month: 'شهر',
     subjectLisan: 'مواد الاختبار',
     totalLisan: 'المجموع الإجمالي',
@@ -81,7 +80,6 @@ export const LABEL = {
     gradeScale: 'Skala Penilaian',
     musyrif: 'Wali Kelas',
     guardian: 'Wali Santri',
-    reportTitle: 'Rapor Bulanan',
     month: 'Bulan',
     subjectLisan: 'Materi Ujian',
     totalLisan: 'Jumlah Nilai',
@@ -100,7 +98,22 @@ export interface ReportLabelPair {
   ar: string
 }
 
-export interface ReportLabels {
+/** Override label aspek per kunci kriteria; bagian yang kosong memakai default. */
+export interface CriterionLabel {
+  id?: string
+  ar?: string
+}
+
+type StaticLabelKey = keyof typeof LABEL.id
+
+const STATIC_LABEL_PAIRS = Object.keys(LABEL.id).reduce((acc, key) => {
+  const typedKey = key as StaticLabelKey
+  acc[typedKey] = { id: LABEL.id[typedKey], ar: LABEL.ar[typedKey] }
+  return acc
+}, {} as Record<StaticLabelKey, ReportLabelPair>)
+
+export interface ReportLabels extends Record<StaticLabelKey, ReportLabelPair> {
+  monthly_report: ReportLabelPair
   section_physical: ReportLabelPair
   section_hafalan: ReportLabelPair
   section_attendance: ReportLabelPair
@@ -110,6 +123,7 @@ export interface ReportLabels {
   kkm_label: ReportLabelPair
   ujian_lisan_report: ReportLabelPair
   ujian_pondok_report: ReportLabelPair
+  general_report: ReportLabelPair
   semester_ganjil: ReportLabelPair
   semester_genap: ReportLabelPair
   period_prefix_lisan: ReportLabelPair
@@ -119,10 +133,25 @@ export interface ReportLabels {
   pelanggaran_label: ReportLabelPair
   prestasi_label: ReportLabelPair
   sholat_label: ReportLabelPair
+  role_kepala_sekolah: ReportLabelPair
+  role_wali_kelas: ReportLabelPair
+  role_wali_kelas_ujian: ReportLabelPair
+  role_pengasuh: ReportLabelPair
+  top_label_mengetahui: ReportLabelPair
+  absen_number_label: ReportLabelPair
+  day_suffix: ReportLabelPair
+  footer_portal: ReportLabelPair
+  footer_qr_manual: ReportLabelPair
+  footer_qr_signature: ReportLabelPair
+  report_no_label: ReportLabelPair
+  print_time_label: ReportLabelPair
+  criteria_labels: Record<string, CriterionLabel>
   report_number_prefix: string
 }
 
 export const DEFAULT_REPORT_LABELS: ReportLabels = {
+  ...STATIC_LABEL_PAIRS,
+  monthly_report: { id: 'Evaluasi Harian Santri', ar: 'التقييم اليومي' },
   section_physical: { id: 'PERKEMBANGAN FISIK', ar: 'التطور البدني' },
   section_hafalan: { id: 'PERKEMBANGAN HAFALAN', ar: 'تطور الحفظ' },
   section_attendance: { id: 'ABSENSI', ar: 'الغياب' },
@@ -132,6 +161,7 @@ export const DEFAULT_REPORT_LABELS: ReportLabels = {
   kkm_label: { id: 'KKM', ar: 'KKM' },
   ujian_lisan_report: { id: 'Rapor Ujian Lisan', ar: 'تقرير الاختبار الشفهي' },
   ujian_pondok_report: { id: 'Rapor Ujian Tulis', ar: 'تقرير الاختبار التحريري' },
+  general_report: { id: 'Rapor Umum', ar: 'تقرير عام' },
   semester_ganjil: { id: 'Ganjil', ar: 'الأول' },
   semester_genap: { id: 'Genap', ar: 'الثاني' },
   period_prefix_lisan: { id: 'Semester', ar: 'للفصل الدراسي' },
@@ -141,14 +171,81 @@ export const DEFAULT_REPORT_LABELS: ReportLabels = {
   pelanggaran_label: { id: 'Pelanggaran', ar: 'المخالفات' },
   prestasi_label: { id: 'Prestasi', ar: 'الإنجازات' },
   sholat_label: { id: 'Sholat', ar: 'الصلاة' },
+  role_kepala_sekolah: { id: 'Kepala Sekolah', ar: 'رئيس المدرسة' },
+  role_wali_kelas: { id: 'Wali Kelas', ar: 'مربي الفصل' },
+  role_wali_kelas_ujian: { id: 'Wali Kelas', ar: 'رائد الفصل' },
+  role_pengasuh: { id: 'Pengasuh', ar: 'المشرف' },
+  top_label_mengetahui: { id: 'Mengetahui,', ar: '' },
+  absen_number_label: { id: 'No. Absen', ar: 'رقم الطالب' },
+  day_suffix: { id: 'hari', ar: 'يَوْم' },
+  footer_portal: { id: 'LaporanMu Academic Portal', ar: 'بوابة LaporanMu الأكاديمية' },
+  footer_qr_manual: { id: 'Pindai QR untuk verifikasi keaslian raport', ar: 'امسح الرمز للتحقق من صحة التقرير' },
+  footer_qr_signature: { id: 'Pindai QR pada kolom tanda tangan untuk verifikasi', ar: 'امسح رمز QR على التوقيع للتحقق' },
+  report_no_label: { id: 'No. Rapor: ', ar: 'رقم التقرير: ' },
+  print_time_label: { id: 'Waktu Cetak: ', ar: 'تاريخ الطباعة: ' },
+  criteria_labels: {},
   report_number_prefix: 'RPT',
 }
 
+/** Ubah "\\n" literalan menjadi baris baru sungguhan agar bisa dipakai di kertas. */
+export function normalizeLabelText(value: string): string {
+  return value.replace(/\\n/g, '\n')
+}
+
+function mergePairs(
+  base: ReportLabelPair,
+  saved: unknown,
+): ReportLabelPair {
+  if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return base
+  const raw = saved as Partial<ReportLabelPair>
+  return {
+    id: typeof raw.id === 'string' ? normalizeLabelText(raw.id) : base.id,
+    ar: typeof raw.ar === 'string' ? normalizeLabelText(raw.ar) : base.ar,
+  }
+}
+
+/** Gabung beberapa lapis label (default -> global -> per tipe), field per field. */
+export function mergeLabelLayers(
+  layers: (Partial<ReportLabels> | null | undefined)[],
+): ReportLabels {
+  const result = { ...DEFAULT_REPORT_LABELS } as ReportLabels
+  const mutable = result as unknown as Record<string, unknown>
+  const criteria: Record<string, CriterionLabel> = {}
+  for (const layer of layers) {
+    if (!layer || typeof layer !== 'object') continue
+    const rawLayer = layer as Record<string, unknown>
+    for (const key of Object.keys(DEFAULT_REPORT_LABELS) as (keyof ReportLabels)[]) {
+      if (key === 'criteria_labels') {
+        const rawMap = rawLayer.criteria_labels
+        if (!rawMap || typeof rawMap !== 'object' || Array.isArray(rawMap)) continue
+        for (const [criterionKey, raw] of Object.entries(rawMap)) {
+          if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue
+          const value = raw as CriterionLabel
+          const prev = criteria[criterionKey] ?? {}
+          criteria[criterionKey] = {
+            id: typeof value.id === 'string' && value.id ? normalizeLabelText(value.id) : prev.id,
+            ar: typeof value.ar === 'string' && value.ar ? normalizeLabelText(value.ar) : prev.ar,
+          }
+        }
+        continue
+      }
+      const value = rawLayer[key]
+      if (value === undefined) continue
+      const base = mutable[key]
+      if (typeof base === 'string') {
+        if (typeof value === 'string' && value) mutable[key] = normalizeLabelText(value)
+      } else {
+        mutable[key] = mergePairs(base as ReportLabelPair, value)
+      }
+    }
+  }
+  result.criteria_labels = criteria
+  return result
+}
+
+/** Gabung label tersimpan dengan default. Aman terhadap jsonb null/partial. */
 export function getReportLabels(settings: {
   report_labels?: Partial<ReportLabels> | null
 }): ReportLabels {
-  return {
-    ...DEFAULT_REPORT_LABELS,
-    ...(settings.report_labels ?? {}),
-  }
+  return mergeLabelLayers([settings.report_labels])
 }

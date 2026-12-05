@@ -57,6 +57,7 @@ interface EntryDraftsArgs {
   year: number
   semester: 1 | 2
   ay: string
+  classId?: string
   musyrifName: string | null
   updatedBy: string | null
   savedMonthlyById: Map<string, MonthlyReport>
@@ -74,7 +75,7 @@ interface EntryDraftsArgs {
 export function useEntryDrafts(args: EntryDraftsArgs) {
   const {
     storageKey, queryKey, isMonthly, type, students, month, year, semester, ay,
-    musyrifName, updatedBy, savedMonthlyById, savedSemesterById,
+    classId, musyrifName, updatedBy, savedMonthlyById, savedSemesterById,
     saveMonthly, saveSemester, message,
   } = args
 
@@ -152,6 +153,8 @@ export function useEntryDrafts(args: EntryDraftsArgs) {
           saved: savedMonthlyRef.current.get(studentId),
           month,
           year,
+          academicYearId: ay || null,
+          classId: classId ?? null,
           musyrifName,
           updatedBy,
         })
@@ -164,11 +167,12 @@ export function useEntryDrafts(args: EntryDraftsArgs) {
         reportType: type as SemesterType,
         semester,
         academicYearId: ay,
+        classId: classId ?? null,
         musyrifName,
         updatedBy,
       })
     },
-    [isMonthly, month, year, musyrifName, updatedBy, ay, type, semester],
+    [isMonthly, month, year, musyrifName, updatedBy, ay, classId, type, semester],
   )
 
   // Bersihkan draf santri hanya bila tidak ada ketikan baru sejak payload dibangun

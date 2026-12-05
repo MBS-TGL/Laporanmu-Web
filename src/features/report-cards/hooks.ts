@@ -8,15 +8,20 @@ import {
   fetchBehaviorForMonth,
   fetchMonthlyRows,
   fetchMonthlyRowsForMonth,
+  fetchMonthlySnapshotsByClass,
   fetchReportCardClasses,
   fetchReportCardStudents,
   fetchSchoolSettings,
   fetchSemesterRows,
+  fetchSemesterSnapshotsByClass,
   fetchTahfidzForRange,
+  finalizeReportCards,
+  unfinalizeReportCards,
   upsertMonthlyRows,
   upsertSchoolSettings,
   upsertSemesterRows,
 } from './api'
+import type { FinalizeReportsArgs } from './api'
 import { logAudit } from '../../shared/utils/auditLogger'
 import { mergeMonthlyRows, mergeSemesterRows } from './savePayloads'
 import type {
@@ -58,6 +63,37 @@ export function useAllStudentClasses() {
   })
 }
 
+export function useMonthlySnapshotsByClass(
+  classId: string | null,
+  month: number,
+  year: number,
+) {
+  return useQuery({
+    queryKey: ['report-cards', 'monthly-snapshots', classId, year, month],
+    queryFn: () => fetchMonthlySnapshotsByClass(classId as string, month, year),
+    enabled: Boolean(classId),
+  })
+}
+
+export function useSemesterSnapshotsByClass(
+  classId: string | null,
+  reportType: SemesterType,
+  semester: 1 | 2,
+  academicYearId: string | null,
+) {
+  return useQuery({
+    queryKey: ['report-cards', 'semester-snapshots', classId, reportType, semester, academicYearId],
+    queryFn: () =>
+      fetchSemesterSnapshotsByClass(
+        classId as string,
+        reportType,
+        semester,
+        academicYearId as string,
+      ),
+    enabled: Boolean(classId && academicYearId),
+  })
+}
+
 export function useMonthlyRows(studentIds: string[], month: number, year: number) {
   return useQuery({
     queryKey: ['report-cards', 'monthly', year, month, studentIds.length, studentIds[0]],
@@ -73,10 +109,11 @@ export function useMonthlyRowsForMonth(month: number, year: number) {
   })
 }
 
-export function useAllMonthlyRows() {
+export function useAllMonthlyRows(academicYearId?: string) {
   return useQuery({
-    queryKey: ['report-cards', 'monthly-all'],
-    queryFn: fetchAllMonthlyRows,
+    queryKey: ['report-cards', 'monthly-all', academicYearId ?? 'all'],
+    queryFn: () => fetchAllMonthlyRows(academicYearId),
+    enabled: Boolean(academicYearId),
   })
 }
 
@@ -93,10 +130,11 @@ export function useSemesterRows(
   })
 }
 
-export function useAllSemesterRows(reportType: SemesterType) {
+export function useAllSemesterRows(reportType: SemesterType, academicYearId?: string) {
   return useQuery({
-    queryKey: ['report-cards', 'semester-overview', reportType],
-    queryFn: () => fetchAllSemesterRows(reportType),
+    queryKey: ['report-cards', 'semester-overview', reportType, academicYearId ?? 'all'],
+    queryFn: () => fetchAllSemesterRows(reportType, academicYearId),
+    enabled: Boolean(academicYearId),
   })
 }
 
@@ -213,6 +251,38 @@ export function useResetSemesterPeriod() {
   })
 }
 
+export function useFinalizeReports() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (args: FinalizeReportsArgs) => finalizeReportCards(args),
+    onSuccess: (count, args) => {
+      void logAudit({
+        action: 'UPDATE',
+        source: 'OPERATIONAL',
+        tableName: args.kind === 'monthly' ? 'student_monthly_reports' : 'student_semester_reports',
+        newData: { finalized: count, kind: args.kind, month: args.month, year: args.year, semester: args.semester },
+      })
+      void qc.invalidateQueries({ queryKey: ['report-cards'] })
+    },
+  })
+}
+
+export function useUnfinalizeReports() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (args: Omit<FinalizeReportsArgs, 'snapshot'>) => unfinalizeReportCards(args),
+    onSuccess: (count, args) => {
+      void logAudit({
+        action: 'UPDATE',
+        source: 'OPERATIONAL',
+        tableName: args.kind === 'monthly' ? 'student_monthly_reports' : 'student_semester_reports',
+        newData: { unfinalized: count, kind: args.kind },
+      })
+      void qc.invalidateQueries({ queryKey: ['report-cards'] })
+    },
+  })
+}
+
 export function useSchoolSettings() {
   return useQuery({
     queryKey: ['school-settings'],
@@ -224,8 +294,8 @@ export function useSchoolSettings() {
 export function useSaveSchoolSettings() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ values, updatedBy }: { values: SchoolSettings; updatedBy: string | null }) =>
-      upsertSchoolSettings(values, updatedBy),
+    mutationFn: ({ values }: { values: SchoolSettings; updatedBy: string | null }) =>
+      upsertSchoolSettings(values),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['school-settings'] })
     },

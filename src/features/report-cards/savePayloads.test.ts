@@ -12,6 +12,8 @@ function monthlyPayload(studentId: string, score: number): MonthlyReportPayload 
     student_id: studentId,
     month: 9,
     year: 2025,
+    academic_year_id: 'ay-2025',
+    class_id: 'class-1',
     musyrif_name: 'Ust. A',
     character_score: score,
     worship_score: null,

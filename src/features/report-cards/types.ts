@@ -1,3 +1,6 @@
+import type { ReportLabels } from './print/labels'
+import type { PrintSettings } from './print/adapters'
+
 export type ReportCardType = 'monthly' | 'pondok_oral' | 'pondok_subject' | 'general'
 
 export type SemesterType = Exclude<ReportCardType, 'monthly'>
@@ -7,6 +10,14 @@ export interface MonthlyReport {
   student_id: string
   month: number
   year: number
+  /** Tahun ajaran pemilik baris (arsip, 0087). */
+  academic_year_id?: string | null
+  /** Snapshot kelas saat rapor disimpan (arsip, 0087). */
+  class_id?: string | null
+  finalized_at?: string | null
+  finalized_by?: string | null
+  /** Snapshot tampilan saat rapor difinalkan (0091). */
+  snapshot?: ReportSnapshot | null
   character_score: number | null
   worship_score: number | null
   cleanliness_score: number | null
@@ -35,6 +46,8 @@ export interface MonthlyReportPayload {
   student_id: string
   month: number
   year: number
+  academic_year_id: string | null
+  class_id: string | null
   musyrif_name: string | null
   character_score: number | null
   worship_score: number | null
@@ -63,6 +76,7 @@ export interface SemesterReport {
   report_type: SemesterType
   semester: 1 | 2
   academic_year_id: string
+  class_id?: string | null
   scores: Record<string, number | null>
   extras: {
     weight_kg?: number | null
@@ -81,6 +95,10 @@ export interface SemesterReport {
   musyrif_name: string | null
   created_at?: string
   updated_at?: string
+  /** Snapshot kop/template/label saat rapor difinalkan (0087). */
+  snapshot?: ReportSnapshot | null
+  finalized_at?: string | null
+  finalized_by?: string | null
 }
 
 export interface SemesterReportPayload {
@@ -88,6 +106,7 @@ export interface SemesterReportPayload {
   report_type: SemesterType
   semester: 1 | 2
   academic_year_id: string
+  class_id?: string | null
   scores: Record<string, number | null>
   extras: SemesterReport['extras']
   musyrif_name: string | null
@@ -103,6 +122,21 @@ export interface ReportCardStudent {
   dorm_id: string | null
   guardian_name: string | null
   dorms?: { name: string } | null
+}
+
+/**
+ * Salinan tampilan yang dibekukan saat rapor difinalkan. Dipakai `PrintCard`
+ * agar rapor periode lama tidak berubah saat template/kop sekolah diubah.
+ */
+export interface ReportSnapshot {
+  version: 1
+  settings: PrintSettings
+  className: string
+  academicYear: string
+  musyrif: string | null
+  criteriaLabels: Record<string, { id?: string; ar?: string } | undefined>
+  /** Daftar santri saat finalisasi; menjaga rapor lama tetap lengkap bila kelas berubah. */
+  roster?: ReportCardStudent[]
 }
 
 export interface ReportCardClass {
@@ -143,7 +177,8 @@ export interface SchoolSettings {
   pengasuh_name_ar?: string | null
   report_color_primary?: string | null
   report_color_secondary?: string | null
-  report_labels?: Record<string, unknown> | null
+  report_labels?: Partial<ReportLabels> | null
+  report_template?: Record<string, unknown> | null
   app_domain?: string | null
 }
 

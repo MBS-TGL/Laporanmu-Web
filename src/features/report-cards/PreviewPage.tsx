@@ -25,20 +25,24 @@ import {
   DownloadOutlined,
   FullscreenExitOutlined,
   FullscreenOutlined,
+  LockOutlined,
   PrinterOutlined,
   SearchOutlined,
   SettingOutlined,
+  UnlockOutlined,
   UserOutlined,
   ZoomInOutlined,
   ZoomOutOutlined,
 } from '@ant-design/icons'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { PageHeader } from '../../shared/components/PageHeader'
+import { usePermissions } from '../../shared/hooks/useProfile'
 import { ExportModal, type ExportColumn } from '../../shared/export/ExportModal'
 import { useAcademicYearsBrief } from '../classes/hooks'
 import { SetupBar } from './components/SetupBar'
 import {
   ORAL_GROUP_LABEL,
+  applyCriterionLabels,
   calcAverage,
   criterionShortLabel,
   getCriteria,
@@ -60,6 +64,7 @@ import {
   toPrintStudent,
 } from './print/adapters'
 import { getPrintCriteria, getPrintFlags } from './print/criteria'
+import { resolvePrintLabels } from './print/resolveLabels'
 import { DEFAULT_REPORT_LABELS } from './print/labels'
 import {
   loadLayoutConfig,
@@ -71,12 +76,17 @@ import { PrintCard } from './print/PrintCard'
 import { printCards } from './print/printDocument'
 import { toV1ReportType } from './print/predicates'
 import {
+  useFinalizeReports,
   useMonthlyRows,
+  useMonthlySnapshotsByClass,
   useReportCardClasses,
   useReportCardStudents,
   useSchoolSettings,
   useSemesterRows,
+  useSemesterSnapshotsByClass,
+  useUnfinalizeReports,
 } from './hooks'
+import { buildReportSnapshot, readSnapshot } from './snapshot'
 import type { ReportCardStudent, ReportCardType, SemesterType } from './types'
 
 type ViewMode = 'card' | 'rekap'
@@ -137,6 +147,7 @@ function buildRekapColumns(
 
 export function PreviewPage() {
   const { message, modal } = App.useApp()
+  const { canWrite, canDelete } = usePermissions()
   const { classId = '' } = useParams()
   const [searchParams] = useSearchParams()
   const { token } = theme.useToken()
@@ -183,8 +194,7 @@ export function PreviewPage() {
   const grade = classRow?.grade ?? null
 
   const studentsQuery = useReportCardStudents(classId || undefined)
-  const students = useMemo(() => studentsQuery.data ?? [], [studentsQuery.data])
-  const studentIds = useMemo(() => students.map((s) => s.id), [students])
+  const currentStudents = useMemo(() => studentsQuery.data ?? [], [studentsQuery.data])
 
   const isMonthly = type === 'monthly'
   const schoolQuery = useSchoolSettings()
@@ -194,8 +204,39 @@ export function PreviewPage() {
   const selectedYear = (yearsQuery.data ?? []).find((y) => y.id === effectiveAy)
   const yearName = selectedYear?.name
 
+  // Roster dibekukan saat finalisasi. Bila ada, daftar itu yang dipakai agar
+  // santri yang sudah pindah/keluar tetap muncul di arsip periode lama.
+  const monthlySnapshotsQuery = useMonthlySnapshotsByClass(
+    isMonthly ? classId || null : null,
+    month,
+    year,
+  )
+  const semesterSnapshotsQuery = useSemesterSnapshotsByClass(
+    isMonthly ? null : classId || null,
+    type as SemesterType,
+    semester,
+    effectiveAy || null,
+  )
+  const roster = useMemo(() => {
+    const rows = isMonthly ? monthlySnapshotsQuery.data : semesterSnapshotsQuery.data
+    for (const row of rows ?? []) {
+      const snapshot = readSnapshot(row.snapshot)
+      if (snapshot?.roster && snapshot.roster.length > 0) return snapshot.roster
+    }
+    return null
+  }, [isMonthly, monthlySnapshotsQuery.data, semesterSnapshotsQuery.data])
+
+  const students = useMemo(() => {
+    if (!roster) return currentStudents
+    const currentById = new Map(currentStudents.map((s) => [s.id, s]))
+    return roster.map((s) => currentById.get(s.id) ?? s)
+  }, [currentStudents, roster])
+  const studentIds = useMemo(() => students.map((s) => s.id), [students])
+
   const monthlyQuery = useMonthlyRows(studentIds, month, year)
   const semesterQuery = useSemesterRows(studentIds, type as SemesterType, semester, effectiveAy || undefined)
+  const finalizeMutation = useFinalizeReports()
+  const unfinalizeMutation = useUnfinalizeReports()
 
   const monthlyById = useMemo(
     () => new Map((monthlyQuery.data ?? []).map((r) => [r.student_id, r])),
@@ -212,7 +253,10 @@ export function PreviewPage() {
       : (semesterQuery.data ?? []).find((r) => r.musyrif_name)?.musyrif_name) ?? null
   const musyrifName = musyrif || savedMusyrif || classRow?.homeroom_teacher?.name || null
 
-  const criteria = getCriteria(type, grade, classRow?.name)
+  const printSettings = toPrintSettings(schoolQuery.data ?? null)
+  const resolvedLabels = resolvePrintLabels(printSettings, toV1ReportType(type))
+  const criteriaLabels = resolvedLabels.criteria_labels
+  const criteria = applyCriterionLabels(getCriteria(type, grade, classRow?.name), criteriaLabels)
   const classNameLabel = classRow?.name ?? '—'
   // Bahasa kartu mengikuti program kelas; override manual tetap lewat Segmented.
   const lang = langOverride ?? (getOralProgram(classRow?.name) === 'regular' ? 'id' : 'ar')
@@ -270,20 +314,98 @@ export function PreviewPage() {
   })
 
   const v1Type = toV1ReportType(type)
-  const printCriteria = getPrintCriteria(type, grade, classRow?.name)
+  const printCriteria = getPrintCriteria(type, grade, classRow?.name, criteriaLabels)
   const printFlags = getPrintFlags(type)
-  const printSettings = toPrintSettings(schoolQuery.data ?? null)
-  const reportPrefix =
-    printSettings.report_labels.report_number_prefix ?? DEFAULT_REPORT_LABELS.report_number_prefix
+  const reportPrefix = resolvedLabels.report_number_prefix || DEFAULT_REPORT_LABELS.report_number_prefix
+
+  const periodRows = isMonthly ? (monthlyQuery.data ?? []) : (semesterQuery.data ?? [])
+  const finalizedCount = periodRows.filter((row) => row.finalized_at).length
+  const allFinalized = students.length > 0 && finalizedCount >= students.length
+
+  const handleFinalize = () => {
+    if (!canWrite || students.length === 0) return
+    modal.confirm({
+      title: 'Finalkan rapor periode ini?',
+      content: `${students.length} rapor akan dikunci dengan snapshot tampilan saat ini. Setelah final, rapor tidak dapat diedit kecuali dibuka kembali oleh admin.`,
+      okText: 'Finalkan',
+      cancelText: 'Batal',
+      onOk: async () => {
+        const snapshot = buildReportSnapshot({
+          settings: printSettings,
+          className: classNameLabel,
+          academicYear: yearName ?? '',
+          musyrif: musyrifName,
+          criteriaLabels,
+          roster: students,
+        })
+        try {
+          const count = await finalizeMutation.mutateAsync(
+            isMonthly
+              ? { kind: 'monthly', studentIds, snapshot, month, year }
+              : {
+                  kind: 'semester',
+                  studentIds,
+                  snapshot,
+                  semester,
+                  academicYearId: effectiveAy,
+                  reportType: type as SemesterType,
+                },
+          )
+          message.success(`${count} rapor difinalkan`)
+        } catch (err) {
+          message.error((err as Error).message || 'Gagal memfinalkan rapor')
+        }
+      },
+    })
+  }
+
+  const handleUnfinalize = () => {
+    if (!canDelete || finalizedCount === 0) return
+    modal.confirm({
+      title: 'Buka finalisasi rapor periode ini?',
+      content: `${finalizedCount} rapor akan dibuka kembali dan bisa diedit. Snapshot tampilan akan dihapus.`,
+      okText: 'Buka Finalisasi',
+      okButtonProps: { danger: true },
+      cancelText: 'Batal',
+      onOk: async () => {
+        try {
+          const count = await unfinalizeMutation.mutateAsync(
+            isMonthly
+              ? { kind: 'monthly', studentIds, month, year }
+              : {
+                  kind: 'semester',
+                  studentIds,
+                  semester,
+                  academicYearId: effectiveAy,
+                  reportType: type as SemesterType,
+                },
+          )
+          message.success(`${count} rapor dibuka kembali`)
+        } catch (err) {
+          message.error((err as Error).message || 'Gagal membuka finalisasi')
+        }
+      },
+    })
+  }
 
   const cardProps = (student: ReportCardStudent) => {
     const studentIndex = students.findIndex((s) => s.id === student.id) + 1
+    const savedRow = isMonthly ? monthlyById.get(student.id) : semesterById.get(student.id)
+    const snapshot = readSnapshot(savedRow?.snapshot)
+    const cardSettings = snapshot?.settings ?? printSettings
+    const cardLabels = snapshot ? resolvePrintLabels(cardSettings, v1Type) : resolvedLabels
+    const cardCriteria = snapshot
+      ? getPrintCriteria(type, grade, snapshot.className, cardLabels.criteria_labels)
+      : printCriteria
+    const cardClassName = snapshot?.className ?? classNameLabel
+    const cardYear = snapshot?.academicYear ?? yearName ?? ''
+    const cardMusyrif = snapshot?.musyrif ?? musyrifName
     const payload = isMonthly
       ? toPrintMonthly(monthlyById.get(student.id) ?? null)
       : toPrintSemester(semesterById.get(student.id) ?? null)
     const reportNo = buildReportNumber({
       prefix: reportPrefix,
-      className: classNameLabel,
+      className: cardClassName,
       reportType: v1Type,
       month,
       year,
@@ -297,22 +419,22 @@ export function PreviewPage() {
       dbReportType: type,
       semester,
       academicYearId: effectiveAy,
-      appDomain: printSettings.app_domain,
+      appDomain: cardSettings.app_domain,
     })
     return {
       student: toPrintStudent(student),
-      criteria: printCriteria,
+      criteria: cardCriteria,
       scores: payload.scores,
       extra: payload.extra,
-      settings: printSettings,
+      settings: cardSettings,
       reportType: v1Type,
       flags: printFlags,
       bulan: month,
       year,
       semester,
-      academicYear: yearName ?? '',
-      className: classNameLabel,
-      musyrif: musyrifName,
+      academicYear: cardYear,
+      className: cardClassName,
+      musyrif: cardMusyrif,
       lang,
       pageSize,
       studentIndex,
@@ -579,6 +701,25 @@ export function PreviewPage() {
             <Button icon={<DownloadOutlined />} onClick={() => setExportOpen(true)}>
               Ekspor Rekap
             </Button>
+            {canWrite && (
+              <Button
+                icon={<LockOutlined />}
+                disabled={allFinalized || finalizeMutation.isPending}
+                loading={finalizeMutation.isPending}
+                onClick={handleFinalize}
+              >
+                {allFinalized ? 'Sudah Final' : 'Finalkan'}
+              </Button>
+            )}
+            {canDelete && finalizedCount > 0 && (
+              <Button
+                icon={<UnlockOutlined />}
+                loading={unfinalizeMutation.isPending}
+                onClick={handleUnfinalize}
+              >
+                Buka Finalisasi
+              </Button>
+            )}
             <Dropdown menu={printMenu} trigger={['click']}>
               <Button type="primary" icon={<PrinterOutlined />}>
                 Cetak <DownOutlined />

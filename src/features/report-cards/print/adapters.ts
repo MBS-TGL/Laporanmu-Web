@@ -5,7 +5,7 @@ import type {
   SchoolSettings,
   SemesterReport,
 } from '../types'
-import { MONTH_NAMES, toArabicNum, type ReportLabels } from './labels'
+import { MONTH_NAMES, normalizeLabelText, toArabicNum, type ReportLabels } from './labels'
 import type { V1ReportType } from './predicates'
 import { translitToAr } from './translit'
 
@@ -53,6 +53,7 @@ export interface PrintSettings {
   report_color_primary: string
   report_color_secondary: string
   report_labels: Partial<ReportLabels>
+  report_template: Record<string, unknown> | null
   app_domain: string
 }
 
@@ -71,6 +72,7 @@ type SchoolSettingsExtra = SchoolSettings & {
   report_color_primary?: string | null
   report_color_secondary?: string | null
   report_labels?: Partial<ReportLabels> | null
+  report_template?: Record<string, unknown> | null
   app_domain?: string | null
 }
 
@@ -146,31 +148,36 @@ export function toPrintStudent(student: ReportCardStudent): PrintStudent {
 
 export function toPrintSettings(settings: SchoolSettings | null): PrintSettings {
   const source = (settings ?? {}) as SchoolSettingsExtra
+  const read = (value: string | null | undefined, fallback: string) =>
+    value ? normalizeLabelText(value) : fallback
   const headmasterName = source.headmaster_name_id ?? source.headmaster_name ?? 'Khoirul Anwar, S.Pd.'
   const pengasuhName = source.pengasuh_name_id ?? source.caretaker_name ?? 'Ir. H. M. Ali Maksum'
   return {
-    school_name_ar: source.school_name_ar ?? 'معهد محمدية الإسلامي تانجول',
-    school_subtitle_ar:
-      source.school_subtitle_ar ??
+    school_name_ar: read(source.school_name_ar, 'معهد محمدية الإسلامي تانجول'),
+    school_subtitle_ar: read(
+      source.school_subtitle_ar,
       'المجلس التعليمي للمرحلتين الابتدائية والمتوسطة التابع للرئاسة الفرعية للجمعية المحمدية',
-    school_name_id: source.school_name ?? 'Muhammadiyah Boarding School (MBS) Tanggul',
-    school_address_line1:
-      source.school_address_line1 ??
-      source.school_address ??
+    ),
+    school_name_id: read(source.school_name, 'Muhammadiyah Boarding School (MBS) Tanggul'),
+    school_address_line1: read(
+      source.school_address_line1 ?? source.school_address,
       'Jl. Pemandian No. 88 Dusun Krajan II Patemon Tanggul Jember 68155',
-    school_address_line2:
-      source.school_address_line2 ??
+    ),
+    school_address_line2: read(
+      source.school_address_line2,
       "Asrama Tahfidz Al-Qur'an Bambu Kuning Jl. Teratai No. 11 Tanggul Jember 68155",
+    ),
     logo_url: source.logo_url ?? '/logos/logo-mbs.png',
-    headmaster_name_id: headmasterName,
-    headmaster_name_ar: source.headmaster_name_ar ?? translitToAr(headmasterName),
-    headmaster_title_id: source.headmaster_title_id ?? 'Direktur MBS Tanggul',
-    headmaster_title_ar: source.headmaster_title_ar ?? 'مدير معهد محمدية الإسلامي تانجول',
-    pengasuh_name_id: pengasuhName,
-    pengasuh_name_ar: source.pengasuh_name_ar ?? translitToAr(pengasuhName),
+    headmaster_name_id: normalizeLabelText(headmasterName),
+    headmaster_name_ar: read(source.headmaster_name_ar, translitToAr(headmasterName)),
+    headmaster_title_id: read(source.headmaster_title_id, 'Direktur MBS Tanggul'),
+    headmaster_title_ar: read(source.headmaster_title_ar, 'مدير معهد محمدية الإسلامي تانجول'),
+    pengasuh_name_id: normalizeLabelText(pengasuhName),
+    pengasuh_name_ar: read(source.pengasuh_name_ar, translitToAr(pengasuhName)),
     report_color_primary: source.report_color_primary ?? source.color_primary ?? '#1a5c35',
     report_color_secondary: source.report_color_secondary ?? source.color_secondary ?? '#c8a400',
     report_labels: source.report_labels ?? {},
+    report_template: source.report_template ?? null,
     app_domain: source.app_domain ?? 'laporanmu.my.id',
   }
 }

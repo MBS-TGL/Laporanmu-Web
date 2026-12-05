@@ -2,11 +2,10 @@ import { QRCodeSVG } from 'qrcode.react'
 import type { CSSProperties } from 'react'
 import {
   BULAN,
-  LABEL,
   LIST_KAMAR,
-  getReportLabels,
   toArabicNum,
 } from './labels'
+import { resolvePrintLabels, resolvePrintSettings } from './resolveLabels'
 import { DEFAULT_LAYOUT_CONFIG, type LayoutConfig } from './layout'
 import {
   getGradePredicate,
@@ -23,6 +22,9 @@ import {
   type PrintStudent,
 } from './adapters'
 import type { PrintCriterion, PrintFlags } from './criteria'
+import { Block } from './Block'
+import { isBlockApplicable, resolveTemplate, type BlockConfig, type ReportBlockId } from './template'
+import { resolveLogoConfig, resolveLogoSource } from './logo'
 import { SignatureBlock } from './SignatureBlock'
 import { titleCaseName } from './text'
 import { translitClassToAr, translitToAr } from './translit'
@@ -57,7 +59,7 @@ export function PrintCard({
   criteria,
   scores,
   extra,
-  settings,
+  settings: rawSettings,
   reportType,
   flags,
   bulan,
@@ -75,8 +77,36 @@ export function PrintCard({
   layoutConfig,
 }: PrintCardProps) {
   const isAr = lang === 'ar'
-  const L = LABEL[lang]
-  const RL = getReportLabels(settings)
+  const settings = resolvePrintSettings(rawSettings, reportType)
+  const RL = resolvePrintLabels(rawSettings, reportType)
+  // Label statis tetap dibaca per bahasa dari hasil resolver, supaya bisa di-edit.
+  const L = {
+    studentName: RL.studentName[lang], room: RL.room[lang], class: RL.class[lang],
+    year: RL.year[lang], subject: RL.subject[lang], score: RL.score[lang],
+    grade: RL.grade[lang], num: RL.num[lang], weight: RL.weight[lang],
+    height: RL.height[lang], ziyadah: RL.ziyadah[lang], murojaah: RL.murojaah[lang],
+    totalHafalan: RL.totalHafalan[lang], sick: RL.sick[lang], home: RL.home[lang],
+    izin: RL.izin[lang], alpa: RL.alpa[lang], gradeScale: RL.gradeScale[lang],
+    musyrif: RL.musyrif[lang], guardian: RL.guardian[lang], month: RL.month[lang],
+    subjectLisan: RL.subjectLisan[lang], totalLisan: RL.totalLisan[lang],
+    avgLisan: RL.avgLisan[lang], guardianLisan: RL.guardianLisan[lang],
+    practicalTitle: RL.practicalTitle[lang], practicalSubject: RL.practicalSubject[lang],
+    practicalPredicate: RL.practicalPredicate[lang], gradeSystem: RL.gradeSystem[lang],
+    hafalanLisan: RL.hafalanLisan[lang],
+  } as const
+  // Template khusus tipe rapor ini; jika belum ada, pakai template dasar.
+  const template = resolveTemplate(settings.report_template, reportType)
+  const blockConfig = (id: ReportBlockId): { config: BlockConfig; order: number } => {
+    for (const zone of [template.body, template.footer]) {
+      const order = zone.findIndex((block) => block.id === id)
+      if (order >= 0) {
+        // Blok yang tidak punya isi untuk tipe ini disembunyikan agar jarak atasnya tidak menyisakan ruang kosong.
+        const config = isBlockApplicable(id, reportType) ? zone[order] : { ...zone[order], visible: false }
+        return { config, order }
+      }
+    }
+    return { config: { id, visible: isBlockApplicable(id, reportType) }, order: 0 }
+  }
   const lc = { ...DEFAULT_LAYOUT_CONFIG, ...layoutConfig }
   const isA4 = pageSize === 'a4'
   const pageW = pageSize === 'f4' ? '215mm' : '210mm'
@@ -95,7 +125,8 @@ export function PrintCard({
   // Ujian Lisan: materi praktik dicetak di bagian sendiri dan tidak ikut jumlah/rata-rata
   const lisanCriteria = isLisan ? criteria.filter((criterion) => !criterion.practical) : criteria
   const practicalCriteria = isLisan ? criteria.filter((criterion) => criterion.practical) : []
-  const subjectHeader = isLisan ? L.subjectLisan : L.subject
+  const subjectHeaderKey = isLisan ? 'subjectLisan' : 'subject'
+  const subjectHeader = L[subjectHeaderKey]
 
   const displayName = isAr
     ? student.nameAr || titleCaseName(student.name)
@@ -161,9 +192,26 @@ export function PrintCard({
     return value
   }
 
+  const reportTitleKey = reportType === 'bulanan'
+    ? 'monthly_report'
+    : isLisan
+      ? 'ujian_lisan_report'
+      : isMapelPondok
+        ? 'ujian_pondok_report'
+        : 'general_report'
+  const periodTitleKey = reportType === 'bulanan'
+    ? 'month'
+    : isLisan
+      ? 'period_prefix_lisan'
+      : isMapelPondok
+        ? 'period_prefix_pondok'
+        : 'period_prefix_general'
+
   const reportTitle =
     reportType === 'bulanan'
-      ? L.reportTitle
+      ? isAr
+        ? RL.monthly_report.ar
+        : RL.monthly_report.id
       : isLisan
         ? isAr
           ? RL.ujian_lisan_report.ar
@@ -173,8 +221,8 @@ export function PrintCard({
             ? RL.ujian_pondok_report.ar
             : RL.ujian_pondok_report.id
           : isAr
-            ? 'تقرير عام'
-            : 'Rapor Umum'
+            ? RL.general_report.ar
+            : RL.general_report.id
 
   const semesterPair = semester === 2 ? RL.semester_genap : RL.semester_ganjil
   const periodTitle =
@@ -189,9 +237,10 @@ export function PrintCard({
           return isAr ? `${prefix.ar} ${semesterPair.ar}` : `${prefix.id} ${semesterPair.id}`
         })()
 
-  const unitLogo = /sma|^(10|11|12)/i.test(className)
-    ? '/logos/logo-sma.jpg'
-    : '/logos/logo-smp.png'
+  const logoConfig = resolveLogoConfig(settings.report_template, reportType, settings.logo_url)
+  const unitLogo = resolveLogoSource('unit', logoConfig.unit, className)
+  const pondokLogo = resolveLogoSource('pondok', logoConfig.pondok, className)
+  const logoPx = compactLisan ? 77 : 90
 
   const headerCell: CSSProperties = {
     border,
@@ -262,7 +311,8 @@ export function PrintCard({
     ? [
         {
           key: 'pengasuh',
-          label: isSemesterExam ? 'رئيس المدرسة' : settings.headmaster_title_ar || 'المشرف',
+          labelKey: isSemesterExam ? 'role_kepala_sekolah' : 'role_pengasuh',
+          label: isSemesterExam ? RL.role_kepala_sekolah.ar : settings.headmaster_title_ar || RL.role_pengasuh.ar,
           nama: isSemesterExam ? displayHeadmaster : displayPengasuh,
           topLabel: undefined as string | undefined,
           mode: signMode,
@@ -270,7 +320,8 @@ export function PrintCard({
         },
         {
           key: 'wali_kelas',
-          label: isSemesterExam ? 'رائد الفصل' : L.musyrif,
+          labelKey: isSemesterExam ? 'role_wali_kelas_ujian' : 'role_wali_kelas',
+          label: isSemesterExam ? RL.role_wali_kelas_ujian.ar : RL.role_wali_kelas.ar,
           nama: displayMusyrif || '',
           topLabel: undefined as string | undefined,
           mode: signMode,
@@ -278,6 +329,7 @@ export function PrintCard({
         },
         {
           key: 'wali_santri',
+          labelKey: isLisan ? 'guardianLisan' : 'guardian',
           label: isLisan ? L.guardianLisan : L.guardian,
           nama: displayGuardian,
           topLabel: undefined as string | undefined,
@@ -288,6 +340,7 @@ export function PrintCard({
     : [
         {
           key: 'wali_santri',
+          labelKey: isLisan ? 'guardianLisan' : 'guardian',
           label: isLisan ? L.guardianLisan : L.guardian,
           nama: displayGuardian,
           topLabel: undefined as string | undefined,
@@ -296,15 +349,17 @@ export function PrintCard({
         },
         {
           key: 'wali_kelas',
-          label: isSemesterExam ? 'Wali Kelas' : 'Kepala Sekolah',
+          labelKey: isSemesterExam ? 'role_wali_kelas_ujian' : 'role_kepala_sekolah',
+          label: isSemesterExam ? RL.role_wali_kelas_ujian.id : RL.role_kepala_sekolah.id,
           nama: isSemesterExam ? displayMusyrif || '' : displayHeadmaster,
-          topLabel: isSemesterExam ? undefined : 'Mengetahui,',
+          topLabel: isSemesterExam ? undefined : RL.top_label_mengetahui.id,
           mode: signMode,
           qrValue: signatureQr('wali_kelas'),
         },
         {
           key: 'pengasuh',
-          label: isSemesterExam ? 'Kepala Sekolah' : settings.headmaster_title_id,
+          labelKey: isSemesterExam ? 'role_kepala_sekolah' : 'role_pengasuh',
+          label: isSemesterExam ? RL.role_kepala_sekolah.id : settings.headmaster_title_id,
           nama: isSemesterExam ? displayHeadmaster : displayPengasuh,
           topLabel: undefined as string | undefined,
           mode: signMode,
@@ -375,9 +430,9 @@ export function PrintCard({
                   </colgroup>
                   <thead>
                     <tr>
-                      <th style={miniHead}>{L.num}</th>
-                      <th style={miniHead}>{L.practicalSubject}</th>
-                      <th style={miniHead}>{L.score}</th>
+                      <th data-label-key="num" style={miniHead}>{L.num}</th>
+                      <th data-label-key="practicalSubject" style={miniHead}>{L.practicalSubject}</th>
+                      <th data-label-key="score" style={miniHead}>{L.score}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -403,7 +458,7 @@ export function PrintCard({
                   </colgroup>
                   <thead>
                     <tr>
-                      <th colSpan={2} style={miniHead}>{L.practicalPredicate}</th>
+                      <th data-label-key="practicalPredicate" colSpan={2} style={miniHead}>{L.practicalPredicate}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -426,7 +481,7 @@ export function PrintCard({
                 </colgroup>
                 <thead>
                   <tr>
-                    <th colSpan={2} style={miniHead}>{L.gradeSystem}</th>
+                    <th data-label-key="gradeSystem" colSpan={2} style={miniHead}>{L.gradeSystem}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -468,71 +523,90 @@ export function PrintCard({
     >
       <style>{`
         .raport-signature-row { display: flex !important; flex-direction: row !important; justify-content: space-between !important; gap: 10px !important; }
-        .raport-card-body { flex: 1 1 auto; min-height: 0; }
-        .raport-card-footer { flex-shrink: 0; margin-top: auto; }
+        .raport-card-body { flex: 1 1 auto; min-height: 0; display: flex !important; flex-direction: column !important; }
+        .raport-card-footer { flex-shrink: 0; margin-top: auto; display: flex !important; flex-direction: column !important; }
       `}</style>
 
       <div className="raport-card-body">
+        <Block {...blockConfig('kop')}>
         {/* Kop sekolah */}
         <div style={{ marginBottom: compactLisan ? 3 : isA4 ? 6 : 12 }}>
           <table style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse', border: 'none', margin: '0 0 10px 0' }}>
             <tbody>
               <tr>
-                <td style={{ width: logoPt, verticalAlign: 'middle', textAlign: 'center' }}>
-                  <img
-                    src={unitLogo}
-                    alt="Logo unit"
-                    style={{ maxWidth: logoPt, maxHeight: logoPt, objectFit: 'contain', display: 'block', margin: '0 auto' }}
-                  />
+                <td
+                  data-logo-slot="unit"
+                  style={{ width: logoPt, verticalAlign: 'middle', textAlign: 'center' }}
+                >
+                  {unitLogo && (
+                    <img
+                      src={unitLogo}
+                      alt="Logo unit"
+                      width={logoPx}
+                      height={logoPx}
+                      style={{ maxWidth: logoPt, maxHeight: logoPt, objectFit: 'contain', display: 'block', margin: '0 auto' }}
+                    />
+                  )}
                 </td>
                 <td style={{ padding: '0 10px', verticalAlign: 'middle', textAlign: 'center' }}>
                   {settings.school_subtitle_ar && (
-                    <div style={{ fontSize: '12.5pt', color: '#444', direction: 'rtl', marginBottom: 2, fontFamily: RAPORT_AR_FONT, fontWeight: 700, lineHeight: 1.3 }}>
+                    <div data-label-key="identity:school_subtitle_ar" style={{ fontSize: '12.5pt', color: '#444', direction: 'rtl', marginBottom: 2, fontFamily: RAPORT_AR_FONT, fontWeight: 700, lineHeight: 1.3 }}>
                       {settings.school_subtitle_ar}
                     </div>
                   )}
-                  <div style={{ fontSize: '30pt', fontWeight: 900, color: settings.report_color_primary, direction: 'rtl', fontFamily: RAPORT_AR_FONT, lineHeight: 1.05, marginBottom: 4 }}>
+                  <div data-label-key="identity:school_name_ar" style={{ fontSize: '30pt', fontWeight: 900, color: settings.report_color_primary, direction: 'rtl', fontFamily: RAPORT_AR_FONT, lineHeight: 1.05, marginBottom: 4 }}>
                     {settings.school_name_ar}
                   </div>
-                  <div style={{ fontSize: '15pt', fontWeight: 800, letterSpacing: 0.8, color: '#111', marginTop: 2 }}>
+                  <div data-label-key="identity:school_name_id" style={{ fontSize: '15pt', fontWeight: 800, letterSpacing: 0.8, color: '#111', marginTop: 2 }}>
                     {settings.school_name_id}
                   </div>
                   <div style={{ fontSize: '8.5pt', color: '#666', marginTop: 4, lineHeight: 1.3, fontWeight: 400, fontFamily: RAPORT_SANS }}>
-                    <div>{settings.school_address_line1}</div>
-                    <div>{settings.school_address_line2}</div>
+                    <div data-label-key="identity:school_address_line1">{settings.school_address_line1}</div>
+                    <div data-label-key="identity:school_address_line2">{settings.school_address_line2}</div>
                   </div>
                 </td>
-                <td style={{ width: logoPt, verticalAlign: 'middle', textAlign: 'center' }}>
-                  <img
-                    src={settings.logo_url}
-                    alt="Logo pondok"
-                    style={{ maxWidth: logoPt, maxHeight: logoPt, objectFit: 'contain', display: 'block', margin: '0 auto' }}
-                  />
+                <td
+                  data-logo-slot="pondok"
+                  style={{ width: logoPt, verticalAlign: 'middle', textAlign: 'center' }}
+                >
+                  {pondokLogo && (
+                    <img
+                      src={pondokLogo}
+                      alt="Logo pondok"
+                      width={logoPx}
+                      height={logoPx}
+                      style={{ maxWidth: logoPt, maxHeight: logoPt, objectFit: 'contain', display: 'block', margin: '0 auto' }}
+                    />
+                  )}
                 </td>
               </tr>
             </tbody>
           </table>
-          <div style={{ height: 3, background: `linear-gradient(90deg, ${settings.report_color_primary}, ${settings.report_color_secondary}, ${settings.report_color_primary})` }} />
-          <div style={{ borderBottom: `3px double ${settings.report_color_primary}`, marginTop: 3 }} />
+          <div data-label-key="identity:report_color_primary" style={{ height: 3, background: `linear-gradient(90deg, ${settings.report_color_primary}, ${settings.report_color_secondary}, ${settings.report_color_primary})` }} />
+          <div data-label-key="identity:report_color_secondary" style={{ borderBottom: `3px double ${settings.report_color_primary}`, marginTop: 3 }} />
         </div>
+        </Block>
 
+        <Block {...blockConfig('title')}>
         {/* Judul laporan */}
         <div style={{ textAlign: 'center', margin: compactLisan ? '3px 0 5px' : isA4 ? '6px 0 8px' : '12px 0 16px', fontFamily: isAr ? RAPORT_AR_FONT : 'inherit' }}>
           <div style={{ fontSize: isAr ? (compactLisan ? '24pt' : '28pt') : '18pt', fontWeight: 900, direction: isAr ? 'rtl' : 'ltr', lineHeight: isAr ? 1.15 : 1.3, textTransform: isAr ? undefined : 'uppercase' }}>
-            {reportTitle}
+            <span data-label-key={reportTitleKey}>{reportTitle}</span>
           </div>
           <div style={{ fontSize: isAr ? (compactLisan ? '19pt' : '22pt') : '14pt', fontWeight: 700, direction: isAr ? 'rtl' : 'ltr', marginTop: isAr ? 4 : 10, lineHeight: isAr ? 1.15 : 1.3, textTransform: isLisan && !isAr ? '' : undefined }}>
-            {periodTitle}
+            <span data-label-key={periodTitleKey}>{periodTitle}</span>
           </div>
         </div>
+        </Block>
 
+        <Block {...blockConfig('studentInfo')}>
         {/* Info santri */}
         <table style={{ width: '100%', marginBottom: isA4 ? 6 : 10, fontSize: isAr ? '10.5pt' : '11.5pt', borderCollapse: 'collapse', tableLayout: 'fixed', direction: isAr ? 'rtl' : 'ltr' }}>
           <tbody>
             <tr style={{ borderBottom: '1px solid #ccc' }}>
               <td style={{ width: '14%', verticalAlign: 'middle', padding: rowPadding }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', paddingRight: isAr ? 0 : '10px' }}>
-                  <span>{L.studentName}</span>
+                  <span data-label-key="studentName">{L.studentName}</span>
                   <span>:</span>
                 </div>
               </td>
@@ -541,7 +615,7 @@ export function PrintCard({
               </td>
               <td style={{ width: '14%', verticalAlign: 'middle', padding: rowPadding }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', paddingRight: isAr ? 0 : '10px' }}>
-                  <span>{isSemesterExam ? L.class : L.room}</span>
+                  <span data-label-key={isSemesterExam ? 'class' : 'room'}>{isSemesterExam ? L.class : L.room}</span>
                   <span>:</span>
                 </div>
               </td>
@@ -552,7 +626,7 @@ export function PrintCard({
             <tr style={{ borderBottom: '1px solid #ccc' }}>
               <td style={{ width: '14%', verticalAlign: 'middle', padding: rowPadding }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', paddingRight: isAr ? 0 : '10px' }}>
-                  <span>{isSemesterExam ? (isAr ? 'رقم الطالب' : 'No. Absen') : L.class}</span>
+                  <span data-label-key={isSemesterExam ? 'absen_number_label' : 'class'}>{isSemesterExam ? (isAr ? RL.absen_number_label.ar : RL.absen_number_label.id) : L.class}</span>
                   <span>:</span>
                 </div>
               </td>
@@ -561,7 +635,7 @@ export function PrintCard({
               </td>
               <td style={{ width: '14%', verticalAlign: 'middle', padding: rowPadding }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', paddingRight: isAr ? 0 : '10px' }}>
-                  <span>{L.year}</span>
+                  <span data-label-key="year">{L.year}</span>
                   <span>:</span>
                 </div>
               </td>
@@ -571,7 +645,9 @@ export function PrintCard({
             </tr>
           </tbody>
         </table>
+        </Block>
 
+        <Block {...blockConfig('scores')}>
         {/* Tabel nilai */}
         <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', fontSize: '10.5pt', marginBottom: isA4 ? 6 : 12 }}>
           <thead>
@@ -579,34 +655,34 @@ export function PrintCard({
               {isAr ? (
                 isMapelPondok ? (
                   <>
-                    <th style={{ ...headerCell, width: `${lc.gradeColWidth}%` }}>{L.grade}</th>
-                    <th style={{ ...headerCell, width: `${lc.scoreColWidth}%` }}>{L.score}</th>
-                    <th style={{ ...headerCell, width: '8%' }}>{RL.kkm_label.ar}</th>
-                    <th style={headerCell} colSpan={2}>{subjectHeader}</th>
-                    <th style={{ ...headerCell, width: `${lc.numColWidth}%` }}>{L.num}</th>
+                    <th data-label-key="grade" style={{ ...headerCell, width: `${lc.gradeColWidth}%` }}>{L.grade}</th>
+                    <th data-label-key="score" style={{ ...headerCell, width: `${lc.scoreColWidth}%` }}>{L.score}</th>
+                    <th data-label-key="kkm_label" style={{ ...headerCell, width: '8%' }}>{RL.kkm_label.ar}</th>
+                    <th data-label-key={subjectHeaderKey} style={headerCell} colSpan={2}>{subjectHeader}</th>
+                    <th data-label-key="num" style={{ ...headerCell, width: `${lc.numColWidth}%` }}>{L.num}</th>
                   </>
                 ) : (
                   <>
-                    <th style={{ ...headerCell, width: `${lc.gradeColWidth}%` }}>{L.grade}</th>
-                    <th style={{ ...headerCell, width: `${lc.scoreColWidth}%` }}>{L.score}</th>
-                    <th style={headerCell} colSpan={2}>{subjectHeader}</th>
-                    <th style={{ ...headerCell, width: `${lc.numColWidth}%` }}>{L.num}</th>
+                    <th data-label-key="grade" style={{ ...headerCell, width: `${lc.gradeColWidth}%` }}>{L.grade}</th>
+                    <th data-label-key="score" style={{ ...headerCell, width: `${lc.scoreColWidth}%` }}>{L.score}</th>
+                    <th data-label-key={subjectHeaderKey} style={headerCell} colSpan={2}>{subjectHeader}</th>
+                    <th data-label-key="num" style={{ ...headerCell, width: `${lc.numColWidth}%` }}>{L.num}</th>
                   </>
                 )
               ) : isMapelPondok ? (
                 <>
-                  <th style={{ ...headerCell, width: `${lc.numColWidth}%` }}>{L.num}</th>
-                  <th style={headerCell} colSpan={2}>{subjectHeader}</th>
-                  <th style={{ ...headerCell, width: '8%' }}>{RL.kkm_label.id}</th>
-                  <th style={{ ...headerCell, width: `${lc.scoreColWidth}%` }}>{L.score}</th>
-                  <th style={{ ...headerCell, width: `${lc.gradeColWidth}%` }}>{L.grade}</th>
+                  <th data-label-key="num" style={{ ...headerCell, width: `${lc.numColWidth}%` }}>{L.num}</th>
+                  <th data-label-key={subjectHeaderKey} style={headerCell} colSpan={2}>{subjectHeader}</th>
+                  <th data-label-key="kkm_label" style={{ ...headerCell, width: '8%' }}>{RL.kkm_label.id}</th>
+                  <th data-label-key="score" style={{ ...headerCell, width: `${lc.scoreColWidth}%` }}>{L.score}</th>
+                  <th data-label-key="grade" style={{ ...headerCell, width: `${lc.gradeColWidth}%` }}>{L.grade}</th>
                 </>
               ) : (
                 <>
-                  <th style={{ ...headerCell, width: `${lc.numColWidth}%` }}>{L.num}</th>
-                  <th style={headerCell} colSpan={2}>{subjectHeader}</th>
-                  <th style={{ ...headerCell, width: `${lc.scoreColWidth}%` }}>{L.score}</th>
-                  <th style={{ ...headerCell, width: `${lc.gradeColWidth}%` }}>{L.grade}</th>
+                  <th data-label-key="num" style={{ ...headerCell, width: `${lc.numColWidth}%` }}>{L.num}</th>
+                  <th data-label-key={subjectHeaderKey} style={headerCell} colSpan={2}>{subjectHeader}</th>
+                  <th data-label-key="score" style={{ ...headerCell, width: `${lc.scoreColWidth}%` }}>{L.score}</th>
+                  <th data-label-key="grade" style={{ ...headerCell, width: `${lc.gradeColWidth}%` }}>{L.grade}</th>
                 </>
               )}
             </tr>
@@ -665,13 +741,13 @@ export function PrintCard({
                       {filledScores.length ? toArabicNum(total) : '—'}
                     </td>
                     <td colSpan={3} style={{ ...footCell, padding: `${cellPadding} 10px`, textAlign: 'right', fontWeight: 700, background: '#f0f4f8', fontFamily: RAPORT_AR_FONT }}>
-                      {RL.total_label.ar}
+                      <span data-label-key="total_label">{RL.total_label.ar}</span>
                     </td>
                   </>
                 ) : (
                   <>
                     <td colSpan={3} style={{ ...footCell, padding: `${cellPadding} 10px`, textAlign: 'left', fontWeight: 700, background: '#f0f4f8' }}>
-                      {RL.total_label.id}
+                      <span data-label-key="total_label">{RL.total_label.id}</span>
                     </td>
                     <td style={{ ...footCell, padding: `${cellPadding} 6px`, textAlign: 'center', fontWeight: 700 }}>{filledScores.length ? total : '—'}</td>
                     <td style={footCell} />
@@ -686,13 +762,13 @@ export function PrintCard({
                       {averageText === '—' ? '—' : toArabicNum(averageText)}
                     </td>
                     <td colSpan={3} style={{ ...footCell, padding: `${cellPadding} 10px`, textAlign: 'right', fontWeight: 700, background: '#f0f4f8', fontFamily: RAPORT_AR_FONT }}>
-                      {RL.avg_label.ar}
+                      <span data-label-key="avg_label">{RL.avg_label.ar}</span>
                     </td>
                   </>
                 ) : (
                   <>
                     <td colSpan={3} style={{ ...footCell, padding: `${cellPadding} 10px`, textAlign: 'left', fontWeight: 700, background: '#f0f4f8' }}>
-                      {RL.avg_label.id}
+                      <span data-label-key="avg_label">{RL.avg_label.id}</span>
                     </td>
                     <td style={{ ...footCell, padding: `${cellPadding} 6px`, textAlign: 'center', fontWeight: 700 }}>{averageText}</td>
                     <td style={footCell} />
@@ -702,7 +778,9 @@ export function PrintCard({
             </tfoot>
           )}
         </table>
+        </Block>
 
+        <Block {...blockConfig('summary')}>
         {isSemesterExam && !isLisan && filledScores.length > 0 && (
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '10.5pt', marginBottom: 6, marginTop: -1, direction: isAr ? 'rtl' : 'ltr' }}>
             <tbody>
@@ -710,11 +788,11 @@ export function PrintCard({
                 {isAr ? (
                   <>
                     <td style={{ border, padding: '4px 16px', textAlign: 'center', fontWeight: 700, background: '#f0f4f8', width: '25%', fontFamily: RAPORT_AR_FONT }}>{toArabicNum(total)}</td>
-                    <td style={{ border, padding: '4px 14px', textAlign: 'right', fontFamily: RAPORT_AR_FONT, fontWeight: 700 }}>{RL.total_label.ar}</td>
+                    <td data-label-key="total_label" style={{ border, padding: '4px 14px', textAlign: 'right', fontFamily: RAPORT_AR_FONT, fontWeight: 700 }}><span data-label-key="total_label">{RL.total_label.ar}</span></td>
                   </>
                 ) : (
                   <>
-                    <td style={{ border, padding: '4px 14px', textAlign: 'left', fontWeight: 700 }}>{RL.total_label.id}</td>
+                    <td data-label-key="total_label" style={{ border, padding: '4px 14px', textAlign: 'left', fontWeight: 700 }}><span data-label-key="total_label">{RL.total_label.id}</span></td>
                     <td style={{ border, padding: '4px 16px', textAlign: 'center', fontWeight: 700, background: '#f0f4f8', width: '25%' }}>{total}</td>
                   </>
                 )}
@@ -723,11 +801,11 @@ export function PrintCard({
                 {isAr ? (
                   <>
                     <td style={{ border, padding: '4px 16px', textAlign: 'center', fontWeight: 700, background: '#f0f4f8', width: '25%', fontFamily: RAPORT_AR_FONT }}>{toArabicNum(averageText === '—' ? '0' : averageText)}</td>
-                    <td style={{ border, padding: '4px 14px', textAlign: 'right', fontFamily: RAPORT_AR_FONT, fontWeight: 700 }}>{RL.avg_label.ar}</td>
+                    <td data-label-key="avg_label" style={{ border, padding: '4px 14px', textAlign: 'right', fontFamily: RAPORT_AR_FONT, fontWeight: 700 }}><span data-label-key="avg_label">{RL.avg_label.ar}</span></td>
                   </>
                 ) : (
                   <>
-                    <td style={{ border, padding: '4px 14px', textAlign: 'left', fontWeight: 700 }}>{RL.avg_label.id}</td>
+                    <td data-label-key="avg_label" style={{ border, padding: '4px 14px', textAlign: 'left', fontWeight: 700 }}><span data-label-key="avg_label">{RL.avg_label.id}</span></td>
                     <td style={{ border, padding: '4px 16px', textAlign: 'center', fontWeight: 700, background: '#f0f4f8', width: '25%' }}>{averageText}</td>
                   </>
                 )}
@@ -760,7 +838,7 @@ export function PrintCard({
                     fontFamily: isAr ? RAPORT_AR_FONT : 'inherit',
                   }}
                 >
-                  {L.hafalanLisan}
+                  <span data-label-key="hafalanLisan">{L.hafalanLisan}</span>
                 </td>
                 <td
                   style={{
@@ -778,28 +856,30 @@ export function PrintCard({
         ) : null}
 
         {lisanSummary}
+        </Block>
 
+        <Block {...blockConfig('support')}>
         {showBlocks && (
           <>
             <div style={{ display: 'flex', gap: 0, marginBottom: isA4 ? 8 : 14, flexDirection: isAr ? 'row-reverse' : 'row', alignItems: 'stretch' }}>
               <div style={{ width: '40%', flexShrink: 0, display: 'flex', flexDirection: 'column', paddingRight: 7 }}>
-                <div style={sectionTitleStyle}>{isAr ? RL.section_perilaku.ar : RL.section_perilaku.id}</div>
+                <div data-label-key="section_perilaku" style={sectionTitleStyle}>{isAr ? RL.section_perilaku.ar : RL.section_perilaku.id}</div>
                 <table style={{ width: '100%', height: '100%', borderCollapse: 'collapse', flex: 1 }}>
                   <tbody>
                     {[
-                      { key: 'pelanggaran', label: RL.pelanggaran_label },
-                      { key: 'prestasi', label: RL.prestasi_label },
-                      { key: 'sholat', label: RL.sholat_label },
+                      { key: 'pelanggaran', label: RL.pelanggaran_label, labelKey: 'pelanggaran_label' },
+                      { key: 'prestasi', label: RL.prestasi_label, labelKey: 'prestasi_label' },
+                      { key: 'sholat', label: RL.sholat_label, labelKey: 'sholat_label' },
                     ].map((item) => (
                       <tr key={item.key} style={{ height: '33.33%' }}>
                         {isAr ? (
                           <>
                             <td style={{ ...sectionValue, width: '70%' }}>{displayText(extra[item.key])}</td>
-                            <td style={{ ...sectionLabel, width: '30%', textAlign: 'right' }}>{item.label.ar}</td>
+                            <td data-label-key={item.labelKey} style={{ ...sectionLabel, width: '30%', textAlign: 'right' }}>{item.label.ar}</td>
                           </>
                         ) : (
                           <>
-                            <td style={{ ...sectionLabel, width: '30%' }}>{item.label.id}</td>
+                            <td data-label-key={item.labelKey} style={{ ...sectionLabel, width: '30%' }}>{item.label.id}</td>
                             <td style={{ ...sectionValue, width: '70%' }}>{displayText(extra[item.key])}</td>
                           </>
                         )}
@@ -811,18 +891,18 @@ export function PrintCard({
 
               {flags.hasHafalan && (
                 <div style={{ width: '40%', flexShrink: 0, display: 'flex', flexDirection: 'column', paddingRight: 7 }}>
-                  <div style={sectionTitleStyle}>{isAr ? RL.section_hafalan.ar : RL.section_hafalan.id}</div>
+                  <div data-label-key="section_hafalan" style={sectionTitleStyle}>{isAr ? RL.section_hafalan.ar : RL.section_hafalan.id}</div>
                   <table style={{ width: '100%', height: '100%', borderCollapse: 'collapse', flex: 1 }}>
                     <tbody>
                       <tr style={{ height: lc.showCapaianHafalan ? '33.33%' : '50%' }}>
                         {isAr ? (
                           <>
                             <td style={{ ...sectionValue, width: '70%' }}>{displayVal(extra.ziyadah, true)}</td>
-                            <td style={{ ...sectionLabel, width: '30%', textAlign: 'right' }}>{L.ziyadah}</td>
+                            <td style={{ ...sectionLabel, width: '30%', textAlign: 'right' }}><span data-label-key="ziyadah">{L.ziyadah}</span></td>
                           </>
                         ) : (
                           <>
-                            <td style={{ ...sectionLabel, width: '30%' }}>{L.ziyadah}</td>
+                            <td style={{ ...sectionLabel, width: '30%' }}><span data-label-key="ziyadah">{L.ziyadah}</span></td>
                             <td style={{ ...sectionValue, width: '70%' }}>{displayVal(extra.ziyadah, true)}</td>
                           </>
                         )}
@@ -831,11 +911,11 @@ export function PrintCard({
                         {isAr ? (
                           <>
                             <td style={{ ...sectionValue, width: '70%' }}>{displayVal(extra.murojaah, true)}</td>
-                            <td style={{ ...sectionLabel, width: '30%', textAlign: 'right' }}>{L.murojaah}</td>
+                            <td style={{ ...sectionLabel, width: '30%', textAlign: 'right' }}><span data-label-key="murojaah">{L.murojaah}</span></td>
                           </>
                         ) : (
                           <>
-                            <td style={{ ...sectionLabel, width: '30%' }}>{L.murojaah}</td>
+                            <td style={{ ...sectionLabel, width: '30%' }}><span data-label-key="murojaah">{L.murojaah}</span></td>
                             <td style={{ ...sectionValue, width: '70%' }}>{displayVal(extra.murojaah, true)}</td>
                           </>
                         )}
@@ -845,11 +925,11 @@ export function PrintCard({
                           {isAr ? (
                             <>
                               <td style={{ ...sectionValue, width: '70%' }}>{displayVal(hafalanTotal, true)}</td>
-                              <td style={{ ...sectionLabel, width: '30%', textAlign: 'right' }}>{L.totalHafalan}</td>
+                              <td style={{ ...sectionLabel, width: '30%', textAlign: 'right' }}><span data-label-key="totalHafalan">{L.totalHafalan}</span></td>
                             </>
                           ) : (
                             <>
-                              <td style={{ ...sectionLabel, width: '30%' }}>{L.totalHafalan}</td>
+                              <td style={{ ...sectionLabel, width: '30%' }}><span data-label-key="totalHafalan">{L.totalHafalan}</span></td>
                               <td style={{ ...sectionValue, width: '70%' }}>{displayVal(hafalanTotal, true)}</td>
                             </>
                           )}
@@ -862,28 +942,28 @@ export function PrintCard({
 
               {flags.hasAttendance && (
                 <div style={{ width: flags.hasHafalan ? '20%' : '60%', flexShrink: 0, display: 'flex', flexDirection: 'column' }}>
-                  <div style={sectionTitleStyle}>{isAr ? RL.section_attendance.ar : RL.section_attendance.id}</div>
+                  <div data-label-key="section_attendance" style={sectionTitleStyle}>{isAr ? RL.section_attendance.ar : RL.section_attendance.id}</div>
                   <table style={{ width: '100%', height: '100%', borderCollapse: 'collapse', flex: 1 }}>
                     <tbody>
                       {[
-                        { key: 'hari_sakit', label: L.sick },
-                        { key: 'hari_izin', label: L.izin },
-                        { key: 'hari_alpa', label: L.alpa },
-                        { key: 'hari_pulang', label: L.home },
+                        { key: 'hari_sakit', label: L.sick, labelKey: 'sick' },
+                        { key: 'hari_izin', label: L.izin, labelKey: 'izin' },
+                        { key: 'hari_alpa', label: L.alpa, labelKey: 'alpa' },
+                        { key: 'hari_pulang', label: L.home, labelKey: 'home' },
                       ].map((item) => (
                         <tr key={item.key}>
                           {isAr ? (
                             <>
-                              <td style={{ ...sectionValue, width: '50%', padding: absPadding }}>
-                                {displayVal(extra[item.key], true) === '—' ? '—' : `${displayVal(extra[item.key], true)} يَوْم`}
+                              <td data-label-key="day_suffix" style={{ ...sectionValue, width: '50%', padding: absPadding }}>
+                                {displayVal(extra[item.key], true) === '—' ? '—' : `${displayVal(extra[item.key], true)} ${RL.day_suffix.ar}`}
                               </td>
-                              <td style={{ ...sectionLabel, width: '50%', textAlign: 'right', padding: absPadding }}>{item.label}</td>
+                              <td data-label-key={item.labelKey} style={{ ...sectionLabel, width: '50%', textAlign: 'right', padding: absPadding }}>{item.label}</td>
                             </>
                           ) : (
                             <>
-                              <td style={{ ...sectionLabel, width: '50%', padding: absPadding }}>{item.label}</td>
-                              <td style={{ ...sectionValue, width: '50%', padding: absPadding }}>
-                                {displayVal(extra[item.key], true) === '—' ? '—' : `${displayVal(extra[item.key], true)} hari`}
+                              <td data-label-key={item.labelKey} style={{ ...sectionLabel, width: '50%', padding: absPadding }}>{item.label}</td>
+                              <td data-label-key="day_suffix" style={{ ...sectionValue, width: '50%', padding: absPadding }}>
+                                {displayVal(extra[item.key], true) === '—' ? '—' : `${displayVal(extra[item.key], true)} ${RL.day_suffix.id}`}
                               </td>
                             </>
                           )}
@@ -898,18 +978,18 @@ export function PrintCard({
             <div style={{ display: 'flex', gap: 0, marginBottom: isA4 ? 8 : 14, flexDirection: isAr ? 'row-reverse' : 'row', alignItems: 'stretch' }}>
               {flags.hasFisik && (
                 <div style={{ width: '25%', flexShrink: 0, display: 'flex', flexDirection: 'column', paddingRight: 7 }}>
-                  <div style={sectionTitleStyle}>{isAr ? RL.section_physical.ar : RL.section_physical.id}</div>
+                  <div data-label-key="section_physical" style={sectionTitleStyle}>{isAr ? RL.section_physical.ar : RL.section_physical.id}</div>
                   <table style={{ width: '100%', height: '100%', borderCollapse: 'collapse', flex: 1 }}>
                     <tbody>
                       <tr style={{ height: '50%' }}>
                         {isAr ? (
                           <>
                             <td style={{ ...sectionValue, width: '35%' }}>{extra.berat_badan ? `${extra.berat_badan} kg` : '—'}</td>
-                            <td style={{ ...sectionLabel, textAlign: 'right' }}>{L.weight}</td>
+                            <td style={{ ...sectionLabel, textAlign: 'right' }}><span data-label-key="weight">{L.weight}</span></td>
                           </>
                         ) : (
                           <>
-                            <td style={sectionLabel}>{L.weight}</td>
+                            <td style={sectionLabel}><span data-label-key="weight">{L.weight}</span></td>
                             <td style={{ ...sectionValue, width: '35%' }}>{extra.berat_badan ? `${extra.berat_badan} kg` : '—'}</td>
                           </>
                         )}
@@ -918,11 +998,11 @@ export function PrintCard({
                         {isAr ? (
                           <>
                             <td style={{ ...sectionValue, width: '35%' }}>{extra.tinggi_badan ? `${extra.tinggi_badan} cm` : '—'}</td>
-                            <td style={{ ...sectionLabel, textAlign: 'right' }}>{L.height}</td>
+                            <td style={{ ...sectionLabel, textAlign: 'right' }}><span data-label-key="height">{L.height}</span></td>
                           </>
                         ) : (
                           <>
-                            <td style={sectionLabel}>{L.height}</td>
+                            <td style={sectionLabel}><span data-label-key="height">{L.height}</span></td>
                             <td style={{ ...sectionValue, width: '35%' }}>{extra.tinggi_badan ? `${extra.tinggi_badan} cm` : '—'}</td>
                           </>
                         )}
@@ -934,7 +1014,7 @@ export function PrintCard({
 
               {flags.hasCatatan && (
                 <div style={{ width: '50%', flexShrink: 0, alignSelf: 'stretch', border: '1px solid #ccc', borderRadius: 4, padding: isA4 ? '6px 10px' : '8px 12px', display: 'flex', flexDirection: 'column' }}>
-                  <div style={{ fontWeight: 700, fontSize: isAr ? '12pt' : '9pt', color: '#555', marginBottom: 4, direction: isAr ? 'rtl' : 'ltr', fontFamily: isAr ? RAPORT_AR_FONT : 'inherit', textAlign: isAr ? 'right' : 'left' }}>
+                  <div data-label-key="catatan_label" style={{ fontWeight: 700, fontSize: isAr ? '12pt' : '9pt', color: '#555', marginBottom: 4, direction: isAr ? 'rtl' : 'ltr', fontFamily: isAr ? RAPORT_AR_FONT : 'inherit', textAlign: isAr ? 'right' : 'left' }}>
                     {isAr ? RL.catatan_label.ar : RL.catatan_label.id}
                   </div>
                   <div style={{ fontSize: isAr ? '12pt' : '9.5pt', direction: isAr ? 'rtl' : 'ltr', fontFamily: isAr ? RAPORT_AR_FONT : 'inherit', textAlign: isAr ? 'right' : 'left', lineHeight: isA4 ? 1.4 : 1.6, color: extra.catatan ? '#000' : '#999', fontStyle: extra.catatan ? 'normal' : 'italic', flex: 1 }}>
@@ -945,7 +1025,7 @@ export function PrintCard({
 
               <div style={{ width: '25%', flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 4 }}>
                 <div style={{ width: '100%', height: '40px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: isAr ? '13pt' : '10.5pt', fontWeight: 700, fontFamily: isAr ? RAPORT_AR_FONT : 'inherit', textAlign: 'center' }}>
-                  {isAr ? 'مربي الفصل' : 'Wali Kelas'}
+                  <span data-label-key="role_wali_kelas">{isAr ? RL.role_wali_kelas.ar : RL.role_wali_kelas.id}</span>
                 </div>
                 <div style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                   <div style={{ height: '80px' }} />
@@ -958,14 +1038,17 @@ export function PrintCard({
             </div>
           </>
         )}
+        </Block>
       </div>
 
       <div className="raport-card-footer">
+        <Block {...blockConfig('signature')}>
         <div className="raport-signature-row" style={{ display: 'flex', flexDirection: 'row', justifyContent: 'space-between', direction: isAr ? 'rtl' : 'ltr', gap: 10 }}>
           {signatures.map((signature) => (
             <SignatureBlock
               key={signature.key}
               label={signature.label}
+              labelKey={signature.labelKey}
               topLabel={signature.topLabel}
               nama={signature.nama}
               mode={signature.mode}
@@ -974,7 +1057,9 @@ export function PrintCard({
             />
           ))}
         </div>
+        </Block>
 
+        <Block {...blockConfig('footer')}>
         <div style={{ marginTop: isA4 ? '6mm' : '8mm', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '7.5pt', color: '#888', borderTop: '1px solid #eee', paddingTop: '6px', direction: isAr ? 'rtl' : 'ltr' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             {signMode === 'qrcode' ? null : verifyUrl ? (
@@ -983,32 +1068,33 @@ export function PrintCard({
               <div style={{ width: 42, height: 42 }} />
             )}
             <div style={{ display: 'flex', flexDirection: 'column', textAlign: isAr ? 'right' : 'left', lineHeight: 1.2 }}>
-              <span style={{ fontWeight: 700, color: '#555' }}>{isAr ? 'بوابة LaporanMu الأكاديمية' : 'LaporanMu Academic Portal'}</span>
-              <span style={{ fontSize: '6.5pt', color: '#999', fontStyle: 'italic' }}>
+              <span data-label-key="footer_portal" style={{ fontWeight: 700, color: '#555' }}>{isAr ? RL.footer_portal.ar : RL.footer_portal.id}</span>
+              <span data-label-key={signMode === 'qrcode' ? 'footer_qr_signature' : 'footer_qr_manual'} style={{ fontSize: '6.5pt', color: '#999', fontStyle: 'italic' }}>
                 {signMode === 'qrcode'
                   ? isAr
-                    ? 'امسح رمز QR على التوقيع للتحقق'
-                    : 'Pindai QR pada kolom tanda tangan untuk verifikasi'
+                    ? RL.footer_qr_signature.ar
+                    : RL.footer_qr_signature.id
                   : isAr
-                    ? 'امسح الرمز للتحقق من صحة التقرير'
-                    : 'Pindai QR untuk verifikasi keaslian raport'}
+                    ? RL.footer_qr_manual.ar
+                    : RL.footer_qr_manual.id}
               </span>
             </div>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', textAlign: isAr ? 'left' : 'right', lineHeight: 1.3 }}>
-            <span style={{ fontWeight: 600, color: '#aaa' }}>
+            <span data-label-key="report_no_label" style={{ fontWeight: 600, color: '#aaa' }}>
               {isAr ? (
                 <>
-                  <span>رقم التقرير: </span>
+                  <span data-label-key="report_no_label">{RL.report_no_label.ar}</span>
                   <span dir="ltr" style={{ unicodeBidi: 'isolate' }}>{reportNo}</span>
                 </>
               ) : (
-                `No. Rapor: ${reportNo}`
+                `${RL.report_no_label.id}${reportNo}`
               )}
             </span>
-            <span>{isAr ? `تاريخ الطباعة: ${formatPrintDate('ar')}` : `Waktu Cetak: ${formatPrintDate('id')}`}</span>
+            <span data-label-key="print_time_label">{isAr ? `${RL.print_time_label.ar}${formatPrintDate('ar')}` : `${RL.print_time_label.id}${formatPrintDate('id')}`}</span>
           </div>
         </div>
+        </Block>
       </div>
     </div>
   )
