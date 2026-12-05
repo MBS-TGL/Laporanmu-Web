@@ -32,10 +32,13 @@ Aturan: terapkan file di `supabase/migrations/` sesuai urutan nama secara leksik
 | 0099 | unique index pemegang utama jabatan per entity + `resolve_signer` deterministik (perbaikan 0093) |
 | 0100 | profil sekolah per entity (PK uuid + RPC `current_school_settings`/`save_school_settings`) |
 | 0101 | job integritas arsip (`analytics.integrity_log` + RPC `integrity_status`) |
+| 0104 | tracer alumni: `alumni_profiles`, `tracer_campaigns`, `tracer_responses`, RPC `tracer_start`/`tracer_submit`/`tracer_summary` |
+| 0105 | **SALAH, sudah dijalankan**: `tracer_summary` mengabaikan respons kampanye terarsip, membuat `submitted` dan kolom kegiatan bertentangan. Diganti 0106 |
+| 0106 | ralat 0105: `tracer_summary` hanya membaca `alumni_profiles` (satu sumber), `total_submitted + unknown_count = total_alumni` |
 
 Catatan 0093: tabel yang belum ada di DB dilewati (mis. modul `academic_calendar_events` belum dimigrasikan). Jalankan ulang 0093 setelah modul tersebut diterapkan; file ini idempoten.
 
-Catatan bentrok: ada pekerjaan paralel yang juga memakai prefiks `0093`, `0094`, `0096`, `0097`, dan `0098`. Sebelum menerapkan, pastikan file mana yang sudah masuk DB. Nomor bebas berikutnya: `0102`.
+Catatan bentrok: ada pekerjaan paralel yang juga memakai prefiks `0093`, `0094`, `0096`, `0097`, dan `0098`. Sebelum menerapkan, pastikan file mana yang sudah masuk DB. Nomor bebas berikutnya: `0107` bila `0102`/`0103` sudah dipakai.
 
 ## Status fitur ini (persuratan & organisasi)
 

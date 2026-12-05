@@ -57,7 +57,7 @@ Legenda: **ADA** = sudah berfungsi · **SEBAGIAN** = inti ada, spesifikasi PRD b
 | 7.5 Kepegawaian — presensi | ADA | `teacher_attendance`, `/attendance?tab=teachers`, `/teachers?tab=workload` |
 | 7.5 — cuti/izin, dokumen, penilaian | BELUM | — |
 | Kurikulum CP/TP | ADA | `curriculum_cps`, `curriculum_tps` (0056) |
-| Alumni | SEBAGIAN | Bukan tabel terpisah: alumni = `students.status = 'graduated'` + tab `/students?tab=alumni`. Tracer study belum ada |
+| Alumni | SEBAGIAN | Alumni = `students.status = 'graduated'` + tab `/students?tab=alumni`. Tracer sudah ada di `/students?tab=tracer` (migrasi 0104) — tanpa tabel alumni terpisah |
 | Prestasi & Beasiswa | SEBAGIAN | Prestasi masuk `reports` poin positif; catatan prestasi terstruktur & beasiswa belum ada |
 
 ## 2. Asumsi Teknis (sudah dikoreksi)
@@ -115,6 +115,8 @@ Fase 0 v0.1 (restruktur sidebar, audit log, peran & akses) sudah selesai. Digant
 | E | Persuratan lanjutan: surat umum, template, aturan nomor | Melengkapi surat BK |
 | F | `tahfidz_targets` | Nilai tambah rapor |
 | G | Komunikasi, Koperasi, Sarpras, Layanan Harian, Prestasi & Beasiswa, Tracer Alumni | Spesifikasi ditulis saat fase dimulai |
+
+**Selesai:** Fase E (Persuratan lanjutan — `/office`, migrasi 0094) dan **Tracer Alumni** (Fase 3 kompetitor — tab `/students?tab=tracer`, migrasi 0104: `alumni_profiles`, `tracer_campaigns`, `tracer_responses`, RPC `tracer_start`/`tracer_submit`/`tracer_summary`). Sisa Fase G belum dimulai.
 
 ## 6. Fase A–C (spesifikasi)
 

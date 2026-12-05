@@ -151,6 +151,9 @@ const WorshipPage = lazy(() =>
 const SurveyPage = lazy(() =>
   import('../features/public/SurveyPage').then((m) => ({ default: m.SurveyPage })),
 )
+const TracerPage = lazy(() =>
+  import('../features/public/TracerPage').then((m) => ({ default: m.TracerPage })),
+)
 const DocumentsPage = lazy(() =>
   import('../features/documents/DocumentsPage').then((m) => ({ default: m.DocumentsPage })),
 )
@@ -330,6 +333,9 @@ export const appRouter = createBrowserRouter([
   // di form pada /survey (modal token guru menuntun ke /survey)
   { path: '/survey', element: <ErrorBoundary><SurveyPage /></ErrorBoundary> },
   { path: '/survey/:token', element: <ErrorBoundary><SurveyPage /></ErrorBoundary> },
+  // Tracer alumni — token dari sekolah + kode registrasi. Tanpa akun.
+  { path: '/tracer', element: <ErrorBoundary><TracerPage /></ErrorBoundary> },
+  { path: '/tracer/:token', element: <ErrorBoundary><TracerPage /></ErrorBoundary> },
   // Portal santri (P5c) — kode registrasi + PIN; flag dicek server-side
   // di RPC portal_login (halaman publik tak bisa membaca feature_flags)
   {

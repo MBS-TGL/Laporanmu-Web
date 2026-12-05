@@ -44,6 +44,9 @@ Kalau ingin memakai istilah baru, tambahkan di sini dulu.
 | Kredensial masuk | **Kata sandi** | Password |
 | Halaman akun staf | **Akun Saya** | Profil Saya, Pengaturan Akun |
 | Halaman pengaturan sekolah | **Pengaturan** | Pengaturan Sekolah, Settings |
+| Data kondisi alumni setelah lulus | **Tracer Alumni** | Tracer Study, Tracer Studi, Pelacakan Alumni |
+| Angket yang diisi alumni | **Kampanye angket** | Campaign, Survey Alumni |
+| Kondisi alumni sekarang | **Kegiatan sekarang** | Status Alumni, Current Status |
 | Pengaturan pesan otomatis | **Notifikasi** | Pengaturan WA (sebagai judul halaman) |
 | Daftar tindakan harian staf | **Pusat Tugas** | Task Center, To-do |
 | Rekap dan ekspor periodik | **Laporan** | Report, Rekap saja |

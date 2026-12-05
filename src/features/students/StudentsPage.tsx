@@ -28,6 +28,7 @@ import { studentShortcuts } from './tabs/StudentShortcuts'
 import { WaliTab } from './tabs/WaliTab'
 import { ArchivePage } from './ArchivePage'
 import { AlumniPage } from './AlumniPage'
+import { TracerPage } from './TracerPage'
 import { PromoteModal } from './PromotePage'
 import type { Gender, MissingField, PointMode, Student, WafaMode } from './types'
 
@@ -36,6 +37,7 @@ const STUDENT_TAB_ITEMS = [
   { key: 'active', label: 'Santri Aktif' },
   { key: 'archive', label: 'Arsip' },
   { key: 'alumni', label: 'Alumni' },
+  { key: 'tracer', label: 'Tracer' },
   { key: 'guardian', label: 'Hub Wali' },
 ]
 
@@ -52,6 +54,10 @@ const STUDENT_TAB_META: Record<string, { title: string; subtitle: (total?: numbe
   alumni: {
     title: 'Alumni',
     subtitle: () => 'Jejak santri lulus, riwayat poin, rapor, dan log',
+  },
+  tracer: {
+    title: 'Tracer Alumni',
+    subtitle: () => 'Kegiatan alumni setelah lulus: kuliah, kerja, atau wirausaha',
   },
   guardian: {
     title: 'Hub Wali',
@@ -332,6 +338,8 @@ export function StudentsPage() {
                   />
                 ) : t.key === 'archive' ? (
                   <ArchivePage active={tab === 'archive'} />
+                ) : t.key === 'tracer' ? (
+                  <TracerPage active={tab === 'tracer'} />
                 ) : t.key === 'guardian' ? (
                   <WaliTab active={tab === 'guardian'} />
                 ) : (
