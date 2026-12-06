@@ -3,6 +3,7 @@ import {
   Button,
   Card,
   Empty,
+  Grid,
   Input,
   Select,
   Space,
@@ -32,8 +33,11 @@ import { ConfigModal } from './components/ConfigModal'
 import { DEFAULT_WEIGHT, type ClassSubjectInfo } from './types'
 import { LegerPage } from './LegerPage'
 import { useUrlTab } from '../../shared/hooks/useUrlTab'
+import { CardList, CardRow } from '../../shared/components/CardList'
 
 function GradesTab({ onNavigateTab }: { onNavigateTab: (tab: string) => void }) {
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const { token } = theme.useToken()
   const { canWrite } = usePermissions()
 
@@ -260,6 +264,45 @@ function GradesTab({ onNavigateTab }: { onNavigateTab: (tab: string) => void }) 
           />
         </div>
 
+        {isMobile ? (
+          <CardList<ClassSubjectInfo>
+            items={filtered}
+            getKey={(r) => r.id}
+            loading={csQuery.isPending}
+            emptyText={
+              allRows.length === 0
+                ? 'Belum ada mapel di kelas untuk tahun ajaran ini'
+                : 'Tidak ada mapel yang cocok dengan pencarian'
+            }
+            pagination={{ page: pg.page, pageSize: pg.pageSize, onPageChange: pg.setPage }}
+            renderRow={(r) => {
+              const kkm = r.kkm_override ?? r.subjects?.kkm ?? 50
+              const isOverride = r.kkm_override !== null && r.kkm_override !== undefined
+              return (
+                <CardRow
+                  title={r.subjects?.name ?? '—'}
+                  subtitle={r.classes?.name ?? '—'}
+                  badge={
+                    r.classes?.grade ? <Tag style={{ fontSize: 11 }}>Tingkat {r.classes.grade}</Tag> : undefined
+                  }
+                  fields={[
+                    { label: 'Kode', value: r.subjects?.code ?? '—' },
+                    { label: 'JP', value: `${r.subjects?.weekly_hours ?? 0}/minggu` },
+                    { label: 'Guru', value: r.teachers?.name ?? 'Belum ditentukan' },
+                    { label: 'KKM', value: `${kkm}${isOverride ? ' (kustom)' : ''}` },
+                  ]}
+                  actions={
+                    <Link to={`/grades/${r.id}`}>
+                      <Button size="small" type="primary" icon={<EditOutlined />}>
+                        Nilai
+                      </Button>
+                    </Link>
+                  }
+                />
+              )
+            }}
+          />
+        ) : (
         <Table<ClassSubjectInfo>
           rowKey="id"
           size="middle"
@@ -281,6 +324,7 @@ function GradesTab({ onNavigateTab }: { onNavigateTab: (tab: string) => void }) 
           }}
           scroll={{ x: true }}
         />
+        )}
       </Card>
 
       <ConfigModal

@@ -1,5 +1,5 @@
 import { useMemo, useState, type Key } from 'react'
-import { App, Alert, Button, Grid, Input, Select, Space, Spin, Table, Tooltip, theme } from 'antd'
+import { App, Alert, Button, Checkbox, Grid, Input, Select, Space, Spin, Table, Tooltip, theme } from 'antd'
 import { DeleteOutlined, RestOutlined, SearchOutlined, UndoOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import { useDebounce } from '../../../shared/hooks/useDebounce'
@@ -8,7 +8,7 @@ import { ActionBar } from '../../../shared/components/ActionBar'
 import { useTabActions } from '../../../shared/components/ActionsSlot'
 import { StatChip } from '../../../shared/components/StatChip'
 import { useRbac } from '../../../shared/rbac/useRbac'
-import { Badge, Panel, type BadgeTone } from '../ui'
+import { Badge, CardList, CardRow, Panel, type BadgeTone } from '../ui'
 import { useTrashItems, useRestoreTrash, usePurgeTrash, TRASH_TABLES, type TrashEntry } from '../trash'
 import { chunk } from '../../../shared/utils/array'
 
@@ -283,8 +283,8 @@ export function TrashTab({ active }: { active: boolean }) {
             flexWrap: 'wrap',
             alignItems: 'center',
             gap: 8,
-            padding: '10px 16px',
-            borderBottom: `1px solid ${token.colorBorderSecondary}`,
+            padding: '8px 16px',
+            borderBottom: `1px dashed ${token.colorBorderSecondary}`,
           }}
         >
           <Input
@@ -351,6 +351,60 @@ export function TrashTab({ active }: { active: boolean }) {
           <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}>
             <Spin />
           </div>
+        ) : isMobile ? (
+          <CardList<TrashEntry>
+            items={filtered}
+            getKey={(e) => `${e.table}:${e.id}`}
+            emptyText="Tidak ada item yang cocok dengan filter."
+            pagination={{ pageSize: pg.pageSize, page: pg.page, onPageChange: pg.setPage }}
+            renderRow={(e) => {
+              const key = `${e.table}:${e.id}`
+              const selectable = canPurge || canRestore
+              return (
+                <CardRow
+                  title={e.title}
+                  subtitle={e.label}
+                  meta={`${new Date(e.deletedAt).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}`}
+                  badge={
+                    <>
+                      <Badge tone={retentionTone(e.daysLeft)} mono>
+                        {e.daysLeft > 0 ? `sisa ${e.daysLeft} hari` : `lewat ${Math.abs(e.daysLeft)} hari`}
+                      </Badge>
+                      {selectable && (
+                        <Checkbox
+                          checked={selectedKeys.includes(key)}
+                          onChange={(ev) =>
+                            setSelectedKeys(
+                              ev.target.checked
+                                ? [...selectedKeys, key]
+                                : selectedKeys.filter((k) => k !== key),
+                            )
+                          }
+                          aria-label={`Pilih ${e.title}`}
+                        >
+                          <span style={{ fontSize: 11.5 }}>Pilih</span>
+                        </Checkbox>
+                      )}
+                    </>
+                  }
+                  actions={
+                    <>
+                      {canRestore && (
+                        <Button size="small" icon={<UndoOutlined />} loading={restoreMutation.isPending} onClick={() => restore([e])}>
+                          Pulihkan
+                        </Button>
+                      )}
+                      {canPurge && (
+                        <Button size="small" type="text" danger icon={<DeleteOutlined />} onClick={() => confirmPurge([e])}>
+                          Hapus
+                        </Button>
+                      )}
+                    </>
+                  }
+                />
+              )
+            }}
+          />
         ) : (
           <Table
             rowKey={(e) => `${e.table}:${e.id}`}

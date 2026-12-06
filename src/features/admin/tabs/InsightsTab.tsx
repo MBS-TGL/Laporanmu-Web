@@ -228,8 +228,8 @@ export function InsightsTab({ active }: { active: boolean }) {
         style={{
           display: 'flex',
           flexWrap: 'wrap',
-          gap: 8,
-          marginBottom: 16,
+          gap: 6,
+          marginBottom: 12,
         }}
       >
         <StatChip

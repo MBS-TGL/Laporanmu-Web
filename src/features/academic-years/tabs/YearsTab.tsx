@@ -6,6 +6,7 @@ import {
   Card,
   Dropdown,
   Empty,
+  Grid,
   Input,
   Popconfirm,
   Select,
@@ -35,6 +36,7 @@ import {
 } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { StatChip } from '../../../shared/components/StatChip'
+import { YearsListMobile } from '../components/YearsListMobile'
 import { useTabActions } from '../../../shared/components/ActionsSlot'
 import { FilterChips, type FilterChip } from '../../../shared/components/FilterChips'
 import { SortIcon } from '../../../shared/components/SortIcon'
@@ -55,18 +57,10 @@ import {
   useUpdateAcademicYear,
 } from '../hooks'
 import { YearForm } from '../components/YearForm'
-import type { AcademicYear, YearFormValues } from '../types'
+import type { AcademicYear, YearFormValues, YearSort } from '../types'
+import { YEAR_SORT_OPTIONS } from '../types'
 
-type YearSort = 'name_asc' | 'name_desc' | 'start_desc' | 'start_asc' | 'end_desc' | 'end_asc'
-
-const SORT_OPTIONS: { value: YearSort; label: string }[] = [
-  { value: 'name_desc', label: 'Nama Z–A' },
-  { value: 'name_asc', label: 'Nama A–Z' },
-  { value: 'start_desc', label: 'Mulai terbaru' },
-  { value: 'start_asc', label: 'Mulai terlama' },
-  { value: 'end_desc', label: 'Selesai terbaru' },
-  { value: 'end_asc', label: 'Selesai terlama' },
-]
+const SORT_OPTIONS = YEAR_SORT_OPTIONS
 
 const SORT_PAIRS = {
   name: ['name_asc', 'name_desc'],
@@ -83,6 +77,8 @@ const CURRICULUM_OPTIONS = [
 export function YearsTab({ active }: { active: boolean }) {
   const { message, modal } = App.useApp()
   const { token } = theme.useToken()
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const { canWrite, canDelete } = usePermissions()
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebounce(search, 350)
@@ -680,6 +676,32 @@ export function YearsTab({ active }: { active: boolean }) {
 
         <FilterChips chips={filterChips} marginTop={showAdvanced ? 0 : 12} />
 
+        {isMobile ? (
+          <YearsListMobile
+            rows={paginatedRows}
+            loading={yearsQuery.isPending}
+            canWrite={canWrite}
+            canDelete={canDelete}
+            hasFilters={allYears.length !== rows.length}
+            classCounts={classCounts}
+            sortBy={sortBy}
+            onSortChange={setSortBy}
+            page={pg.page}
+            pageSize={pg.pageSize}
+            total={rows.length}
+            onPageChange={pg.setPage}
+            fmtDate={fmtDate}
+            onSetActive={handleSetActive}
+            onLock={handleLock}
+            onUnlock={handleUnlock}
+            onEdit={openEdit}
+            onDelete={handleDelete}
+            pendingSetActive={setActiveMutation.isPending ? String(setActiveMutation.variables ?? '') : null}
+            pendingLock={lockMutation.isPending ? String(lockMutation.variables ?? '') : null}
+            pendingUnlock={unlockMutation.isPending ? String(unlockMutation.variables ?? '') : null}
+            deleting={deleteMutation.isPending}
+          />
+        ) : (
         <Table<AcademicYear>
           rowKey="id"
           columns={columns}
@@ -702,6 +724,7 @@ export function YearsTab({ active }: { active: boolean }) {
           pagination={pg.pagination}
           scroll={{ x: true }}
         />
+        )}
       </Card>
 
       <YearForm

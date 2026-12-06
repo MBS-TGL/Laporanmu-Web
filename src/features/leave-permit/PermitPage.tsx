@@ -5,6 +5,8 @@ import {
   Button,
   Card,
   Empty,
+  Grid,
+  Pagination,
   Space,
   Table,
   Tooltip,
@@ -45,7 +47,8 @@ import {
 } from './hooks'
 import { effectiveStatus, filterPermits, permitWaText } from './permitUtils'
 import { usePermitFilters } from './usePermitFilters'
-import { buildPermitColumns } from './components/PermitColumns'
+import { buildPermitColumns, type PermitColumnHandlers } from './components/PermitColumns'
+import { PermitListMobile } from './components/PermitListMobile'
 import { StatsRow } from './components/StatsRow'
 import { FilterBar } from './components/FilterBar'
 import { FormModal } from './components/FormModal'
@@ -61,6 +64,8 @@ import type { LeavePermit, PermitFormValues, PermitStudentBrief } from './types'
 
 export function PermitPage() {
   const { message, modal } = App.useApp()
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const { canWrite, canDelete } = usePermissions()
   const location = useLocation()
   const navigate = useNavigate()
@@ -352,24 +357,28 @@ export function PermitPage() {
   // ------------------------------------------------------------
   // Kolom tabel (builder di components/PermitColumns.tsx)
   // ------------------------------------------------------------
+  /**
+   * Satu set handler untuk tabel DAN kartu ponsel. Kalau keduanya menyusun
+   * handler sendiri-sendiri, konfirmasi batal/hapus akan punya dua versi yang
+   * bisa menyimpang.
+   */
+  const permitHandlers: PermitColumnHandlers = {
+    canWrite,
+    canDelete,
+    onDetail: (p) => setDetailId(p.id),
+    onPrint: (p) => setPrintId(p.id),
+    onWa: handleWa,
+    onDepart: (p) => void handleDepart(p),
+    onReturn: (p) => void handleReturn(p),
+    onEdit: openEdit,
+    onReissue: openDuplicate,
+    onCancel: handleCancelStatus,
+    onDelete: handleDelete,
+  }
+
   const columns = useMemo(
     () =>
-      buildPermitColumns(
-        {
-          canWrite,
-          canDelete,
-          onDetail: (p) => setDetailId(p.id),
-          onPrint: (p) => setPrintId(p.id),
-          onWa: handleWa,
-          onDepart: (p) => void handleDepart(p),
-          onReturn: (p) => void handleReturn(p),
-          onEdit: openEdit,
-          onReissue: openDuplicate,
-          onCancel: handleCancelStatus,
-          onDelete: handleDelete,
-        },
-        modal,
-      ),
+      buildPermitColumns(permitHandlers, modal),
     // Handler halaman stabil (useCallback-free tapi definisi baru tak masalah — tabel dirender ulang bersama halaman)
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [canWrite, canDelete, modal],
@@ -470,6 +479,27 @@ export function PermitPage() {
       />
 
       <Card>
+        {isMobile ? (
+          <>
+            <PermitListMobile
+              permits={filtered.slice((pg.page - 1) * pg.pageSize, pg.page * pg.pageSize)}
+              selectedIds={selectedIds}
+              setSelectedIds={setSelectedIds}
+              canWrite={canWrite}
+              canDelete={canDelete}
+              handlers={permitHandlers}
+              modal={modal}
+            />
+            <Pagination
+              simple
+              current={pg.page}
+              pageSize={pg.pageSize}
+              total={filtered.length}
+              onChange={pg.setPage}
+              style={{ display: 'flex', justifyContent: 'center', marginTop: 14 }}
+            />
+          </>
+        ) : (
         <Table<LeavePermit>
           rowKey="id"
           columns={columns}
@@ -495,6 +525,7 @@ export function PermitPage() {
           pagination={pg.pagination}
           scroll={{ x: true }}
         />
+        )}
       </Card>
 
       <ActionBar

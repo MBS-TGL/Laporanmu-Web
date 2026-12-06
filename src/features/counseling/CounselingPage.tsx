@@ -5,7 +5,9 @@ import {
   Card,
   DatePicker,
   Empty,
+  Grid,
   Input,
+  Pagination,
   Popconfirm,
   Select,
   Space,
@@ -56,6 +58,7 @@ import { InProgressDrawer, HighUrgencyDrawer } from './components/StatsDrawers'
 import { DetailDrawer } from './components/DetailDrawer'
 import { FormModal } from './components/FormModal'
 import { ExportModal } from './components/ExportModal'
+import { CounselingListMobile } from './components/CounselingListMobile'
 import { LettersTab } from '../office/tabs/LettersTab'
 
 // Snapshot nama & kelas santri tersimpan historis di baris sesi
@@ -73,6 +76,8 @@ async function fetchStudentSnapshot(studentId: string): Promise<{ name: string; 
 }
 
 function CounselingSessions({ active = true }: { active?: boolean }) {
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const { message } = App.useApp()
   const { profile } = useProfile()
   const { canWrite, canDelete } = usePermissions()
@@ -542,6 +547,34 @@ function CounselingSessions({ active = true }: { active?: boolean }) {
       </Card>
 
       <Card>
+        {isMobile ? (
+          <>
+            <CounselingListMobile
+              rows={rows}
+              loading={logsQuery.isPending}
+              canWrite={canWrite}
+              canDelete={canDelete}
+              selectedIds={selectedRowKeys.map(String)}
+              setSelectedIds={(ids) => setSelectedIds(ids)}
+              pendingStatusId={
+                statusMutation.isPending ? (statusMutation.variables?.id ?? null) : null
+              }
+              onOpenStudent={openStudentDetail}
+              onDetail={setDetailLog}
+              onEdit={openEdit}
+              onDelete={handleDelete}
+              onToggleStatus={handleToggleStatus}
+            />
+            <Pagination
+              simple
+              current={pg.page}
+              pageSize={pg.pageSize}
+              total={logsQuery.data?.total ?? 0}
+              onChange={pg.setPage}
+              style={{ display: 'flex', justifyContent: 'center', marginTop: 14 }}
+            />
+          </>
+        ) : (
         <Table<CounselingLog>
           rowKey="id"
           columns={columns}
@@ -568,6 +601,7 @@ function CounselingSessions({ active = true }: { active?: boolean }) {
           pagination={{ ...pg.pagination, total: logsQuery.data?.total ?? 0 }}
           scroll={{ x: true }}
         />
+        )}
       </Card>
 
       <ActionBar

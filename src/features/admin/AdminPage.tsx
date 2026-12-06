@@ -8,7 +8,7 @@ import { TabActionsContext } from '../../shared/components/ActionsSlot'
 import { useFlag } from '../../shared/hooks/useFeatureFlags'
 import { useTableStats } from './hooks'
 import { TABLE_CONFIG } from './api'
-import { TabBar } from './components/TabBar'
+import { TabBar } from '../../shared/components/TabBar'
 import { AdminTokens } from './ui'
 import {
   ADMIN_LEGACY,

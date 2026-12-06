@@ -1,5 +1,17 @@
 export type Semester = 'Odd' | 'Even'
 
+/** Urutan tabel tahun ajaran; satu sumber untuk tabel dan kartu ponsel. */
+export type YearSort = 'name_asc' | 'name_desc' | 'start_desc' | 'start_asc' | 'end_desc' | 'end_asc'
+
+export const YEAR_SORT_OPTIONS: { value: YearSort; label: string }[] = [
+  { value: 'name_asc', label: 'Nama A–Z' },
+  { value: 'name_desc', label: 'Nama Z–A' },
+  { value: 'start_desc', label: 'Mulai terbaru' },
+  { value: 'start_asc', label: 'Mulai terlama' },
+  { value: 'end_desc', label: 'Selesai terbaru' },
+  { value: 'end_asc', label: 'Selesai terlama' },
+]
+
 export interface AcademicYear {
   id: string
   name: string

@@ -91,6 +91,28 @@ export function XPage() {
 `active` wajib diteruskan ke tiap tab: AntD tetap memasang pane yang pernah dibuka, jadi
 tanpa gerbang itu aksi dua tab bisa menumpuk di slot yang sama.
 
+### 1a. Dua tingkat tab: bedakan bentuknya
+
+Kalau satu domain butuh pengelompokan lagi (mis. `Absensi → Pengaturan → Titik QR`),
+**jangan** menumpuk dua `Tabs` dengan gaya yang sama. Hasilnya dua baris underline abu-abu
+yang tampak sederajat; mata tidak tahu mana induk dan mana anak, dan judul halaman jadi
+tiga lapis label.
+
+Aturan:
+
+- Level 1 (domain) memakai AntD `Tabs` biasa, gaya underline.
+- Level 2 memakai `TabBar` dari `shared/components/TabBar` dengan `variant="pill"`.
+- `TabBar` dipilih, bukan `Tabs`, karena `Tabs` menyembunyikan tab ke menu "..." di layar
+  sempit; `TabBar` men-scroll horizontal sehingga keempat sub-tab tetap terlihat di 390px.
+- Nama sub-tab tidak mengulang nama induk: induk "Pengaturan" tidak perlu anak
+  "Setting Dashboard"; pakai "Mode Presensi".
+- Panel yang pernah dibuka tetap ter-mount dengan `hidden`, bukan di-`return null`, supaya
+  query dan state lokal (filter, pencarian) tidak diulang saat berpindah pill.
+- Setiap panel diberi `role="tabpanel"` + `aria-labelledby` ke id tab-nya.
+
+Acuan hidup: `features/admin/AdminPage.tsx` (5 grup + pill sub-tab) dan
+`features/attendance/settings/AttendanceSettingsPage.tsx`.
+
 ---
 
 ## 2. Tipografi

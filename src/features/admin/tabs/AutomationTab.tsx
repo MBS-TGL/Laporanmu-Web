@@ -27,7 +27,7 @@ import {
 import dayjs from 'dayjs'
 import { useTabActions } from '../../../shared/components/ActionsSlot'
 import { StatChip } from '../../../shared/components/StatChip'
-import { Badge, Panel } from '../ui'
+import { Badge, CardList, CardRow, Panel } from '../ui'
 import { useDebounce } from '../../../shared/hooks/useDebounce'
 import { useProfile } from '../../../shared/hooks/useProfile'
 import { logAudit } from '../../../shared/utils/auditLogger'
@@ -404,6 +404,32 @@ export function AutomationTab({ active }: { active: boolean }) {
               description="Riwayat tersimpan di server tidak bisa dibaca. Tugas tetap bisa dijalankan, tetapi hasilnya mungkin tidak tercatat."
             />
           </div>
+        ) : isMobile ? (
+          <CardList<AutomationRun>
+            items={filteredRuns}
+            getKey={(run) => run.id}
+            pagination={{ pageSize: 8 }}
+            emptyText={
+              runSearch
+                ? 'Tidak ada riwayat yang cocok dengan pencarian.'
+                : 'Belum ada riwayat. Jalankan salah satu tugas di atas.'
+            }
+            renderRow={(run) => (
+              <CardRow
+                title={AUTOMATIONS.find((a) => a.id === run.automationId)?.label ?? run.automationId}
+                subtitle={run.summary}
+                meta={dayjs(run.startedAt).format('DD MMM HH:mm')}
+                badge={
+                  <>
+                    <Badge tone={run.ok ? 'success' : 'error'}>{run.ok ? 'Sukses' : 'Gagal'}</Badge>
+                    <Badge variant="outline" mono>
+                      {formatDuration(run.durationMs)}
+                    </Badge>
+                  </>
+                }
+              />
+            )}
+          />
         ) : (
           <Table<AutomationRun>
             rowKey="id"

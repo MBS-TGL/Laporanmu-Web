@@ -301,7 +301,7 @@ export function RolesTab({ active }: { active: boolean }) {
         />
       )}
 
-      <Row gutter={[16, 16]}>
+      <Row gutter={[12, 12]}>
         {/* ── Daftar role ── */}
         <Col xs={24} lg={8}>
           <Panel
@@ -332,7 +332,7 @@ export function RolesTab({ active }: { active: boolean }) {
                     gap: 10,
                     width: '100%',
                     minHeight: 44,
-                    padding: '10px 14px',
+                    padding: '9px 12px',
                     textAlign: 'left',
                     font: 'inherit',
                     fontSize: 13,
@@ -342,7 +342,7 @@ export function RolesTab({ active }: { active: boolean }) {
                     borderRadius: 0,
                     border: 'none',
                     borderLeft: `2px solid ${isActive ? token.colorPrimary : 'transparent'}`,
-                    borderTop: idx === 0 ? undefined : `1px solid ${token.colorBorderSecondary}`,
+                    borderTop: idx === 0 ? undefined : `1px dashed ${token.colorBorderSecondary}`,
                     background: isActive ? token.colorFillQuaternary : 'transparent',
                     cursor: 'pointer',
                     transition: 'background 0.15s',
@@ -376,7 +376,7 @@ export function RolesTab({ active }: { active: boolean }) {
               style={{
                 display: 'flex',
                 justifyContent: 'flex-end',
-                padding: '8px 14px',
+                padding: '6px 12px',
                 borderTop: `1px solid ${token.colorBorderSecondary}`,
               }}
             >

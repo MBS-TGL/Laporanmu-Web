@@ -14,7 +14,7 @@ import { SendPushModal } from '../components/SendPushModal'
 import { useTabActions } from '../../../shared/components/ActionsSlot'
 import { StatChip } from '../../../shared/components/StatChip'
 import { deviceLabel } from '../deviceLabel'
-import { Badge, Panel } from '../ui'
+import { Badge, CardList, CardRow, Panel } from '../ui'
 import {
   useDeletePushSubscription,
   usePortalAttempts,
@@ -358,6 +358,44 @@ export function PortalAccessTab({ active }: PortalAccessTabProps) {
                 action={<Button size="small" onClick={() => void sessions.refetch()}>Coba lagi</Button>}
               />
             </div>
+          ) : isMobile ? (
+            <CardList<PortalSession>
+              items={filteredSessions}
+              getKey={(row) => row.id}
+              loading={sessions.isLoading}
+              pagination={{ pageSize: 10 }}
+              emptyText={search ? 'Tidak ada sesi yang cocok dengan pencarian.' : 'Belum ada sesi portal.'}
+              renderRow={(row) => (
+                <CardRow
+                  title={row.student_name}
+                  subtitle={row.class_name ?? '—'}
+                  meta={formatTime(row.last_seen_at)}
+                  badge={
+                    <>
+                      {row.is_active ? <Badge tone="success">Aktif</Badge> : <Badge>Berakhir</Badge>}
+                      <span style={{ fontSize: 11.5, color: token.colorTextTertiary }}>
+                        Dibuat {formatTime(row.created_at)}
+                      </span>
+                    </>
+                  }
+                  actions={
+                    row.is_active ? (
+                      <Popconfirm
+                        title="Cabut sesi ini?"
+                        description="Santri harus login ulang di portal."
+                        okText="Ya, Cabut"
+                        cancelText="Batal"
+                        onConfirm={() => revoke.mutate(row.id)}
+                      >
+                        <Button size="small" danger loading={revoke.isPending}>
+                          Cabut
+                        </Button>
+                      </Popconfirm>
+                    ) : undefined
+                  }
+                />
+              )}
+            />
           ) : (
             <Table<PortalSession>
               rowKey="id"
@@ -374,7 +412,7 @@ export function PortalAccessTab({ active }: PortalAccessTabProps) {
 
         {/* Dua panel bawah berdampingan 5:7 seperti referensi — bertumpuk penuh
             membuat halaman memanjang dan keduanya sama-sama lebar kosong. */}
-        <Row gutter={[16, 16]} align="top">
+        <Row gutter={[12, 12]} align="top">
           <Col xs={24} lg={10}>
             <Panel
               title="Percobaan Masuk Gagal"
@@ -391,6 +429,20 @@ export function PortalAccessTab({ active }: PortalAccessTabProps) {
                     action={<Button size="small" onClick={() => void attempts.refetch()}>Coba lagi</Button>}
                   />
                 </div>
+              ) : isMobile ? (
+                <CardList<PortalAttempt>
+                  items={attemptRows}
+                  getKey={(row) => `${row.code_prefix}-${row.attempted_at}`}
+                  loading={attempts.isLoading}
+                  pagination={{ pageSize: 10 }}
+                  emptyText="Tidak ada percobaan gagal. Bagus."
+                  renderRow={(row) => (
+                    <CardRow
+                      title={maskPrefix(row.code_prefix)}
+                      meta={formatTime(row.attempted_at)}
+                    />
+                  )}
+                />
               ) : (
                 <Table<PortalAttempt>
                   rowKey={(row) => `${row.code_prefix}-${row.attempted_at}`}
@@ -421,6 +473,38 @@ export function PortalAccessTab({ active }: PortalAccessTabProps) {
                     action={<Button size="small" onClick={() => void subscriptions.refetch()}>Coba lagi</Button>}
                   />
                 </div>
+              ) : isMobile ? (
+                <CardList<PushSubscriptionRow>
+                  items={filteredPushRows}
+                  getKey={(row) => row.id}
+                  loading={subscriptions.isLoading}
+                  pagination={{ pageSize: 10 }}
+                  emptyText={
+                    search
+                      ? 'Tidak ada perangkat yang cocok dengan pencarian.'
+                      : 'Belum ada perangkat yang mengaktifkan notifikasi.'
+                  }
+                  renderRow={(row) => (
+                    <CardRow
+                      title={row.student_name}
+                      subtitle={deviceLabel(row.user_agent)}
+                      meta={formatTime(row.last_used_at)}
+                      actions={
+                        <Popconfirm
+                          title="Hapus langganan push?"
+                          description="Perangkat ini berhenti menerima notifikasi portal."
+                          okText="Ya, Hapus"
+                          cancelText="Batal"
+                          onConfirm={() => removePush.mutate(row.id)}
+                        >
+                          <Button type="text" size="small" danger loading={removePush.isPending}>
+                            Hapus
+                          </Button>
+                        </Popconfirm>
+                      }
+                    />
+                  )}
+                />
               ) : (
                 <Table<PushSubscriptionRow>
                   rowKey="id"

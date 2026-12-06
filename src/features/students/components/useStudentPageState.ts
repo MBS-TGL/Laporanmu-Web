@@ -55,14 +55,35 @@ export function useStudentPageState() {
   // Satu pintu tulis. Bentuk fungsi dipakai agar tulisan selalu dibangun dari
   // parameter TERBARU: dua tulisan dalam satu event (mis. "kelas terendah"
   // menyetel kelas + kelengkapan) bertumpuk, bukan saling menimpa.
+  const persistView = useCallback((next: ListView) => {
+    try {
+      const canonical = serializeListView(next).toString()
+      // Tampilan default = URL polos. Hapus entri, jangan simpan string kosong:
+      // selama entri lama ada, pemulihan akan mengembalikannya setiap URL polos.
+      if (canonical) localStorage.setItem(STUDENT_VIEW_STORAGE_KEY, canonical)
+      else localStorage.removeItem(STUDENT_VIEW_STORAGE_KEY)
+    } catch {
+      // penyimpanan penuh/tidak tersedia: filter tetap berlaku untuk sesi ini
+    }
+  }, [])
+
   const setView = useCallback(
     (patch: Partial<ListView>) => {
       setSearchParams(
-        (prev) => serializeListView({ ...parseListView(prev), ...patch }, prev),
+        (prev) => {
+          const next = { ...parseListView(prev), ...patch }
+          // Simpan bentuk kanonik tampilan BARU. Mengembalikan filter ke default
+          // (mis. status kembali ke "Aktif") menghasilkan URL polos, sementara
+          // effect simpan di bawah sengaja melewati URL polos. Tanpa tulisan di
+          // sini, entri lama tertinggal dan dipulihkan lagi: pengguna tidak bisa
+          // kembali ke tampilan awal.
+          persistView(next)
+          return serializeListView(next, prev)
+        },
         { replace: true, preventScrollReset: true },
       )
     },
-    [setSearchParams],
+    [setSearchParams, persistView],
   )
 
   // Pulihkan filter terakhir HANYA saat URL polos: tautan yang membawa filter
@@ -83,17 +104,13 @@ export function useStudentPageState() {
   }, [searchParams, setSearchParams])
 
   // Simpan tampilan aktif supaya kunjungan berikutnya membuka filter yang sama.
-  // Bentuk kanonik hasil serialize, bukan query mentah.
+  // Bentuk kanonik hasil serialize, bukan query mentah. Tampilan default
+  // menghapus entri (lihat `persistView`), supaya URL polos tidak dipulihkan
+  // balik ke filter lama.
   useEffect(() => {
     if (!VIEW_PARAMS.some((key) => searchParams.has(key))) return
-    try {
-      localStorage.setItem(
-        STUDENT_VIEW_STORAGE_KEY,
-        serializeListView(parseListView(searchParams)).toString(),
-      )
-    } catch {
-      // penyimpanan penuh/tidak tersedia: filter tetap berlaku untuk sesi ini
-    }
+    persistView(parseListView(searchParams))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams])
 
   // Pencarian: input punya state sendiri, URL menyusul setelah jeda.

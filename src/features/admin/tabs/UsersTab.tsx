@@ -382,7 +382,7 @@ export function UsersTab({ active }: { active: boolean }) {
           type="info"
           showIcon
           style={{ marginBottom: 16 }}
-          message={`${stats.pending} akun ber-role pending menunggu promosi — ubah role-nya langsung di tabel.`}
+          message={`${stats.pending} akun ber-role pending menunggu promosi. Ubah role-nya langsung di tabel.`}
           action={
             <Button size="small" onClick={() => handleRoleChange('pending')}>
               Lihat
@@ -394,7 +394,7 @@ export function UsersTab({ active }: { active: boolean }) {
       {/* ── Layout utama: tabel akun + panel antrian guru berdampingan.
           `lg` (bukan `xl`) supaya proporsi 8:4 sudah aktif di lebar tablet —
           pada `xl` kedua kolom menumpuk penuh di 992–1199px. ── */}
-      <Row gutter={[16, 16]} align="top">
+      <Row gutter={[12, 12]} align="top">
         <Col xs={24} lg={16}>
           <UserPanel
             canManage={canManage}
@@ -430,7 +430,7 @@ export function UsersTab({ active }: { active: boolean }) {
                 <Alert
                   type="warning"
                   showIcon
-                  message="Kamu sedang mengedit akun milikmu sendiri — berhati-hatilah mengubah role."
+                  message="Kamu sedang mengedit akun milikmu sendiri. Berhati-hatilah mengubah role."
                 />
               ) : undefined
             }

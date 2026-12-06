@@ -6,17 +6,10 @@ interface PanelProps {
   description?: ReactNode
   /** Konten kanan header: tombol, filter, atau hitungan. */
   extra?: ReactNode
-  /** Baris kaki dengan latar sama seperti header. */
+  /** Baris kaki di bawah isi, dipisah garis atas. */
   footer?: ReactNode
   /** Matikan padding isi (untuk tabel/grid yang menempel tepi). */
   flush?: boolean
-  /**
-   * Latar header lebih gelap. Default `true` karena seluruh referensi admin
-   * memakai header berlatar abu muda — dan itu yang membuat `thead` tabel
-   * (juga abu muda) menyatu dengan header panel di atasnya, bukan terlihat
-   * sebagai bilah terlepas.
-   */
-  heading?: boolean
   style?: CSSProperties
   bodyStyle?: CSSProperties
   id?: string
@@ -36,7 +29,6 @@ export function Panel({
   extra,
   footer,
   flush = false,
-  heading = true,
   style,
   bodyStyle,
   id,
@@ -61,13 +53,16 @@ export function Panel({
     >
       {hasHeader && (
         <header
-          className={heading ? 'panel-header panel-header--tint' : 'panel-header'}
+          className="panel-header"
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: 12,
-            padding: '10px 14px',
+            // 8/12 bukan 10/14: halaman admin dibaca sebagai satu layar penuh,
+            // dan header yang lebih tipis membuat ruang untuk isi tanpa
+            // mengecilkan tipografi apa pun (R-05 kerapatan, bukan R-39).
+            padding: '8px 12px',
             borderBottom: `1px solid ${token.colorBorderSecondary}`,
           }}
         >
@@ -78,7 +73,7 @@ export function Panel({
                   margin: 0,
                   fontSize: 13.5,
                   fontWeight: 600,
-                  lineHeight: 1.35,
+                  lineHeight: 1.3,
                   color: token.colorText,
                 }}
               >
@@ -88,9 +83,9 @@ export function Panel({
             {description ? (
               <p
                 style={{
-                  margin: title ? '2px 0 0' : 0,
-                  fontSize: 12.5,
-                  lineHeight: 1.5,
+                  margin: title ? '1px 0 0' : 0,
+                  fontSize: 12,
+                  lineHeight: 1.45,
                   color: token.colorTextSecondary,
                 }}
               >
@@ -109,7 +104,7 @@ export function Panel({
         style={{
           flex: 1,
           minWidth: 0,
-          padding: flush ? 0 : 14,
+          padding: flush ? 0 : 12,
           ...bodyStyle,
         }}
       >
@@ -117,11 +112,10 @@ export function Panel({
       </div>
       {footer ? (
         <footer
-          className={heading ? 'panel-footer--tint' : undefined}
           style={{
-            padding: '8px 14px',
+            padding: '6px 12px',
             borderTop: `1px solid ${token.colorBorderSecondary}`,
-            fontSize: 12.5,
+            fontSize: 12,
             color: token.colorTextSecondary,
           }}
         >

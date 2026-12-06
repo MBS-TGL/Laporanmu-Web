@@ -11,6 +11,7 @@ import {
   Table,
   Tag,
   Tooltip,
+  theme,
   type InputRef,
   type TableColumnsType,
 } from 'antd'
@@ -54,6 +55,7 @@ interface CurriculumTabProps {
 /** Tab "CP/TP" — kelola Capaian & Tujuan Pembelajaran per mata pelajaran. */
 export function CurriculumTab({ active }: CurriculumTabProps) {
   const { message } = App.useApp()
+  const { token } = theme.useToken()
   const { canWrite, canDelete } = usePermissions()
 
   const [search, setSearch] = useState('')
@@ -379,8 +381,18 @@ export function CurriculumTab({ active }: CurriculumTabProps) {
         />
       </div>
 
-      <Card style={{ marginBottom: 16 }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+      <Card>
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 16,
+            alignItems: 'center',
+            marginBottom: 14,
+            paddingBottom: 14,
+            borderBottom: `1px dashed ${token.colorBorderSecondary}`,
+          }}
+        >
           <Input
             ref={searchRef}
             placeholder="Cari mapel atau deskripsi capaian"
@@ -417,14 +429,14 @@ export function CurriculumTab({ active }: CurriculumTabProps) {
             style={{ minWidth: 130 }}
           />
           {hasActiveFilters && (
-            <Button icon={<UndoOutlined />} onClick={resetFilters}>
+            <Button icon={<UndoOutlined />} onClick={resetFilters} style={{ marginLeft: 'auto' }}>
               Reset
             </Button>
           )}
         </div>
-      </Card>
 
-      <Card>
+        {/* Satu Card, toolbar menempel tabelnya: sama seperti Data Mapel dan
+            halaman data lain. */}
         <Table<CurriculumCp>
           rowKey="id"
           columns={columns}
@@ -437,7 +449,7 @@ export function CurriculumTab({ active }: CurriculumTabProps) {
                 description={
                   hasActiveFilters
                     ? 'Tidak ada CP yang cocok dengan filter'
-                    : 'Belum ada capaian pembelajaran — tambahkan CP pertama'
+                    : 'Belum ada capaian pembelajaran, tambahkan CP pertama'
                 }
               />
             ),

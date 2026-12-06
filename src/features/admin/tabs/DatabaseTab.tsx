@@ -356,7 +356,7 @@ export function DatabaseTab({ active }: { active: boolean }) {
         />
       )}
 
-      <Row gutter={[16, 16]}>
+      <Row gutter={[12, 12]}>
         <Col xs={24} lg={13}>
           <Panel
             title="Hitungan Tabel"

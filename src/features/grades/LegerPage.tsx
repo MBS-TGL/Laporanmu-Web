@@ -3,6 +3,7 @@ import {
   Button,
   Card,
   Empty,
+  Grid,
   Select,
   Space,
   Table,
@@ -24,6 +25,8 @@ import type { AssessmentStudent } from './types'
 
 export function LegerPage() {
   const { token } = theme.useToken()
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const [searchParams, setSearchParams] = useSearchParams()
 
   const yearsQuery = useAcademicYearsBrief()
@@ -301,15 +304,108 @@ export function LegerPage() {
             description="Kelas ini belum memiliki mata pelajaran"
           />
         ) : (
-          <Table<LegerRow>
-            rowKey="id"
-            size="small"
-            columns={columns}
-            dataSource={rows}
-            pagination={false}
-            scroll={{ x: true }}
-            loading={studentsQuery.isPending || scoresQuery.isPending}
-          />
+          <>
+            {isMobile ? (
+              <div style={{ display: 'grid', gap: 10 }}>
+                {rows.map((r) => (
+                  <div
+                    key={r.id}
+                    style={{
+                      padding: 12,
+                      borderRadius: 10,
+                      border: `1px solid ${token.colorBorderSecondary}`,
+                      background: token.colorBgContainer,
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
+                      {r.rank ? (
+                        <span
+                          style={{
+                            fontSize: 11,
+                            fontWeight: 700,
+                            color: token.colorTextTertiary,
+                            fontVariantNumeric: 'tabular-nums',
+                            minWidth: 26,
+                          }}
+                        >
+                          #{r.rank}
+                        </span>
+                      ) : null}
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ fontWeight: 600, fontSize: 13 }}>{r.name}</div>
+                        <div style={{ fontSize: 11, color: token.colorTextTertiary }}>
+                          {r.registration_code}
+                        </div>
+                      </div>
+                      {r.avg !== null && (
+                        <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                          <div style={{ fontWeight: 700, fontSize: 14, fontVariantNumeric: 'tabular-nums' }}>
+                            {r.avg}
+                          </div>
+                          <div style={{ fontSize: 10.5, color: token.colorTextTertiary }}>
+                            rata-rata
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Matriks nilai: tabel lebar tidak mungkin di 390px, jadi
+                        tiap mapel ditulis sebagai pasangan kode-nilai. Nilai di
+                        bawah KKM tetap berwarna error seperti di tabel. */}
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        gap: '3px 10px',
+                        marginTop: 6,
+                        fontSize: 11.5,
+                      }}
+                    >
+                      {classSubjects.map((cs) => {
+                        const kkm = cs.kkm_override ?? cs.subjects?.kkm ?? 50
+                        const score = r.scores[cs.subject_id]
+                        const tuntas = typeof score === 'number' && score >= kkm
+                        return (
+                          <span key={cs.subject_id}>
+                            <span style={{ color: token.colorTextTertiary }}>
+                              {cs.subjects?.code ?? cs.subjects?.name}:
+                            </span>{' '}
+                            <span
+                              style={{
+                                fontWeight: 600,
+                                fontVariantNumeric: 'tabular-nums',
+                                color: typeof score !== 'number' ? token.colorTextTertiary : tuntas ? undefined : token.colorError,
+                              }}
+                            >
+                              {typeof score === 'number' ? score : '—'}
+                            </span>
+                          </span>
+                        )
+                      })}
+                    </div>
+
+                    {r.avg !== null && (
+                      <div style={{ marginTop: 6 }}>
+                        <Tag color={r.tuntasCount === classSubjects.length ? 'success' : 'warning'}>
+                          {r.tuntasCount}/{classSubjects.length} Tuntas
+                        </Tag>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+            <Table<LegerRow>
+              rowKey="id"
+              size="small"
+              columns={columns}
+              dataSource={rows}
+              pagination={false}
+              scroll={{ x: true }}
+              loading={studentsQuery.isPending || scoresQuery.isPending}
+            />
+            )}
+          </>
         )}
       </Card>
     </div>

@@ -48,7 +48,7 @@ overflow ke menu "...").
 
 | Komponen | Aturan |
 |---|---|
-| `Panel` | Bingkai 1px, radius 14, **tanpa bayangan**. `heading` default `true` (header abu `#f8fafc`, sama persis dengan `thead`). `flush` = padding isi 0. |
+| `Panel` | Bingkai 1px, radius 14, **tanpa bayangan**. Header **putih** (tanpa latar), dipisah garis 1px dari isi. `flush` = padding isi 0. |
 | `StatChip` (dari `shared/components`) | **Dipakai di 9 tab.** Ikon berwarna + angka + label sebaris. |
 | `MetricTile` | Masih dipakai **hanya** di `OverviewTab` (5) dan `InsightsTab` (2). **Disengaja** (ringkasan angka besar). Jangan diubah tanpa alasan. |
 | `Badge` | Pil status tenang. `variant="outline"` untuk label netral (modul, kategori). |
@@ -144,9 +144,11 @@ muncul saat screenshot pertama datang.
    lewat CSS scoped di `AdminTokens`.
 5. **`ThemeConfig` tidak mengaktifkan `cssVar`**, jadi `var(--ant-color-*)`
    tidak ada. Panggil `theme.useToken()` di komponennya.
-6. **`Panel.heading` default `true`.** Warna header memakai literal `#f8fafc`
-   (lewat kelas `.panel-header--tint`), bukan `colorFillQuaternary` (=#fafafa,
-   beda 2 tingkat dan garisnya jadi terlihat).
+6. **Header `Panel` sengaja putih.** Dulu ada `Panel.heading` (default `true`)
+   yang memberi latar `#f8fafc` agar menyatu dengan `thead`. User menolak:
+   halaman lain memakai `Card` berheader putih, jadi header admin terlihat
+   sebagai bilah abu yang tidak ada padanannya. Prop dan kelas tint sudah
+   dihapus. `thead` tabel tetap `#f8fafc` (token global, semua halaman sama).
 7. **`align: 'center'` pada kolom non-`ColumnsType<…>`** melebar jadi `string`;
    perlu `as const`.
 8. **Em dash** dilarang di prosa. Placeholder nilai kosong `'—'` **boleh**

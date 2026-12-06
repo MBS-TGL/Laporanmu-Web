@@ -5,22 +5,16 @@ import {
   Button,
   Col,
   Dropdown,
-  Empty,
   Grid,
-  List,
   Popconfirm,
   Row,
   Tooltip,
-  Typography,
   theme,
 } from 'antd'
 import {
   ClearOutlined,
   ExclamationCircleFilled,
-  FileDoneOutlined,
-  FileTextOutlined,
   MoreOutlined,
-  ReadOutlined,
   ThunderboltOutlined,
   ToolOutlined,
   QuestionCircleOutlined,
@@ -29,39 +23,21 @@ import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import dayjs from 'dayjs'
 import { ShortcutsModal } from '../../../shared/components/ShortcutsModal'
-import { Badge, MetricTile, Panel } from '../ui'
-import { OverviewCharts } from '../components/OverviewCharts'
-import { actionTone, groupAuditLogs } from '../auditGroups'
+import { MetricTile } from '../ui'
+import { ActivityChart, TableDistribution } from '../components/OverviewPanels'
+import { AuditRecent } from '../components/AuditRecent'
+import { ActionPanel, type ActionItem } from '../components/ActionPanel'
+import { groupAuditLogs } from '../auditGroups'
 import { useTabActions } from '../../../shared/components/ActionsSlot'
 import { useShortcuts, type ShortcutItem } from '../../../shared/hooks/useShortcuts'
 import { useAuditActivity, useAuditLogs, useDetachRefs, useIntegrityIssues, useTableStats } from '../hooks'
-import { runSyncStats, TABLE_LABELS } from '../api'
+import { runSyncStats } from '../api'
 import { SystemHealth } from '../components/SystemHealth'
-import { SetupChecklist } from '../components/SetupChecklist'
+import { useSetupSteps } from '../components/useSetupSteps'
 
 // Pie hanya menampilkan 7 tabel terbesar; sisanya digabung "Lainnya"
 // agar tabel dominan (audit_logs) tidak menenggelamkan slice lain.
 const PIE_TOP_N = 7
-
-// Tab tujuan memakai key tab ?tab= AdminPage; `href` untuk modul di luar
-// /admin. Key legacy (penyimpanan/otomatisasi/…) dihapus — langsung key aktif.
-interface QuickLink {
-  tab?: string
-  href?: string
-  label: string
-  desc: string
-  icon: React.ReactNode
-}
-
-// Hanya tujuan LINTAS MODUL. Tab admin (Basis Data, Penyimpanan, Otomasi,
-// Pengaturan, Pengguna, Audit) sengaja tidak didaftarkan di sini — semuanya
-// sudah ada di bar tab di atas halaman, jadi mengulanginya hanya menambah
-// baris tanpa menambah jalan pintas.
-const QUICK_LINKS: QuickLink[] = [
-  { href: '/instruments', label: 'Evaluasi', desc: 'Angket AKPD, EDOM, sosiometri', icon: <FileDoneOutlined /> },
-  { href: '/documents', label: 'Dokumen Akademik', desc: 'Kurmer, KHS, transkrip', icon: <FileTextOutlined /> },
-  { href: '/worship', label: 'Ibadah', desc: 'Penguasaan ibadah santri', icon: <ReadOutlined /> },
-]
 
 export function OverviewTab({ onNavigateTab, active }: { onNavigateTab: (tab: string) => void; active: boolean }) {
   const { token } = theme.useToken()
@@ -123,6 +99,41 @@ export function OverviewTab({ onNavigateTab, active }: { onNavigateTab: (tab: st
     : !statsQuery.isPending && !biggestTable
       ? 'Belum ada tabel berisi data'
       : null
+
+  /**
+   * Panel triage mengisi kolom kanan baris pertama. Kalau tidak ada temuan,
+   * kolom itu jatuh ke distribusi tabel, sehingga tidak ada ruang kosong
+   * tinggi. Panel tetap muncul saat query gagal, agar staf tidak kehilangan
+   * satu-satunya tempat melihat masalah justru ketika sistem bermasalah.
+   */
+  const showTriage = Boolean(
+    biggestTable || openIssues.length > 0 || statsQuery.isError || integrityQuery.isError,
+  )
+
+  const { steps, loading: stepsLoading } = useSetupSteps()
+  // Satu daftar untuk dua jenis pekerjaan: temuan data (angka, baris bisa
+  // diklik ke Basis Data) dan langkah setup yang belum selesai (tombol
+  // "Lengkapi" ke halaman yang memperbaikinya). Dua panel terpisah dulu
+  // membuat halaman punya dua daftar tugas yang harus dibaca terpisah.
+  const actionItems = useMemo<ActionItem[]>(
+    () => [
+      ...openIssues.map((issue) => ({
+        key: issue.id,
+        label: issue.label,
+        count: issue.count,
+        tone: issue.fixable ? ('error' as const) : ('warning' as const),
+      })),
+      ...steps
+        .filter((step) => !step.done)
+        .map((step) => ({
+          key: `setup:${step.label}`,
+          label: step.label,
+          tone: 'neutral' as const,
+          action: { label: 'Lengkapi', onClick: () => navigate(step.href) },
+        })),
+    ],
+    [openIssues, steps, navigate],
+  )
 
   // shortcutItems dibuat stabil: refetch dibungkus ref agar memo tidak
   // ter-buang tiap transisi isFetching query
@@ -280,47 +291,26 @@ export function OverviewTab({ onNavigateTab, active }: { onNavigateTab: (tab: st
         />
       )}
 
-      {/* Header seksi: label kiri, freshness kanan — bukan teks mengambang
-          yang berdiri sendiri di atas grid metrik. */}
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'baseline',
-          justifyContent: 'space-between',
-          gap: 8,
-          marginBottom: 8,
-        }}
-      >
-        <span
-          style={{
-            fontSize: 11,
-            fontWeight: 600,
-            letterSpacing: '0.06em',
-            textTransform: 'uppercase',
-            color: token.colorTextTertiary,
-          }}
-        >
-          Metrik Volume
-        </span>
-        {statsAgeMin !== null && !statsQuery.isFetching && (
-          <Typography.Text type="secondary" style={{ fontSize: 11.5, fontVariantNumeric: 'tabular-nums' }}>
-            Diperbarui {statsAgeMin === 0 ? 'baru saja' : `${statsAgeMin} mnt lalu`}
-          </Typography.Text>
-        )}
-      </div>
+      {/* Satu strip metrik. Waktu pembaruan dulu baris teks sendiri di bawah
+          strip (30px penuh). Karena ketiga angka datang dari query yang sama,
+          waktu itu cukup menumpang di hint tile pertama, sehingga tidak ada
+          baris menggantung. */}
       <div
         style={{
           display: 'grid',
           gridTemplateColumns: isMobile ? 'repeat(2, minmax(0, 1fr))' : 'repeat(4, minmax(0, 1fr))',
           gap: 10,
-          marginBottom: 14,
+          marginBottom: 12,
         }}
       >
         <MetricTile
           label="Total Baris Data"
           value={totalRows.toLocaleString('id-ID')}
-          hint={`${tableStats.length} tabel`}
+          hint={
+            statsAgeMin === null
+              ? `${tableStats.length} tabel`
+              : `${tableStats.length} tabel · ${statsAgeMin === 0 ? 'baru saja' : `${statsAgeMin} mnt lalu`}`
+          }
           loading={statsQuery.isPending}
           error={statsQuery.isError}
           errorText="Statistik tabel gagal diambil dari server."
@@ -331,7 +321,7 @@ export function OverviewTab({ onNavigateTab, active }: { onNavigateTab: (tab: st
           value={studentsStat?.active ?? '–'}
           // `active` dari admin_table_stats = baris `deleted_at is null`
           // (0078_admin_wafa.sql:83), BUKAN `status = 'active'`. Hint lama
-          // "Terdaftar" salah, dan "berstatus aktif" juga salah — yang benar:
+          // "Terdaftar" salah, dan "berstatus aktif" juga salah: yang benar
           // belum dihapus, termasuk santri lulus/keluar yang belum diarsipkan.
           hint="Belum terhapus"
           loading={statsQuery.isPending}
@@ -363,218 +353,74 @@ export function OverviewTab({ onNavigateTab, active }: { onNavigateTab: (tab: st
         />
       </div>
 
-      {/* Panel triage TIDAK boleh bergantung pada `biggestTable`: kalau
-          useTableStats gagal sementara integritas kosong, panel dulu lenyap
-          dan staf kehilangan satu-satunya tempat melihat masalah — justru
-          saat sistem sedang bermasalah. Syarat render kini salah satu:
-          ada tabel terbesar, ada temuan, ATAU salah satu query gagal. */}
-      {(biggestTable || openIssues.length > 0 || statsQuery.isError || integrityQuery.isError) && (
-        <Panel
-          heading
-          style={{ marginBottom: 16 }}
-          title={
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-              Perlu Tindakan
-              {openIssues.length > 0 && (
-                <Badge tone="error" mono>
-                  {openIssues.reduce((sum, i) => sum + i.count, 0)} temuan
-                </Badge>
-              )}
-            </span>
-          }
-          description="Selesaikan langsung dari daftar berikut"
-          extra={
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              {biggestTable && (
-                <Badge mono>
-                  Terbesar: {biggestTable.label} · {biggestTable.total.toLocaleString('id-ID')}
-                </Badge>
-              )}
-              {biggestTableHideReason && <Badge tone="warning" mono>{biggestTableHideReason}</Badge>}
-              {openIssues.some((i) => i.fixable) && (
-                <Popconfirm
-                  title="Jalankan perbaikan integritas?"
-                  description="Relasi santri ke kelas/asrama terarsip akan dilepas. Tindakan ini tercatat di audit log."
-                  okText="Perbaiki"
-                  cancelText="Batal"
-                  onConfirm={handleRepair}
-                >
-                  <Button size="small" type="primary" danger icon={<ToolOutlined />} loading={detachMutation.isPending}>
-                    Perbaiki
-                  </Button>
-                </Popconfirm>
-              )}
-            </span>
-          }
-          flush
-        >
-          {openIssues.length === 0 ? (
-            <div style={{ padding: '12px 14px', fontSize: 12.5, color: token.colorTextSecondary }}>
-              {integrityQuery.isError
-                ? 'Pemeriksaan integritas gagal dijalankan — status data belum diketahui. Coba segarkan.'
-                : 'Tidak ada temuan integritas yang perlu ditindaklanjuti.'}
-            </div>
-          ) : (
-            <div>
-              {openIssues.map((issue) => (
-                <button
-                  key={issue.label}
-                  type="button"
-                  onClick={() => onNavigateTab('database')}
-                  style={{
-                    display: 'flex',
-                    width: '100%',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 16,
-                    padding: '8px 14px',
-                    border: 'none',
-                    borderTop: `1px solid ${token.colorBorderSecondary}`,
-                    background: 'transparent',
-                    font: 'inherit',
-                    textAlign: 'left',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <span style={{ display: 'flex', alignItems: 'baseline', gap: 12, minWidth: 0 }}>
-                    <span
-                      style={{
-                        width: 44,
-                        flexShrink: 0,
-                        fontVariantNumeric: 'tabular-nums',
-                        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-                        fontSize: 12,
-                        fontWeight: 600,
-                        color: issue.fixable ? token.colorError : token.colorWarning,
-                      }}
+      {/* Dua kolom, masing-masing flex-column. Panel tidak lagi dipaksa
+          setinggi tetangganya, dan pasangannya dipilih agar tinggi kolom
+          seimbang:
+
+          kiri  = Aktivitas (300) + Perlu Tindakan (230) + Kesehatan (110)
+          kanan = Distribusi (280) + Audit Terbaru (300)
+
+          Sebelumnya Kesehatan Sistem duduk di baris sendiri berpasangan
+          dengan Audit Terbaru: strip 110px di kolom 300px, sehingga ada ruang
+          kosong di atas dan di bawah kartunya. Di dalam flex-column, tiap
+          panel menempel ke panel sebelumnya tanpa celah milik baris. */}
+      <Row gutter={[12, 12]} align="top">
+        <Col xs={24} lg={12}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <ActivityChart
+              data={activityData}
+              range={range}
+              onRangeChange={setRange}
+              todayActivity={todayActivity}
+              height={isMobile ? 180 : 200}
+            />
+            {showTriage && (
+              <ActionPanel
+                items={actionItems}
+                totalFindings={openIssues.reduce((sum, i) => sum + i.count, 0)}
+                loading={integrityQuery.isPending || stepsLoading}
+                errorText={
+                  integrityQuery.isError
+                    ? 'Pemeriksaan integritas gagal dijalankan. Status data belum diketahui, coba segarkan.'
+                    : biggestTableHideReason ?? undefined
+                }
+                emptyText="Tidak ada temuan integritas dan semua langkah setup selesai."
+                onOpenFindings={() => onNavigateTab('database')}
+                repair={
+                  openIssues.some((i) => i.fixable) ? (
+                    <Popconfirm
+                      title="Jalankan perbaikan integritas?"
+                      description="Relasi santri ke kelas/asrama terarsip akan dilepas. Tindakan ini tercatat di audit log."
+                      okText="Perbaiki"
+                      cancelText="Batal"
+                      onConfirm={handleRepair}
                     >
-                      {issue.count}
-                    </span>
-                    <span style={{ fontSize: 13, color: token.colorText }}>{issue.label}</span>
-                  </span>
-                  <span style={{ fontSize: 12.5, color: token.colorPrimary, whiteSpace: 'nowrap' }}>
-                    Lihat
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
-        </Panel>
-      )}
-
-      <OverviewCharts
-        activityData={activityData}
-        pieData={pieData}
-        range={range}
-        onRangeChange={setRange}
-        todayActivity={todayActivity}
-        excludeLogs={excludeLogs}
-        onToggleExcludeLogs={() => setExcludeLogs((prev) => !prev)}
-        onOpenDatabase={() => onNavigateTab('database')}
-      />
-
-      {/* Baris bawah 5/7 seperti mockup: status sistem (kiri) berdampingan
-          dengan feed audit (kanan) — bukan dua kolom setara. */}
-      <Row gutter={[16, 16]} align="top">
-        <Col xs={24} lg={10}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <SystemHealth active={active} onOpenDatabase={() => onNavigateTab('database')} />
-            <SetupChecklist />
+                      <Button size="small" type="primary" danger icon={<ToolOutlined />} loading={detachMutation.isPending}>
+                        Perbaiki
+                      </Button>
+                    </Popconfirm>
+                  ) : undefined
+                }
+              />
+            )}
+            <SystemHealth active={active} />
           </div>
         </Col>
 
-        <Col xs={24} lg={14}>
-          <Panel
-            title="Audit Terbaru"
-            description="Kejadian beruntun yang identik diringkas otomatis"
-            extra={
-              <Typography.Link style={{ fontSize: 12.5 }} onClick={() => onNavigateTab('audit')}>
-                Lihat semua
-              </Typography.Link>
-            }
-            flush
-          >
-            <List
+        <Col xs={24} lg={12}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <TableDistribution
+              data={pieData}
+              excludeLogs={excludeLogs}
+              onToggleExcludeLogs={() => setExcludeLogs((prev) => !prev)}
+              onOpenDatabase={() => onNavigateTab('database')}
+            />
+            <AuditRecent
+              groups={recentGroups}
               loading={recentQuery.isPending}
-              dataSource={recentGroups}
-              rowKey="key"
-              locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Belum ada aktivitas audit" /> }}
-              renderItem={(group) => (
-                <List.Item style={{ padding: '8px 14px' }}>
-                  <List.Item.Meta
-                    title={
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                        <Badge tone={actionTone(group.action)} variant="outline" mono>
-                          {group.collapsed ? `${group.action} ×${group.count}` : group.action}
-                        </Badge>
-                        <span style={{ fontSize: 12.5, color: token.colorTextSecondary }}>
-                          {group.tableNames.length > 0
-                            ? (TABLE_LABELS[group.tableNames[0]] ?? group.tableNames[0])
-                            : '—'}
-                        </span>
-                      </span>
-                    }
-                    description={
-                      <span style={{ fontSize: 12.5 }}>
-                        {group.actors[0]} ·{' '}
-                        {group.collapsed
-                          ? `${dayjs(group.earliest).format('DD MMM HH:mm')} – ${dayjs(group.latest).format('HH:mm')}`
-                          : dayjs(group.latest).format('DD MMM YYYY HH:mm')}
-                      </span>
-                    }
-                  />
-                </List.Item>
-              )}
+              onOpenAll={() => onNavigateTab('audit')}
             />
-          </Panel>
-
-          <Panel title="Akses Cepat" description="Tujuan lintas modul" flush style={{ marginTop: 16 }}>
-            {/* Pakai `List` yang sama dengan Audit Terbaru: pemisah antarbaris
-                diurus AntD, bukan borderTop buatan sendiri — dua mekanisme
-                berbeda membuat garis di bawah header terlihat lebih tebal. */}
-            <List
-              dataSource={QUICK_LINKS}
-              rowKey={(link) => link.tab ?? link.href ?? link.label}
-              renderItem={(link) => (
-                <List.Item style={{ padding: 0 }}>
-                  <button
-                    type="button"
-                    onClick={() => (link.tab ? onNavigateTab(link.tab) : navigate(link.href as string))}
-                    onMouseEnter={(event) => {
-                      event.currentTarget.style.background = token.colorFillQuaternary
-                    }}
-                    onMouseLeave={(event) => {
-                      event.currentTarget.style.background = 'transparent'
-                    }}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 10,
-                      width: '100%',
-                      minHeight: 44,
-                      padding: '9px 14px',
-                      textAlign: 'left',
-                      border: 'none',
-                      background: 'transparent',
-                      transition: 'background .15s',
-                      cursor: 'pointer',
-                      font: 'inherit',
-                    }}
-                  >
-                    <span style={{ fontSize: 15, color: token.colorPrimary, flexShrink: 0 }}>{link.icon}</span>
-                    <span style={{ minWidth: 0, flex: 1 }}>
-                      <span style={{ display: 'block', fontWeight: 600, fontSize: 12.5, color: token.colorText }}>
-                        {link.label}
-                      </span>
-                      <span style={{ display: 'block', fontSize: 11.5, color: token.colorTextSecondary }}>
-                        {link.desc}
-                      </span>
-                    </span>
-                  </button>
-                </List.Item>
-              )}
-            />
-          </Panel>
+          </div>
         </Col>
       </Row>
 

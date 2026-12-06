@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useMemo } from 'react'
 import { Checkbox, DatePicker, Form, Input, Select } from 'antd'
 import { IdcardOutlined } from '@ant-design/icons'
 import dayjs, { type Dayjs } from 'dayjs'
@@ -46,7 +46,6 @@ export function AssignModal({
   const [form] = Form.useForm<FormShape>()
   const teachersQuery = useTeachersBrief()
   const yearsQuery = useAcademicYearOptions()
-
   const teacherOptions = useMemo(
     () => (teachersQuery.data ?? []).map((t) => ({ value: t.id, label: t.name })),
     [teachersQuery.data],
@@ -69,10 +68,19 @@ export function AssignModal({
     [positions],
   )
 
-  useEffect(() => {
-    if (!open) return
-    if (assignment) {
-      form.setFieldsValue({
+  /**
+   * Nilai awal form, dihitung saat render dan diberikan lewat `initialValues`.
+   *
+   * Dulu nilai diisi lewat `useEffect` saat `open` berubah. Kombinasi itu
+   * dengan `destroyOnHidden` membuat nilai hilang: effect mengisi form pada
+   * instance yang sedang dirender, lalu instance itu dihancurkan dan diganti
+   * instance baru yang render-nya terjadi SEBELUM effect jalan ulang (dependensi
+   * `open` tidak berubah). Akibatnya kotak "Pemegang utama" tampil kosong
+   * walau `presetPrimary` true, dan yang tersimpan `is_primary: false` —
+   * jabatan tetap terbaca "Belum ditetapkan" meski sudah diisi.
+   */
+  const initialValues: Partial<FormShape> = assignment
+    ? {
         position_id: assignment.position_id,
         teacher_id: assignment.teacher_id,
         academic_year_id: assignment.academic_year_id,
@@ -81,20 +89,16 @@ export function AssignModal({
         note: assignment.note ?? undefined,
         started_at: assignment.started_at ? dayjs(assignment.started_at) : undefined,
         ended_at: assignment.ended_at ? dayjs(assignment.ended_at) : undefined,
-      })
-      return
-    }
-    form.resetFields()
-    form.setFieldsValue({
-      position_id: presetPositionId,
-      academic_year_id: defaultAcademicYearId,
-      // Pemegang pertama jabatan yang belum punya pemegang utama langsung
-      // ditandai utama; kalau tidak, direktori tetap menampilkan
-      // "Belum ditetapkan" meski barisnya tersimpan.
-      is_primary: presetPrimary,
-      started_at: dayjs(),
-    })
-  }, [open, assignment, presetPositionId, presetPrimary, defaultAcademicYearId, form])
+      }
+    : {
+        position_id: presetPositionId,
+        academic_year_id: defaultAcademicYearId,
+        // Pemegang pertama jabatan yang belum punya pemegang utama langsung
+        // ditandai utama; kalau tidak, direktori tetap menampilkan
+        // "Belum ditetapkan" meski barisnya tersimpan.
+        is_primary: presetPrimary,
+        started_at: dayjs(),
+      }
 
   /**
    * Tanggal mulai harus berada di tahun ajaran yang dipilih, karena trigger
@@ -131,8 +135,19 @@ export function AssignModal({
       confirmLoading={submitting}
       size="sm"
       destroyOnHidden
+      afterOpenChange={(isOpen) => {
+        // Form baru dipasang saat modal benar-benar terbuka (destroyOnHidden),
+        // jadi reset di sini berjalan pada instance yang tetap dipakai.
+        if (isOpen) form.resetFields()
+      }}
     >
-      <Form<FormShape> form={form} layout="vertical" onFinish={handleFinish} disabled={submitting}>
+      <Form<FormShape>
+        form={form}
+        layout="vertical"
+        onFinish={handleFinish}
+        disabled={submitting}
+        initialValues={initialValues}
+      >
         <Form.Item
           name="position_id"
           label="Jabatan"

@@ -4,7 +4,9 @@ import {
   Button,
   Card,
   Empty,
+  Grid,
   Input,
+  Pagination,
   Popconfirm,
   Select,
   Space,
@@ -40,19 +42,15 @@ import { usePermissions } from '../../shared/hooks/useProfile'
 import { useTablePagination } from '../../shared/hooks/useTablePagination'
 import { useCreateItem, useDeleteItem, useItems, useUpdateItem } from './hooks'
 import { ItemForm } from './components/ItemForm'
-import { CONDITION_OPTIONS } from './ConditionOptions'
+import { CONDITION_COLORS, CONDITION_OPTIONS } from './ConditionOptions'
+import { InventoryListMobile } from './components/InventoryListMobile'
 import { MovementDrawer, MovementModal } from './components/MovementModal'
 import type { InventoryItem, ItemCondition, ItemFormValues } from './types'
 
-const CONDITION_COLORS: Record<ItemCondition, string> = {
-  good: 'green',
-  light_damaged: 'gold',
-  heavy_damaged: 'orange',
-  lost: 'red',
-}
-
 export function InventoryPage() {
   const { message } = App.useApp()
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const { canWrite, canDelete } = usePermissions()
 
   const [search, setSearch] = useState('')
@@ -466,6 +464,32 @@ export function InventoryPage() {
       </Card>
 
       <Card>
+        {isMobile ? (
+          <>
+            <InventoryListMobile
+              rows={paginatedRows}
+              loading={itemsQuery.isPending}
+              canWrite={canWrite}
+              canDelete={canDelete}
+              hasFilters={hasActiveFilters}
+              isLow={isLow}
+              onMovement={(item) => setMovementItem(item)}
+              onHistory={(item) => setHistoryItem(item)}
+              onEdit={openEdit}
+              onDelete={handleDelete}
+            />
+            {rows.length > pg.pageSize && (
+              <Pagination
+                simple
+                current={pg.page}
+                pageSize={pg.pageSize}
+                total={rows.length}
+                onChange={pg.setPage}
+                style={{ display: 'flex', justifyContent: 'center', marginTop: 14 }}
+              />
+            )}
+          </>
+        ) : (
         <Table<InventoryItem>
           rowKey="id"
           columns={columns}
@@ -483,6 +507,7 @@ export function InventoryPage() {
           pagination={pg.pagination}
           scroll={{ x: true }}
         />
+        )}
       </Card>
 
       <ItemForm

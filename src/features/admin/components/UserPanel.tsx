@@ -97,14 +97,16 @@ export function UserPanel({
     >
       {/* Search & filter pada barisnya sendiri — menaruhnya di `extra` membuat
           judul, filter, dan tombol berdesakan dalam satu baris. */}
+      {/* Garis putus-putus (bukan solid): menandai bahwa toolbar dan tabel satu
+          kesatuan, bukan dua blok terpisah (docs/UI-PATTERN.md §6). */}
       <div
         style={{
           display: 'flex',
           flexWrap: 'wrap',
           alignItems: 'center',
           gap: 8,
-          padding: '10px 14px',
-          borderBottom: `1px solid ${token.colorBorderSecondary}`,
+          padding: '8px 14px',
+          borderBottom: `1px dashed ${token.colorBorderSecondary}`,
           background: token.colorFillQuaternary,
         }}
       >
@@ -136,12 +138,12 @@ export function UserPanel({
         />
       </div>
 
-      {chips ? <div style={{ padding: '12px 14px 0' }}>{chips}</div> : null}
-      {bulkBar ? <div style={{ padding: '12px 14px 0' }}>{bulkBar}</div> : null}
-      {notice ? <div style={{ padding: '12px 14px 0' }}>{notice}</div> : null}
+      {chips ? <div style={{ padding: '10px 12px 0' }}>{chips}</div> : null}
+      {bulkBar ? <div style={{ padding: '10px 12px 0' }}>{bulkBar}</div> : null}
+      {notice ? <div style={{ padding: '10px 12px 0' }}>{notice}</div> : null}
 
       {isMobile ? (
-        <div style={{ padding: '12px 14px 14px' }}>{mobileList}</div>
+        <div style={{ padding: '10px 12px 12px' }}>{mobileList}</div>
       ) : (
         <Table<AdminProfile>
           rowKey="id"
@@ -172,7 +174,7 @@ export function UserPanel({
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: 8,
-            padding: '8px 14px',
+            padding: '6px 12px',
             borderTop: `1px solid ${token.colorBorderSecondary}`,
             background: token.colorFillQuaternary,
             fontSize: 12,

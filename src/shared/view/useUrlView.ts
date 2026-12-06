@@ -46,6 +46,28 @@ export function useUrlView<T extends { search: string }>(
   const [searchParams, setSearchParams] = useSearchParams()
   const view = useMemo(() => codec.parse(searchParams), [searchParams, codec])
 
+  /**
+   * Tulis tampilan ke localStorage sebagai bentuk kanonik.
+   *
+   * Tampilan yang sama dengan default berarti URL-nya polos. Entri lama harus
+   * DIHAPUS, bukan dibiarkan: selama entri itu ada, effect pemulihan di bawah
+   * akan mengembalikannya setiap kali URL kembali polos, sehingga pengguna
+   * tidak bisa kembali ke tampilan awal (mis. status "Aktif" setelah "Pindah").
+   */
+  const persistView = useCallback(
+    (next: T) => {
+      if (!persistKey) return
+      try {
+        const canonical = codec.serialize(next, new URLSearchParams()).toString()
+        if (canonical) localStorage.setItem(persistKey, canonical)
+        else localStorage.removeItem(persistKey)
+      } catch {
+        // penyimpanan penuh/tidak tersedia: filter tetap berlaku untuk sesi ini
+      }
+    },
+    [codec, persistKey],
+  )
+
   // Pulihkan filter terakhir HANYA saat URL polos: tautan yang membawa filter
   // selalu menang, jadi membagikan URL tetap menghasilkan daftar yang sama.
   useEffect(() => {
@@ -71,33 +93,39 @@ export function useUrlView<T extends { search: string }>(
   useEffect(() => {
     if (!persistKey) return
     if (!isViewParam(searchParams, ownedParams)) return
-    try {
-      const canonical = codec.serialize(codec.parse(searchParams), new URLSearchParams())
-      localStorage.setItem(persistKey, canonical.toString())
-    } catch {
-      // penyimpanan penuh/tidak tersedia: filter tetap berlaku untuk sesi ini
-    }
+    persistView(codec.parse(searchParams))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [codec, persistKey, ownedParams, searchParams])
 
   const setView = useCallback(
     (patch: Partial<T>) => {
+      // Simpan bentuk kanonik tampilan BARU ke localStorage di sini, bukan
+      // hanya lewat effect di bawah. Mengembalikan filter ke default (mis.
+      // status kembali ke "Aktif") menghasilkan URL polos, dan effect simpan
+      // sengaja melewati URL polos. Akibatnya entri lama tetap tersimpan lalu
+      // dipulihkan oleh effect di atas: pengguna tidak pernah bisa kembali ke
+      // tampilan awal. Menulis di sini menutup celah itu.
+      persistView({ ...view, ...patch })
       setSearchParams((prev) => codec.serialize({ ...codec.parse(prev), ...patch }, prev), {
         replace: true,
         preventScrollReset: true,
       })
     },
-    [codec, setSearchParams],
+    [codec, persistView, setSearchParams, view],
   )
 
   const applyQuery = useCallback(
     (query: string) => {
       const next = codec.parse(new URLSearchParams(query))
+      // Tampilan tersimpan bisa berupa tampilan default; simpan/hapus entri
+      // agar pemulihan berikutnya tidak mengembalikan filter yang lebih lama.
+      persistView(next)
       setSearchParams((prev) => codec.serialize(next, prev), {
         replace: true,
         preventScrollReset: true,
       })
     },
-    [codec, setSearchParams],
+    [codec, persistView, setSearchParams],
   )
 
   /** Kembalikan ke tampilan default sekaligus menghapus filter tersimpan. */

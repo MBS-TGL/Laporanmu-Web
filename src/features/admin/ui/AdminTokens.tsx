@@ -13,34 +13,43 @@ import type { ReactNode } from 'react'
 const adminTheme: ThemeConfig = {
   components: {
     Table: {
-      headerBg: '#f8fafc',
+      // Header putih, sama seperti tabel di halaman lain. Pemisahnya garis
+      // di bawah header, bukan bidang abu.
+      headerBg: 'transparent',
       headerColor: '#64748b',
       headerSplitColor: 'transparent',
-      headerSortHoverBg: '#f1f5f9',
-      cellPaddingBlock: 10,
+      // Hover header sortable WAJIB netral (sama dengan headerBg). Ini token
+      // global di core/providers.tsx dan sempat menyimpang di sini.
+      headerSortHoverBg: 'transparent',
+      cellPaddingBlock: 9,
       cellPaddingInline: 14,
       // Hampir semua tabel admin memakai size="small", dan AntD mengambil
       // padding dari token *SM* — bukan `cellPaddingInline` di atas. Default
       // *SM adalah paddingXS (8px), sehingga isi sel menempel 8px sementara
       // judul Panel 14px: isi tabel terlihat tidak sejajar dengan header-nya.
       cellPaddingInlineSM: 14,
-      cellPaddingBlockSM: 10,
+      cellPaddingBlockSM: 9,
       // Header tabel menempel rapat ke tepi panel: sudut membulat AntD (8px)
       // membuat `thead` terlihat seperti kartu terpisah, bukan bagian dari
       // panel yang sudah membulat 14px. Panel sendiri yang mengatur kelengkung.
       headerBorderRadius: 0,
       rowHoverBg: '#f8fafc',
+      // Baris terpilih memakai aksen indigo yang sama dengan sisa aplikasi.
+      // Tanpa override, admin memakai token global secara tidak sengaja —
+      // artinya perilakunya bergantung pada halaman lain, bukan keputusan.
+      rowSelectedBg: '#eef2ff',
+      rowSelectedHoverBg: '#e0e7ff',
       borderColor: '#eef2f7',
     },
     Card: { paddingLG: 16, headerFontSize: 14, headerHeight: 44 },
-    Descriptions: { itemPaddingBottom: 8 },
+    Descriptions: { itemPaddingBottom: 6 },
     Tabs: { horizontalItemGutter: 24 },
     // Header modul matriks izin: bidang abu muda seperti referensi, bukan
     // putih polos yang menyatu dengan isi panel.
     Collapse: {
       headerBg: '#f8fafc',
-      headerPadding: '8px 14px',
-      contentPadding: '10px 14px',
+      headerPadding: '8px 12px',
+      contentPadding: '10px 12px',
       borderRadiusLG: 10,
     },
   },
@@ -68,15 +77,13 @@ export function AdminTokens({ children }: { children: ReactNode }) {
           .panel-header > div:last-child { flex-wrap: wrap; }
         }
         /*
-         * Header & footer Panel memakai warna yang SAMA PERSIS dengan thead
-         * tabel (headerBg: #f8fafc). Kalau berbeda walau satu tingkat, garis
-         * batas di antara keduanya terbaca sebagai sambungan dua elemen —
-         * padahal maksudnya satu bidang. Token AntD colorFillQuaternary
-         * (alfa 2% di atas putih) tidak sama dengan #f8fafc, jadi nilainya
-         * disamakan di sini, bukan memakai token.
+         * Header Panel TIDAK diberi latar. Dulu ada kelas .panel-header--tint
+         * dengan #f8fafc agar menyatu dengan thead tabel, tetapi itu membuat
+         * bilah abu di puncak setiap panel sementara halaman lain memakai
+         * Card berheader putih. Sekarang header panel putih: pemisahnya garis
+         * 1px, bukan bidang warna. thead tabel tetap #f8fafc seperti seluruh
+         * aplikasi (lihat core/providers.tsx).
          */
-        .panel-header--tint { background: #f8fafc; }
-        .panel-footer--tint { background: #f8fafc; }
         /*
          * Ikon sorter tabel. AntD memberinya alfa 0.65 dari opacityLoading,
          * jadi nyaris tak terlihat sebelum header di-hover. Padahal kolom itu

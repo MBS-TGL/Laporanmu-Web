@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Alert, Button, Card, Input, Segmented, Space, Table, Tabs, Tag, Typography } from 'antd'
+import { Alert, Button, Card, Grid, Input, Segmented, Space, Table, Tabs, Tag, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import {
   CheckCircleOutlined,
@@ -9,6 +9,7 @@ import {
   SearchOutlined,
 } from '@ant-design/icons'
 import { PageHeader } from '../../shared/components/PageHeader'
+import { CardList, CardRow } from '../../shared/components/CardList'
 import { StatChip } from '../../shared/components/StatChip'
 import { usePermissions } from '../../shared/hooks/useProfile'
 import { useTablePagination } from '../../shared/hooks/useTablePagination'
@@ -30,6 +31,8 @@ const STAGE_FILTERS: { value: 'all' | AdmissionStage; label: string }[] = [
 ]
 
 export function AdmissionsPage() {
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const { tab, setTab } = useUrlTab('inbox', { keys: TAB_KEYS })
   const activeTab = (tab as TabKey) ?? 'inbox'
   const archived = activeTab === 'archive'
@@ -184,6 +187,47 @@ export function AdmissionsPage() {
               Coba lagi
             </Button>
           }
+        />
+      ) : isMobile ? (
+        <CardList<Admission>
+          items={rows}
+          getKey={(row) => row.id}
+          loading={listQuery.isLoading}
+          emptyText={
+            archived
+              ? 'Tidak ada pendaftar diarsipkan.'
+              : 'Belum ada pendaftar. Data masuk otomatis dari webhook PPDB.'
+          }
+            pagination={{ page: pg.page, pageSize: pg.pageSize, onPageChange: pg.setPage }}
+          renderRow={(row) => {
+            const meta = stageMeta(row.stage)
+            return (
+              <CardRow
+                title={row.full_name}
+                subtitle={row.registration_number}
+                badge={<Tag color={meta.color}>{meta.label}</Tag>}
+                fields={[
+                  { label: 'Asal', value: row.origin_school || '—' },
+                  { label: 'Target', value: row.target_grade || '—' },
+                  { label: 'Wali', value: row.parent_name || '—' },
+                  { label: 'Telepon', value: row.parent_phone || '—' },
+                  {
+                    label: 'Terdaftar',
+                    value: new Date(row.created_at).toLocaleDateString('id-ID', {
+                      day: '2-digit',
+                      month: 'short',
+                      year: 'numeric',
+                    }),
+                  },
+                ]}
+                actions={
+                  <Button size="small" onClick={() => setDetail(row)}>
+                    Detail
+                  </Button>
+                }
+              />
+            )
+          }}
         />
       ) : (
         <Table<Admission>

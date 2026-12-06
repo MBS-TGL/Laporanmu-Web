@@ -294,7 +294,7 @@ export function FlagsTab({ active }: { active: boolean }) {
         />
       </div>
 
-      <Row gutter={[16, 16]} align="top">
+      <Row gutter={[12, 12]} align="top">
         <Col xs={24} xl={16}>
           <Panel
             title="Feature Flags"
@@ -320,8 +320,8 @@ export function FlagsTab({ active }: { active: boolean }) {
                 flexWrap: 'wrap',
                 alignItems: 'center',
                 gap: 8,
-                padding: '10px 16px',
-                borderBottom: `1px solid ${token.colorBorderSecondary}`,
+                padding: '8px 16px',
+                borderBottom: `1px dashed ${token.colorBorderSecondary}`,
               }}
             >
               <Input

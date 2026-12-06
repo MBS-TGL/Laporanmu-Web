@@ -1,5 +1,6 @@
-import { Grid, theme } from 'antd'
+import { Grid, Tooltip, theme } from 'antd'
 import type { ReactNode } from 'react'
+import { WarningOutlined } from '@ant-design/icons'
 
 export type MetricTone = 'default' | 'success' | 'warning' | 'error'
 
@@ -10,6 +11,13 @@ interface MetricTileProps {
   hint?: ReactNode
   tone?: MetricTone
   loading?: boolean
+  /**
+   * Query sumber gagal. Ditampilkan berbeda dari nilai kosong: "–" tanpa
+   * penanda bisa dibaca sebagai angka nol, padahal datanya tidak diketahui.
+   */
+  error?: boolean
+  /** Alasan gagal, muncul sebagai tooltip pada penanda error. */
+  errorText?: string
   onClick?: () => void
 }
 
@@ -19,10 +27,24 @@ interface MetricTileProps {
  * `onClick` menjadikannya tombol; tanpa `onClick` tetap elemen statis sehingga
  * tidak lahir kontrol yang tampak bisa ditekan tapi mati (R-26).
  */
-export function MetricTile({ label, value, hint, tone = 'default', loading, onClick }: MetricTileProps) {
+export function MetricTile({
+  label,
+  value,
+  hint,
+  tone = 'default',
+  loading,
+  error = false,
+  errorText,
+  onClick,
+}: MetricTileProps) {
   const { token } = theme.useToken()
   const screens = Grid.useBreakpoint()
   const isMobile = !screens.md
+
+  // Error menang atas tone: warna kuning/merah semantik hanya bermakna bila
+  // angkanya diketahui. Saat gagal, satu-satunya pesan yang benar adalah
+  // "data tidak tersedia".
+  const resolvedTone: MetricTone = error ? 'warning' : tone
 
   const toneColor: Record<MetricTone, string> = {
     default: token.colorText,
@@ -33,7 +55,7 @@ export function MetricTile({ label, value, hint, tone = 'default', loading, onCl
 
   const content = (
     <>
-      <span style={{ fontSize: 12.5, lineHeight: 1.4, color: token.colorTextSecondary }}>{label}</span>
+      <span style={{ fontSize: 12, lineHeight: 1.3, color: token.colorTextSecondary }}>{label}</span>
       <span
         style={{
           display: 'flex',
@@ -45,14 +67,17 @@ export function MetricTile({ label, value, hint, tone = 'default', loading, onCl
       >
         <span
           style={{
-            fontSize: isMobile ? 18 : 19,
+            fontSize: isMobile ? 17 : 18,
             fontWeight: 700,
-            lineHeight: 1.25,
+            lineHeight: 1.2,
             fontVariantNumeric: 'tabular-nums',
-            color: toneColor[tone],
+            color: toneColor[resolvedTone],
             overflow: 'hidden',
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 5,
           }}
         >
           {loading ? (
@@ -61,20 +86,25 @@ export function MetricTile({ label, value, hint, tone = 'default', loading, onCl
               style={{
                 display: 'inline-block',
                 width: 44,
-                height: 18,
+                height: 16,
                 borderRadius: 4,
                 background: token.colorFillSecondary,
                 animation: 'ant-skeleton-loading 1.4s ease infinite',
               }}
             />
+          ) : error ? (
+            <>
+              <WarningOutlined aria-hidden="true" style={{ fontSize: 13 }} />
+              <span style={{ fontSize: 13, fontWeight: 600 }}>Gagal dimuat</span>
+            </>
           ) : (
             value
           )}
         </span>
-        {hint ? (
+        {hint && !error ? (
           <span
             style={{
-              fontSize: 12,
+              fontSize: 11.5,
               color: token.colorTextTertiary,
               whiteSpace: 'nowrap',
               fontVariantNumeric: 'tabular-nums',
@@ -90,19 +120,32 @@ export function MetricTile({ label, value, hint, tone = 'default', loading, onCl
   const shared = {
     display: 'flex',
     flexDirection: 'column' as const,
-    gap: 4,
+    gap: 2,
     minWidth: 0,
     minHeight: isMobile ? 44 : undefined,
-    padding: isMobile ? '9px 11px' : '10px 12px',
-    borderRadius: 12,
+    // 8/12: satu strip ramping, bukan kartu. Empat metrik ringkas cukup
+    // dibaca sebagai satu baris, dan tinggi 56px menjaga seluruh strip
+    // muat tanpa menggeser konten lain.
+    padding: isMobile ? '7px 10px' : '8px 12px',
+    borderRadius: 10,
     border: `1px solid ${token.colorBorderSecondary}`,
     background: token.colorBgContainer,
     textAlign: 'left' as const,
     font: 'inherit',
   }
 
+  const body = error && errorText ? (
+    <Tooltip title={errorText}>
+      <span role="status" aria-label={`${label}: gagal dimuat`} style={{ display: 'block' }}>
+        {content}
+      </span>
+    </Tooltip>
+  ) : (
+    content
+  )
+
   if (!onClick) {
-    return <div style={shared}>{content}</div>
+    return <div style={shared}>{body}</div>
   }
 
   return (
@@ -117,7 +160,7 @@ export function MetricTile({ label, value, hint, tone = 'default', loading, onCl
       }}
       style={{ ...shared, cursor: 'pointer', transition: 'border-color .15s' }}
     >
-      {content}
+      {body}
     </button>
   )
 }

@@ -74,6 +74,9 @@ export function OrganizationPage() {
     presetPrimary?: boolean
   }>({ open: false, editing: null })
 
+  /** id penugasan yang sedang ditandai utama, untuk status loading di kartu. */
+  const [markingPrimary, setMarkingPrimary] = useState<string | null>(null)
+
   const createPosition = useCreatePosition()
   const updatePosition = useUpdatePosition()
   const deletePosition = useDeletePosition()
@@ -147,6 +150,39 @@ export function OrganizationPage() {
     })
   }
 
+  /**
+   * Tandai penugasan yang sudah ada sebagai pemegang utama.
+   *
+   * Memakai `updateAssignment` dengan data baris itu sendiri, hanya `is_primary`
+   * yang diubah. Jalan lama (`onAssign`) membuka form penugasan BARU, sehingga
+   * jabatan yang sudah berisi orang mendapat pemegang kedua, bukan menjadi
+   * utama — dan tombol "Tetapkan" tampak tidak berpengaruh.
+   */
+  const handleSetPrimary = (row: PositionAssignment) => {
+    if (row.is_primary) return
+    setMarkingPrimary(row.id)
+    updateAssignment.mutate(
+      {
+        id: row.id,
+        values: {
+          position_id: row.position_id,
+          teacher_id: row.teacher_id,
+          academic_year_id: row.academic_year_id,
+          started_at: row.started_at,
+          ended_at: row.ended_at ?? undefined,
+          is_primary: true,
+          decree_no: row.decree_no ?? undefined,
+          note: row.note ?? undefined,
+        },
+      },
+      {
+        onSuccess: () => message.success('Pemegang utama diperbarui'),
+        onError: (err: unknown) => message.error(assignmentErrorMessage(err)),
+        onSettled: () => setMarkingPrimary(null),
+      },
+    )
+  }
+
   const handleAssignDelete = (row: PositionAssignment) => {
     deleteAssignment
       .mutateAsync(row.id)
@@ -212,6 +248,8 @@ export function OrganizationPage() {
                       onEdit={(assignment) =>
                         setAssignModal({ open: true, editing: assignment })
                       }
+                      onSetPrimary={handleSetPrimary}
+                      markingPrimary={markingPrimary}
                       onAddPosition={() => setPositionModal({ open: true, editing: null })}
                       onEditPosition={(position) =>
                         setPositionModal({ open: true, editing: position })

@@ -154,7 +154,7 @@ export function UnlinkedCard({
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: 8,
-            padding: '8px 14px',
+            padding: '6px 12px',
             borderTop: `1px solid ${token.colorBorderSecondary}`,
             background: token.colorFillQuaternary,
             fontSize: 12,

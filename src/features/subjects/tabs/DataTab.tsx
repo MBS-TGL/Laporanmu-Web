@@ -12,6 +12,7 @@ import {
   Table,
   Tag,
   Tooltip,
+  theme,
   type InputRef,
   type TableColumnsType,
 } from 'antd'
@@ -59,6 +60,7 @@ interface DataTabProps {
 /** Tab "Data Mapel" — daftar mapel, kelompok, dan beban JP. */
 export function DataTab({ active }: DataTabProps) {
   const { message } = App.useApp()
+  const { token } = theme.useToken()
   const { canWrite, canDelete } = usePermissions()
 
   const { view, setView, applyQuery, clearView } = useUrlView(SUBJECT_CODEC, {
@@ -479,8 +481,18 @@ export function DataTab({ active }: DataTabProps) {
         />
       </div>
 
-      <Card style={{ marginBottom: 16 }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+      <Card>
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 16,
+            alignItems: 'center',
+            marginBottom: 14,
+            paddingBottom: 14,
+            borderBottom: `1px dashed ${token.colorBorderSecondary}`,
+          }}
+        >
           <Input
             ref={searchRef}
             placeholder="Cari nama, kode, atau kelompok mapel"
@@ -531,9 +543,11 @@ export function DataTab({ active }: DataTabProps) {
             </Button>
           )}
         </div>
-      </Card>
 
-      <Card>
+        {/* Satu Card: toolbar menempel langsung pada tabel yang disaringnya,
+            dipisah garis putus-putus. Dulu toolbar berdiri sebagai Card
+            tersendiri di atas Card tabel, sehingga halaman ini punya dua
+            bingkai bertumpuk yang tidak dipakai halaman data lain. */}
         <Table<Subject>
           rowKey="id"
           columns={columns}

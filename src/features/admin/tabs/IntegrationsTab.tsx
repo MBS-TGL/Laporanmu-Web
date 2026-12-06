@@ -31,7 +31,7 @@ import { AppModal } from '../../../shared/components/AppModal'
 import { ModalFooter } from '../../../shared/components/ModalFooter'
 import { useTabActions } from '../../../shared/components/ActionsSlot'
 import { StatChip } from '../../../shared/components/StatChip'
-import { Badge, Panel } from '../ui'
+import { Badge, CardList, CardRow, Panel } from '../ui'
 import { useApiKeys, useApiKeyUsage, useCreateApiKey, useRevokeApiKey, useApiRequestLogs, type ApiRequestLogRow } from '../integrations'
 
 /**
@@ -293,6 +293,53 @@ export function IntegrationsTab({ active }: { active: boolean }) {
             style={{ padding: 24 }}
             description="Belum ada API key. Buat key pertama, lalu pasang di web formulir PPDB."
           />
+        ) : isMobile ? (
+          <CardList
+            items={keysQuery.data}
+            getKey={(row) => row.id}
+            emptyText="Belum ada API key."
+            renderRow={(row) => (
+              <CardRow
+                title={row.name}
+                subtitle={`${row.key_prefix}…`}
+                meta={row.last_used_at ? dayjs(row.last_used_at).format('DD MMM YYYY') : 'Belum dipakai'}
+                badge={
+                  <>
+                    <Badge tone={row.revoked_at ? 'error' : 'success'}>
+                      {row.revoked_at ? 'Dicabut' : 'Aktif'}
+                    </Badge>
+                    <span style={{ fontSize: 11.5, color: token.colorTextTertiary }}>
+                      Dibuat {dayjs(row.created_at).format('DD MMM YYYY')}
+                    </span>
+                  </>
+                }
+                actions={
+                  !row.revoked_at ? (
+                    <Popconfirm
+                      title="Cabut key ini?"
+                      description="Webhook dengan key ini langsung ditolak. Key yang dicabut tidak bisa diaktifkan kembali."
+                      okText="Ya, Cabut"
+                      cancelText="Batal"
+                      okButtonProps={{ danger: true }}
+                      onConfirm={() =>
+                        revokeMutation.mutate(
+                          { id: row.id, name: row.name },
+                          {
+                            onSuccess: () => message.success('API key dicabut'),
+                            onError: (err: Error) => message.error(err.message || 'Gagal mencabut key'),
+                          },
+                        )
+                      }
+                    >
+                      <Button size="small" danger icon={<StopOutlined />}>
+                        Cabut
+                      </Button>
+                    </Popconfirm>
+                  ) : undefined
+                }
+              />
+            )}
+          />
         ) : (
           <Table
             rowKey="id"
@@ -308,7 +355,7 @@ export function IntegrationsTab({ active }: { active: boolean }) {
       {/* Dua panel sejajar: log (kiri, lebih lebar karena 4 kolom) dan contoh
           payload (kanan). Bertumpuk penuh membuat halaman memanjang padahal
           keduanya dibaca bergantian. */}
-      <Row gutter={[16, 16]} align="top">
+      <Row gutter={[12, 12]} align="top">
         <Col xs={24} lg={14}>
           <Panel title="Log Permintaan Webhook" description="7 hari terakhir · 10 entri terbaru" flush>
             {logsQuery.isPending ? (
@@ -324,6 +371,40 @@ export function IntegrationsTab({ active }: { active: boolean }) {
                 image={Empty.PRESENTED_IMAGE_SIMPLE}
                 style={{ padding: 24 }}
                 description="Belum ada permintaan webhook dalam 7 hari terakhir."
+              />
+            ) : isMobile ? (
+              <CardList<ApiRequestLogRow>
+                items={logsQuery.data.data}
+                getKey={(row) => row.id}
+                emptyText="Belum ada permintaan webhook dalam 7 hari terakhir."
+                pagination={{
+                  pageSize: LOG_PAGE_SIZE,
+                  page: logPage,
+                  onPageChange: setLogPage,
+                }}
+                renderRow={(row) => (
+                  <CardRow
+                    title={row.path ?? '—'}
+                    meta={dayjs(row.created_at).format('DD MMM HH:mm:ss')}
+                    badge={
+                      <>
+                        {row.status === null ? (
+                          <Badge variant="outline">?</Badge>
+                        ) : (
+                          <Badge
+                            tone={row.status < 400 ? 'success' : row.status < 500 ? 'warning' : 'error'}
+                            mono
+                          >
+                            {row.status}
+                          </Badge>
+                        )}
+                        <span style={{ fontSize: 11.5, color: token.colorTextTertiary }}>
+                          {row.source_ip ?? 'IP tidak tercatat'}
+                        </span>
+                      </>
+                    }
+                  />
+                )}
               />
             ) : (
               <Table<ApiRequestLogRow>

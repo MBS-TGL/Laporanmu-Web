@@ -63,9 +63,15 @@ vi.mock('../shared/components/ActionsSlot', () => ({
   useTabActions: () => null,
   TabActionsContext: { Provider: ({ children }: { children: ReactNode }) => children },
 }))
-vi.mock('./components/OverviewCharts', () => ({ OverviewCharts: () => <div>charts</div> }))
+vi.mock('./components/OverviewPanels', () => ({
+  ActivityChart: () => <div>chart</div>,
+  TableDistribution: () => <div>distribution</div>,
+}))
 vi.mock('./components/SystemHealth', () => ({ SystemHealth: () => <div>health</div> }))
-vi.mock('./components/SetupChecklist', () => ({ SetupChecklist: () => <div>checklist</div> }))
+vi.mock('./components/AuditRecent', () => ({ AuditRecent: () => <div>recent</div> }))
+vi.mock('./components/useSetupSteps', () => ({
+  useSetupSteps: () => ({ steps: [], loading: false }),
+}))
 vi.mock('../shared/components/ShortcutsModal', () => ({ ShortcutsModal: () => null }))
 
 import { OverviewTab } from './tabs/OverviewTab'
@@ -171,6 +177,8 @@ describe('OverviewTab — ketahanan terhadap kegagalan query', () => {
     mocks.integrity.data = []
     await renderTab()
     expect(screen.queryByText('Gagal dimuat')).toBeNull()
-    expect(screen.getByText('Tidak ada temuan integritas yang perlu ditindaklanjuti.')).toBeTruthy()
+    // Panel tetap ada dan menyatakan bersih, bukan menghilang.
+    expect(screen.getByRole('heading', { name: /Perlu Tindakan/ })).toBeTruthy()
+    expect(screen.getByText('Tidak ada temuan integritas dan semua langkah setup selesai.')).toBeTruthy()
   })
 })

@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { App, Button, Popconfirm, Card, Empty, Input, Space, Table, Tag, Tooltip, theme, type InputRef, type TableColumnsType } from 'antd'
+import { App, Button, Popconfirm, Card, Empty, Grid, Input, Space, Table, Tag, Tooltip, theme, type InputRef, type TableColumnsType } from 'antd'
 import {
   ApartmentOutlined,
   CheckCircleOutlined,
@@ -13,6 +13,7 @@ import {
   QuestionCircleOutlined,
 } from '@ant-design/icons'
 import { StatChip } from '../../../shared/components/StatChip'
+import { CardList, CardRow } from '../../../shared/components/CardList'
 import { useTabActions } from '../../../shared/components/ActionsSlot'
 import { ShortcutsModal } from '../../../shared/components/ShortcutsModal'
 import { useShortcuts, type ShortcutItem } from '../../../shared/hooks/useShortcuts'
@@ -26,6 +27,8 @@ import type { Room, RoomFormValues } from '../types'
 export function RoomsTab({ active }: { active: boolean }) {
   const { message } = App.useApp()
   const { token } = theme.useToken()
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const { canWrite, canDelete } = usePermissions()
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebounce(search, 350)
@@ -266,6 +269,71 @@ export function RoomsTab({ active }: { active: boolean }) {
           />
         </div>
 
+        {isMobile ? (
+          <CardList<Room>
+            items={rows}
+            flush
+            getKey={(row) => row.id}
+            loading={roomsQuery.isPending}
+            emptyText={
+              all.length > 0
+                ? 'Tidak ada ruang yang cocok dengan pencarian'
+                : 'Belum ada ruang'
+            }
+            renderRow={(row) => (
+              <CardRow
+                title={row.name}
+                badge={
+                  <>
+                    {row.code && <Tag style={{ borderRadius: 6 }}>{row.code}</Tag>}
+                    {row.is_active ? (
+                      <Tag color="green" style={{ borderRadius: 6 }}>
+                        Aktif
+                      </Tag>
+                    ) : (
+                      <Tag style={{ borderRadius: 6 }}>Nonaktif</Tag>
+                    )}
+                  </>
+                }
+                fields={[
+                  { label: 'Kapasitas', value: row.capacity ? `${row.capacity} orang` : '—' },
+                  { label: 'Keterangan', value: row.notes || '—' },
+                ]}
+                actions={
+                  <>
+                    {canWrite && (
+                      <Button
+                        type="text"
+                        icon={<EditOutlined />}
+                        aria-label={`Edit ruang ${row.name}`}
+                        onClick={() => openEdit(row)}
+                        style={{ minWidth: 44, height: 44 }}
+                      />
+                    )}
+                    {canDelete && (
+                      <Popconfirm
+                        title={`Hapus "${row.name}"?`}
+                        description="Ruang akan ditandai terhapus (soft delete). Jadwal lama yang memakai namanya tidak berubah."
+                        okText="Ya, Hapus"
+                        okButtonProps={{ danger: true, loading: deleteMutation.isPending }}
+                        cancelText="Batal"
+                        onConfirm={() => handleDelete(row)}
+                      >
+                        <Button
+                          type="text"
+                          danger
+                          icon={<DeleteOutlined />}
+                          aria-label={`Hapus ruang ${row.name}`}
+                          style={{ minWidth: 44, height: 44 }}
+                        />
+                      </Popconfirm>
+                    )}
+                  </>
+                }
+              />
+            )}
+          />
+        ) : (
         <Table<Room>
           rowKey="id"
           columns={columns}
@@ -286,6 +354,7 @@ export function RoomsTab({ active }: { active: boolean }) {
           pagination={rows.length > 10 ? { showTotal: (t) => `Total ${t} ruang` } : false}
           scroll={{ x: true }}
         />
+        )}
       </Card>
 
       <RoomForm

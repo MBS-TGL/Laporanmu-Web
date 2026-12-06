@@ -4,7 +4,9 @@ import {
   Button,
   Card,
   DatePicker,
+  Grid,
   Input,
+  Pagination,
   Segmented,
   Space,
   Switch,
@@ -25,6 +27,7 @@ import type { Dayjs } from 'dayjs'
 import dayjs from 'dayjs'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { PageHeader } from '../../shared/components/PageHeader'
+import { GateListMobile } from './components/GateListMobile'
 import { StatusTag } from '../../shared/components/StatusTag'
 import { ActionBar } from '../../shared/components/ActionBar'
 import { FilterChips, type FilterChip } from '../../shared/components/FilterChips'
@@ -54,6 +57,8 @@ const DIRECTION_OPTIONS = [
 export function GatePage() {
   const { open: openStudentDetail } = useStudentDetail()
   const { message } = App.useApp()
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
 
@@ -376,6 +381,25 @@ export function GatePage() {
       </Card>
 
       <Card>
+        {isMobile ? (
+          <>
+            <GateListMobile
+              logs={logsQuery.data?.data ?? []}
+              selectedIds={selectedRowKeys.map(String)}
+              setSelectedIds={(ids) => setSelectedIds(ids)}
+              onStudentHistory={(log) => setHistoryStudent(log.student ?? null)}
+              onStudentDetail={openStudentDetail}
+            />
+            <Pagination
+              simple
+              current={pg.page}
+              pageSize={pg.pageSize}
+              total={logsQuery.data?.total ?? 0}
+              onChange={pg.setPage}
+              style={{ display: 'flex', justifyContent: 'center', marginTop: 14 }}
+            />
+          </>
+        ) : (
         <Table<GateLog>
           rowKey="id"
           columns={columns}
@@ -389,6 +413,7 @@ export function GatePage() {
           pagination={{ ...pg.pagination, total: logsQuery.data?.total ?? 0 }}
           scroll={{ x: true }}
         />
+        )}
       </Card>
 
       <ActionBar

@@ -3,6 +3,7 @@ import {
   Button,
   Card,
   Empty,
+  Grid,
   Input,
   Popconfirm,
   Select,
@@ -21,6 +22,7 @@ import {
   SearchOutlined,
 } from '@ant-design/icons'
 import { StatChip } from '../../../shared/components/StatChip'
+import { CardList, CardRow } from '../../../shared/components/CardList'
 import { useTabActions } from '../../../shared/components/ActionsSlot'
 import { useDebounce } from '../../../shared/hooks/useDebounce'
 import type { PositionAssignment, StaffPosition } from '../types'
@@ -54,6 +56,8 @@ export function AssignmentsTab({
   onDelete,
 }: AssignmentsTabProps) {
   const { token } = theme.useToken()
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebounce(search, 300)
   const [positionFilter, setPositionFilter] = useState<string | undefined>()
@@ -225,6 +229,73 @@ export function AssignmentsTab({
               Coba lagi
             </Button>
           </Empty>
+        ) : isMobile ? (
+          <CardList<PositionAssignment>
+            items={rows}
+            getKey={(row) => row.id}
+            loading={loading}
+            emptyText={
+              assignments.length > 0
+                ? 'Tidak ada penugasan yang cocok dengan filter'
+                : 'Belum ada penugasan pada tahun ajaran ini'
+            }
+            renderRow={(row) => (
+              <CardRow
+                title={row.staff_positions?.label ?? '-'}
+                subtitle={row.teachers?.name ?? '-'}
+                badge={
+                  row.is_primary ? (
+                    <Tag color="blue" style={{ borderRadius: 6 }}>
+                      Utama
+                    </Tag>
+                  ) : undefined
+                }
+                fields={[
+                  { label: 'Tahun', value: row.academic_years?.name ?? '-' },
+                  {
+                    label: 'Masa tugas',
+                    value: `${row.started_at ? formatDate(row.started_at) : '—'} s.d. ${
+                      row.ended_at ? formatDate(row.ended_at) : 'sekarang'
+                    }`,
+                  },
+                  { label: 'SK', value: row.decree_no || '—' },
+                ]}
+                actions={
+                  (canWrite || canDelete) && (
+                    <>
+                      {canWrite && (
+                        <Button
+                          type="text"
+                          icon={<EditOutlined />}
+                          aria-label={`Ubah penugasan ${row.teachers?.name ?? ''}`}
+                          onClick={() => onEdit(row)}
+                          style={{ minWidth: 44, height: 44 }}
+                        />
+                      )}
+                      {canDelete && (
+                        <Popconfirm
+                          title="Hapus penugasan ini?"
+                          description="Data ditandai terhapus, bukan dihapus permanen."
+                          okText="Ya, Hapus"
+                          okButtonProps={{ danger: true }}
+                          cancelText="Batal"
+                          onConfirm={() => onDelete(row)}
+                        >
+                          <Button
+                            type="text"
+                            danger
+                            icon={<DeleteOutlined />}
+                            aria-label={`Hapus penugasan ${row.teachers?.name ?? ''}`}
+                            style={{ minWidth: 44, height: 44 }}
+                          />
+                        </Popconfirm>
+                      )}
+                    </>
+                  )
+                }
+              />
+            )}
+          />
         ) : (
           <Table<PositionAssignment>
             rowKey="id"
@@ -252,7 +323,6 @@ export function AssignmentsTab({
     </div>
   )
 }
-
 function formatDate(value: string): string {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value

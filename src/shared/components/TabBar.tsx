@@ -102,39 +102,43 @@ export function TabBar({ items, value, onChange, label, variant, idPrefix }: Tab
             onClick={() => onChange(item.key)}
             onMouseEnter={() => setHovered(item.key)}
             onMouseLeave={() => setHovered((prev) => (prev === item.key ? null : prev))}
-            style={
-              underline
-                ? {
-                    flexShrink: 0,
-                    minHeight: isMobile ? 44 : 38,
-                    padding: '0 2px',
-                    border: 'none',
-                    borderBottom: `2px solid ${active ? token.colorPrimary : 'transparent'}`,
-                    background: 'transparent',
-                    color: active ? token.colorPrimary : hover ? token.colorText : token.colorTextSecondary,
-                    font: 'inherit',
-                    fontSize: 13.5,
-                    fontWeight: active ? 600 : 500,
-                    lineHeight: 1.4,
-                    cursor: 'pointer',
-                    transition: 'color .15s, border-color .15s',
-                  }
-                : {
-                    flexShrink: 0,
-                    minHeight: isMobile ? 44 : 32,
-                    padding: isMobile ? '8px 16px' : '5px 14px',
-                    borderRadius: 999,
-                    border: `1px solid ${active ? token.colorPrimary : hover ? token.colorPrimaryHover : token.colorBorder}`,
-                    background: active ? token.colorPrimaryBg : token.colorBgContainer,
-                    color: active ? token.colorPrimary : hover ? token.colorText : token.colorTextSecondary,
-                    font: 'inherit',
-                    fontSize: 13,
-                    fontWeight: active ? 600 : 500,
-                    lineHeight: 1.4,
-                    cursor: 'pointer',
-                    transition: 'border-color .15s, background .15s, color .15s',
-                  }
-            }
+        style={{
+          flexShrink: 0,
+          ...(underline
+            ? {
+                minHeight: isMobile ? 44 : 38,
+                padding: '0 2px',
+                border: 'none',
+                borderBottom: `2px solid ${active ? token.colorPrimary : 'transparent'}`,
+                background: 'transparent',
+                color: active ? token.colorPrimary : hover ? token.colorText : token.colorTextSecondary,
+                font: 'inherit',
+                fontSize: 13.5,
+                fontWeight: active ? 600 : 500,
+                lineHeight: 1.4,
+                cursor: 'pointer',
+                transition: 'color .15s, border-color .15s',
+              }
+            : {
+                minHeight: isMobile ? 44 : 32,
+                padding: isMobile ? '8px 16px' : '5px 14px',
+                borderRadius: 999,
+                border: `1px solid ${active ? token.colorPrimary : hover ? token.colorPrimaryHover : token.colorBorder}`,
+                background: active ? token.colorPrimaryBg : token.colorBgContainer,
+                color: active ? token.colorPrimary : hover ? token.colorText : token.colorTextSecondary,
+                font: 'inherit',
+                fontSize: 13,
+                fontWeight: active ? 600 : 500,
+                lineHeight: 1.4,
+                cursor: 'pointer',
+                transition: 'border-color .15s, background .15s, color .15s',
+              }),
+          // Highlight ketuk bawaan browser berbentuk KOTAK dan mengabaikan
+          // border-radius, sehingga pil tampak punya kotak abu-abu saat diklik.
+          // Matikan; fokus keyboard tetap terlihat lewat :focus-visible di index.css.
+          WebkitTapHighlightColor: 'transparent',
+          outlineOffset: 2,
+        }}
           >
             {item.label}
           </button>

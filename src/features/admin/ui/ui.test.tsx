@@ -100,6 +100,38 @@ describe('MetricTile', () => {
     )
     expect(screen.queryByText('99')).toBeNull()
   })
+
+  // "–" tanpa penanda bisa dibaca sebagai nol, padahal datanya tidak diketahui.
+  it('error menampilkan penanda gagal, bukan nilai maupun "–"', () => {
+    render(
+      <Wrap>
+        <MetricTile label="Santri Aktif" value="–" error errorText="Server tidak merespons" />
+      </Wrap>,
+    )
+    expect(screen.getByText('Gagal dimuat')).toBeTruthy()
+    expect(screen.queryByText('–')).toBeNull()
+    expect(screen.getByRole('status').getAttribute('aria-label')).toBe(
+      'Santri Aktif: gagal dimuat',
+    )
+  })
+
+  it('error menyembunyikan hint agar tidak terbaca sebagai konteks sah', () => {
+    render(
+      <Wrap>
+        <MetricTile label="Total" value="99" hint="12 tabel" error />
+      </Wrap>,
+    )
+    expect(screen.queryByText('12 tabel')).toBeNull()
+  })
+
+  it('loading menang atas error (belum ada keputusan untuk ditampilkan)', () => {
+    render(
+      <Wrap>
+        <MetricTile label="Total" value="99" loading error />
+      </Wrap>,
+    )
+    expect(screen.queryByText('Gagal dimuat')).toBeNull()
+  })
 })
 
 describe('Badge', () => {

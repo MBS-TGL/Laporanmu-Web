@@ -29,6 +29,20 @@ textarea {
   font-family: inherit;
 }
 
+/* TabBar merender <button> polos. Highlight ketuk bawaan browser berbentuk
+   kotak dan mengabaikan border-radius, jadi pil terlihat punya kotak abu-abu
+   sesaat setelah diklik. Dimatikan; fokus keyboard tetap terlihat lewat aturan
+   :focus-visible di bawah (R-32: focus indicator tidak boleh hilang). */
+[role="tab"] {
+  -webkit-tap-highlight-color: transparent;
+}
+
+[role="tab"]:focus-visible {
+  outline: 2px solid #4f46e5;
+  outline-offset: 2px;
+  border-radius: inherit;
+}
+
 #root {
   display: flex;
   flex-direction: column;
@@ -83,13 +97,15 @@ textarea {
 }
 
 
-/* Header tabel gaya Esceha.id: kecil, kapital, letter-spacing, abu redup */
+/* Header tabel gaya Esceha.id: kecil, kapital, letter-spacing.
+   Warna #475569 (bukan #94a3b8) sesuai UI-PATTERN §7: di atas latar header
+   #f8fafc, abu-terang gagal kontras WCAG AA (R-25) untuk teks 11px. */
 .ant-table-thead > tr > th {
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #94a3b8;
+  color: #475569;
 }
 
 /* Ikon sorter tepat DI SEBELAH teks judul — antd default pasang
@@ -1501,50 +1517,12 @@ textarea {
   background: rgba(79, 70, 229, 0.06);
 }
 
-/* ─── Struktur organisasi: baris jabatan ─── */
-/* Desktop: tiga kolom sejajar (jabatan, pemegang, aksi) agar status mudah
-   dipindai. Di bawah 768px kolom bertumpuk: nama pemegang turun ke baris
-   sendiri, tombol pindah ke kanan bawah. Layout mobile punya state sendiri,
-   bukan grid desktop yang diperkecil. */
-.org-row {
-  grid-template-columns: minmax(170px, 1fr) minmax(200px, 1.35fr) auto;
-  align-items: center;
-  gap: 12px;
-}
-
-.org-row:last-child {
-  border-bottom: none !important;
-}
-
-@media (max-width: 767px) {
-  .org-row {
-    grid-template-columns: 1fr auto;
-    grid-template-areas:
-      'role   action'
-      'holder holder';
-    column-gap: 10px;
-    row-gap: 6px;
-    align-items: start;
-  }
-
-  .org-row > *:nth-child(1) {
-    grid-area: role;
-  }
-
-  .org-row > *:nth-child(2) {
-    grid-area: holder;
-  }
-
-  .org-row > *:nth-child(3) {
-    grid-area: action;
-    align-self: start;
-  }
-
-  /* Tombol aksi tidak boleh menempel ke judul jabatan di baris atas. */
-  .org-row > *:nth-child(3) > button {
-    padding-inline: 8px;
-  }
-}
+/* ─── Struktur organisasi ─── */
+/* Baris jabatan sekarang memakai flex-wrap di komponennya (StructureTab),
+   dengan kartu pemegang di kolom tengah. Kelas .org-row dihapus bersama
+   grid-nya agar tidak ada dua sumber kebenaran untuk layout yang sama.
+   Menyusut di bawah 768px: kolom identitas dan pemegang membungkus sendiri
+   karena masing-masing memakai flex-basis. */
 
 /* ─── P4 Pusat Dokumen: cetak dokumen berkop (modal chrome disembunyikan) ─── */
 @media print {

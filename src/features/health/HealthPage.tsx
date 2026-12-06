@@ -6,7 +6,9 @@ import {
   Card,
   Dropdown,
   Empty,
+  Grid,
   Input,
+  Pagination,
   Popconfirm,
   Segmented,
   Select,
@@ -16,6 +18,7 @@ import {
   Tag,
   Tooltip,
   Typography,
+  theme,
   type TableColumnsType,
 } from 'antd'
 import {
@@ -72,6 +75,9 @@ type TabKey = 'rekam' | 'observasi' | 'stok'
 
 export function HealthPage() {
   const { message } = App.useApp()
+  const { token } = theme.useToken()
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const { canWrite, canDelete } = usePermissions()
   const { open: openStudentDetail } = useStudentDetail()
   const [tab, setTab] = useState<TabKey>('rekam')
@@ -717,6 +723,106 @@ export function HealthPage() {
                   </div>
                 )}
 
+                {isMobile ? (
+                  <div style={{ display: 'grid', gap: 10 }}>
+                    {filteredLogs
+                      .slice((pg.page - 1) * pg.pageSize, pg.page * pg.pageSize)
+                      .map((l) => (
+                        <div
+                          key={l.id}
+                          onClick={() => setDetailLogId(l.id)}
+                          style={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 6,
+                            padding: 12,
+                            borderRadius: 10,
+                            border: `1px solid ${token.colorBorderSecondary}`,
+                            background: token.colorBgContainer,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                              <div style={{ fontWeight: 600, fontSize: 13.5 }}>{l.student_name}</div>
+                              <div style={{ fontSize: 11.5, color: token.colorTextTertiary }}>
+                                {l.class_name ?? '—'} ·{' '}
+                                {new Date(`${l.date}T00:00:00`).toLocaleDateString('id-ID', {
+                                  day: '2-digit',
+                                  month: 'short',
+                                })}{' '}
+                                {l.time}
+                              </div>
+                            </div>
+                            <StatusTag color={STATUS_COLOR[l.status]}>
+                              {STATUS_LABEL[l.status] ?? l.status}
+                            </StatusTag>
+                          </div>
+
+                          <div style={{ fontSize: 12.5 }}>{l.complaint || '—'}</div>
+                          {(l.diagnosis || l.treatment || l.medicine_name) && (
+                            <div
+                              style={{
+                                display: 'flex',
+                                flexWrap: 'wrap',
+                                gap: '2px 12px',
+                                fontSize: 11.5,
+                                color: token.colorTextSecondary,
+                              }}
+                            >
+                              {l.diagnosis && <span>Diagnosis: {l.diagnosis}</span>}
+                              {l.treatment && <span>Penanganan: {l.treatment}</span>}
+                              {l.medicine_name && <span>Obat: {l.medicine_name}</span>}
+                            </div>
+                          )}
+
+                          <div
+                            style={{ display: 'flex', justifyContent: 'flex-end', gap: 4 }}
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {RESTING_STATUSES.includes(l.status) && canWrite && (
+                              <Button size="small" type="primary" ghost onClick={() => handleMarkReturned(l)}>
+                                Sembuh
+                              </Button>
+                            )}
+                            <Button
+                              type="text"
+                              icon={<EyeOutlined />}
+                              aria-label={`Detail catatan ${l.student_name}`}
+                              onClick={() => setDetailLogId(l.id)}
+                              style={{ minWidth: 44, height: 44 }}
+                            />
+                            {canDelete && (
+                              <Popconfirm
+                                title="Hapus catatan ini?"
+                                onConfirm={() => handleDeleteLog(l)}
+                                okText="Hapus"
+                                cancelText="Batal"
+                              >
+                                <Button
+                                  type="text"
+                                  danger
+                                  icon={<DeleteOutlined />}
+                                  aria-label={`Hapus catatan ${l.student_name}`}
+                                  style={{ minWidth: 44, height: 44 }}
+                                />
+                              </Popconfirm>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    {filteredLogs.length > pg.pageSize && (
+                      <Pagination
+                        simple
+                        current={pg.page}
+                        pageSize={pg.pageSize}
+                        total={filteredLogs.length}
+                        onChange={pg.setPage}
+                        style={{ display: 'flex', justifyContent: 'center', marginTop: 4 }}
+                      />
+                    )}
+                  </div>
+                ) : (
                 <Table<HealthLog>
                   rowKey="id"
                   columns={logColumns}
@@ -741,6 +847,7 @@ export function HealthPage() {
                   pagination={pg.pagination}
                   scroll={{ x: 950 }}
                 />
+                )}
               </Card>
             ),
           },
@@ -824,6 +931,109 @@ export function HealthPage() {
                     Export Stok
                   </Button>
                 </div>
+                {isMobile ? (
+                  <div style={{ display: 'grid', gap: 10 }}>
+                    {filteredMedicines.map((m) => {
+                      const used = usage.get(m.id) ?? 0
+                      const low = m.stock <= m.min_stock
+                      return (
+                        <div
+                          key={m.id}
+                          style={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 6,
+                            padding: 12,
+                            borderRadius: 10,
+                            border: `1px solid ${low ? token.colorErrorBorder : token.colorBorderSecondary}`,
+                            background: token.colorBgContainer,
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                              <div style={{ fontWeight: 600, fontSize: 13.5 }}>{m.name}</div>
+                              <div style={{ fontSize: 11.5, color: token.colorTextTertiary }}>
+                                {m.category || '—'}
+                                {low ? ` · minimum ${m.min_stock}` : ''}
+                              </div>
+                            </div>
+                            <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                              <div
+                                style={{
+                                  fontWeight: 700,
+                                  fontSize: 14,
+                                  fontVariantNumeric: 'tabular-nums',
+                                  color: low ? token.colorError : token.colorText,
+                                }}
+                              >
+                                {m.stock} {m.unit}
+                              </div>
+                              <div style={{ fontSize: 10.5, color: token.colorTextTertiary }}>
+                                terpakai {used} / 30 hari
+                              </div>
+                            </div>
+                          </div>
+
+                          {m.description && (
+                            <div style={{ fontSize: 11.5, color: token.colorTextSecondary }}>
+                              {m.description}
+                            </div>
+                          )}
+
+                          {(canWrite || canDelete) && (
+                            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 4 }}>
+                              {canWrite && (
+                                <Button
+                                  size="small"
+                                  type="primary"
+                                  ghost
+                                  icon={<PlusCircleOutlined />}
+                                  onClick={() => setRestockMedicine(m)}
+                                >
+                                  Stok
+                                </Button>
+                              )}
+                              {canWrite && (
+                                <Button
+                                  type="text"
+                                  icon={<EditOutlined />}
+                                  aria-label={`Edit obat ${m.name}`}
+                                  onClick={() => {
+                                    setEditingMedicine(m)
+                                    setMedicineOpen(true)
+                                  }}
+                                  style={{ minWidth: 44, height: 44 }}
+                                />
+                              )}
+                              {canDelete && (
+                                <Popconfirm
+                                  title="Hapus obat ini?"
+                                  description="Riwayat pemakaian tetap menyimpan nama obatnya."
+                                  onConfirm={() =>
+                                    deleteMedicineMutation.mutate(m.id, {
+                                      onSuccess: () => message.success('Obat dihapus'),
+                                      onError: (err: Error) => message.error(err.message || 'Gagal menghapus'),
+                                    })
+                                  }
+                                  okText="Hapus"
+                                  cancelText="Batal"
+                                >
+                                  <Button
+                                    type="text"
+                                    danger
+                                    icon={<DeleteOutlined />}
+                                    aria-label={`Hapus obat ${m.name}`}
+                                    style={{ minWidth: 44, height: 44 }}
+                                  />
+                                </Popconfirm>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
+                ) : (
                 <Table<HealthMedicine>
                   rowKey="id"
                   columns={medicineColumns}
@@ -840,6 +1050,7 @@ export function HealthPage() {
                   }}
                   pagination={false}
                 />
+                )}
               </Card>
             ),
           },

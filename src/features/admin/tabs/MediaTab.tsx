@@ -236,8 +236,8 @@ export function MediaTab({ active }: { active: boolean }) {
             flexWrap: 'wrap',
             alignItems: 'center',
             gap: 8,
-            padding: '10px 16px',
-            borderBottom: `1px solid ${token.colorBorderSecondary}`,
+            padding: '8px 16px',
+            borderBottom: `1px dashed ${token.colorBorderSecondary}`,
           }}
         >
           <Select

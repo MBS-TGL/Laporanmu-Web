@@ -4,7 +4,9 @@ import {
   Button,
   Card,
   Empty,
+  Grid,
   Input,
+  Pagination,
   Popconfirm,
   Segmented,
   Select,
@@ -53,27 +55,21 @@ import {
 } from './hooks'
 import { BookForm } from './components/BookForm'
 import { LoanModal } from './components/LoanModal'
+import { BookListMobile, LoanListMobile } from './components/LibraryListsMobile'
 import type { Book, BookFormValues, BookLoan, LoanFormValues, LoanView } from './types'
 import { RETURN_CONDITION_LABEL } from './types'
 import { useStudentDetail } from '../students/useStudentDetail'
 import { ExportModal } from '../../shared/export/ExportModal'
 import { sendOverdueReminder } from './waAuto'
+import { LOAN_STATUS_META, loanStatus } from './meta'
 
-function loanStatus(loan: BookLoan): 'active' | 'overdue' | 'returned' {
-  if (loan.returned_at) return 'returned'
-  if (loan.due_date && loan.due_date < dayjs().format('YYYY-MM-DD')) return 'overdue'
-  return 'active'
-}
-
-const STATUS_META = {
-  active: { label: 'Dipinjam', color: 'blue' as const },
-  overdue: { label: 'Terlambat', color: 'red' as const },
-  returned: { label: 'Kembali', color: 'green' as const },
-}
+const STATUS_META = LOAN_STATUS_META
 
 export function LibraryPage() {
   const { open: openStudentDetail } = useStudentDetail()
   const { message } = App.useApp()
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const { canWrite, canDelete } = usePermissions()
 
   // ---- Buku ----
@@ -648,6 +644,33 @@ export function LibraryPage() {
                       </Button>
                     )}
                   </div>
+                  {isMobile ? (
+                    <>
+                      <BookListMobile
+                        books={paginatedBooks}
+                        loading={booksQuery.isPending}
+                        activeCountByBook={activeCountByBook}
+                        canWrite={canWrite}
+                        canDelete={canDelete}
+                        hasFilters={Boolean(bookSearch || category)}
+                        onEdit={(book) => {
+                          setEditingBook(book)
+                          setBookFormOpen(true)
+                        }}
+                        onDelete={handleDeleteBook}
+                      />
+                      {bookRows.length > pgBook.pageSize && (
+                        <Pagination
+                          simple
+                          current={pgBook.page}
+                          pageSize={pgBook.pageSize}
+                          total={bookRows.length}
+                          onChange={pgBook.setPage}
+                          style={{ display: 'flex', justifyContent: 'center', marginTop: 14 }}
+                        />
+                      )}
+                    </>
+                  ) : (
                   <Table<Book>
                     rowKey="id"
                     columns={bookColumns}
@@ -664,6 +687,7 @@ export function LibraryPage() {
                     pagination={pgBook.pagination}
                     scroll={{ x: true }}
                   />
+                  )}
                 </>
               ),
             },
@@ -706,6 +730,38 @@ export function LibraryPage() {
                       style={{ flex: '1 1 220px', minWidth: 200 }}
                     />
                   </div>
+                  {isMobile ? (
+                    <>
+                      <LoanListMobile
+                        loans={paginatedLoans}
+                        loading={loansQuery.isPending}
+                        canWrite={canWrite}
+                        canDelete={canDelete}
+                        hasFilters={Boolean(loanSearch) || loanView !== 'active'}
+                        returning={
+                          returnLoanMutation.isPending ? (returnLoanMutation.variables?.id ?? null) : null
+                        }
+                        onReturn={handleReturn}
+                        onDelete={handleDeleteLoan}
+                        onRemind={async (loan) => {
+                          const result = await sendOverdueReminder(loan)
+                          if (result.ok) message.success('Pengingat dikirim ke wali')
+                          else message.warning(result.reason ?? 'Gagal mengirim pengingat')
+                        }}
+                        onOpenStudent={openStudentDetail}
+                      />
+                      {loanRows.length > pgLoan.pageSize && (
+                        <Pagination
+                          simple
+                          current={pgLoan.page}
+                          pageSize={pgLoan.pageSize}
+                          total={loanRows.length}
+                          onChange={pgLoan.setPage}
+                          style={{ display: 'flex', justifyContent: 'center', marginTop: 14 }}
+                        />
+                      )}
+                    </>
+                  ) : (
                   <Table<BookLoan>
                     rowKey="id"
                     columns={loanColumns}
@@ -723,6 +779,7 @@ export function LibraryPage() {
                     pagination={pgLoan.pagination}
                     scroll={{ x: true }}
                   />
+                  )}
                 </>
               ),
             },

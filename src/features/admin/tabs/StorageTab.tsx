@@ -29,7 +29,7 @@ import {
 import dayjs from 'dayjs'
 import { useTabActions } from '../../../shared/components/ActionsSlot'
 import { StatChip } from '../../../shared/components/StatChip'
-import { Badge, Panel } from '../ui'
+import { Badge, CardList, CardRow, Panel } from '../ui'
 import { useDebounce } from '../../../shared/hooks/useDebounce'
 import { logAudit } from '../../../shared/utils/auditLogger'
 import {
@@ -52,6 +52,45 @@ function fileIcon(name: string, token: { colorPrimary: string; colorInfo: string
   const ext = name.split('.').pop()?.toLowerCase() ?? ''
   if (['mp4', 'webm', 'mov'].includes(ext)) return <VideoCameraOutlined style={{ color: token.colorInfo }} />
   return <FileOutlined style={{ color: token.colorPrimary }} />
+}
+
+/**
+ * Satu berkas sebagai kartu ponsel: nama + bucket, ukuran, dan aksi hapus.
+ * Nama berkas dipotong di dalam sel, bukan lewat `ellipsis` kolom, karena
+ * sel ini memuat dua baris.
+ */
+function FileCard({
+  file,
+  deleting,
+  onDelete,
+}: {
+  file: StorageFileInfo
+  deleting: boolean
+  onDelete: () => void
+}) {
+  const { token } = theme.useToken()
+  return (
+    <CardRow
+      title={file.name}
+      subtitle={file.bucket}
+      meta={formatSize(file.size)}
+      actions={
+        <Popconfirm
+          title="Hapus file ini?"
+          description="File dihapus permanen dari storage."
+          okText="Hapus"
+          okButtonProps={{ danger: true }}
+          cancelText="Batal"
+          onConfirm={onDelete}
+        >
+          <Button size="small" type="text" danger icon={<DeleteOutlined />} loading={deleting}>
+            Hapus
+          </Button>
+        </Popconfirm>
+      }
+      badge={<span style={{ fontSize: 11.5, color: token.colorTextTertiary }}>{fileIcon(file.name, token)}</span>}
+    />
+  )
 }
 
 export function StorageTab({ active }: { active: boolean }) {
@@ -227,7 +266,7 @@ export function StorageTab({ active }: { active: boolean }) {
         />
       </div>
 
-      <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
+      <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
         {bucketsQuery.isError ? (
           <Col span={24}>
             <Alert
@@ -307,7 +346,7 @@ export function StorageTab({ active }: { active: boolean }) {
         )}
       </Row>
 
-      <Row gutter={[16, 16]}>
+      <Row gutter={[12, 12]}>
         <Col span={24}>
           <Panel
             title="File Berukuran Besar"
@@ -339,23 +378,42 @@ export function StorageTab({ active }: { active: boolean }) {
                 />
               </div>
             ) : null}
-            <Table<StorageFileInfo>
-              rowKey={(f) => `${f.bucket}/${f.name}`}
-              size="small"
-              columns={fileColumns}
-              dataSource={filteredLargest}
-              loading={largestQuery.isPending}
-              scroll={{ x: 'max-content' }}
-              pagination={false}
-              locale={{
-                emptyText: (
-                  <Empty
-                    image={Empty.PRESENTED_IMAGE_SIMPLE}
-                    description={largest.length > 0 ? 'Tidak ada file yang cocok' : 'Tidak ada file di bucket'}
+            {isMobile ? (
+              <CardList<StorageFileInfo>
+                items={filteredLargest}
+                getKey={(f) => `${f.bucket}/${f.name}`}
+                loading={largestQuery.isPending}
+                emptyText={largest.length > 0 ? 'Tidak ada file yang cocok' : 'Tidak ada file di bucket'}
+                renderRow={(f) => (
+                  <FileCard
+                    file={f}
+                    deleting={deletingKey === `${f.bucket}/${f.name}`}
+                    onDelete={() => {
+                      setDeletingKey(`${f.bucket}/${f.name}`)
+                      void handleDelete([f]).finally(() => setDeletingKey(null))
+                    }}
                   />
-                ),
-              }}
-            />
+                )}
+              />
+            ) : (
+              <Table<StorageFileInfo>
+                rowKey={(f) => `${f.bucket}/${f.name}`}
+                size="small"
+                columns={fileColumns}
+                dataSource={filteredLargest}
+                loading={largestQuery.isPending}
+                scroll={{ x: 'max-content' }}
+                pagination={false}
+                locale={{
+                  emptyText: (
+                    <Empty
+                      image={Empty.PRESENTED_IMAGE_SIMPLE}
+                      description={largest.length > 0 ? 'Tidak ada file yang cocok' : 'Tidak ada file di bucket'}
+                    />
+                  ),
+                }}
+              />
+            )}
           </Panel>
         </Col>
 
@@ -383,60 +441,119 @@ export function StorageTab({ active }: { active: boolean }) {
               <code style={{ margin: '0 4px' }}>students/teachers.photo_url</code>, lampiran tugas pembinaan, dan logo
               sekolah. File di folder <code>_trash</code> diabaikan.
             </div>
-            <Table<StorageFileInfo>
-              rowKey={(f) => `${f.bucket}/${f.name}`}
-              size="small"
-              columns={fileColumns}
-              dataSource={orphans}
-              loading={orphanScan.isFetching}
-              scroll={{ x: 'max-content' }}
-              pagination={orphans.length > 10 ? { pageSize: 10, showSizeChanger: false } : false}
-              locale={{
-                emptyText: (
-                  <Empty
-                    image={Empty.PRESENTED_IMAGE_SIMPLE}
-                    description={
-                      orphanScan.isFetched
-                        ? 'Tidak ada file orphan. Storage bersih.'
-                        : 'Belum dipindai. Klik "Pindai Sekarang".'
-                    }
-                  />
-                ),
-              }}
-              footer={
-                orphans.length > 0
-                  ? () => (
-                      <Space style={{ justifyContent: 'space-between', width: '100%' }} wrap>
-                        <Typography.Text type="secondary" style={{ fontSize: 12.5 }}>
-                          Total {orphans.length} file · {formatSize(orphans.reduce((sum, f) => sum + f.size, 0))}
-                        </Typography.Text>
-                        <Space wrap>
-                          <Button
-                            type="primary"
-                            icon={<InboxOutlined />}
-                            loading={moving}
-                            onClick={() => void handleMoveToTrash(orphans)}
-                          >
-                            Pindahkan ke Sampah
-                          </Button>
-                          <Popconfirm
-                            title="Hapus permanen semua file orphan?"
-                            description={`${orphans.length} file akan dihapus permanen. Saran: pindahkan ke sampah dulu agar bisa dipulihkan.`}
-                            okText="Hapus Permanen"
-                            okButtonProps={{ danger: true }}
-                            cancelText="Batal"
-                            onConfirm={() => void handleDelete(orphans)}
-                          >
-                            <Button danger icon={<DeleteOutlined />} loading={deleteMutation.isPending}>
-                              Hapus Permanen
+            {isMobile ? (
+              <>
+                <CardList<StorageFileInfo>
+                  items={orphans}
+                  getKey={(f) => `${f.bucket}/${f.name}`}
+                  loading={orphanScan.isFetching}
+                  pagination={{ pageSize: 10 }}
+                  emptyText={
+                    orphanScan.isFetched
+                      ? 'Tidak ada file orphan. Storage bersih.'
+                      : 'Belum dipindai. Klik "Pindai Sekarang".'
+                  }
+                  renderRow={(f) => (
+                    <FileCard
+                      file={f}
+                      deleting={deletingKey === `${f.bucket}/${f.name}`}
+                      onDelete={() => {
+                        setDeletingKey(`${f.bucket}/${f.name}`)
+                        void handleDelete([f]).finally(() => setDeletingKey(null))
+                      }}
+                    />
+                  )}
+                />
+                {orphans.length > 0 && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      gap: 8,
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      padding: '0 12px 12px',
+                    }}
+                  >
+                    <Typography.Text type="secondary" style={{ fontSize: 12.5 }}>
+                      Total {orphans.length} file · {formatSize(orphans.reduce((sum, f) => sum + f.size, 0))}
+                    </Typography.Text>
+                    <Space wrap>
+                      <Button icon={<InboxOutlined />} loading={moving} onClick={() => void handleMoveToTrash(orphans)}>
+                        Pindahkan ke Sampah
+                      </Button>
+                      <Popconfirm
+                        title="Hapus permanen semua file orphan?"
+                        description={`${orphans.length} file akan dihapus permanen. Saran: pindahkan ke sampah dulu agar bisa dipulihkan.`}
+                        okText="Hapus Permanen"
+                        okButtonProps={{ danger: true }}
+                        cancelText="Batal"
+                        onConfirm={() => void handleDelete(orphans)}
+                      >
+                        <Button danger icon={<DeleteOutlined />} loading={deleteMutation.isPending}>
+                          Hapus Permanen
+                        </Button>
+                      </Popconfirm>
+                    </Space>
+                  </div>
+                )}
+              </>
+            ) : (
+              <Table<StorageFileInfo>
+                rowKey={(f) => `${f.bucket}/${f.name}`}
+                size="small"
+                columns={fileColumns}
+                dataSource={orphans}
+                loading={orphanScan.isFetching}
+                scroll={{ x: 'max-content' }}
+                pagination={orphans.length > 10 ? { pageSize: 10, showSizeChanger: false } : false}
+                locale={{
+                  emptyText: (
+                    <Empty
+                      image={Empty.PRESENTED_IMAGE_SIMPLE}
+                      description={
+                        orphanScan.isFetched
+                          ? 'Tidak ada file orphan. Storage bersih.'
+                          : 'Belum dipindai. Klik "Pindai Sekarang".'
+                      }
+                    />
+                  ),
+                }}
+                footer={
+                  orphans.length > 0
+                    ? () => (
+                        <Space style={{ justifyContent: 'space-between', width: '100%' }} wrap>
+                          <Typography.Text type="secondary" style={{ fontSize: 12.5 }}>
+                            Total {orphans.length} file · {formatSize(orphans.reduce((sum, f) => sum + f.size, 0))}
+                          </Typography.Text>
+                          <Space wrap>
+                            <Button
+                              type="primary"
+                              icon={<InboxOutlined />}
+                              loading={moving}
+                              onClick={() => void handleMoveToTrash(orphans)}
+                            >
+                              Pindahkan ke Sampah
                             </Button>
-                          </Popconfirm>
+                            <Popconfirm
+                              title="Hapus permanen semua file orphan?"
+                              description={`${orphans.length} file akan dihapus permanen. Saran: pindahkan ke sampah dulu agar bisa dipulihkan.`}
+                              okText="Hapus Permanen"
+                              okButtonProps={{ danger: true }}
+                              cancelText="Batal"
+                              onConfirm={() => void handleDelete(orphans)}
+                            >
+                              <Button danger icon={<DeleteOutlined />} loading={deleteMutation.isPending}>
+                                Hapus Permanen
+                              </Button>
+                            </Popconfirm>
+                          </Space>
                         </Space>
-                      </Space>
-                    )
-                  : undefined
-              }
-            />
+                      )
+                    : undefined
+                }
+              />
+            )}
           </Panel>
         </Col>
       </Row>

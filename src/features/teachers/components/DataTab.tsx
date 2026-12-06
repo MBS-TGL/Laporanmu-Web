@@ -1003,26 +1003,24 @@ export function DataTab({ active, onNavigateTab }: DataTabProps) {
             resetPage()
           }}
         />
-        {/* Insight: guru tanpa WA — angka nyata dari data ter-fetch, klik = filter */}
-        {noWaCount > 0 && !missingWa && (
-          <Tooltip title="Klik untuk melihat guru tanpa nomor WhatsApp">
-            <Button
-              icon={<WhatsAppOutlined />}
-              onClick={() => {
-                setMissingWa(true)
-                resetPage()
-              }}
-              style={{
-                height: 'auto',
-                paddingInline: 12,
-                borderColor: token.colorWarningBorder,
-                background: token.colorWarningBg,
-              }}
-            >
-              <span style={{ fontWeight: 600 }}>{noWaCount}</span> Guru Tanpa WA
-            </Button>
-          </Tooltip>
-        )}
+        {/* Insight: guru tanpa WA. Dulu Ini `Button` AntD dengan latar kuning
+            penuh, jadi bentuk, tinggi, dan radius-nya beda sendiri dari tujuh
+            StatChip di sebelahnya. Sekarang chip yang sama; warna amber hanya
+            menandai bahwa angkanya perlu ditindaklanjuti, dan kliknya
+            menyaring. */}
+        <StatChip
+          icon={<WhatsAppOutlined />}
+          label="Guru Tanpa WA"
+          value={noWaCount}
+          color="amber"
+          loading={teachersQuery.isPending}
+          active={missingWa}
+          hideIfZero
+          onClick={() => {
+            setMissingWa(!missingWa)
+            resetPage()
+          }}
+        />
       </div>
 
       <Card>

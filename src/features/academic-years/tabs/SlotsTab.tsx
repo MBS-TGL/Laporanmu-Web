@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { App, Button, Popconfirm, Card, Empty, Select, Space, Table, Tag, Tooltip, theme, type TableColumnsType } from 'antd'
+import { App, Button, Popconfirm, Card, Empty, Grid, Select, Space, Table, Tag, Tooltip, theme, type TableColumnsType } from 'antd'
 import {
   ClockCircleOutlined,
   CoffeeOutlined,
@@ -11,6 +11,7 @@ import {
   QuestionCircleOutlined,
 } from '@ant-design/icons'
 import { StatChip } from '../../../shared/components/StatChip'
+import { CardList, CardRow } from '../../../shared/components/CardList'
 import { useTabActions } from '../../../shared/components/ActionsSlot'
 import { ShortcutsModal } from '../../../shared/components/ShortcutsModal'
 import { useShortcuts, type ShortcutItem } from '../../../shared/hooks/useShortcuts'
@@ -36,6 +37,8 @@ function durationMinutes(start: string, end: string): number {
 export function SlotsTab({ active }: { active: boolean }) {
   const { message } = App.useApp()
   const { token } = theme.useToken()
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const { canWrite, canDelete } = usePermissions()
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<TimeSlot | null>(null)
@@ -279,6 +282,68 @@ export function SlotsTab({ active }: { active: boolean }) {
       </div>
 
       <Card>
+        {isMobile ? (
+          <CardList<TimeSlot>
+            items={slots}
+            flush
+            getKey={(row) => row.id}
+            loading={slotsQuery.isPending}
+            emptyText={
+              selectedYearId
+                ? 'Belum ada slot jam untuk periode ini'
+                : 'Pilih tahun akademik terlebih dulu'
+            }
+            renderRow={(row) => (
+              <CardRow
+                title={row.name}
+                badge={
+                  row.is_break ? (
+                    <Tag color="orange" style={{ borderRadius: 6 }}>
+                      Non-KBM
+                    </Tag>
+                  ) : undefined
+                }
+                fields={[
+                  { label: 'Urutan', value: row.sort_order },
+                  { label: 'Mulai', value: row.start_time },
+                  { label: 'Selesai', value: row.end_time },
+                  { label: 'Durasi', value: `${durationMinutes(row.start_time, row.end_time)} menit` },
+                ]}
+                actions={
+                  <>
+                    {canWrite && (
+                      <Button
+                        type="text"
+                        icon={<EditOutlined />}
+                        aria-label={`Edit slot ${row.name}`}
+                        onClick={() => openEdit(row)}
+                        style={{ minWidth: 44, height: 44 }}
+                      />
+                    )}
+                    {canDelete && (
+                      <Popconfirm
+                        title={`Hapus "${row.name}"?`}
+                        description="Slot akan ditandai terhapus (soft delete). Jadwal yang memakai slot ini tidak berubah."
+                        okText="Ya, Hapus"
+                        okButtonProps={{ danger: true, loading: deleteMutation.isPending }}
+                        cancelText="Batal"
+                        onConfirm={() => handleDelete(row)}
+                      >
+                        <Button
+                          type="text"
+                          danger
+                          icon={<DeleteOutlined />}
+                          aria-label={`Hapus slot ${row.name}`}
+                          style={{ minWidth: 44, height: 44 }}
+                        />
+                      </Popconfirm>
+                    )}
+                  </>
+                }
+              />
+            )}
+          />
+        ) : (
         <Table<TimeSlot>
           rowKey="id"
           columns={columns}
@@ -299,6 +364,7 @@ export function SlotsTab({ active }: { active: boolean }) {
           }}
           scroll={{ x: true }}
         />
+        )}
       </Card>
 
       <SlotForm

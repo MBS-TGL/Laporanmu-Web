@@ -5,7 +5,9 @@ import {
   Button,
   Card,
   Empty,
+  Grid,
   Input,
+  Pagination,
   Popconfirm,
   Segmented,
   Space,
@@ -38,6 +40,7 @@ import { useShortcuts, type ShortcutItem } from '../../shared/hooks/useShortcuts
 import { usePermissions } from '../../shared/hooks/useProfile'
 import { useTablePagination } from '../../shared/hooks/useTablePagination'
 import { formatRupiah, verifyStaffPin } from './api'
+import { SavingsListMobile } from './components/SavingsListMobile'
 import {
   useApplyTxn,
   useCreateAccount,
@@ -53,6 +56,8 @@ export function SavingsPage() {
   const { message } = App.useApp()
   const { token } = theme.useToken()
   const { open: openStudentDetail } = useStudentDetail()
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const { canWrite } = usePermissions()
 
   const [search, setSearch] = useState('')
@@ -417,6 +422,32 @@ export function SavingsPage() {
       </Card>
 
       <Card>
+        {isMobile ? (
+          <>
+            <SavingsListMobile
+              rows={paginatedRows}
+              loading={accountsQuery.isPending}
+              canWrite={canWrite}
+              hasFilters={hasActiveFilters}
+              pendingCloseId={statusMutation.isPending ? (statusMutation.variables?.id ?? null) : null}
+              onLedger={(account) => setLedgerAccount(account)}
+              onOpenStudent={openStudentDetail}
+              onDeposit={(account) => setTxnTarget({ account, kind: 'deposit' })}
+              onWithdraw={(account) => setTxnTarget({ account, kind: 'withdrawal' })}
+              onCloseAccount={handleCloseAccount}
+            />
+            {rows.length > pg.pageSize && (
+              <Pagination
+                simple
+                current={pg.page}
+                pageSize={pg.pageSize}
+                total={rows.length}
+                onChange={pg.setPage}
+                style={{ display: 'flex', justifyContent: 'center', marginTop: 14 }}
+              />
+            )}
+          </>
+        ) : (
         <Table<SavingsAccount>
           rowKey="id"
           columns={columns}
@@ -437,6 +468,7 @@ export function SavingsPage() {
           pagination={pg.pagination}
           scroll={{ x: true }}
         />
+        )}
       </Card>
 
       {/* Buka rekening baru */}

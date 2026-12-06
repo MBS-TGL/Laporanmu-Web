@@ -5,7 +5,9 @@ import {
   Card,
   Dropdown,
   Empty,
+  Grid,
   Input,
+  Pagination,
   Popconfirm,
   Progress,
   Segmented,
@@ -70,6 +72,7 @@ import { AssignModal } from './components/AssignModal'
 import { DetailDrawer } from './components/DetailDrawer'
 import { TabPlacements } from './components/TabPlacements'
 import { BoardView } from './components/BoardView'
+import { DormListMobile } from './components/DormListMobile'
 import { ImportModal } from './components/ImportModal'
 import { DistributeModal } from './components/DistributeModal'
 import { PlaceModal } from './components/PlaceModal'
@@ -105,6 +108,8 @@ interface AssignState {
 
 export function DormsPage() {
   const { message } = App.useApp()
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const { canWrite, canDelete } = usePermissions()
 
   // ------------------------------------------------------------
@@ -742,6 +747,32 @@ export function DormsPage() {
         />
       ) : (
         <Card>
+          {isMobile ? (
+            <>
+              <DormListMobile
+                rows={rows}
+                loading={dormsQuery.isPending}
+                occupancyMap={occupancyMap}
+                canWrite={canWrite}
+                canDelete={canDelete}
+                hasFilters={rows.length !== allDorms.length}
+                onDetail={(dorm) => setDrawerDorm(dorm)}
+                onEdit={openEdit}
+                onDelete={handleDelete}
+              />
+              {/* Kartu tidak membawa paginasi sendiri. */}
+              {rows.length > pg.pageSize && (
+                <Pagination
+                  simple
+                  current={pg.page}
+                  pageSize={pg.pageSize}
+                  total={rows.length}
+                  onChange={pg.setPage}
+                  style={{ display: 'flex', justifyContent: 'center', marginTop: 14 }}
+                />
+              )}
+            </>
+          ) : (
           <Table<Dorm>
             rowKey="id"
             columns={columns}
@@ -762,6 +793,7 @@ export function DormsPage() {
             pagination={pg.pagination}
             scroll={{ x: true }}
           />
+          )}
         </Card>
       )}
     </div>
