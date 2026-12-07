@@ -39,6 +39,8 @@ import { useDebounce } from '../../shared/hooks/useDebounce'
 import { useShortcuts, type ShortcutItem } from '../../shared/hooks/useShortcuts'
 import { usePermissions } from '../../shared/hooks/useProfile'
 import { useTablePagination } from '../../shared/hooks/useTablePagination'
+import { useUrlView, useSearchField } from '../../shared/view/useUrlView'
+import { SAVINGS_CODEC, SAVINGS_VIEW_PARAMS } from './savingsView'
 import { formatRupiah, verifyStaffPin } from './api'
 import { SavingsListMobile } from './components/SavingsListMobile'
 import {
@@ -60,9 +62,15 @@ export function SavingsPage() {
   const isMobile = !screens.md
   const { canWrite } = usePermissions()
 
-  const [search, setSearch] = useState('')
+  // Filter hidup di URL: refresh dan tautan yang dibagikan membuka daftar yang sama.
+  const { view: saveView, setView: setSaveView, clearView: clearSaveView } = useUrlView(SAVINGS_CODEC, {
+    persistKey: 'savings_view',
+    ownedParams: SAVINGS_VIEW_PARAMS,
+  })
+  const { search, setSearch } = useSearchField(saveView.search, setSaveView)
   const debouncedSearch = useDebounce(search, 300)
-  const [statusFilter, setStatusFilter] = useState<'' | 'active' | 'closed'>('')
+  const statusFilter = saveView.status
+  const setStatusFilter = (next: '' | 'active' | 'closed') => setSaveView({ status: next })
 
   const [openAccountOpen, setOpenAccountOpen] = useState(false)
   const [newStudentId, setNewStudentId] = useState<string | undefined>()
@@ -101,10 +109,11 @@ export function SavingsPage() {
 
   const { setPage } = pg
   const resetFilters = useCallback(() => {
-    setSearch('')
-    setStatusFilter('')
+    // Satu tulisan ke URL; dua setter berturut-turut saling menimpa
+    // (lihat catatan di useUrlView).
+    clearSaveView()
     setPage(1)
-  }, [setPage])
+  }, [clearSaveView, setPage])
 
   const hasActiveFilters = Boolean(debouncedSearch || statusFilter)
 
