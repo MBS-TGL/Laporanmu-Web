@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { App, Button, Input, Popconfirm, Segmented, Select, Space, Table, Tag, Tooltip, Typography } from 'antd'
+import { App, Button, Grid, Input, Popconfirm, Segmented, Select, Space, Table, Tooltip, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import {
   DeleteOutlined,
@@ -26,26 +26,23 @@ import {
   useSppWithPayments,
   useUpdateSppComponent,
 } from '../hooks'
-import { formatRupiah, obligationStatus, periodLabel, type ObligationStatus as Status } from '../sppUtil'
+import { formatRupiah, obligationStatus, outstandingOf, periodLabel, type ObligationStatus as Status } from '../sppUtil'
+import { SPP_STATUS_META } from '../financeMeta'
+import { SppStatusTag } from '../SppStatusTag'
+import { ObligationCards } from '../components/FinanceCards'
 import { FREQUENCY_LABEL, type ComponentFormValues, type SppComponent, type SppObligation } from '../types'
 import { ComponentModal } from '../components/ComponentModal'
 import { GenerateObligationsModal } from '../components/GenerateObligationsModal'
 import { ExportModal } from '../components/ExportModal'
 
-const SPP_STATUS_META: Record<Status, { label: string; color: string }> = {
-  lunas: { label: 'Lunas', color: 'green' },
-  kurang: { label: 'Kurang', color: 'orange' },
-  belum: { label: 'Belum Bayar', color: 'red' },
-}
-
-export function SppStatusTag({ status }: { status: Status }) {
-  const meta = SPP_STATUS_META[status]
-  return <Tag color={meta.color}>{meta.label}</Tag>
-}
+// SPP_STATUS_META dan SppStatusTag dipakai juga oleh ArrearsTab dan kartu
+// ponsel, jadi tinggal di ../meta agar tidak ada impor melingkar tab <-> kartu.
 
 /** Tab Kewajiban: master komponen biaya + daftar kewajiban per santri. */
 export function ObligationsTab({ active }: { active: boolean }) {
   const { message } = App.useApp()
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const { canWrite } = usePermissions()
   const { year: selectedYear, years, setYear } = useActiveYear()
   const componentsQuery = useSppComponents(selectedYear?.id)
@@ -300,6 +297,49 @@ export function ObligationsTab({ active }: { active: boolean }) {
           onChange={(e) => setSearch(e.target.value)}
         />
       </Space>
+      {isMobile ? (
+        <ObligationCards
+          rows={rows}
+          loading={loading}
+          emptyText={
+            isError
+              ? 'Gagal memuat kewajiban. Coba muat ulang.'
+              : 'Belum ada kewajiban. Gunakan "Buat Kewajiban" dari komponen biaya.'
+          }
+          page={pg.page}
+          pageSize={pg.pageSize}
+          onPageChange={pg.setPage}
+          remainderOf={(o) => outstandingOf({ amount: o.amount, paid: o.paid ?? 0 })}
+          statusOf={(o) => obligationStatus({ amount: o.amount, paid: o.paid ?? 0 })}
+          actions={(o) =>
+            canWrite ? (
+              <Popconfirm
+                title="Hapus kewajiban ini?"
+                description="Riwayat pembayaran kewajiban ini ikut terhapus."
+                okText="Ya, Hapus"
+                cancelText="Batal"
+                okButtonProps={{ loading: deleteObligation.isPending }}
+                onConfirm={async () => {
+                  try {
+                    await deleteObligation.mutateAsync(o.id)
+                    message.success('Kewajiban dihapus')
+                  } catch (err) {
+                    message.error((err as Error).message)
+                  }
+                }}
+              >
+                <Button
+                  type="text"
+                  danger
+                  icon={<DeleteOutlined />}
+                  aria-label={`Hapus kewajiban ${o.student?.name ?? 'santri'}`}
+                  style={{ minWidth: 44, height: 44 }}
+                />
+              </Popconfirm>
+            ) : null
+          }
+        />
+      ) : (
       <Table<SppObligation>
         rowKey="id"
         size="middle"
@@ -314,6 +354,7 @@ export function ObligationsTab({ active }: { active: boolean }) {
             : { emptyText: 'Belum ada kewajiban. Gunakan "Buat Kewajiban" dari komponen biaya.' }
         }
       />
+      )}
 
       <ComponentModal
         open={componentModal.open}

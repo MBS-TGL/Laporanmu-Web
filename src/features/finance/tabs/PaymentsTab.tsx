@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { App, Button, Popconfirm, Space, Table, Tooltip } from 'antd'
+import { App, Button, Grid, Popconfirm, Space, Table, Tooltip } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { DeleteOutlined, ExportOutlined, PlusOutlined, PrinterOutlined, ReloadOutlined } from '@ant-design/icons'
 import { ShellItem } from '../../../shared/components/ShellMotion'
@@ -11,12 +11,15 @@ import { useDeleteSppPayment, useSppWithPayments } from '../hooks'
 import { formatRupiah, periodLabel } from '../sppUtil'
 import { METHOD_LABEL, type SppPayment } from '../types'
 import { PaymentModal } from '../components/PaymentModal'
+import { PaymentCards } from '../components/FinanceCards'
 import { ExportModal } from '../components/ExportModal'
 import { ReceiptModal } from '../components/ReceiptModal'
 
 /** Tab Pembayaran: riwayat pembayaran SPP + input kas masuk. */
 export function PaymentsTab({ active }: { active: boolean }) {
   const { message } = App.useApp()
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const { canWrite, canDelete } = usePermissions()
   const { payments, loading, isError, refetch } = useSppWithPayments()
   const deletePayment = useDeleteSppPayment()
@@ -133,6 +136,31 @@ export function PaymentsTab({ active }: { active: boolean }) {
         <StatChip icon={<PlusOutlined />} label="Transaksi" value={payments.length} color="sky" />
       </div>
 
+      {isMobile ? (
+        <PaymentCards
+          rows={payments}
+          loading={loading}
+          emptyText={
+            isError
+              ? 'Gagal memuat pembayaran. Coba muat ulang.'
+              : 'Belum ada pembayaran tercatat. Gunakan "Catat Pembayaran".'
+          }
+          canDelete={canDelete}
+          page={pg.page}
+          pageSize={pg.pageSize}
+          onPageChange={pg.setPage}
+          onReceipt={(p) => setReceiptId(p.id)}
+          onDelete={async (p) => {
+            try {
+              await deletePayment.mutateAsync(p.id)
+              message.success('Catatan pembayaran dihapus')
+            } catch (err) {
+              message.error((err as Error).message)
+            }
+          }}
+          deleting={deletePayment.isPending}
+        />
+      ) : (
       <Table<SppPayment>
         rowKey="id"
         size="middle"
@@ -147,6 +175,7 @@ export function PaymentsTab({ active }: { active: boolean }) {
             : { emptyText: 'Belum ada pembayaran tercatat. Gunakan "Catat Pembayaran".' }
         }
       />
+      )}
 
       <PaymentModal open={modalOpen} onClose={() => setModalOpen(false)} />
       <ReceiptModal

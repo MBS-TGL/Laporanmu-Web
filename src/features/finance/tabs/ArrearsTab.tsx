@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { App, Button, Input, Segmented, Select, Space, Table, Tooltip } from 'antd'
+import { App, Button, Grid, Input, Segmented, Select, Space, Table, Tooltip } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { BellOutlined, ExportOutlined, MoneyCollectOutlined, ReloadOutlined, TeamOutlined } from '@ant-design/icons'
 import { ShellItem } from '../../../shared/components/ShellMotion'
@@ -11,13 +11,16 @@ import { useSppWithPayments } from '../hooks'
 import { formatRupiah, obligationStatus, outstandingOf, periodLabel } from '../sppUtil'
 import type { SppObligation } from '../types'
 import { PaymentModal } from '../components/PaymentModal'
+import { ObligationCards } from '../components/FinanceCards'
 import { ExportModal } from '../components/ExportModal'
-import { SppStatusTag } from './ObligationsTab'
+import { SppStatusTag } from '../SppStatusTag'
 import { sendArrearsReminders } from '../reminders'
 
 /** Tab Tunggakan: kewajiban ber-status belum bayar/kurang, bisa difilter kelas. */
 export function ArrearsTab({ active }: { active: boolean }) {
   const { message, modal } = App.useApp()
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const { obligations, loading, isError, refetch } = useSppWithPayments()
 
   const [statusFilter, setStatusFilter] = useState<'belum' | 'kurang'>('belum')
@@ -208,6 +211,43 @@ export function ArrearsTab({ active }: { active: boolean }) {
         />
       </Space>
 
+      {isMobile ? (
+        <ObligationCards
+          rows={rows}
+          loading={loading}
+          emptyText={isError ? 'Gagal memuat. Coba muat ulang.' : 'Tidak ada tunggakan pada filter ini.'}
+          page={pg.page}
+          pageSize={pg.pageSize}
+          onPageChange={pg.setPage}
+          remainderOf={(o) => outstandingOf({ amount: o.amount, paid: o.paid ?? 0 })}
+          statusOf={(o) => obligationStatus({ amount: o.amount, paid: o.paid ?? 0 })}
+          actions={(o) => (
+            <>
+              <Button
+                size="small"
+                type="primary"
+                ghost
+                icon={<MoneyCollectOutlined />}
+                onClick={() => setPayModal({ open: true, studentId: o.student_id, studentName: o.student?.name })}
+                style={{ height: 44 }}
+              >
+                Bayar
+              </Button>
+              <Button
+                type="text"
+                icon={<BellOutlined />}
+                aria-label={`Kirim pengingat untuk ${o.student?.name ?? 'santri'}`}
+                onClick={async () => {
+                  const [result] = await sendArrearsReminders([o])
+                  if (result?.ok) message.success('Pengingat terkirim ke wali')
+                  else message.warning(result?.reason ?? 'Gagal mengirim pengingat')
+                }}
+                style={{ minWidth: 44, height: 44 }}
+              />
+            </>
+          )}
+        />
+      ) : (
       <Table<SppObligation>
         rowKey="id"
         size="middle"
@@ -222,6 +262,7 @@ export function ArrearsTab({ active }: { active: boolean }) {
             : { emptyText: 'Tidak ada tunggakan pada filter ini.' }
         }
       />
+      )}
 
       <PaymentModal
         open={payModal.open}
