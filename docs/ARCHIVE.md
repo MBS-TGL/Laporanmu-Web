@@ -15,15 +15,28 @@ Data sekolah harus tetap benar sepuluh tahun kemudian. Data 2026/2027 harus teta
 4. **Tahun terkunci berarti read-only**. Trigger `guard_year` menolak INSERT, UPDATE, dan DELETE untuk tahun berstatus `is_locked`.
 5. **Final berarti immutable**. Baris rapor dengan `finalized_at` tidak boleh diubah. Hanya RPC `unfinalize_report_cards` yang boleh membuka.
 6. **Snapshot tampilan**. Rapor menyimpan `snapshot` berisi `PrintSettings`, kelas, tahun, musyrif, dan label kriteria saat difinalkan. Cetak ulang memakai snapshot itu.
-7. **Soft delete**. Data operasional memakai `deleted_at`, bukan hard delete.
-8. **Isolasi entity**. Tabel baru ikut pola `entity_id` dan `current_entity_id()`. Header entity hanya dipercaya bila user tercatat di `entity_members`. Staf baru otomatis menjadi anggota entity default saat role aktif.
-9. **Backfill, bukan asumsi**. Migrasi wajib mengisi tahun untuk baris lama dari tanggal atau periode yang ada.
-10. **Uji perubahan**. Tambah test murni untuk helper periode dan jalankan `tsc`, `npm test`, dan `npm run build`.
+7. **Data yang ikut tercetak ikut dikunci**. Tabel domain yang isinya muncul di kertas rapor (contoh: `halaqah_assessments`) wajib difinalkan bersamaan dengan rapor periode itu. Snapshot rapor hanya satu per kelas, jadi pembekuan per santri harus di baris datanya sendiri (`finalized_at`). Tanpa ini, cetak ulang arsip bisa berbeda dari yang difinalkan.
+8. **Soft delete**. Data operasional memakai `deleted_at`, bukan hard delete.
+9. **Isolasi entity**. Tabel baru ikut pola `entity_id` dan `current_entity_id()`. Header entity hanya dipercaya bila user tercatat di `entity_members`. Staf baru otomatis menjadi anggota entity default saat role aktif.
+10. **Backfill, bukan asumsi**. Migrasi wajib mengisi tahun untuk baris lama dari tanggal atau periode yang ada.
+11. **Uji perubahan**. Tambah test murni untuk helper periode dan jalankan `tsc`, `npm test`, dan `npm run build`.
 
 ## Peta cakupan sekarang
 
 Sudah bertahun dan dijaga trigger:
-`student_enrollments`, `classes`, `class_subjects`, `grade_configs`, `assessments`, `assessment_scores`, `student_monthly_reports`, `student_semester_reports`, `student_attendance`, `subject_attendance`, `spp_components`, `spp_obligations`, `spp_payments`, `cocurricular_scores`, `graduation_checks`, `time_slots`, `reports`, `tahfidz_records`, `wafa_progress`, `halaqah_attendance`, `ekskul_attendance`, `savings_transactions`, `book_loans`, `health_logs`, `counseling_logs`, `leave_permits`, `gate_logs`.
+`student_enrollments`, `classes`, `class_subjects`, `grade_configs`, `assessments`, `assessment_scores`, `student_monthly_reports`, `student_semester_reports`, `student_attendance`, `subject_attendance`, `spp_components`, `spp_obligations`, `spp_payments`, `cocurricular_scores`, `graduation_checks`, `time_slots`, `reports`, `tahfidz_records`, `wafa_progress`, `halaqah_attendance`, `halaqah_assessments`, `ekskul_attendance`, `savings_transactions`, `book_loans`, `health_logs`, `counseling_logs`, `leave_permits`, `gate_logs`, `mutabaah_logs`.
+
+Tahun diturunkan dari baris induk (bukan dari kolom tanggal):
+`halaqah_assessment_items` lewat trigger `sync_halaqah_item_year` ke `halaqah_assessments` (pola yang sama dengan `assessment_scores`).
+
+7 KAIH (0108): `mutabaah_habits` adalah master nasional lintas entity;
+`mutabaah_items` per entity (tanpa tahun) dan `mutabaah_logs` berperiode
+(`log_date` + `academic_year_id`, trigger `guard_year`).
+
+Presensi event (0111): `attendance_events` berperiode (`scanned_at` +
+`academic_year_id`, trigger `guard_year`). `student_attendance` tetap sumber
+absensi bulanan. `attendance_qr_points` dan `attendance_shifts` adalah master
+per entity (tanpa tahun).
 
 Bertahun secara tidak langsung (lewat relasi):
 `schedules` lewat `class_id` ke `classes`, `extracurricular_members` lewat kegiatan dan santri.

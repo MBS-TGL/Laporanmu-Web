@@ -118,6 +118,8 @@ Fase 0 v0.1 (restruktur sidebar, audit log, peran & akses) sudah selesai. Digant
 
 **Selesai:** Fase E (Persuratan lanjutan — `/office`, migrasi 0094) dan **Tracer Alumni** (Fase 3 kompetitor — tab `/students?tab=tracer`, migrasi 0104: `alumni_profiles`, `tracer_campaigns`, `tracer_responses`, RPC `tracer_start`/`tracer_submit`/`tracer_summary`). Sisa Fase G belum dimulai.
 
+> **Target menu final & prioritas P1–P3:** lihat §12. Status katalog A–AD: §13. Batas menu vs tab dan non-goal: §14.
+
 ## 6. Fase A–C (spesifikasi)
 
 ### 6.2 Audit Log — sisa pekerjaan (bukan modul baru)
@@ -226,3 +228,136 @@ Sama seperti v0.1, dengan penyesuaian:
 - Menu muncul lewat `navItems.tsx` dengan izin yang benar.
 - **Tabel status di bagian 1a diperbarui** dari `BELUM`/`SEBAGIAN` menjadi `ADA`.
 - Catatan singkat ditambahkan ke `MEMORY.md`.
+
+## 12. Target Information Architecture (menu final)
+
+Bagian ini mengunci struktur menu yang dituju dari katalog A–AD. Prinsipnya mengikuti AGENTS.md: **satu domain = satu menu, detail = tab/drawer**. Jangan membuat menu sidebar baru untuk sesuatu yang bisa menjadi tab.
+
+Legenda: `ADA` = sudah berfungsi · `PERLUAS` = inti ada, tinggal tambah tab/fitur · `BARU` = perlu dibangun. Prioritas: `P1`/`P2` tampil di sidebar; `P3` disembunyikan di balik feature flag sampai dibangun.
+
+### Ringkasan
+- Dashboard — ADA · P1 (jadikan sadar-peran: mudir/keuangan/akademik)
+- Pusat Tugas — ADA
+- Peringatan Dini — PERLUAS · P1 (+ tab Analitik Risiko prediktif)
+- Laporan & Analitik — PERLUAS · P2 (+ peta kehadiran, tren pelanggaran, perbandingan kelas, laporan terjadwal)
+
+### Kesantrian
+- Santri — ADA (tab Alumni/Tracer/Prestasi/Pengasuhan sudah ada)
+- Absensi — ADA
+- Izin & Penjemputan — PERLUAS · P2 (+ tab Kunjungan & Penjemputan)
+- Gerbang — ADA
+- Asrama — PERLUAS · P2 (+ tab Piket/Patroli/Kebersihan)
+- Kesehatan — ADA
+- Pendampingan & BK — PERLUAS · P2 (+ Kasus, Kebutuhan Khusus, Perundungan anonim)
+- Poin & Disiplin — ADA
+- PPDB — PERLUAS · P2 (+ Tes Seleksi, Daftar Ulang, Orientasi, Pengumuman)
+
+### Akademik
+- Kurikulum & Perangkat Ajar — BARU · P1 (Struktur, CP/TP/ATP, Modul Ajar, Silabus, Supervisi)
+- Penilaian — PERLUAS · P1 (+ Analisis Butir, Ketuntasan/Remedial)
+- CBT & Ujian — PERLUAS · P1 (+ Jadwal & Pengawas, Denah Ruang, Ujian Lisan)
+- Evaluasi & Asesmen — ADA (AKPD/MBTI/sosiometri/psikotes)
+- Jadwal & Kalender — PERLUAS · P2 (+ generator otomatis, deteksi bentrok, tukar jam)
+- Rapor — ADA
+- Dokumen Akademik — PERLUAS · P2 (+ Ijazah, SKL, Leger)
+- Perpustakaan — PERLUAS · P3 (+ e-book, reservasi)
+- Formulir & Kartu — ADA
+- Pembelajaran (LMS) — BARU · P3 (Kelas Virtual, Tugas, Jurnal Mengajar, Bank Materi)
+
+### Kegiatan Santri
+- Halaqah — PERLUAS · P1 (+ Analitik Tahfizh, Target Juz, Wafa)
+- Ekstrakurikuler — PERLUAS · P2 (+ Klub Bahasa, Lomba & Pembinaan)
+- Ibadah & Mutabaah — PERLUAS · P2
+- Kehidupan Pondok — BARU · P2 (Jadwal Harian, Absensi Malam, Piket)
+- Acara & Kegiatan — BARU · P3 (Acara, Kepanitiaan, Tamu/RSVP, Studi Tur)
+
+### Keuangan & Aset
+- Biaya & Tagihan — PERLUAS · P1 (+ Cicilan, Penagihan otomatis)
+- Tabungan — ADA
+- Koperasi & Kantin — BARU · P3
+- ZIS, Wakaf & Donasi — BARU · P3
+- Anggaran & Kas (RKAS) — BARU · P3
+- Inventaris & Sarpras — PERLUAS · P2 (+ Lab, Perangkat IT, Pemeliharaan)
+
+### Kepegawaian (grup baru)
+- Guru & Staf — ADA (dipindah dari Master Data)
+- Penugasan & Beban Kerja — PERLUAS · P2
+- Presensi Guru — ADA
+- Cuti & Izin — BARU · P2
+- Dokumen & SK — BARU · P3
+- Pelatihan & Sertifikasi — BARU · P3
+- Supervisi & Kinerja — BARU · P3
+
+### Master Data (dirampingkan)
+- Kelas · Mata Pelajaran · Tahun Akademik · Organisasi · Entitas/Unit — ADA
+
+### Mutu & Tata Kelola (grup baru)
+- Akreditasi & EDS — BARU · P1
+- Rapat & Notulen — BARU · P2
+- SOP & Dokumen Mutu — BARU · P3
+- Audit Internal — BARU · P3
+- RKAS & Monev — BARU · P3
+
+### Sistem
+- Persuratan — PERLUAS · P2 (+ Disposisi, Surat Keterangan, Arsip)
+- Pengumuman — ADA
+- Integrasi — BARU · P2 (Dapodik/EMIS, WA, RFID, SSO, API)
+- Helpdesk — BARU · P3
+- Administrasi — PERLUAS · P1 (+ Sesi/Perangkat, Consent, Backup, Log Akses)
+- Pengaturan — ADA
+
+Jumlah menu P1+P2 ≈ 35 item; P3 (≈15 item) ditunda di balik flag. Bila sebuah fitur baru tidak menambah domain, ia menjadi tab, bukan baris baru di sini.
+
+## 13. Peta status katalog A–AD (ringkas per kategori)
+
+Status per kategori (bukan per item). Rincian bukti path tetap mengacu ke §1a.
+
+| Kategori | Dominan status | Catatan |
+|---|---|---|
+| A Pembelajaran | BELUM | Kecuali CBT dan Perpustakaan |
+| B Keagamaan | SEBAGIAN | Halaqah/tahfidz/mutabaah/ibadah ADA; muhadharah/bahasa/ramadan BELUM |
+| C Ujian & Rapor | SEBAGIAN | Penilaian, rapor, leger, CBT ADA; jadwal/pengawas/denah BELUM |
+| D Kesantrian | SEBAGIAN | Asrama, izin, gerbang, BK, poin ADA |
+| E Kesehatan | SEBAGIAN | Rekam medis & obat ADA |
+| F Wali & Komunikasi | SEBAGIAN | Portal, pengumuman, WA ADA |
+| G Kepegawaian | SEBAGIAN | Presensi & penugasan ADA |
+| H Keuangan | SEBAGIAN | Tagihan, tabungan, inventaris ADA |
+| I Sarana | SEBAGIAN | Inventaris ADA |
+| J Sistem | SEBAGIAN | Admin, RBAC, audit, multi-entity ADA |
+| K Analitik | SEBAGIAN | Asisten AI ADA; analitik prediktif BELUM |
+| L Akreditasi | BELUM | — |
+| M Kebutuhan Khusus | SEBAGIAN | Psikotes/BK ADA |
+| N Keamanan | SEBAGIAN | Hak akses unit & kunci periode ADA; sesi/consent/backup BELUM |
+| O Acara | BELUM | — |
+| P Alumni | SEBAGIAN | Tracer ADA |
+| Q PPDB lanjutan | SEBAGIAN | Pendaftar ADA |
+| R Kehidupan Pondok | BELUM | — |
+| S Kurikulum & Jadwal | SEBAGIAN | CP/TP & jadwal ADA; generator/bentrok BELUM |
+| T Lab | BELUM | — |
+| U Literasi | SEBAGIAN | Perpustakaan ADA |
+| V Program Khusus | BELUM | — |
+| W Kewirausahaan | BELUM | Tabungan ADA |
+| X IT & Fasilitas | SEBAGIAN | Inventaris ADA |
+| Y Tata Usaha | SEBAGIAN | Surat & kartu ADA |
+| Z Kesejahteraan Staf | SEBAGIAN | Presensi ADA; sisanya tertunda/di luar lingkup |
+| AA Keuangan Lanjutan | SEBAGIAN | Tagihan & tabungan ADA |
+| AB Pelaporan Resmi | SEBAGIAN | Reports & landing ADA |
+| AC Karakter & Perlindungan | SEBAGIAN | Poin & BK ADA |
+| AD Teknologi & Integrasi | SEBAGIAN | WA/RFID/Dapodik direncanakan; SSO/API/mobile BELUM |
+
+### Duplikat & bentrok (jangan dibangun dua kali)
+- **Surat keterangan otomatis, disposisi, arsip** → `/office` (Persuratan).
+- **Kartu tanda santri/pegawai, label** → `/forms` (Formulir & Kartu).
+- **Inventaris lab & perangkat IT** → `/inventory` sebagai kategori.
+- **Koperasi guru** → satu modul Koperasi dengan dua jenis anggota.
+- **Perpustakaan digital** → `/library`.
+- **Validasi data ganjil / verifikasi NISN** → `/warnings` + insights.
+- **Agenda pimpinan** → kalender `/schedules`.
+- **Pembinaan akhlaq / reward poin** → `/discipline` + `/counseling`.
+- **Helpdesk IT** → satu modul Helpdesk (bukan menu terpisah per unit).
+- **Statistik & profil madrasah publik** → `/reports` + landing publik.
+
+## 14. Bukan menu & di luar lingkup
+
+- **Bukan menu (jadi tab/halaman):** tes seleksi & daftar ulang (PPDB), denah & pengawas (CBT), kartu & surat keterangan (Formulir/Persuratan), validasi data ganjil (Peringatan Dini), statistik tahunan (Laporan), e-book (Perpustakaan), koperasi guru (Koperasi).
+- **Di luar lingkup (non-goal PRD):** aplikasi mobile native, payroll/BPJS penuh, proyeksi kas/subsidi silang lanjutan.

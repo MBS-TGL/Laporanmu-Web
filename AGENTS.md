@@ -54,6 +54,8 @@ src/
 - `docs/VERIFY-MULTITENANT.md` — cara menguji isolasi entity, finalisasi, dan kunci tahun di staging.
 - `MEMORY.md` — log keputusan, gotcha, utang teknis. Baca dulu sebelum kerja besar.
 - `docs/HANDOFF-ADMIN.md` — brief lanjutan redesign tab admin: struktur 5 grup, empat kontrak yang tidak boleh rusak, status per tab, dan jebakan yang sudah memakan korban. **Baca dulu** sebelum menyentuh `src/features/admin/`.
+- `docs/HANDOFF-SIDEBAR.md` — brief lanjutan sidebar: sumber tunggal `navItems.tsx`, 36 item / 7 badge, lima kontrak yang tidak boleh rusak (`matchesLocation`, ikon unik per grup, key badge), yang sengaja tidak dibangun (mode sub-app, LMS, badge utang data), dan kandidat berikutnya dari PRD §12. **Baca dulu** sebelum menambah/mengubah menu.
+- `docs/HANDOFF-MASTERDATA.md` — brief lanjutan 7 KAIH, Rekap Prestasi, Pegawai, Presensi QR, dan kerangka biometrik: status migrasi `0108`–`0117`, aturan **guru menang** pada sinkronisasi scan, gotcha (portal aksi, embed FK ganda, header tabel, GRANT vs RLS), dan daftar yang **belum terverifikasi**. **Baca dulu** sebelum menyentuh `src/features/{extras,attendance/settings,teachers}` atau migrasi presensi.
 - `DESIGN.md` — arah desain (identitas, palet, tipografi, dial motion). **Untuk kerja UI: baca `DESIGN.md` dulu untuk arah, lalu skill `antislop` sebagai filter.**
 - `docs/GLOSSARY.md` — istilah baku UI (Santri, Rapor, Absensi, dan seterusnya). Wajib dipakai sebelum menulis label, judul, atau copy baru.
 - `docs/PRD-Sidikmu-Replacement.md` — PRD penggantian sistem lama.
