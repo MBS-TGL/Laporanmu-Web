@@ -6,6 +6,7 @@ import {
   Card,
   Dropdown,
   Empty,
+  Grid,
   Input,
   Popover,
   Progress,
@@ -48,6 +49,7 @@ import {
   TeamOutlined,
 } from '@ant-design/icons'
 import { PageHeader } from '../../shared/components/PageHeader'
+import { TabActionsContext } from '../../shared/components/ActionsSlot'
 import { ShellItem, ShellStagger } from '../../shared/components/ShellMotion'
 import { ShortcutsModal } from '../../shared/components/ShortcutsModal'
 import { StatChip, type StatChipColor } from '../../shared/components/StatChip'
@@ -64,6 +66,7 @@ import { useAttendanceRows, useSaveAttendance, useSyncAttendance } from './hooks
 import { countWeekdays, summarizeDays } from './api'
 import { exportAttendanceCsv, exportAttendanceXlsx } from './export'
 import { AttendancePage as MachineAttendancePage } from './machines/AttendancePage'
+import { AttendanceSettingsPage } from './settings/AttendanceSettingsPage'
 import { AttendancePage as TeacherAttendancePage } from '../teachers/attendance/AttendancePage'
 import { SubjectsTab } from './SubjectsTab'
 import { useUrlTab } from '../../shared/hooks/useUrlTab'
@@ -77,6 +80,7 @@ import {
 import type { AttendanceDays, AttendanceStatus } from './types'
 import { ImportModal } from './components/ImportModal'
 import { ScanModal } from './components/ScanModal'
+import { AttendanceCards } from './components/AttendanceCards'
 
 type TabKey = 'grid' | 'harian' | 'rekap'
 
@@ -92,6 +96,8 @@ const STATUS_CHIP: Record<AttendanceStatus, { icon: ReactNode; color: StatChipCo
 function AttendanceSantriTab({ active = true }: { active?: boolean }) {
   const { message, modal } = App.useApp()
   const { token } = theme.useToken()
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const { canWrite } = usePermissions()
   const { open: openStudentDetail } = useStudentDetail()
   const now = new Date()
@@ -968,17 +974,26 @@ function AttendanceSantriTab({ active = true }: { active?: boolean }) {
 
   return (
     <div>
-      <div style={{ position: 'sticky', top: 56, zIndex: 15, marginBottom: 16 }}>
-        <Card styles={{ body: { padding: '12px 16px' } }}>
+      {/* Sticky hanya di desktop: di ponsel bilah ini setinggi tiga baris dan
+          akan menutupi separuh layar sepanjang halaman digulir (R-03). */}
+      <div
+        style={{
+          position: isMobile ? 'static' : 'sticky',
+          top: 56,
+          zIndex: 15,
+          marginBottom: 16,
+        }}
+      >
+        <Card styles={{ body: { padding: isMobile ? 12 : '12px 16px' } }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
-            <Space wrap size="middle">
+            <Space wrap size="middle" style={isMobile ? { width: '100%' } : undefined}>
               <Space size={6}>
                 <Typography.Text type="secondary" style={{ fontSize: 12.5 }}>
                   Kelas
                 </Typography.Text>
                 <Select
                   placeholder="Pilih kelas"
-                  style={{ minWidth: 170 }}
+                  style={{ minWidth: isMobile ? 0 : 170, width: isMobile ? '100%' : undefined, flex: isMobile ? 1 : undefined }}
                   value={classId}
                   onChange={(v) =>
                     guarded(() => {
@@ -995,7 +1010,7 @@ function AttendanceSantriTab({ active = true }: { active?: boolean }) {
                   Bulan
                 </Typography.Text>
                 <Select
-                  style={{ minWidth: 120 }}
+                  style={{ minWidth: isMobile ? 0 : 120, width: isMobile ? '100%' : undefined, flex: isMobile ? 1 : undefined }}
                   value={month}
                   onChange={(v) =>
                     guarded(() => {
@@ -1013,7 +1028,7 @@ function AttendanceSantriTab({ active = true }: { active?: boolean }) {
                   Tahun
                 </Typography.Text>
                 <Select
-                  style={{ minWidth: 90 }}
+                  style={{ minWidth: isMobile ? 0 : 90, width: isMobile ? '100%' : undefined, flex: isMobile ? 1 : undefined }}
                   value={year}
                   onChange={(v) =>
                     guarded(() => {
@@ -1031,6 +1046,7 @@ function AttendanceSantriTab({ active = true }: { active?: boolean }) {
             <Segmented
               value={view}
               onChange={(v) => setView(v as TabKey)}
+              block={isMobile}
               options={[
                 { label: 'Grid', value: 'grid' },
                 { label: 'Harian', value: 'harian' },
@@ -1038,7 +1054,16 @@ function AttendanceSantriTab({ active = true }: { active?: boolean }) {
               ]}
             />
 
-            <div style={{ marginLeft: 'auto', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+            <div
+              style={{
+                marginLeft: isMobile ? 0 : 'auto',
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                gap: 8,
+                width: isMobile ? '100%' : undefined,
+              }}
+            >
               {dirtyCount > 0 && (
                 <Tag color="processing" style={{ margin: 0 }}>
                   {dirtyCount} draf belum disimpan
@@ -1046,7 +1071,13 @@ function AttendanceSantriTab({ active = true }: { active?: boolean }) {
               )}
               {canWrite && hasClass && (
                 <Tooltip title="Batalkan operasi massal terakhir (Ctrl+Z)">
-                  <Button icon={<UndoOutlined />} onClick={undo} disabled={undoDepth === 0} />
+                  <Button
+                    icon={<UndoOutlined />}
+                    onClick={undo}
+                    disabled={undoDepth === 0}
+                    aria-label="Batalkan operasi massal terakhir"
+                    style={isMobile ? { minWidth: 44, height: 44 } : undefined}
+                  />
                 </Tooltip>
               )}
               {canWrite && hasClass && (
@@ -1273,7 +1304,29 @@ function AttendanceSantriTab({ active = true }: { active?: boolean }) {
                       </span>
                     </div>
                   </Tooltip>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+                {isMobile ? (
+                  <AttendanceCards
+                    students={filteredStudents}
+                    daysInMonth={daysInMonth}
+                    year={year}
+                    month={month}
+                    today={isCurrentPeriod ? now.getDate() : undefined}
+                    getStatus={(id, d) => getDays(id)[String(d)] ?? ''}
+                    onChange={(id, d, st) => setCell(id, d, st)}
+                    readOnly={!canWrite}
+                    emptyText={search ? 'Tidak ada santri yang cocok' : 'Kelas ini belum punya siswa'}
+                    onOpenStudent={openStudentDetail}
+                  />
+                ) : (
+                <>
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      gap: 6,
+                      marginBottom: 10,
+                    }}
+                  >
                     {STATUS_ORDER.map((st) => (
                       <Tag key={st} color={STATUS_META[st].color} style={{ margin: 0, fontWeight: 600 }}>
                         {st} · {STATUS_META[st].label}
@@ -1305,6 +1358,8 @@ function AttendanceSantriTab({ active = true }: { active?: boolean }) {
                       size="small"
                     />
                   </div>
+                </>
+                )}
                 </Card>
               ),
             },
@@ -1322,12 +1377,18 @@ function AttendanceSantriTab({ active = true }: { active?: boolean }) {
                       marginBottom: 12,
                     }}
                   >
-                    <Space size="small">
-                      <Button icon={<LeftOutlined />} onClick={() => setDailyDay(dailyDay - 1)} disabled={dailyDay <= 1 || !canWrite} />
+                    <Space size="small" wrap>
+                      <Button
+                        icon={<LeftOutlined />}
+                        aria-label="Hari sebelumnya"
+                        onClick={() => setDailyDay(dailyDay - 1)}
+                        disabled={dailyDay <= 1 || !canWrite}
+                        style={isMobile ? { minWidth: 44, height: 44 } : undefined}
+                      />
                       <Select
                         value={dailyDay}
                         onChange={(v) => setDailyDay(v as number)}
-                        style={{ width: 170 }}
+                        style={{ width: isMobile ? 190 : 170 }}
                         options={Array.from({ length: daysInMonth }, (_, i) => ({
                           value: i + 1,
                           label: `Hari ${i + 1} · ${WEEKDAY_SHORT[new Date(year, month - 1, i + 1).getDay()]}`,
@@ -1335,8 +1396,10 @@ function AttendanceSantriTab({ active = true }: { active?: boolean }) {
                       />
                       <Button
                         icon={<RightOutlined />}
+                        aria-label="Hari berikutnya"
                         onClick={() => setDailyDay(dailyDay + 1)}
                         disabled={dailyDay >= daysInMonth || !canWrite}
+                        style={isMobile ? { minWidth: 44, height: 44 } : undefined}
                       />
                       {isCurrentPeriod && (
                         <Button onClick={() => setDailyDay(now.getDate())} disabled={!canWrite}>
@@ -1345,7 +1408,16 @@ function AttendanceSantriTab({ active = true }: { active?: boolean }) {
                       )}
                       {isWeekend(dailyDay) && <Tag color="orange">Akhir pekan</Tag>}
                     </Space>
-                    <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <div
+                      style={{
+                        marginLeft: isMobile ? 0 : 'auto',
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        gap: 10,
+                        width: isMobile ? '100%' : undefined,
+                      }}
+                    >
                       <span style={{ fontSize: 13, color: token.colorTextSecondary }}>
                         {filledToday}/{students.length} terisi
                       </span>
@@ -1354,6 +1426,7 @@ function AttendanceSantriTab({ active = true }: { active?: boolean }) {
                           icon={<ThunderboltOutlined />}
                           onClick={() => fillColumn(dailyDay, 'H')}
                           disabled={students.length === 0}
+                          style={isMobile ? { height: 44 } : undefined}
                         >
                           Semua Hadir (Hari {dailyDay})
                         </Button>
@@ -1364,10 +1437,24 @@ function AttendanceSantriTab({ active = true }: { active?: boolean }) {
                         placeholder="Cari santri…"
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
-                        style={{ width: 190 }}
+                        style={{ width: isMobile ? '100%' : 190 }}
                       />
                     </div>
                   </div>
+                  {isMobile ? (
+                    <AttendanceCards
+                      students={filteredStudents}
+                      daysInMonth={daysInMonth}
+                      year={year}
+                      month={month}
+                      today={dailyDay}
+                      getStatus={(id, d) => getDays(id)[String(d)] ?? ''}
+                      onChange={(id, d, st) => setCell(id, d, st)}
+                      readOnly={!canWrite}
+                      emptyText={search ? 'Tidak ada santri yang cocok' : 'Kelas ini belum punya siswa'}
+                      onOpenStudent={openStudentDetail}
+                    />
+                  ) : (
                   <Table<ReportCardStudent>
                     rowKey="id"
                     columns={harianColumns}
@@ -1384,6 +1471,7 @@ function AttendanceSantriTab({ active = true }: { active?: boolean }) {
                     pagination={false}
                     size="middle"
                   />
+                  )}
                 </Card>
               ),
             },
@@ -1479,6 +1567,18 @@ function AttendanceSantriTab({ active = true }: { active?: boolean }) {
                   )}
 
                   <Card>
+                    {isMobile ? (
+                      <AttendanceCards
+                        students={filteredStudents}
+                        daysInMonth={daysInMonth}
+                        year={year}
+                        month={month}
+                        getStatus={(id, d) => getDays(id)[String(d)] ?? ''}
+                        readOnly
+                        emptyText={search ? 'Tidak ada santri yang cocok' : 'Kelas ini belum punya siswa'}
+                        onOpenStudent={openStudentDetail}
+                      />
+                    ) : (
                     <Table<ReportCardStudent>
                       rowKey="id"
                       columns={rekapColumns}
@@ -1487,6 +1587,7 @@ function AttendanceSantriTab({ active = true }: { active?: boolean }) {
                       pagination={false}
                       scroll={{ x: true }}
                     />
+                    )}
                   </Card>
                 </>
               ),
@@ -1533,9 +1634,9 @@ function AttendanceSantriTab({ active = true }: { active?: boolean }) {
 }
 
 // ─── Shell: satu halaman Absensi bertab (pola ?tab= — SKILLS.md §Skill 2) ──
-type AttendanceTabKey = 'students' | 'subjects' | 'teachers' | 'machines'
+type AttendanceTabKey = 'students' | 'subjects' | 'teachers' | 'machines' | 'settings'
 
-const ATTENDANCE_TAB_KEYS: readonly AttendanceTabKey[] = ['students', 'subjects', 'teachers', 'machines']
+const ATTENDANCE_TAB_KEYS: readonly AttendanceTabKey[] = ['students', 'subjects', 'teachers', 'machines', 'settings']
 
 const ATTENDANCE_TAB_ITEMS: { key: AttendanceTabKey; label: string; subtitle: string }[] = [
   {
@@ -1558,6 +1659,11 @@ const ATTENDANCE_TAB_ITEMS: { key: AttendanceTabKey; label: string; subtitle: st
     label: 'Mesin',
     subtitle: 'Mesin presensi dan sinkronisasi absensi',
   },
+  {
+    key: 'settings',
+    label: 'Pengaturan',
+    subtitle: 'Mode presensi, titik QR, shift, dan monitoring',
+  },
 ]
 
 const isAttendanceTabKey = (key: string): key is AttendanceTabKey =>
@@ -1568,6 +1674,7 @@ export function AttendancePage() {
   // Semua tab — termasuk default — memakai ?tab= agar bisa di-deep-link.
   const { tab: rawTab, setTab } = useUrlTab('students', { writeDefault: true })
   const tab = isAttendanceTabKey(rawTab) ? rawTab : 'students'
+  const { canWrite } = usePermissions()
 
   useEffect(() => {
     if (tab !== rawTab) setTab(tab)
@@ -1578,42 +1685,70 @@ export function AttendancePage() {
   const machineEnabled = useFlag('attendance.student_machines', true)
   // Tab Mapel = modul absensi per jam pelajaran (P2)
   const subjectsEnabled = useFlag('module.subject_attendance', true)
+  // Pengaturan presensi hanya untuk yang boleh menulis; flag QR default true.
+  const settingsEnabled = useFlag('attendance.qr_mode', true) && canWrite
   useEffect(() => {
-    if ((tab === 'machines' && !machineEnabled) || (tab === 'subjects' && !subjectsEnabled)) setTab('students')
-  }, [tab, machineEnabled, subjectsEnabled, setTab])
+    if (
+      (tab === 'machines' && !machineEnabled) ||
+      (tab === 'subjects' && !subjectsEnabled) ||
+      (tab === 'settings' && !settingsEnabled)
+    ) {
+      setTab('students')
+    }
+  }, [tab, machineEnabled, subjectsEnabled, settingsEnabled, setTab])
   const items = ATTENDANCE_TAB_ITEMS.filter(
-    (t) => (t.key !== 'machines' || machineEnabled) && (t.key !== 'subjects' || subjectsEnabled),
+    (t) =>
+      (t.key !== 'machines' || machineEnabled) &&
+      (t.key !== 'subjects' || subjectsEnabled) &&
+      (t.key !== 'settings' || settingsEnabled),
   )
   const activeKey = items.some((t) => t.key === tab) ? tab : items[0].key
   const active = items.find((t) => t.key === activeKey) ?? items[0]
+  const [actionsHost, setActionsHost] = useState<HTMLDivElement | null>(null)
 
   return (
-    <div>
-      <ShellStagger>
-        <ShellItem>
-          <PageHeader title="Absensi" subtitle={active.subtitle} />
-        </ShellItem>
-        <ShellItem>
-          <Tabs
-            activeKey={activeKey}
-            onChange={setTab}
-            items={items.map((t) => ({
-              key: t.key,
-              label: t.label,
-              children:
-                t.key === 'teachers' ? (
-                  <TeacherAttendancePage />
-                ) : t.key === 'machines' ? (
-                  <MachineAttendancePage />
-                ) : t.key === 'subjects' ? (
-                  <SubjectsTab active={activeKey === 'subjects'} />
-                ) : (
-                  <AttendanceSantriTab active={activeKey === 'students'} />
-                ),
-            }))}
-          />
-        </ShellItem>
-      </ShellStagger>
-    </div>
+    <TabActionsContext.Provider value={actionsHost}>
+      <div>
+        <ShellStagger>
+          <ShellItem>
+            <PageHeader
+              title="Absensi"
+              subtitle={active.subtitle}
+              // `gap` dipasang di host, bukan mengandalkan `Space` milik tiap tab:
+              // useTabActions menyisipkan node lewat portal terpisah, jadi `Space`
+              // tiap tab tidak memberi jarak ANTAR portal.
+              extra={
+                <div
+                  ref={setActionsHost}
+                  style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}
+                />
+              }
+            />
+          </ShellItem>
+          <ShellItem>
+            <Tabs
+              activeKey={activeKey}
+              onChange={setTab}
+              items={items.map((t) => ({
+                key: t.key,
+                label: t.label,
+                children:
+                  t.key === 'teachers' ? (
+                    <TeacherAttendancePage />
+                  ) : t.key === 'machines' ? (
+                    <MachineAttendancePage />
+                  ) : t.key === 'subjects' ? (
+                    <SubjectsTab active={activeKey === 'subjects'} />
+                  ) : t.key === 'settings' ? (
+                    <AttendanceSettingsPage />
+                  ) : (
+                    <AttendanceSantriTab active={activeKey === 'students'} />
+                  ),
+              }))}
+            />
+          </ShellItem>
+        </ShellStagger>
+      </div>
+    </TabActionsContext.Provider>
   )
 }

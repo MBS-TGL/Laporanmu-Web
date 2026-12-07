@@ -14,6 +14,13 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // Batas bawaan `waitFor` dinaikkan di sini (lihat src/testSetup.ts).
+    setupFiles: ['./src/testSetup.ts'],
+    // Batas per-test bawaan Vitest 5000ms. Komponen AntD (Modal, Drawer, Select)
+    // butuh 2-3 detik untuk dirender di jsdom, dan saat suite penuh berjalan
+    // paralel prosesnya berebut CPU sehingga test yang lolos sendirian bisa
+    // kehabisan waktu. Naikkan batasnya, jangan tambal per test.
+    testTimeout: 20000,
     // Shell pengguna bisa mewarisi NODE_ENV=production; paksa build dev React
     // agar `act` tersedia untuk @testing-library/react.
     env: {
