@@ -25,18 +25,20 @@ Sistem Manajemen Perilaku Siswa (platform pesantren/sekolah) — rebuild dari La
    VITE_SUPABASE_ANON_KEY=<anon-public-key>
    ```
 
-3. Terapkan skema database — jalankan file di `supabase/migrations/` **berurutan** (0001 → 0008) lewat Supabase SQL Editor, atau `supabase db push` jika Supabase CLI sudah ter-link:
+3. Skema database sudah diterapkan ke project produksi. Folder
+   `supabase/migrations/` kini **hanya berisi migrasi baru** (`0118+`); seluruh
+   riwayat `0001`–`0117` diarsipkan di `supabase/migrations/_archive/`
+   (lihat `_archive/ORDER.md` untuk urutan kanonik).
 
-   | File | Isi |
-   | --- | --- |
-   | `0001_enums.sql` | Enum types (role, status, gender, dll.) |
-   | `0002_profiles.sql` | Tabel profiles, trigger signup, helper RLS |
-   | `0003_master_data.sql` | academic_years, teachers, classes, dorms, students |
-   | `0004_behavior.sql` | point_rules, reports + trigger total_points |
-   | `0005_gate.sql` | gate_logs |
-   | `0006_rls.sql` | Row Level Security semua tabel |
-   | `0007_import_rpc.sql` | RPC `import_students` (impor CSV) |
-   | `0008_seed.sql` | View dashboard + seed aturan poin umum |
+   Untuk project baru dari nol: bangun skema dari backup/`pg_dump` database
+   produksi, **bukan** dengan menjalankan ulang file arsip satu per satu —
+   banyak migrasi saling menambal (mis. `0114` menutup kebocoran `0111`) dan
+   urutan wajib dijaga. Jangan me-rename file migrasi yang sudah ter-apply:
+   Supabase melacak migrasi berdasarkan nama file.
+
+   Migrasi baru ditulis di `supabase/migrations/` dengan nomor lanjut `0118_…`,
+   lalu dijalankan manual lewat Supabase SQL Editor (proyek ini tidak memakai
+   `supabase db push` karena sebagian migrasi lama diterapkan manual).
 
 4. Buat user di Supabase Auth (Email provider). User baru otomatis dapat role `pending`. Promosikan akunmu:
 
@@ -75,7 +77,7 @@ src/
 
 - Semua tulisan UI berbahasa Indonesia; notifikasi via `App.useApp().message`.
 - Server state hanya lewat TanStack Query (queryKey `['<fitur>', filters]`); tulis via `useMutation` + `invalidateQueries`.
-- Akses menulis: role `developer|admin|pengurus`; menghapus: `developer|admin` (dicek di UI via `usePermissions()` dan di database via RLS).
+- Akses berbasis RBAC: role `developer|admin` (semua permission), `manager` (CRUD modul operasional); daftar permission & default per role di `src/shared/rbac/permissions.ts`, ditegakkan UI (`useRbac()`) dan database (RLS + `has_any_role`).
 - Master data memakai soft delete (`deleted_at`); kode unik (registration_code, nbm) hanya terkunci untuk baris aktif.
 - `gate_logs` bersifat immutable (tanpa edit/hapus).
 

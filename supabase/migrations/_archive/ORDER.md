@@ -1,6 +1,12 @@
-# Urutan Migrasi (kanonik)
+# Urutan Migrasi (kanonik) — ARSIP
 
-Aturan: terapkan file di `supabase/migrations/` sesuai urutan nama secara leksikografis, satu per satu, lewat SQL Editor. Jangan `supabase db push` untuk proyek ini karena sebagian migrasi lama sudah diterapkan manual.
+> **Status: DIARSIPKAN 2026-12-07.** Seluruh file `0001`–`0117` + backfill manual
+> kini berada di `supabase/migrations/_archive/` (folder ini). Dokumen ini
+> disimpan sebagai **catatan sejarah urutan** yang sudah diterapkan ke database
+> produksi. Migrasi **baru** ditulis di `supabase/migrations/` (root, nomor
+> `0118+`), bukan di sini.
+
+Aturan asli: terapkan file di `supabase/migrations/` sesuai urutan nama secara leksikografis, satu per satu, lewat SQL Editor. Jangan `supabase db push` untuk proyek ini karena sebagian migrasi lama sudah diterapkan manual.
 
 ## Prefiks ganda (wajib urut abjad di dalam prefiks)
 
@@ -94,8 +100,8 @@ untuk proyek ini. Periksa ulang bila kelak ada database berisi rapor lisan lama.
 
 ## Aturan ke depan
 
-1. Nomor baru selalu `0097` dan seterusnya. Jangan memakai nomor yang sudah ada.
-2. Jangan mengganti nama file yang sudah pernah diterapkan. Rename membuat alat migrasi menganggapnya migrasi baru.
+1. Migrasi baru ditulis di **root** `supabase/migrations/`, nomor lanjut `0118` dan seterusnya. Jangan menambah file baru di `_archive/`.
+2. Jangan mengganti nama file yang sudah pernah diterapkan (termasuk yang ada di `_archive/`). Rename membuat alat migrasi menganggapnya migrasi baru.
 3. Setiap file harus idempoten bila memungkinkan (`if not exists`, `create or replace`, `drop ... if exists`).
-4. Setelah menambah migrasi, perbarui tabel di dokumen ini.
+4. Jalankan manual lewat Supabase SQL Editor (proyek ini tidak memakai `supabase db push` untuk migrasi lama).
 5. Jalankan verifikasi di `docs/ARCHIVE.md` setelah migrasi arsip.
