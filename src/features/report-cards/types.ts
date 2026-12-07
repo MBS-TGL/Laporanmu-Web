@@ -144,6 +144,15 @@ export interface ReportSnapshot {
    * belum menyimpannya) tetap terbaca; bila kosong, aturan tidak diterapkan.
    */
   grade?: string | null
+  /**
+   * Capaian juz per santri saat finalisasi (studentId -> daftar juz).
+   *
+   * Baris "Tahfidz Juz N" pada rapor lisan mengikuti daftar ini. Tanpa dibekukan,
+   * mengubah capaian juz setelah rapor difinalkan akan mengubah isi rapor yang
+   * sudah ditandatangani saat dicetak ulang. Opsional: snapshot lama tidak
+   * menyimpannya, dan untuk itu pembaca jatuh ke data live seperti sebelumnya.
+   */
+  oralJuz?: Record<string, number[]>
   academicYear: string
   musyrif: string | null
   criteriaLabels: Record<string, { id?: string; ar?: string } | undefined>

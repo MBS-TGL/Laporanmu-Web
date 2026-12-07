@@ -92,7 +92,7 @@ import {
   useSemesterSnapshotsByClass,
   useUnfinalizeReports,
 } from './hooks'
-import { buildReportSnapshot, readSnapshot } from './snapshot'
+import { buildReportSnapshot, readSnapshot, resolveOralJuz } from './snapshot'
 import type { ReportCardStudent, ReportCardType, SemesterType } from './types'
 
 type ViewMode = 'card' | 'rekap'
@@ -394,6 +394,9 @@ export function PreviewPage() {
           settings: printSettings,
           className: classNameLabel,
           grade,
+          // Capaian juz ikut dibekukan: baris "Tahfidz Juz N" tercetak di rapor,
+          // jadi mengubahnya setelah finalisasi tidak boleh mengubah arsip.
+          oralJuz: Object.fromEntries(oralJuzByStudent),
           academicYear: yearName ?? '',
           musyrif: musyrifName,
           criteriaLabels,
@@ -473,10 +476,11 @@ export function PreviewPage() {
     const snapshot = readSnapshot(savedRow?.snapshot)
     const cardSettings = snapshot?.settings ?? printSettings
     const cardLabels = snapshot ? resolvePrintLabels(cardSettings, v1Type) : resolvedLabels
-    // Rapor lisan: juz mengikuti capaian santri, bukan daftar kelas. Snapshot
-    // hanya menyimpan tampilan; data capaian tetap dibaca dari baris rapor yang
-    // sudah immutable setelah difinalkan.
-    const studentJuz = oralJuzByStudent.get(student.id)
+    // Rapor lisan: juz mengikuti capaian santri. `resolveOralJuz` memenangkan
+    // snapshot, sehingga rapor yang sudah difinalkan tetap mencetak juz yang
+    // dibekukan meskipun capaian terbaru diubah. Snapshot lama tanpa `oralJuz`
+    // memakai data live, persis perilaku sebelumnya.
+    const studentJuz = resolveOralJuz(snapshot, student.id, oralJuzByStudent.get(student.id))
     const cardCriteria = snapshot
       ? studentJuz
         ? getPrintCriteriaForJuz(type, grade, snapshot.className, studentJuz, cardLabels.criteria_labels)
