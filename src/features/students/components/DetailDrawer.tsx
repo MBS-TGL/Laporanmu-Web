@@ -18,10 +18,12 @@ import {
   AuditOutlined,
   EditOutlined,
   FileDoneOutlined,
+  HeartOutlined,
   HistoryOutlined,
   IdcardOutlined,
   LoginOutlined,
   LogoutOutlined,
+  StarOutlined,
   SwapOutlined,
   TrophyOutlined,
 } from '@ant-design/icons'
@@ -37,11 +39,22 @@ import { DetailInfoTab } from './DetailInfoTab'
 import { DetailBehaviorTab, TabEmpty, type PointFilter } from './DetailBehaviorTab'
 import { DetailWafaTab } from './DetailWafaTab'
 import { DetailEnrollmentTab } from './DetailEnrollmentTab'
+import { DetailAchievementsTab } from './DetailAchievementsTab'
+import { DetailCareJournalTab } from './DetailCareJournalTab'
 import { LabelPopover } from './LabelPopover'
 
 const MONTHS_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 
-type ProfileTab = 'info' | 'kelas' | 'wafa' | 'perilaku' | 'report-card' | 'gerbang' | 'audit'
+type ProfileTab =
+  | 'info'
+  | 'kelas'
+  | 'wafa'
+  | 'perilaku'
+  | 'prestasi'
+  | 'pengasuhan'
+  | 'report-card'
+  | 'gerbang'
+  | 'audit'
 
 const SCORE_KEYS = [
   { key: 'character_score', label: 'Akhlak', color: '#f59e0b' },
@@ -221,6 +234,8 @@ END:VCARD`
     { id: 'info', label: 'Info', icon: <IdcardOutlined /> },
     { id: 'kelas', label: 'Riwayat Kelas', icon: <SwapOutlined />, count: enrollments.length },
     { id: 'wafa', label: 'Wafa', icon: <TrophyOutlined /> },
+    { id: 'prestasi', label: 'Prestasi', icon: <StarOutlined /> },
+    { id: 'pengasuhan', label: 'Pengasuhan', icon: <HeartOutlined /> },
     { id: 'perilaku', label: 'Perilaku', icon: <HistoryOutlined />, count: reports.length },
     { id: 'report-card', label: 'Rapor', icon: <FileDoneOutlined />, count: reportCardRows.length },
     { id: 'gerbang', label: 'Gerbang', icon: <LoginOutlined />, count: gateLogs.length },
@@ -386,6 +401,16 @@ END:VCARD`
               currentLevel={student.wafa_level}
               updatedAt={student.wafa_level_updated_at}
             />
+          )}
+
+          {/* ── PRESTASI & PENGHARGAAN ── */}
+          {tab === 'prestasi' && (
+            <DetailAchievementsTab studentId={student.id} canWrite={canWrite} />
+          )}
+
+          {/* ── JURNAL PENGASUHAN (musyrif) ── */}
+          {tab === 'pengasuhan' && (
+            <DetailCareJournalTab studentId={student.id} canWrite={canWrite} />
           )}
 
           {/* ── PERILAKU ── */}

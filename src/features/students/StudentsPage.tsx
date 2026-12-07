@@ -24,6 +24,7 @@ import { StudentModals } from './components/StudentModals'
 import { useStudentPageState } from './components/useStudentPageState'
 import { useStudentActions } from './components/useStudentActions'
 import { ActiveTab } from './tabs/ActiveTab'
+import { AchievementTab } from './tabs/AchievementTab'
 import { studentShortcuts } from './tabs/StudentShortcuts'
 import { WaliTab } from './tabs/WaliTab'
 import { ArchivePage } from './ArchivePage'
@@ -35,6 +36,7 @@ import type { Gender, MissingField, PointMode, Student, WafaMode } from './types
 // ─── Shell: satu halaman Santri bertab (pola ?tab= — SKILLS.md §Skill 2) ─────
 const STUDENT_TAB_ITEMS = [
   { key: 'active', label: 'Santri Aktif' },
+  { key: 'achievement', label: 'Rekap Prestasi' },
   { key: 'archive', label: 'Arsip' },
   { key: 'alumni', label: 'Alumni' },
   { key: 'tracer', label: 'Tracer' },
@@ -46,6 +48,10 @@ const STUDENT_TAB_META: Record<string, { title: string; subtitle: (total?: numbe
   active: {
     title: 'Santri',
     subtitle: (total) => `Kelola ${total ?? '…'} santri aktif`,
+  },
+  achievement: {
+    title: 'Rekap Prestasi',
+    subtitle: () => 'Lomba, beasiswa, dan penghargaan lintas santri',
   },
   archive: {
     title: 'Arsip Santri',
@@ -69,7 +75,7 @@ const STUDENT_TAB_META: Record<string, { title: string; subtitle: (total?: numbe
 export function StudentsPage() {
   const { tab, setTab } = useUrlTab('active', {
     keys: STUDENT_TAB_ITEMS.map((t) => t.key),
-    legacy: { aktif: 'active', arsip: 'archive', wali: 'guardian' },
+    legacy: { aktif: 'active', arsip: 'archive', wali: 'guardian', prestasi: 'achievement' },
   })
   const { role } = useProfile()
   // RLS student_guardians: hanya developer/admin/manager yang bisa baca
@@ -85,6 +91,10 @@ export function StudentsPage() {
   // Deep-link dari halaman lain (mis. ClassDrawer "Kelola santri", DetailDrawer asrama), dibaca sekali saat mount
   const [searchParams, setSearchParams] = useSearchParams()
   const searchInputRef = useRef<InputRef>(null)
+  // Penutupan drawer menghapus ?student= lewat navigasi transition. Sebelum
+  // transition itu commit, effect deep-link masih membaca URL lama dan akan
+  // membuka ulang drawer. Flag ini mencegah reopen pada siklus tutup tersebut.
+  const suppressDeepLinkRef = useRef(false)
 
   // State, query & memo turunan tab Santri Aktif
   const {
@@ -124,6 +134,7 @@ export function StudentsPage() {
 
   // D3: Deep-link ?student= untuk membuka drawer langsung via URL yang bisa dibagikan
   const openDetail = useCallback((student: Student) => {
+    suppressDeepLinkRef.current = false
     setDetail(student)
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev)
@@ -133,6 +144,7 @@ export function StudentsPage() {
   }, [setSearchParams, setDetail])
 
   const closeDetail = useCallback(() => {
+    suppressDeepLinkRef.current = true
     setDetail(null)
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev)
@@ -144,7 +156,13 @@ export function StudentsPage() {
   // Sinkronisasi deep-link ?student= saat pertama kali data termuat
   const urlStudentId = searchParams.get('student')
   useEffect(() => {
-    if (urlStudentId && allStudents.length > 0 && detail?.id !== urlStudentId) {
+    // URL sudah bersih: buka kembali penjagaan untuk deep-link berikutnya.
+    if (!urlStudentId) {
+      suppressDeepLinkRef.current = false
+      return
+    }
+    if (suppressDeepLinkRef.current) return
+    if (allStudents.length > 0 && detail?.id !== urlStudentId) {
       const found = allStudents.find((s) => s.id === urlStudentId)
       if (found) setDetail(found)
     }
@@ -338,6 +356,8 @@ export function StudentsPage() {
                   />
                 ) : t.key === 'archive' ? (
                   <ArchivePage active={tab === 'archive'} />
+                ) : t.key === 'achievement' ? (
+                  <AchievementTab active={tab === 'achievement'} />
                 ) : t.key === 'tracer' ? (
                   <TracerPage active={tab === 'tracer'} />
                 ) : t.key === 'guardian' ? (

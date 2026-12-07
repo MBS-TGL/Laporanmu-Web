@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Button, Card, Col, Empty, Row, Segmented, Spin, Statistic, Tag, Timeline } from 'antd'
 import dayjs from 'dayjs'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis } from 'recharts'
@@ -15,7 +16,19 @@ export interface BehaviorChartPoint {
 
 export type PointFilter = 'all' | 'pos' | 'neg'
 
-export function TabEmpty({ title, description }: { title: string; description: string }) {
+export function TabEmpty({
+  title,
+  description,
+  actionLabel,
+  actionIcon,
+  onAction,
+}: {
+  title: string
+  description: string
+  actionLabel?: string
+  actionIcon?: ReactNode
+  onAction?: () => void
+}) {
   return (
     <div style={{ paddingTop: 56, textAlign: 'center' }}>
       <Empty
@@ -26,7 +39,13 @@ export function TabEmpty({ title, description }: { title: string; description: s
             <span style={{ display: 'block', fontSize: 13.5, color: '#94a3b8', marginTop: 3 }}>{description}</span>
           </span>
         }
-      />
+      >
+        {actionLabel && onAction && (
+          <Button type="primary" icon={actionIcon} onClick={onAction}>
+            {actionLabel}
+          </Button>
+        )}
+      </Empty>
     </div>
   )
 }

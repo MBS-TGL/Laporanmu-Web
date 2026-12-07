@@ -2,6 +2,7 @@ import type { ChangeEvent, RefObject, ReactNode } from 'react'
 import { Progress, Tag, Tooltip, Typography } from 'antd'
 import { BookOutlined, CameraOutlined, CheckOutlined, HomeOutlined, ThunderboltOutlined } from '@ant-design/icons'
 import { StatusTag } from '../../../shared/components/StatusTag'
+import { formatDisplayName } from '../../../shared/utils/displayName'
 import { STUDENT_STATUS_META } from '../status'
 import type { Student } from '../types'
 
@@ -148,7 +149,7 @@ export function DetailHeader({ student, studentPhoto, isPrivacyMode, tags, point
               textOverflow: 'ellipsis',
             }}
           >
-            {isPrivacyMode ? MASK : student.name}
+            {isPrivacyMode ? MASK : formatDisplayName(student.name)}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
             <StatusTag color={STUDENT_STATUS_META[student.status].color} icon={STUDENT_STATUS_META[student.status].icon}>

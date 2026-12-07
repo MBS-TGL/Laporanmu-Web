@@ -251,9 +251,12 @@ export function ArchivePage({ active }: { active: boolean }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedSearch, classId, range, classesQuery.data])
 
-  const handleRestore = (student: Student) => {
+  const handleRestore = (student: Student, onDone?: () => void) => {
     restoreMutation.mutate(student.id, {
-      onSuccess: () => message.success(`${formatDisplayName(student.name)} dipulihkan`),
+      onSuccess: () => {
+        message.success(`${formatDisplayName(student.name)} dipulihkan`)
+        onDone?.()
+      },
       onError: (err: Error) => message.error(err.message || 'Gagal memulihkan santri'),
     })
   }
@@ -265,13 +268,13 @@ export function ArchivePage({ active }: { active: boolean }) {
     })
   }
 
-  const confirmRestore = (student: Student) => {
+  const confirmRestore = (student: Student, onDone?: () => void) => {
     modal.confirm({
       title: 'Pulihkan santri ini?',
       content: `${formatDisplayName(student.name)} akan aktif kembali di tab Santri Aktif.`,
       okText: 'Ya, Pulihkan',
       cancelText: 'Batal',
-      onOk: () => handleRestore(student),
+      onOk: () => handleRestore(student, onDone),
     })
   }
 
@@ -540,9 +543,23 @@ export function ArchivePage({ active }: { active: boolean }) {
             <Alert
               type="warning"
               showIcon
-              style={{ borderRadius: 0, paddingInline: 24 }}
-              message={`Terarsip sejak ${dayjs(detail.deleted_at).format('DD MMM YYYY HH:mm')} (${archiveDays(detail.deleted_at)} hari)`}
-              description="Data santri ini sedang diarsipkan. Pulihkan dulu bila ingin mengubah datanya."
+              style={{ borderRadius: 0, paddingBlock: 7, paddingInline: 22 }}
+              message={
+                <span style={{ fontSize: 12.5, lineHeight: 1.5 }}>
+                  Terarsip sejak {dayjs(detail.deleted_at).format('DD MMM YYYY HH:mm')} ({archiveDays(detail.deleted_at)} hari). Pulihkan dulu bila ingin mengubah datanya.
+                </span>
+              }
+              action={
+                canWrite ? (
+                  <Button
+                    size="small"
+                    loading={restoreMutation.isPending && restoreMutation.variables === detail.id}
+                    onClick={() => confirmRestore(detail, () => setDetail(null))}
+                  >
+                    Pulihkan
+                  </Button>
+                ) : undefined
+              }
             />
           ) : undefined
         }

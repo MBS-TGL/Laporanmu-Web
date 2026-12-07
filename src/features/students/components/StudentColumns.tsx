@@ -7,6 +7,7 @@ import { StudentName } from '../../../shared/components/StudentName'
 import { ClassChip } from '../../../shared/components/ClassChip'
 import { StudentActions } from './StudentActions'
 import { columnSortOrder } from '../../../shared/utils/tableSort'
+import { formatDisplayName } from '../../../shared/utils/displayName'
 import { photoThumb } from '../../../shared/utils/photoThumb'
 import { STUDENT_STATUS_META, GENDER_LABEL } from '../status'
 import { WAFA_LEVEL_LABEL } from '../types'
@@ -220,7 +221,7 @@ export function useStudentColumns({
             if (!row.guardian_name) return <Typography.Text type="secondary">-</Typography.Text>
             return (
               <Typography.Text ellipsis style={{ display: 'block', maxWidth: 180 }}>
-                {row.guardian_name}
+                {formatDisplayName(row.guardian_name)}
               </Typography.Text>
             )
           },
