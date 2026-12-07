@@ -6,6 +6,7 @@ import {
   Card,
   Dropdown,
   Empty,
+  Grid,
   InputNumber,
   Radio,
   Space,
@@ -46,6 +47,7 @@ import {
   useSaveAssessmentScores,
 } from './hooks'
 import { AssessmentModal } from './components/AssessmentModal'
+import { AssessmentCards, SummaryCards } from './components/AssessmentCards'
 import {
   ASSESSMENT_TYPES,
   ASSESSMENT_TYPE_LABEL,
@@ -60,6 +62,8 @@ export function InputPage() {
   const { classSubjectId = '' } = useParams()
   const { message, modal } = App.useApp()
   const { token } = theme.useToken()
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const { canWrite } = usePermissions()
 
   const csQuery = useClassSubject(classSubjectId)
@@ -461,6 +465,27 @@ export function InputPage() {
                         </Button>
                       )}
                     </Empty>
+                  ) : isMobile ? (
+                    <AssessmentCards
+                      students={students}
+                      assessments={tabAssessments}
+                      canWrite={canWrite}
+                      getScore={getScore}
+                      isDraft={(aid, sid) => drafts[sid]?.[aid] !== undefined}
+                      onChange={handleScoreChange}
+                      averageOf={(sid) => averageByType(effectiveScoresList, allAssessments, sid, activeTab)}
+                      averageLabel={ASSESSMENT_TYPE_LABEL[activeTab]}
+                      loading={studentsQuery.isPending || scoresQuery.isPending}
+                      emptyText={`Belum ada ulangan ${ASSESSMENT_TYPE_LABEL[type]}`}
+                      onEditAssessment={(id) => {
+                        const target = allAssessments.find((a) => a.id === id)
+                        if (target) handleOpenEdit(target)
+                      }}
+                      onDeleteAssessment={(id) => {
+                        const target = allAssessments.find((a) => a.id === id)
+                        if (target) handleDelete(target)
+                      }}
+                    />
                   ) : (
                     <Table<AssessmentStudent>
                       rowKey="id"
@@ -478,13 +503,31 @@ export function InputPage() {
           })}
         />
       </Card>
-
       {/* Tabel ringkasan nilai akhir */}
       <Card style={{ marginTop: 16 }} title="Ringkasan Nilai Akhir & Ketuntasan KKM">
         <div style={{ marginBottom: 10, fontSize: 12.5, color: token.colorTextTertiary }}>
           Bobot: Formatif {bobot.formatif}% · Sumatif {bobot.sumatif}% · PTS {bobot.pts}% · PAS {bobot.pas}%.
           Nilai akhir dinormalisasi jika ada jenis yang belum diisi.
         </div>
+        {isMobile ? (
+          <SummaryCards
+            students={students}
+            formatifLabel={`Formatif ${bobot.formatif}%`}
+            sumatifLabel={`Sumatif ${bobot.sumatif}%`}
+            ptsLabel={`PTS ${bobot.pts}%`}
+            pasLabel={`PAS ${bobot.pas}%`}
+            kkm={kkm}
+            of={(sid) => {
+              const averages = {
+                formatif: averageByType(effectiveScoresList, allAssessments, sid, 'formatif'),
+                sumatif: averageByType(effectiveScoresList, allAssessments, sid, 'sumatif'),
+                pts: averageByType(effectiveScoresList, allAssessments, sid, 'pts'),
+                pas: averageByType(effectiveScoresList, allAssessments, sid, 'pas'),
+              }
+              return { ...averages, final: weightedFinal(averages, bobot) }
+            }}
+          />
+        ) : (
         <Table<AssessmentStudent>
           rowKey="id"
           size="small"
@@ -494,6 +537,7 @@ export function InputPage() {
           scroll={{ x: true }}
           loading={studentsQuery.isPending || scoresQuery.isPending}
         />
+        )}
       </Card>
 
       <AssessmentModal
