@@ -81,15 +81,41 @@ MEMORY.md
 > `TeachersPage` tanpa `HomeroomTab.tsx`, atau build pecah. Keputusan: tunggu proses
 > paralel menstabilkan rename, lalu commit keduanya bersama.
 
-## Sisa pekerjaan (Fase C — belum dikerjakan)
+## Sisa pekerjaan (Fase C — SELESAI 2026-12-07)
 
-- `src/features/classes/tabs/ProgramsTab.tsx`: belum ada search/sort/pagination
-  (`useTablePagination`), ActionBar bulk, ExportModal, lima state. Tabel kini
-  `pagination={false}`.
-- `admin/trash.ts` + `admin/api.ts`: daftarkan `programs` agar soft-delete bisa
-  dipulihkan.
-- `subjects`: catat utang teknis — `curriculum_cps.subject` teks bebas, bukan FK ke
-  `subjects.id`; tidak diubah tanpa migrasi.
+Semua item di bawah sudah dikerjakan di working tree (belum di-commit):
+
+- ✅ `src/features/classes/tabs/ProgramsTab.tsx`: kini tab data penuh — search
+  (debounce), filter status, sort, `useTablePagination`, seleksi massal,
+  ActionBar (Ekspor / Aktifkan / Nonaktifkan), lima state, dan kartu mobile lewat
+  `shared/components/CardList`. Filter/sort diekstrak ke
+  `classes/programView.ts` + `classes/programView.test.ts` (4 test).
+  Wrapper ekspor: `classes/components/ProgramExport.tsx`. Bulk aktif/nonaktif:
+  `setProgramsActive` (`classes/api.ts`) + `useSetProgramsActive` (`classes/hooks.ts`).
+- ✅ `admin/trash.ts` + `admin/api.ts`: `programs` sudah masuk `TRASH_TABLES`
+  ("Program Kelas Khusus") sehingga soft delete bisa dipulihkan dari Sampah.
+  **Tidak** ditambahkan ke `TABLE_CONFIG`/`table-stats` (statistik Admin) dan
+  tanpa migrasi — RPC `admin_trash_items` sudah generik. Restore bisa ditolak
+  `23505` bila nama sudah dipakai program aktif lain.
+- ✅ `subjects`: **utang teknis dicatat saja** (lihat `MEMORY.md` 2026-12-07).
+  `curriculum_cps.subject` masih teks bebas, bukan FK ke `subjects.id`; dedup
+  hanya via `assertNoDuplicateCp(subject, phase)`. Tidak diubah tanpa migrasi
+  `subject_id` + backfill.
+
+**Ikut berubah**: `ClassesPage` menyembunyikan menu `⋯` (ekspor/impor kelas) dan
+tombol "Tambah Kelas" saat `tab !== 'active'`. `ClassesPage` kini memasang
+`TabActionsContext.Provider` + host `extra` di `PageHeader`; **aksi tab Program
+(refresh, shortcut, Tambah Program) pindah ke header** lewat `useTabActions`
+(`UI-PATTERN.md` §4), tidak lagi di toolbar filter. Copy konfirmasi hapus program
+dikoreksi karena `deleteProgram` memakai soft delete, bukan `on delete set null`.
+
+**Verifikasi Fase C**: `tsc --noEmit -p tsconfig.app.json` bersih, eslint file
+tersentuh bersih, `vitest run src/features/classes/programView.test.ts` 4/4 hijau.
+
+**Bonus (global)**: kolom tabel yang sedang di-sort dulu berlatar lebih gelap
+(`headerSortActiveBg`/`bodySortBg` default `colorFillAlter`). Di
+`core/providers.tsx` + `admin/ui/AdminTokens.tsx` header disamakan `#f8fafc` dan
+sel terurut jadi putih, sehingga kolom aktif tidak "beda sendiri" di semua tabel.
 
 ## Verifikasi
 

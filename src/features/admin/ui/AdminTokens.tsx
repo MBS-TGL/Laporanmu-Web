@@ -23,6 +23,9 @@ const adminTheme: ThemeConfig = {
       // docs/UI-PATTERN.md §7 dan index.css.
       headerColor: '#475569',
       headerSplitColor: 'transparent',
+      // Kolom aktif-sort: header menyatu, sel tetap putih (lihat core/providers.tsx).
+      headerSortActiveBg: '#f8fafc',
+      bodySortBg: '#ffffff',
       // Hover header sortable sedikit lebih gelap, bukan putih: kalau hover
       // kembali ke `transparent`, kolom sortable terlihat kehilangan header
       // saat disorot.

@@ -4,7 +4,8 @@ import { BankOutlined } from '@ant-design/icons'
 import { AppModal } from '../../../shared/components/AppModal'
 import { classNameExists } from '../api'
 import type { ClassFormValues, ClassRow } from '../types'
-import { useAcademicYearsBrief, useTeachersBriefForClasses } from '../hooks'
+import { useAcademicYearsBrief, usePrograms, useTeachersBriefForClasses } from '../hooks'
+import { useFlag } from '../../../shared/hooks/useFeatureFlags'
 
 interface ClassFormProps {
   open: boolean
@@ -20,6 +21,8 @@ export function ClassForm({ open, cls, submitting, onCancel, onSubmit }: ClassFo
   const [form] = Form.useForm<ClassFormValues>()
   const yearsQuery = useAcademicYearsBrief()
   const teachersQuery = useTeachersBriefForClasses()
+  const icpEnabled = useFlag('module.icp', false)
+  const programsQuery = usePrograms(icpEnabled && open)
 
   useEffect(() => {
     if (!open) return
@@ -30,6 +33,7 @@ export function ClassForm({ open, cls, submitting, onCancel, onSubmit }: ClassFo
         major: cls.major ?? undefined,
         academic_year_id: cls.academic_year_id ?? '',
         homeroom_teacher_id: cls.homeroom_teacher_id ?? undefined,
+        program_id: cls.program_id ?? undefined,
       })
     } else {
       form.resetFields()
@@ -113,6 +117,21 @@ export function ClassForm({ open, cls, submitting, onCancel, onSubmit }: ClassFo
         <Form.Item name="major" label="Jurusan / Program">
           <Input placeholder="Contoh: IPA, Tahfidz" maxLength={80} />
         </Form.Item>
+
+        {icpEnabled && (
+          <Form.Item name="program_id" label="Program Kelas Khusus">
+            <Select
+              placeholder="Pilih program (opsional)"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              loading={programsQuery.isPending}
+              options={(programsQuery.data ?? [])
+                .filter((p) => p.is_active)
+                .map((p) => ({ value: p.id, label: p.code ? `${p.name} (${p.code})` : p.name }))}
+            />
+          </Form.Item>
+        )}
       </Form>
     </AppModal>
   )

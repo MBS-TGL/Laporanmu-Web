@@ -16,6 +16,8 @@ interface ClassColumnsDeps {
   sortBy: ClassSort | undefined
   canWrite: boolean
   canDelete: boolean
+  /** Tampilkan kolom program khusus (flag module.icp) */
+  showProgram?: boolean
   /** Jumlah santri aktif per kelas id (cache gender-counts halaman) */
   countsMap: Map<string, { total: number; male: number; female: number }>
   onDetail: (cls: ClassRow) => void
@@ -28,6 +30,7 @@ export function useClassColumns({
   sortBy,
   canWrite,
   canDelete,
+  showProgram = false,
   countsMap,
   onDetail,
   onEdit,
@@ -50,7 +53,7 @@ export function useClassColumns({
       message.success(`Nama kelas ${name} disalin`)
     }
 
-    return [
+    const base: TableColumnsType<ClassRow> = [
       {
         title: 'Kelas',
         dataIndex: 'name',
@@ -174,5 +177,16 @@ export function useClassColumns({
         ),
       },
     ]
-  }, [sortBy, canWrite, canDelete, countsMap, token, onDetail, onEdit, onDelete, message])
+
+    if (showProgram) {
+      base.splice(3, 0, {
+        title: 'Program',
+        key: 'program',
+        responsive: ['xl'],
+        render: (_: unknown, row: ClassRow) => row.program?.name || '—',
+      })
+    }
+
+    return base
+  }, [sortBy, canWrite, canDelete, showProgram, countsMap, token, onDetail, onEdit, onDelete, message])
 }

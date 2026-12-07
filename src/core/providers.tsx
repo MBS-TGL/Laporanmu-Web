@@ -32,11 +32,25 @@ const themeConfig: ThemeConfig = {
   },
   components: {
     Table: {
+      // Header tabel berlatar abu tipis (#f8fafc) sesuai UI-PATTERN §7, dengan
+      // teks #475569. Sebelumnya `transparent` (putih) supaya header menyatu
+      // dengan kartu, tetapi hasilnya header tenggelam: kolom jadi sulit
+      // dipindai dan batas judul tabel tidak terbaca. Latar abu + garis bawah
+      // tipis memberi satu bidang pemisah tanpa terasa seperti bilah terpisah.
       headerBg: '#f8fafc',
       headerColor: '#475569',
       headerSplitColor: 'transparent',
-      // Hover header sortable netral — jangan beda dari headerBg
-      headerSortHoverBg: '#f8fafc',
+      // Kolom yang sedang di-sort tidak boleh punya bidang sendiri: AntD
+      // memakai `headerSortActiveBg` untuk th dan `bodySortBg` untuk seluruh sel
+      // kolom itu, keduanya default `colorFillAlter` (lebih gelap). Header
+      // disamakan dengan `headerBg`; sel disamakan dengan latar baris biasa
+      // (putih), karena UI-PATTERN §7 hanya mengenal hover/selected, bukan tint
+      // kolom terurut. Yang membedakan cukup ikon panah.
+      headerSortActiveBg: '#f8fafc',
+      bodySortBg: '#ffffff',
+      // Hover header sortable dibuat sedikit lebih gelap agar tetap terbaca
+      // sebagai header, bukan berubah jadi putih saat disorot.
+      headerSortHoverBg: '#f1f5f9',
       cellPaddingBlock: 13,
       rowHoverBg: '#f8fafc',
       rowSelectedBg: '#eef2ff',

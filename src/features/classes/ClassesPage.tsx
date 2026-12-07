@@ -6,7 +6,9 @@ import {
   Card,
   Dropdown,
   Empty,
+  Grid,
   Input,
+  Pagination,
   Select,
   Space,
   Table,
@@ -68,11 +70,15 @@ import {
 } from './hooks'
 import { ClassForm } from './components/ClassForm'
 import { ClassDrawer } from './components/ClassDrawer'
+import { ClassListMobile } from './components/ClassListMobile'
 import { useClassColumns, SORT_PAIRS } from './components/ClassColumns'
 import { ExportModal } from './components/ExportModal'
 import { HomeroomModal } from './components/HomeroomModal'
 import { ImportModal } from './components/ImportModal'
 import { ArchiveTab } from './tabs/ArchiveTab'
+import { ProgramsTab } from './tabs/ProgramsTab'
+import { useFlag } from '../../shared/hooks/useFeatureFlags'
+import { TabActionsContext } from '../../shared/components/ActionsSlot'
 import type { ClassFormValues, ClassRow, ClassSort } from './types'
 
 const SORT_OPTIONS: { value: ClassSort; label: string }[] = [
@@ -96,11 +102,14 @@ const CLASS_TAB_ITEMS = [
 const CLASS_TAB_META: Record<string, { title: string; subtitle: string }> = {
   active: { title: 'Kelas', subtitle: '' },
   archive: { title: 'Arsip Kelas', subtitle: 'Pulihkan kelas yang sudah diarsipkan' },
+  programs: { title: 'Program Kelas Khusus', subtitle: 'Program opsional dan pemetaannya ke kelas' },
 }
 
 export function ClassesPage() {
   const { message, modal } = App.useApp()
   const { token } = theme.useToken()
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const { canWrite, canDelete } = usePermissions()
   const { view, setView, applyQuery, clearView } = useUrlView(CLASS_CODEC, {
     persistKey: 'classes_view',
@@ -135,8 +144,18 @@ export function ClassesPage() {
   const [exportScope, setExportScope] = useState<'filtered' | 'selected'>('filtered')
   const [homeroomOpen, setHomeroomOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
+  // Host slot aksi di PageHeader — diisi tab lewat useTabActions (pola StudentsPage)
+  const [actionsHost, setActionsHost] = useState<HTMLDivElement | null>(null)
 
-  const { tab, setTab } = useUrlTab('active', { keys: CLASS_TAB_ITEMS.map((t) => t.key) })
+  const icpEnabled = useFlag('module.icp', false)
+  const tabItems = useMemo(
+    () =>
+      icpEnabled
+        ? [...CLASS_TAB_ITEMS, { key: 'programs', label: 'Program Khusus' }]
+        : CLASS_TAB_ITEMS,
+    [icpEnabled],
+  )
+  const { tab, setTab } = useUrlTab('active', { keys: tabItems.map((t) => t.key) })
 
   const searchInputRef = useRef<InputRef>(null)
 
@@ -522,6 +541,7 @@ export function ClassesPage() {
     sortBy,
     canWrite,
     canDelete,
+    showProgram: icpEnabled,
     countsMap,
     onDetail: (row) => setDetailId(row.id),
     onEdit: openEdit,
@@ -541,6 +561,7 @@ export function ClassesPage() {
   const meta = CLASS_TAB_META[tab] ?? CLASS_TAB_META.active
 
   return (
+    <TabActionsContext.Provider value={actionsHost}>
     <ShellStagger>
       <ShellItem>
         <PageHeader
@@ -552,36 +573,48 @@ export function ClassesPage() {
           }
           extra={
             <Space wrap>
-              <Tooltip title="Muat ulang (R)">
-                <Button
-                  aria-label="Muat ulang data"
-                  icon={<ReloadOutlined spin={isRefreshing} />}
-                  onClick={() => {
-                    void classesQuery.refetch()
-                    void genderCountsQuery.refetch()
-                  }}
-                />
-              </Tooltip>
-              <Dropdown menu={headerMenu} trigger={['click']} placement="bottomRight" overlayStyle={{ minWidth: 240 }}>
-                <Tooltip title="Menu lainnya">
-                  <Button aria-label="Menu lainnya" icon={<MoreOutlined />} />
+              {tab !== 'programs' && (
+                <Tooltip title="Muat ulang (R)">
+                  <Button
+                    aria-label="Muat ulang data"
+                    icon={<ReloadOutlined spin={isRefreshing} />}
+                    onClick={() => {
+                      void classesQuery.refetch()
+                      void genderCountsQuery.refetch()
+                    }}
+                  />
                 </Tooltip>
-              </Dropdown>
-              <Tooltip title="Shortcut keyboard (?)">
-                <Button aria-label="Palet shortcut" icon={<QuestionCircleOutlined />} onClick={shortcuts.open} />
-              </Tooltip>
-              {canWrite && (
+              )}
+              {/* Menu & tombol primary milik daftar kelas — jangan tampil di
+                  tab Program/Arsip yang punya aksinya sendiri di toolbar. */}
+              {tab === 'active' && (
+                <>
+                  <Dropdown menu={headerMenu} trigger={['click']} placement="bottomRight" overlayStyle={{ minWidth: 240 }}>
+                    <Tooltip title="Menu lainnya">
+                      <Button aria-label="Menu lainnya" icon={<MoreOutlined />} />
+                    </Tooltip>
+                  </Dropdown>
+                </>
+              )}
+              {tab !== 'programs' && (
+                <Tooltip title="Shortcut keyboard (?)">
+                  <Button aria-label="Palet shortcut" icon={<QuestionCircleOutlined />} onClick={shortcuts.open} />
+                </Tooltip>
+              )}
+              {canWrite && tab === 'active' && (
                 <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
                   Tambah Kelas
                 </Button>
               )}
+              {/* Slot aksi tab — diisi ProgramsTab via useTabActions (pola StudentsPage) */}
+              <div ref={setActionsHost} style={{ display: 'flex', alignItems: 'center' }} />
             </Space>
           }
         />
       </ShellItem>
 
       <ShellItem>
-        <Tabs activeKey={tab} onChange={setTab} items={CLASS_TAB_ITEMS} />
+        <Tabs activeKey={tab} onChange={setTab} items={tabItems} />
       </ShellItem>
 
       {tab === 'active' && (
@@ -734,6 +767,39 @@ export function ClassesPage() {
 
           <FilterChips chips={filterChips} marginTop={showAdvanced ? 0 : 12} />
 
+          {isMobile ? (
+            <>
+              <ClassListMobile
+                rows={paginatedRows}
+                loading={classesQuery.isPending}
+                countsMap={countsMap}
+                selectedIds={selectedIds}
+                setSelectedIds={setSelectedIds}
+                canWrite={canWrite}
+                canDelete={canDelete}
+                hasFilters={rows.length !== allClasses.length}
+                onDetail={(cls) => setDetailId(cls.id)}
+                onEdit={openEdit}
+                onDelete={handleDelete}
+                onCopy={(name) => {
+                  void navigator.clipboard.writeText(name)
+                  message.success(`Nama kelas ${name} disalin`)
+                }}
+              />
+              {/* Kartu tidak membawa paginasi sendiri; tanpa ini hanya halaman
+                  pertama yang bisa dijangkau di ponsel. */}
+              {rows.length > pg.pageSize && (
+                <Pagination
+                  simple
+                  current={pg.page}
+                  pageSize={pg.pageSize}
+                  total={rows.length}
+                  onChange={pg.setPage}
+                  style={{ display: 'flex', justifyContent: 'center', marginTop: 14 }}
+                />
+              )}
+            </>
+          ) : (
           <Table<ClassRow>
             rowKey="id"
             columns={columns}
@@ -781,6 +847,7 @@ export function ClassesPage() {
             pagination={pg.pagination}
             scroll={{ x: true }}
           />
+          )}
         </Card>
       </ShellItem>
 
@@ -810,6 +877,7 @@ export function ClassesPage() {
       )}
 
       {tab === 'archive' && <ArchiveTab active />}
+      {tab === 'programs' && icpEnabled && <ProgramsTab active />}
 
 
       <ClassForm
@@ -861,5 +929,6 @@ export function ClassesPage() {
 
       <ShortcutsModal open={shortcuts.isOpen} onClose={shortcuts.close} sections={shortcuts.sections} />
     </ShellStagger>
+    </TabActionsContext.Provider>
   )
 }

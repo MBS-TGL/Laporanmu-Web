@@ -4,6 +4,9 @@ import { logAudit } from '../../shared/utils/auditLogger'
 import {
   createClass,
   createClassesBulk,
+  createProgram,
+  deleteProgram,
+  fetchPrograms,
   fetchArchivedClasses,
   fetchAllClasses,
   fetchClassSubjects,
@@ -14,15 +17,82 @@ import {
   fetchClassGenderCounts,
   restoreClass,
   setClassesHomeroomBulk,
+  setProgramsActive,
   softDeleteClass,
   softDeleteClassesBulk,
   updateClass,
+  updateProgram,
 } from './api'
-import type { ClassFilters, ClassFormValues, ClassSubjectRow } from './types'
+import type { ClassFilters, ClassFormValues, ClassProgramFormValues, ClassSubjectRow } from './types'
 
 
 
 // ─── Class subjects hooks (mantan classSubjectsHooks.ts) ───────────────────
+
+// ─── Program kelas khusus (0113) ───────────────────────────────────────────
+
+export function usePrograms(enabled = true) {
+  return useQuery({
+    queryKey: ['class-programs'],
+    queryFn: fetchPrograms,
+    enabled,
+    staleTime: 60_000,
+  })
+}
+
+export function useCreateProgram() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (values: ClassProgramFormValues) => createProgram(values),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['class-programs'] })
+      void qc.invalidateQueries({ queryKey: ['classes'] })
+    },
+  })
+}
+
+export function useUpdateProgram() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, values }: { id: string; values: ClassProgramFormValues }) =>
+      updateProgram(id, values),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['class-programs'] })
+      void qc.invalidateQueries({ queryKey: ['classes'] })
+    },
+  })
+}
+
+export function useDeleteProgram() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => deleteProgram(id),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['class-programs'] })
+      void qc.invalidateQueries({ queryKey: ['classes'] })
+    },
+  })
+}
+
+/** Aktif/nonaktifkan massal dari ActionBar tab Program */
+export function useSetProgramsActive() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ ids, isActive }: { ids: string[]; isActive: boolean }) =>
+      setProgramsActive(ids, isActive),
+    onSuccess: (_void, { ids, isActive }) => {
+      void qc.invalidateQueries({ queryKey: ['class-programs'] })
+      void qc.invalidateQueries({ queryKey: ['classes'] })
+      void logAudit({
+        action: 'UPDATE',
+        source: 'MASTER',
+        tableName: 'programs',
+        recordId: null,
+        newData: { bulk_active: { count: ids.length, is_active: isActive } },
+      })
+    },
+  })
+}
 
 export function useClassSubjects(classId: string | undefined, academicYearId: string | undefined) {
   return useQuery({

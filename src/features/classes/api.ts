@@ -1,8 +1,17 @@
 import { supabase } from '../../lib/supabase'
-import type { ClassFilters, ClassFormValues, ClassRow, ClassSubject, ClassSubjectRow } from './types'
+import { softDelete } from '../../shared/api/crud'
+import type {
+  ClassFilters,
+  ClassFormValues,
+  ClassProgram,
+  ClassProgramFormValues,
+  ClassRow,
+  ClassSubject,
+  ClassSubjectRow,
+} from './types'
 
 const SELECT_STR =
-  '*, homeroom_teacher:teachers!classes_homeroom_teacher_id_fkey(name), academic_year:academic_years(name)'
+  '*, homeroom_teacher:teachers!classes_homeroom_teacher_id_fkey(name), academic_year:academic_years(name), program:programs(name)'
 
 export async function fetchClasses(filters: ClassFilters): Promise<{ data: ClassRow[]; total: number }> {
   const { search, academicYearId, page, pageSize } = filters
@@ -123,6 +132,7 @@ export async function createClass(values: ClassFormValues): Promise<ClassRow> {
       major: values.major || null,
       academic_year_id: values.academic_year_id,
       homeroom_teacher_id: values.homeroom_teacher_id || null,
+      program_id: values.program_id || null,
     })
     .select('*')
     .single()
@@ -140,6 +150,7 @@ export async function updateClass(id: string, values: ClassFormValues): Promise<
       major: values.major || null,
       academic_year_id: values.academic_year_id,
       homeroom_teacher_id: values.homeroom_teacher_id || null,
+      program_id: values.program_id || null,
     })
     .eq('id', id)
     .select('*')
@@ -154,6 +165,59 @@ export async function softDeleteClass(id: string): Promise<void> {
     .from('classes')
     .update({ deleted_at: new Date().toISOString() })
     .eq('id', id)
+  if (error) throw error
+}
+
+// ─── Program kelas khusus (0113) ───────────────────────────────────────────
+
+export async function fetchPrograms(): Promise<ClassProgram[]> {
+  const { data, error } = await supabase
+    .from('programs')
+    .select('id, name, code, level, description, is_active, deleted_at')
+    .is('deleted_at', null)
+    .order('name')
+  if (error) throw error
+  return (data ?? []) as ClassProgram[]
+}
+
+export async function createProgram(values: ClassProgramFormValues): Promise<ClassProgram> {
+  const { data, error } = await supabase
+    .from('programs')
+    .insert({
+      name: values.name.trim(),
+      code: values.code?.trim() || null,
+      level: values.level?.trim() || null,
+      description: values.description?.trim() || null,
+      is_active: values.is_active,
+    })
+    .select('id, name, code, level, description, is_active, deleted_at')
+    .single()
+  if (error) throw error
+  return data as ClassProgram
+}
+
+export async function updateProgram(id: string, values: ClassProgramFormValues): Promise<void> {
+  const { error } = await supabase
+    .from('programs')
+    .update({
+      name: values.name.trim(),
+      code: values.code?.trim() || null,
+      level: values.level?.trim() || null,
+      description: values.description?.trim() || null,
+      is_active: values.is_active,
+    })
+    .eq('id', id)
+  if (error) throw error
+}
+
+export async function deleteProgram(id: string): Promise<void> {
+  await softDelete('programs', id)
+}
+
+/** Aktif/nonaktifkan banyak program sekaligus — dari ActionBar tab Program */
+export async function setProgramsActive(ids: string[], isActive: boolean): Promise<void> {
+  if (ids.length === 0) return
+  const { error } = await supabase.from('programs').update({ is_active: isActive }).in('id', ids)
   if (error) throw error
 }
 
