@@ -6,6 +6,16 @@ File hidup untuk agent: catat **keputusan arsitektur** (dengan tanggal), **gotch
 
 ## Keputusan arsitektur
 
+### 2026-12-07: Master data — kartu ponsel untuk tujuh halaman bertabel
+
+- **Audit, bukan asumsi**: skrip yang sama dipakai dua kali. Putaran pertama menandai 12 file, tetapi setelah diperiksa satu per satu sebagian besar **false positive** (`YearsTab`/`RoomsTab`/`SlotsTab` punya `*ListMobile` di file terpisah; `AchievementTab` sudah punya kartu; filter `ActiveTab` ada di `StudentsPage`). Yang benar-benar tanpa fallback: Data Mapel, CP/TP, Beban Mengajar, tiga arsip, dan Mapel per Kelas.
+- **Filter URL**: klaim "19 file filter belum di URL" juga salah untuk `subjects/tabs/DataTab` — file itu sudah memakai `useUrlView` (`SUBJECT_CODEC`) sejak awal. Jangan mengulang audit berdasarkan daftar mentah.
+- **Arsip disatukan dulu, bukan ditambal tiga kali**: `shared/components/ArchiveCardList.tsx` + `archiveCards.tsx` (`archivedSince`, `archiveBulkActions`). Tiga halaman arsip kini satu bentuk; helper dipisah ke file sendiri karena `react-refresh/only-export-components` menolak file komponen yang juga mengekspor fungsi.
+- **Kartu = aksi berbeda dari tabel**: satu aksi utama berlabel, sisanya di menu `⋯` (hapus permanen, edit). Popconfirm tidak bisa dipakai di menu, jadi konfirmasi destruktif dari kartu memakai `modal.confirm`.
+- **Satu sumber handler**: kartu memanggil handler yang sama dengan tabel (`handleRestore`, `handleTeacherChange`, `confirmHardDelete`), bukan salinan logika. Arsip kelas mendapat `bulkRestore` baru (Promise.all atas mutasi yang sudah ada).
+- **Belum dikerjakan (bukan lupa)**: `students/PromotePage` (alur wizard, bukan daftar), dua tab di dalam `DetailDrawer` (panel hanya 390px, bukan layar penuh), `students/tabs/ProfileTab`, dan `teachers/attendance/AttendancePage` (1163 baris, perlu perlakuan sendiri).
+- **Verifikasi**: tsc 0 error, eslint bersih, 133/133 test students+classes+teachers+subjects.
+
 ### 2026-12-07: Gotcha — pgcrypto ada di schema `extensions`, bukan `public`
 
 - **Gejala**: "Tampilkan QR" presensi gagal dengan `function hmac(text, text, unknown) does not exist (42883)`. Bukan masalah izin: `has_function_privilege` true, dan RPC `issue_qr_token` ada di schema cache PostgREST (`42501` untuk anon, bukan 404).
@@ -185,6 +195,19 @@ File hidup untuk agent: catat **keputusan arsitektur** (dengan tanggal), **gotch
 - **Tiga kontrol predikat meluber 117px** di drawer ponsel: grid dipaksa `1fr 1fr`. Diganti `repeat(auto-fit, minmax(240px, 1fr))` sehingga menumpuk saat sempit. Diverifikasi di 390px dan 768px (`overflowX` false).
 - **Penanda halaman selalu 4** apa pun isinya: `PreviewPage` mengirim `MAX_PREVIEW_PAGES` sebagai jumlah halaman. Kini `pageCountOf(cardHeight, PAGE_HEIGHT)` (file terpisah `pageCount.ts` karena react-refresh). Ditambah: effect pengukur bergantung pada `selectedId` yang **tetap null** bila pengguna tidak memilih santri (kartu memakai fallback `filteredStudents[0]`), sehingga tinggi tidak pernah terukur dan wadah tidak menyusut. Sekarang bergantung pada `selectedStudent?.id` dan mengukur ulang setelah `document.fonts.ready`.
 - **Verifikasi**: 288 test report-cards/halaqah hijau, `tsc -b` bersih, eslint 0. Diverifikasi visual: tab Penilaian (106 santri), drawer di 390px & 768px, pratinjau rapor lisan F4 dengan 1 penanda halaman.
+
+### 2026-12-07: Capaian juz dibekukan di snapshot finalisasi
+
+- **Celah**: `extras.oral_juz` dibaca **live** saat mencetak, termasuk untuk rapor yang sudah difinalkan. Baris "Tahfidz Juz N" jadi satu-satunya bagian rapor final yang masih bisa berubah setelah ditandatangani.
+- **Sudah ada dua lapis pengaman sebelumnya**, keduanya terbukti saat diuji: (1) tombol simpan di Input menolak dengan "Rapor periode ini sudah difinalkan"; (2) trigger DB menolak UPDATE dengan `P0001`. Jadi celahnya hanya terbuka bila admin **membuka finalisasi** — dan itulah yang ditutup.
+- **Perbaikan**: `ReportSnapshot.oralJuz` (studentId -> daftar juz) ikut dibekukan saat finalisasi. `resolveOralJuz()` memutuskan sumber dengan urutan eksplisit:
+  - belum final (snapshot `null`) -> data live;
+  - snapshot **lama tanpa** `oralJuz` -> data live, supaya arsip lama tidak kehilangan baris juz yang sejak awal tercetak;
+  - snapshot **dengan** `oralJuz` -> snapshot menang; santri yang tidak tercatat tidak meminjam data live.
+- **Gotcha yang tertangkap test sendiri**: versi pertama `resolveOralJuz` memakai `snapshot.oralJuz?.[id] ?? undefined`, yang **menghapus** baris juz pada seluruh arsip lama. Test `snapshot lama tanpa oralJuz tetap memakai data live` gagal dan memperlihatkannya.
+- **`readOralJuz` memvalidasi jsonb**: hanya bilangan bulat 1-30 yang diterima; bentuk rusak diabaikan (jadi `undefined`) alih-alih mencetak juz salah. Snapshot dengan `oralJuz` rusak total tetap terbaca.
+- **Field tidak ditulis bila kosong**, sehingga snapshot rapor non-lisan tetap identik dengan bentuk lama.
+- **Verifikasi**: 310 test report-cards/halaqah/extras hijau, `tsc -b` bersih, eslint 0. Diuji di browser: finalisasi menyimpan `snapshot.oralJuz = {santri: [30,25]}`, pratinjau sebelum final mengikuti data live, dan UPDATE langsung ke DB ditolak trigger saat rapor final.
 
 ### 2026-12-05: Tabel rapor lisan tetap SATU kolom (dua kolom dibatalkan)
 
