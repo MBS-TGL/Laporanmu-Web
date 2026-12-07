@@ -99,6 +99,12 @@ export function QrDisplayModal({ point, onClose }: QrDisplayModalProps) {
           <div style={{ width: 240, height: 240, display: 'grid', placeItems: 'center', textAlign: 'center' }}>
             <div>
               <div style={{ color: t.colorError, marginBottom: 8 }}>Gagal menerbitkan token.</div>
+              {/* Pesan asli server — tanpa ini penyebabnya tak bisa didiagnosis. */}
+              {tokenQuery.error instanceof Error && (
+                <div style={{ fontSize: 12, color: t.colorTextSecondary, marginBottom: 8 }}>
+                  {tokenQuery.error.message}
+                </div>
+              )}
               <Button size="small" onClick={() => void tokenQuery.refetch()}>
                 Coba lagi
               </Button>

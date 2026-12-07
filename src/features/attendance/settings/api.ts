@@ -10,6 +10,19 @@ import type {
   QrPointFormValues,
 } from './types'
 
+/**
+ * Bentuk error PostgREST bukan `instanceof Error` biasa (supabase-js membawa
+ * salinannya sendiri), jadi `err instanceof Error ? err.message : fallback`
+ * menelan pesan asli. Pesan inilah yang menjelaskan penyebab 404/42501.
+ */
+function rpcError(error: { message?: string; code?: string; hint?: string } | null): string {
+  if (!error) return 'Gagal memanggil server'
+  const detail = [error.message, error.code ? `(${error.code})` : null, error.hint]
+    .filter(Boolean)
+    .join(' ')
+  return detail || 'Gagal memanggil server'
+}
+
 // ─── Settings ──────────────────────────────────────────────────────────────
 
 export async function fetchAttendanceSettings(): Promise<AttendanceSettings | null> {
@@ -115,8 +128,12 @@ export async function deleteQrPoint(id: string): Promise<void> {
 
 /** Terbitkan token QR dinamis untuk satu titik. */
 export async function issueQrToken(pointId: string): Promise<{ token: string; expires_at: string; ttl: number }> {
+  // Tanpa id yang sah, RPC dipanggil tanpa argumen dan PostgREST menjawab 404
+  // PGRST202 ("Could not find the function … without parameters"), yang mudah
+  // disalahartikan sebagai fungsi belum dimigrasikan.
+  if (!pointId) throw new Error('Titik QR tidak valid — muat ulang daftar titik lalu coba lagi')
   const { data, error } = await supabase.rpc('issue_qr_token', { p_point_id: pointId })
-  if (error) throw error
+  if (error) throw new Error(rpcError(error))
   return data as { token: string; expires_at: string; ttl: number }
 }
 
@@ -141,7 +158,7 @@ export async function scanAttendanceQr(payload: {
     p_lng: payload.longitude,
     p_student_id: payload.studentId,
   })
-  if (error) throw error
+  if (error) throw new Error(rpcError(error))
   return data as {
     ok: boolean
     event_id: string

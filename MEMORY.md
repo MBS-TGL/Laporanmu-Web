@@ -6,6 +6,14 @@ File hidup untuk agent: catat **keputusan arsitektur** (dengan tanggal), **gotch
 
 ## Keputusan arsitektur
 
+### 2026-12-07: Gotcha — pgcrypto ada di schema `extensions`, bukan `public`
+
+- **Gejala**: "Tampilkan QR" presensi gagal dengan `function hmac(text, text, unknown) does not exist (42883)`. Bukan masalah izin: `has_function_privilege` true, dan RPC `issue_qr_token` ada di schema cache PostgREST (`42501` untuk anon, bukan 404).
+- **Akar masalah**: pgcrypto di Supabase dipasang di schema `extensions`, sedangkan `issue_qr_token`/`scan_attendance_qr` (0111 → 0114 → 0118) didefinisikan `set search_path = public`. Nama tanpa kualifikasi (`hmac`, `digest`, `gen_random_bytes`, `pgp_sym_encrypt`) tidak di-resolve, jadi PostgreSQL menganggap fungsinya tidak ada. Error baru muncul saat RPC **dijalankan**; definisi fungsi tetap lolos tanpa error.
+- **Aturan**: setiap fungsi SQL yang memakai pgcrypto wajib `set search_path = public, extensions`. Presedennya sudah ada: `_archive/0053_student_portal.sql` baris 57/64 mencatat gotcha ini. Yang belum mematuhi: `enroll_face_template`, `read_face_template` (0115, `pgp_sym_*`).
+- **Perbaikan**: `0119_pgcrypto_search_path.sql` memakai `alter function … set search_path` — isi fungsi tidak ditulis ulang, jadi logika 0118 tidak mundur — ditambah blok `do` guarded untuk dua fungsi biometrik.
+- **Diagnosis yang menyesatkan**: `404 PGRST202` terjadi bila RPC dipanggil **tanpa argumen yang cocok** (mis. `p_point_id` undefined → body `{}`); `42501` bila fungsi cocok tapi peran ditolak. `err instanceof Error ? err.message : fallback` menelan pesan PostgREST (supabase-js membawa salinan kelas `Error` sendiri), jadi pesan asli wajib diteruskan.
+
 ### 2026-12-07: Fase C master data — tab Program jadi tab data penuh + Sampah
 
 - **`classes/tabs/ProgramsTab.tsx`** dulu satu `Card` + `Table pagination={false}` tanpa search/sort/ActionBar/ekspor/state error. Sekarang pola tab data penuh seperti `YearsTab`/`ArchiveTab`: search (debounce 300ms), filter status, sort, `useTablePagination` (`storageKey: 'programs_page_size'`), seleksi massal, `ActionBar` (Ekspor / Aktifkan / Nonaktifkan), lima state. Tombol **Tambah Program** pindah ke toolbar; sebelumnya baris instruksi + tombol memakan satu Card sendiri.
@@ -165,6 +173,18 @@ File hidup untuk agent: catat **keputusan arsitektur** (dengan tanggal), **gotch
 - **Verifikasi**: `fetchAssessments.test.ts` (4 test, mock klien Supabase) memastikan tidak ada query yang dibangun tanpa tahun. Dibuktikan **gagal** (`expected [['semester',1]] to have a length of 0`) saat filter tahun dikembalikan ke bentuk lama.
 - **DIPUTUSKAN: blok halaqah HANYA di rapor ujian lisan** (`isBlockApplicable` → `return isLisan`). Sebelumnya juga diizinkan di `bulanan`, padahal penilaian halaqah bersifat per semester; akibatnya tabel semester yang sama tercetak ulang di setiap rapor bulan dengan angka yang tidak berubah, sehingga terbaca seolah itu nilai bulan tersebut. `bulanan`, `pondok_mapel`, dan `umum` kini mengembalikan `false`. Template lama yang terlanjur menyimpan `halaqah: true` untuk `bulanan` tetap aman: `blockConfig` di `PrintCard` memaksa `visible: false` bila `isBlockApplicable` false, dan UI Desain Rapor menandainya "TIDAK BERLAKU" dengan toggle disembunyikan.
 - **Verifikasi**: `template.test.ts` mengunci `halaqah` = true hanya untuk `pondok_lisan`, dan dibuktikan **gagal** saat `|| reportType === 'bulanan'` dikembalikan. Suite report-cards + halaqah **278/278**, `tsc -b` bersih, eslint 0, build sukses.
+
+### 2026-12-07: Verifikasi visual pertama (agent-browser hidup) — 4 bug nyata
+
+`agent-browser` dulu diblokir Device Guard. Ternyata penyebabnya **Smart App Control**, bukan WDAC domain: binary Rust-nya NotSigned dan wajib bertanda tangan. Setelah SAC dimatikan user, semua verifikasi visual mungkin. **Selalu utamakan verifikasi di browser nyata untuk kerja cetak/tata letak** — empat bug di bawah tidak satu pun tertangkap test.
+
+- **PGRST201, tab Penilaian gagal total**: `fetchAssessmentRoster` memakai `classes(name)` polos, padahal `students` punya TIGA FK ke `classes`. PostgREST menolak, seluruh roster kosong, UI hanya menampilkan "Gagal memuat data penilaian". Diperbaiki ke `classes!students_class_id_fkey(name)` — sama dengan 30+ query lain di repo. **Aturan: embed `classes(...)` tanpa nama FK selalu salah.** Dijaga `embedFk.test.ts` (membaca sumber lewat `?raw`, membuang komentar dulu).
+- **Layar dan kertas berbeda pendapat soal Mengulang**: `AssessmentItemCard` memakai `hafalanPredicate` mentah, sementara cetak memakai `effectivePredicate`. Guru melihat **Mumtaz**, kertas mencetak **Maqbul**. Kini keduanya memakai `effectivePredicate` + `levelOfGrade` bersama; kartu menampilkan "dibatasi karena mengulang".
+- **`levelOfGrade` menerima nama kelas**: drawer memberi `"9C Reguler"`, dan `Number("9C Reguler")` = NaN sehingga aturan tidak pernah aktif. Kini membaca angka awal nama. Grade di luar 7-12 / tanpa angka → `null` (aturan tidak diterapkan), bukan ditebak SMP.
+- **Label surat ganda** `1 · Al-Fatihah (7 ayat) (7 ayat)`: pemanggil menambahkan jumlah ayat padahal `surahOptions()` sudah memuatnya.
+- **Tiga kontrol predikat meluber 117px** di drawer ponsel: grid dipaksa `1fr 1fr`. Diganti `repeat(auto-fit, minmax(240px, 1fr))` sehingga menumpuk saat sempit. Diverifikasi di 390px dan 768px (`overflowX` false).
+- **Penanda halaman selalu 4** apa pun isinya: `PreviewPage` mengirim `MAX_PREVIEW_PAGES` sebagai jumlah halaman. Kini `pageCountOf(cardHeight, PAGE_HEIGHT)` (file terpisah `pageCount.ts` karena react-refresh). Ditambah: effect pengukur bergantung pada `selectedId` yang **tetap null** bila pengguna tidak memilih santri (kartu memakai fallback `filteredStudents[0]`), sehingga tinggi tidak pernah terukur dan wadah tidak menyusut. Sekarang bergantung pada `selectedStudent?.id` dan mengukur ulang setelah `document.fonts.ready`.
+- **Verifikasi**: 288 test report-cards/halaqah hijau, `tsc -b` bersih, eslint 0. Diverifikasi visual: tab Penilaian (106 santri), drawer di 390px & 768px, pratinjau rapor lisan F4 dengan 1 penanda halaman.
 
 ### 2026-12-05: Tabel rapor lisan tetap SATU kolom (dua kolom dibatalkan)
 
