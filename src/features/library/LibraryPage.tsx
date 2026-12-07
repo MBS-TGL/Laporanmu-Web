@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   App,
   Button,
@@ -62,6 +62,9 @@ import { useStudentDetail } from '../students/useStudentDetail'
 import { ExportModal } from '../../shared/export/ExportModal'
 import { sendOverdueReminder } from './waAuto'
 import { LOAN_STATUS_META, loanStatus } from './meta'
+import { useUrlView, useSearchField } from '../../shared/view/useUrlView'
+import { useUrlTab } from '../../shared/hooks/useUrlTab'
+import { LIBRARY_CODEC, LIBRARY_VIEW_PARAMS } from './libraryView'
 
 const STATUS_META = LOAN_STATUS_META
 
@@ -72,17 +75,39 @@ export function LibraryPage() {
   const isMobile = !screens.md
   const { canWrite, canDelete } = usePermissions()
 
-  // ---- Buku ----
-  const [bookSearch, setBookSearch] = useState('')
+  // ---- Filter: hidup di URL (refresh & tautan bersama menghasilkan daftar yang sama) ----
+  const { view: libView, setView: setLibView, clearView: clearLibView } = useUrlView(LIBRARY_CODEC, {
+    persistKey: 'library_view',
+    ownedParams: LIBRARY_VIEW_PARAMS,
+  })
+  const { search: bookSearch, setSearch: setBookSearchRaw } = useSearchField(libView.search, setLibView)
+  const setBookSearch = useCallback((next: string) => setBookSearchRaw(next), [setBookSearchRaw])
   const debouncedBookSearch = useDebounce(bookSearch, 300)
-  const [category, setCategory] = useState<string | undefined>(undefined)
+  const category = libView.category || undefined
+  const setCategory = useCallback((next: string | undefined) => setLibView({ category: next ?? '' }), [setLibView])
 
   // ---- Peminjaman ----
-  const [loanSearch, setLoanSearch] = useState('')
+  // Tab Peminjaman punya kotak pencarian sendiri, jadi kuncinya juga sendiri
+  // (`qcari`): kalau keduanya memakai `q`, mengetik di satu tab akan
+  // menimpa pencarian tab lain.
+  const [loanInput, setLoanInput] = useState(libView.loanSearch)
+  const loanSearch = loanInput
+  const setLoanSearch = setLoanInput
   const debouncedLoanSearch = useDebounce(loanSearch, 300)
-  const [loanView, setLoanView] = useState<LoanView>('active')
+  useEffect(() => {
+    if (debouncedLoanSearch === libView.loanSearch) return
+    setLibView({ loanSearch: debouncedLoanSearch })
+  }, [debouncedLoanSearch, libView.loanSearch, setLibView])
+  // Nilai dari URL (chip, tombol kembali) masuk kembali ke input.
+  const [syncedLoan, setSyncedLoan] = useState(libView.loanSearch)
+  if (libView.loanSearch !== syncedLoan) {
+    setSyncedLoan(libView.loanSearch)
+    if (libView.loanSearch !== loanInput) setLoanInput(libView.loanSearch)
+  }
+  const loanView = libView.loanView
+  const setLoanView = useCallback((next: LoanView) => setLibView({ loanView: next }), [setLibView])
 
-  const [tab, setTab] = useState('books')
+  const { tab, setTab } = useUrlTab('books', { keys: ['books', 'loans'] })
   const [bookFormOpen, setBookFormOpen] = useState(false)
   const [editingBook, setEditingBook] = useState<Book | null>(null)
   const [loanOpen, setLoanOpen] = useState(false)
@@ -241,13 +266,14 @@ export function LibraryPage() {
   const { setPage: setBookPage } = pgBook
   const { setPage: setLoanPage } = pgLoan
   const resetFilters = useCallback(() => {
-    setBookSearch('')
-    setCategory(undefined)
-    setLoanSearch('')
-    setLoanView('active')
+    // Satu tulisan ke URL, bukan empat setter: setSearchParams menangkap
+    // searchParams dari render saat handler dibuat, jadi panggilan
+    // berturut-turut saling menimpa (lihat catatan di useUrlView).
+    clearLibView()
+    setLoanInput('')
     setBookPage(1)
     setLoanPage(1)
-  }, [setBookPage, setLoanPage])
+  }, [clearLibView, setBookPage, setLoanPage])
 
   // ------------------------------------------------------------
   // Shortcut
@@ -639,7 +665,10 @@ export function LibraryPage() {
                       style={{ minWidth: 140 }}
                     />
                     {(bookSearch || category) && (
-                      <Button icon={<UndoOutlined />} onClick={() => { setBookSearch(''); setCategory(undefined) }}>
+                      <Button
+                        icon={<UndoOutlined />}
+                        onClick={() => setLibView({ search: '', category: '' })}
+                      >
                         Reset
                       </Button>
                     )}
