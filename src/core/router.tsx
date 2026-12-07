@@ -124,6 +124,9 @@ const SavingsPage = lazy(() =>
 const CheckPage = lazy(() =>
   import('../features/public/CheckPage').then((m) => ({ default: m.CheckPage })),
 )
+const QuranPage = lazy(() =>
+  import('../features/quran/QuranPage').then((m) => ({ default: m.QuranPage })),
+)
 const VerifyPage = lazy(() =>
   import('../features/public/VerifyPage').then((m) => ({ default: m.VerifyPage })),
 )
@@ -320,6 +323,16 @@ export const appRouter = createBrowserRouter([
       <ErrorBoundary>
         <PublicGate>
           <VerifyPage />
+        </PublicGate>
+      </ErrorBoundary>
+    ),
+  },
+  {
+    path: '/quran',
+    element: (
+      <ErrorBoundary>
+        <PublicGate>
+          <QuranPage />
         </PublicGate>
       </ErrorBoundary>
     ),

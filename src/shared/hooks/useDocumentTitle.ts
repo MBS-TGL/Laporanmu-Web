@@ -12,6 +12,7 @@ const PUBLIC_TITLES: { path: string; title: string }[] = [
   { path: '/exam', title: 'Ujian CBT' },
   { path: '/survey', title: 'Angket Evaluasi' },
   { path: '/suspension', title: 'Surat Penggantungan' },
+  { path: '/quran', title: 'Al-Qur\'an' },
 ]
 
 /**
