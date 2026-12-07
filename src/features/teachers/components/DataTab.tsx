@@ -9,6 +9,7 @@ import {
   Card,
   Dropdown,
   Empty,
+  Grid,
   Input,
   Popconfirm,
   Segmented,
@@ -87,6 +88,7 @@ import {
   useUpdateTeacher,
 } from '../hooks'
 import { TeacherForm } from './TeacherForm'
+import { TeacherListMobile } from './TeacherListMobile'
 import { TeacherDrawer } from './TeacherDrawer'
 import { ExportModal } from './ExportModal'
 import { ImportModal } from './ImportModal'
@@ -159,6 +161,8 @@ interface DataTabProps {
 export function DataTab({ active, onNavigateTab }: DataTabProps) {
   const { message } = App.useApp()
   const { token } = theme.useToken()
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const { canWrite, canDelete } = usePermissions()
   const { view, setView, applyQuery, clearView } = useUrlView(TEACHER_CODEC, {
     persistKey: 'teachers_view',
@@ -1138,6 +1142,32 @@ export function DataTab({ active, onNavigateTab }: DataTabProps) {
           />
         )}
 
+        {isMobile ? (
+          <TeacherListMobile
+            rows={paginatedRows}
+            loading={teachersQuery.isPending}
+            emptyText={
+              allTeachers.length > 0
+                ? 'Tidak ada guru yang cocok dengan filter'
+                : 'Belum ada guru. Tambahkan pengajar pertama.'
+            }
+            privacy={privacy}
+            canWrite={canWrite}
+            canDelete={canDelete}
+            page={pg.page}
+            pageSize={pg.pageSize}
+            onPageChange={pg.setPage}
+            onDetail={(row) => setDetail(row)}
+            onEdit={openEdit}
+            onTogglePin={togglePin}
+            onDelete={handleDelete}
+            onStatusChange={(row, status) => void quickStatus(row, status)}
+            selectedIds={selectedIds}
+            onToggleSelect={(id, checked) =>
+              setSelectedIds((prev) => (checked ? [...prev, id] : prev.filter((sid) => sid !== id)))
+            }
+          />
+        ) : (
         <Table<Teacher>
           rowKey="id"
           columns={columns}
@@ -1180,6 +1210,7 @@ export function DataTab({ active, onNavigateTab }: DataTabProps) {
           pagination={pg.pagination}
           scroll={{ x: true }}
         />
+        )}
       </Card>
 
       {/* Bar aksi massal — muncul saat ada guru yang dipilih */}
