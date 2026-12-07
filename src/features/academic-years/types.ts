@@ -35,6 +35,8 @@ export interface YearFormValues {
   start_date?: string
   end_date?: string
   curriculum?: string
+  description?: string
+  notes?: string
   makeActive?: boolean
 }
 

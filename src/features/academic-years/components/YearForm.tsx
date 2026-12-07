@@ -41,6 +41,8 @@ export function YearForm({
         start_date: year.start_date ? dayjs(year.start_date) : undefined,
         end_date: year.end_date ? dayjs(year.end_date) : undefined,
         curriculum: year.curriculum ?? undefined,
+        description: year.description ?? undefined,
+        notes: year.notes ?? undefined,
         makeActive: false,
       })
     } else {
@@ -56,6 +58,8 @@ export function YearForm({
       start_date: values.start_date ? values.start_date.format('YYYY-MM-DD') : undefined,
       end_date: values.end_date ? values.end_date.format('YYYY-MM-DD') : undefined,
       curriculum: values.curriculum,
+      description: values.description,
+      notes: values.notes,
       makeActive: values.makeActive,
     })
   }
@@ -137,6 +141,14 @@ export function YearForm({
               { value: 'K-13', label: 'K-13' },
             ]}
           />
+        </Form.Item>
+
+        <Form.Item name="description" label="Deskripsi">
+          <Input.TextArea rows={2} maxLength={300} placeholder="Ringkasan periode ini (opsional)" />
+        </Form.Item>
+
+        <Form.Item name="notes" label="Catatan">
+          <Input.TextArea rows={2} maxLength={300} placeholder="Catatan internal (opsional)" />
         </Form.Item>
 
         {!year && (

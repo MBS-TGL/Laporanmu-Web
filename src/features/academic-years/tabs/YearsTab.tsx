@@ -388,19 +388,26 @@ export function YearsTab({ active }: { active: boolean }) {
       sortIcon,
       sortOrder: columnSortOrder(sortBy, 'name', SORT_PAIRS),
       render: (_, row) => (
-        <Space size={6}>
-          <span style={{ fontWeight: 600 }}>{row.name}</span>
-          {row.is_active && (
-            <Tag color="green" icon={<CheckCircleOutlined />} style={{ borderRadius: 6 }}>
-              Aktif
-            </Tag>
+        <div>
+          <Space size={6} wrap>
+            <span style={{ fontWeight: 600 }}>{row.name}</span>
+            {row.is_active && (
+              <Tag color="green" icon={<CheckCircleOutlined />} style={{ borderRadius: 6 }}>
+                Aktif
+              </Tag>
+            )}
+            {row.is_locked && (
+              <Tooltip title={row.locked_at ? `Dikunci ${fmtDate(row.locked_at)}` : 'Periode terkunci (arsip)'}>
+                <Tag color="default" icon={<LockOutlined />} style={{ borderRadius: 6 }}>
+                  Terkunci
+                </Tag>
+              </Tooltip>
+            )}
+          </Space>
+          {row.description && (
+            <div style={{ fontSize: 12, color: 'rgba(0,0,0,0.45)', marginTop: 2 }}>{row.description}</div>
           )}
-          {row.is_locked && (
-            <Tag color="default" icon={<LockOutlined />} style={{ borderRadius: 6 }}>
-              Terkunci
-            </Tag>
-          )}
-        </Space>
+        </div>
       ),
     },
     {

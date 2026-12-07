@@ -1086,6 +1086,7 @@ export interface GuardianFamilyRow {
   relation: 'father' | 'mother' | 'guardian'
   phone: string | null
   occupation: string | null
+  address: string | null
   student: GuardianFamilyStudent | null
 }
 
@@ -1101,7 +1102,7 @@ export async function fetchGuardianFamilies(): Promise<GuardianFamilyRow[]> {
   const { data, error } = await supabase
     .from('student_guardians')
     .select(
-      'id, name, relation, phone, occupation, ' +
+      'id, name, relation, phone, occupation, address, ' +
         'students!student_guardians_student_id_fkey(id, name, registration_code, deleted_at, classes!students_class_id_fkey(name))',
     )
     .is('deleted_at', null)
@@ -1115,6 +1116,7 @@ export async function fetchGuardianFamilies(): Promise<GuardianFamilyRow[]> {
       relation: 'father' | 'mother' | 'guardian'
       phone: string | null
       occupation: string | null
+      address: string | null
       students: {
         id: string
         name: string
@@ -1129,6 +1131,7 @@ export async function fetchGuardianFamilies(): Promise<GuardianFamilyRow[]> {
       relation: r.relation,
       phone: r.phone,
       occupation: r.occupation,
+      address: r.address,
       student: r.students
         ? {
             id: r.students.id,

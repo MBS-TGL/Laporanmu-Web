@@ -1,6 +1,8 @@
 import { supabase } from '../../lib/supabase'
 import { hardDelete, hardDeleteMany } from '../../shared/api/crud'
 import type {
+  EmployeeCategory,
+  EmployeeCategoryFormValues,
   Teacher,
   TeacherFilters,
   TeacherFormValues,
@@ -14,7 +16,7 @@ function applyTeacherFilters(
   query: TeacherQuery,
   filters: Omit<TeacherFilters, 'page' | 'pageSize'>,
 ): TeacherQuery {
-  const { search, status, gender, subject, type, missingWa } = filters
+  const { search, status, gender, subject, type, employeeCategory, missingWa } = filters
   let q = query
   if (search) {
     const term = `%${search}%`
@@ -24,6 +26,7 @@ function applyTeacherFilters(
   if (gender) q = q.eq('gender', gender)
   if (subject) q = q.eq('subject', subject)
   if (type) q = q.eq('type', type)
+  if (employeeCategory) q = q.eq('employee_category', employeeCategory)
   // or() kedua di level query yang sama digabung AND oleh PostgREST
   if (missingWa) q = q.or('phone.is.null,phone.eq.""')
   return q
@@ -142,6 +145,11 @@ async function teacherFormPayload(values: TeacherFormValues) {
     graduation_year: values.graduation_year ?? null,
     work_days: values.work_days?.length ? values.work_days : null,
     fingerspot_name: values.fingerspot_name || null,
+    employee_category: values.employee_category || null,
+    religion: values.religion || null,
+    marital_status: values.marital_status || null,
+    ktp_address: values.ktp_address || null,
+    rfid_no: values.rfid_no || null,
   }
 }
 
@@ -352,4 +360,73 @@ export async function fetchExistingNbms(): Promise<string[]> {
     .not('nbm', 'is', null)
   if (error) throw error
   return (data ?? []).map((r) => (r as { nbm: string }).nbm.trim().toLowerCase())
+}
+
+// ------------------------------------------------------------
+// Kategori pegawai (master employee_categories, 0110)
+// ------------------------------------------------------------
+
+const EMPLOYEE_CATEGORY_COLUMNS = 'key, label, sort_order, is_active'
+
+export async function fetchEmployeeCategories(): Promise<EmployeeCategory[]> {
+  const { data, error } = await supabase
+    .from('employee_categories')
+    .select(EMPLOYEE_CATEGORY_COLUMNS)
+    .order('sort_order', { ascending: true })
+    .order('label', { ascending: true })
+  if (error) throw error
+  return (data ?? []) as EmployeeCategory[]
+}
+
+export async function createEmployeeCategory(
+  values: EmployeeCategoryFormValues,
+): Promise<EmployeeCategory> {
+  const { data, error } = await supabase
+    .from('employee_categories')
+    .insert({
+      key: values.key.trim(),
+      label: values.label.trim(),
+      sort_order: values.sort_order,
+      is_active: values.is_active,
+    })
+    .select(EMPLOYEE_CATEGORY_COLUMNS)
+    .single()
+  if (error) throw error
+  return data as EmployeeCategory
+}
+
+export async function updateEmployeeCategory(
+  key: string,
+  values: EmployeeCategoryFormValues,
+): Promise<void> {
+  const { error } = await supabase
+    .from('employee_categories')
+    .update({
+      label: values.label.trim(),
+      sort_order: values.sort_order,
+      is_active: values.is_active,
+    })
+    .eq('key', key)
+  if (error) throw error
+}
+
+export async function deleteEmployeeCategory(key: string): Promise<void> {
+  const { error } = await supabase.from('employee_categories').delete().eq('key', key)
+  if (error) throw error
+}
+
+/** Key kategori yang sudah dipakai (untuk validasi unik sebelum simpan). */
+export async function employeeCategoryKeyExists(
+  key: string,
+  excludeKey?: string,
+): Promise<boolean> {
+  if (!key) return false
+  let query = supabase
+    .from('employee_categories')
+    .select('key', { count: 'exact', head: true })
+    .eq('key', key)
+  if (excludeKey) query = query.neq('key', excludeKey)
+  const { count, error } = await query
+  if (error) throw error
+  return (count ?? 0) > 0
 }

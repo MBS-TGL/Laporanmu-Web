@@ -33,6 +33,12 @@ export interface Teacher {
   graduation_year: number | null
   work_days: string[] | null
   fingerspot_name: string | null
+  // Field tambahan (migration 0110)
+  employee_category: string | null
+  religion: string | null
+  marital_status: string | null
+  ktp_address: string | null
+  rfid_no: string | null
   is_pinned: boolean
   deleted_at: string | null
   created_at?: string
@@ -64,6 +70,52 @@ export interface TeacherFormValues {
   graduation_year?: number
   work_days?: string[]
   fingerspot_name?: string
+  employee_category?: string
+  religion?: string
+  marital_status?: string
+  ktp_address?: string
+  rfid_no?: string
+}
+
+/** Kategori pegawai (master `employee_categories`, migrasi 0110). `key` = PK string. */
+export interface EmployeeCategory {
+  key: string
+  label: string
+  sort_order: number
+  is_active: boolean
+}
+
+export interface EmployeeCategoryFormValues {
+  key: string
+  label: string
+  sort_order: number
+  is_active: boolean
+}
+
+/**
+ * Cadangan tampilan saat query `employee_categories` belum termuat (mis. form
+ * dibuka sebelum data siap). Bukan sumber kebenaran — data sebenarnya dibaca
+ * dari tabel lewat `useEmployeeCategories()`.
+ */
+export const EMPLOYEE_CATEGORY_FALLBACK: EmployeeCategory[] = [
+  { key: 'guru_tetap', label: 'Guru Tetap', sort_order: 10, is_active: true },
+  { key: 'guru_tidak_tetap', label: 'Guru Tidak Tetap', sort_order: 20, is_active: true },
+  { key: 'guru_ekskul', label: 'Guru Ekstrakurikuler', sort_order: 30, is_active: true },
+  { key: 'administrasi', label: 'Administrasi', sort_order: 40, is_active: true },
+  { key: 'pustakawan', label: 'Pustakawan', sort_order: 50, is_active: true },
+  { key: 'keamanan', label: 'Keamanan', sort_order: 60, is_active: true },
+  { key: 'kebersihan', label: 'Kebersihan', sort_order: 70, is_active: true },
+  { key: 'lainnya', label: 'Lainnya', sort_order: 80, is_active: true },
+]
+
+/** Label kategori dari daftar master; jatuh ke `key` bila tidak ditemukan. */
+export function employeeCategoryLabel(
+  categories: EmployeeCategory[] | undefined,
+  key?: string | null,
+): string {
+  if (!key) return ''
+  const found = (categories ?? EMPLOYEE_CATEGORY_FALLBACK).find((c) => c.key === key)
+  return found?.label ?? key
 }
 
 export type TeacherSort =
@@ -84,6 +136,8 @@ export interface TeacherFilters {
   subject?: string
   /** Jenis tugas: guru / pengabdian / karyawan */
   type?: TeacherType
+  /** Kategori pegawai (0110) */
+  employeeCategory?: string
   /** Guru tanpa nomor WhatsApp */
   missingWa?: boolean
   sortBy?: TeacherSort

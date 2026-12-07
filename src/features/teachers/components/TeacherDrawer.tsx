@@ -35,7 +35,8 @@ import { fetchAuditLogs } from '../../admin/api'
 import type { AuditLog } from '../../admin/types'
 import { AssignModal } from './AssignModal'
 import type { Teacher, TeacherStatus } from '../types'
-import { TEACHER_EMPLOYMENT_LABEL, TEACHER_STATUS_LABEL, TEACHER_TYPE_LABEL, WORK_DAYS } from '../types'
+import { EMPLOYEE_CATEGORY_FALLBACK, employeeCategoryLabel, TEACHER_EMPLOYMENT_LABEL, TEACHER_STATUS_LABEL, TEACHER_TYPE_LABEL, WORK_DAYS } from '../types'
+import { useEmployeeCategories } from '../hooks'
 
 const { Text } = Typography
 
@@ -77,6 +78,9 @@ export function TeacherDrawer({ open, teacher, isPrivacyMode, onClose, onEdit }:
   const { message } = App.useApp()
   const { canWrite } = usePermissions()
   const [assignOpen, setAssignOpen] = useState(false)
+  const categoriesQuery = useEmployeeCategories()
+  const categoryLabel = (key?: string | null) =>
+    employeeCategoryLabel(categoriesQuery.data?.length ? categoriesQuery.data : EMPLOYEE_CATEGORY_FALLBACK, key)
 
   const mask = (v: string | null) => (!v ? '-' : isPrivacyMode ? MASK : v)
 
@@ -229,6 +233,8 @@ export function TeacherDrawer({ open, teacher, isPrivacyMode, onClose, onEdit }:
             label: 'Jenis Kelamin',
             children: teacher.gender ? (teacher.gender === 'L' ? 'Laki-laki' : 'Perempuan') : '-',
           },
+          { key: 'religion', label: 'Agama', children: teacher.religion ?? '-' },
+          { key: 'marital', label: 'Status Pernikahan', children: teacher.marital_status ?? '-' },
         ]}
       />
 
@@ -244,6 +250,11 @@ export function TeacherDrawer({ open, teacher, isPrivacyMode, onClose, onEdit }:
             children: teacher.employment_status
               ? TEACHER_EMPLOYMENT_LABEL[teacher.employment_status] ?? teacher.employment_status
               : '-',
+          },
+          {
+            key: 'category',
+            label: 'Kategori Pegawai',
+            children: teacher.employee_category ? categoryLabel(teacher.employee_category) : '-',
           },
           {
             key: 'type',
@@ -346,6 +357,7 @@ export function TeacherDrawer({ open, teacher, isPrivacyMode, onClose, onEdit }:
         bordered
         items={[
           { key: 'fingerspot', label: 'ID Mesin Fingerspot', children: teacher.fingerspot_name ?? '-' },
+          { key: 'rfid', label: 'No. RFID', children: teacher.rfid_no ?? '-' },
         ]}
       />
       <div style={{ marginTop: 8 }}>
@@ -361,6 +373,14 @@ export function TeacherDrawer({ open, teacher, isPrivacyMode, onClose, onEdit }:
 
       <SectionLabel>Domisili</SectionLabel>
       <Text style={{ fontSize: 13.5 }}>{teacher.address || 'Alamat belum dilengkapi.'}</Text>
+      {teacher.ktp_address && (
+        <>
+          <Text type="secondary" style={{ fontSize: 12, display: 'block', marginTop: 8 }}>
+            Alamat sesuai KTP
+          </Text>
+          <Text style={{ fontSize: 13.5 }}>{teacher.ktp_address}</Text>
+        </>
+      )}
 
       <SectionLabel>Catatan Internal</SectionLabel>
       <Text style={{ fontSize: 13.5 }}>{teacher.notes || 'Tidak ada catatan tambahan.'}</Text>

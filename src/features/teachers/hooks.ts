@@ -1,8 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { logAudit } from '../../shared/utils/auditLogger'
 import {
+  createEmployeeCategory,
   createTeacher,
+  deleteEmployeeCategory,
   fetchArchivedTeachers,
+  fetchEmployeeCategories,
   fetchExistingNbms,
   fetchTeachers,
   hardDeleteTeacher,
@@ -13,9 +16,16 @@ import {
   setTeacherStatusBulk,
   softDeleteTeacher,
   softDeleteTeachersBulk,
+  updateEmployeeCategory,
   updateTeacher,
 } from './api'
-import type { Teacher, TeacherFilters, TeacherFormValues, TeacherStatus } from './types'
+import type {
+  EmployeeCategoryFormValues,
+  Teacher,
+  TeacherFilters,
+  TeacherFormValues,
+  TeacherStatus,
+} from './types'
 
 /** Data guru untuk audit — photo_url dibuang: tidak informatif & tadinya base64 membengkakkan log */
 function auditTeacherData(teacher: Teacher) {
@@ -257,6 +267,74 @@ export function useSetTeacherPinned() {
         tableName: 'teachers',
         recordId: vars.id,
         newData: { is_pinned: vars.isPinned },
+      })
+    },
+  })
+}
+
+// ------------------------------------------------------------
+// Kategori pegawai (master employee_categories, 0110)
+// ------------------------------------------------------------
+
+const EMPLOYEE_CATEGORY_KEY = ['employee-categories'] as const
+
+export function useEmployeeCategories() {
+  return useQuery({
+    queryKey: [...EMPLOYEE_CATEGORY_KEY],
+    queryFn: fetchEmployeeCategories,
+    staleTime: 60_000,
+  })
+}
+
+export function useCreateEmployeeCategory() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (values: EmployeeCategoryFormValues) => createEmployeeCategory(values),
+    onSuccess: (created) => {
+      void qc.invalidateQueries({ queryKey: EMPLOYEE_CATEGORY_KEY })
+      void qc.invalidateQueries({ queryKey: ['teachers'] })
+      void logAudit({
+        action: 'INSERT',
+        source: 'MASTER',
+        tableName: 'employee_categories',
+        recordId: created.key,
+        newData: created,
+      })
+    },
+  })
+}
+
+export function useUpdateEmployeeCategory() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ key, values }: { key: string; values: EmployeeCategoryFormValues }) =>
+      updateEmployeeCategory(key, values),
+    onSuccess: (_void, vars) => {
+      void qc.invalidateQueries({ queryKey: EMPLOYEE_CATEGORY_KEY })
+      void qc.invalidateQueries({ queryKey: ['teachers'] })
+      void logAudit({
+        action: 'UPDATE',
+        source: 'MASTER',
+        tableName: 'employee_categories',
+        recordId: vars.key,
+        newData: vars.values,
+      })
+    },
+  })
+}
+
+export function useDeleteEmployeeCategory() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (key: string) => deleteEmployeeCategory(key),
+    onSuccess: (_void, key) => {
+      void qc.invalidateQueries({ queryKey: EMPLOYEE_CATEGORY_KEY })
+      void qc.invalidateQueries({ queryKey: ['teachers'] })
+      void logAudit({
+        action: 'DELETE',
+        source: 'MASTER',
+        tableName: 'employee_categories',
+        recordId: key,
       })
     },
   })

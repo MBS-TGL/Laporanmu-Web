@@ -32,7 +32,7 @@ const TAB_ITEMS = [
 
 /** Halaman Tahun Akademik: periode / slot jam / ruang KBM dalam satu route (?tab=). */
 export function YearsPage() {
-  const { tab, setTab } = useUrlTab('years')
+  const { tab, setTab } = useUrlTab('years', { keys: TAB_ITEMS.map((t) => t.key) })
   const meta = YEARS_TAB_META[tab] ?? YEARS_TAB_META.years
   const [actionsHost, setActionsHost] = useState<HTMLDivElement | null>(null)
 

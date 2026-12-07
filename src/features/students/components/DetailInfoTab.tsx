@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Button, Divider, Empty, Tag, Tooltip, Typography } from 'antd'
 import dayjs from 'dayjs'
 import { IdcardOutlined, WhatsAppOutlined } from '@ant-design/icons'
+import { formatDisplayName } from '../../../shared/utils/displayName'
 import { GENDER_LABEL } from '../status'
 import type { GuardianRelation, Student, StudentGuardian } from '../types'
 
@@ -123,7 +124,7 @@ export function DetailInfoTab({ student, isPrivacyMode, gridCols, canEditData, g
       </SectionTitle>
       {student.guardian_name || student.phone ? (
         <div style={{ display: 'grid', gridTemplateColumns: gridCols, gap: '16px 24px' }}>
-          <InfoRow label="Nama Wali">{mask(student.guardian_name)}</InfoRow>
+          <InfoRow label="Nama Wali">{mask(student.guardian_name ? formatDisplayName(student.guardian_name) : null)}</InfoRow>
           <InfoRow label="Hubungan">{student.guardian_relation ?? '-'}</InfoRow>
           <InfoRow label="No. HP / WhatsApp">
             <Typography.Text copyable={copyable(student.phone)} style={{ fontSize: 14.5 }}>
@@ -168,7 +169,9 @@ export function DetailInfoTab({ student, isPrivacyMode, gridCols, canEditData, g
                   {GUARDIAN_RELATION_LABEL[g.relation]}
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: gridCols, gap: '10px 24px' }}>
-                  <InfoRow label="Nama">{mask(g.name)}</InfoRow>
+                  <InfoRow label="Nama">{mask(g.name ? formatDisplayName(g.name) : null)}</InfoRow>
+                  <InfoRow label="NIK">{mask(g.nik)}</InfoRow>
+                  <InfoRow label="Tahun Lahir">{g.birth_year ?? '-'}</InfoRow>
                   <InfoRow label="No. HP">
                     <Typography.Text copyable={copyable(g.phone)} style={{ fontSize: 14.5 }}>
                       {mask(g.phone)}
@@ -177,6 +180,7 @@ export function DetailInfoTab({ student, isPrivacyMode, gridCols, canEditData, g
                   <InfoRow label="Pendidikan">{g.education ?? '-'}</InfoRow>
                   <InfoRow label="Pekerjaan">{g.occupation ?? '-'}</InfoRow>
                   <InfoRow label="Penghasilan / bulan">{g.income_range ?? '-'}</InfoRow>
+                  <InfoRow label="Alamat">{mask(g.address)}</InfoRow>
                 </div>
               </div>
             ))}

@@ -45,6 +45,7 @@ interface FamilyGroup {
   relations: GuardianRelation[]
   phone: string | null
   occupation: string | null
+  address: string | null
   students: { id: string; name: string; registration_code: string | null; class_name: string | null }[]
 }
 
@@ -61,6 +62,7 @@ function groupGuardianFamilies(rows: GuardianFamilyRow[]): FamilyGroup[] {
       if (!existing.relations.includes(row.relation)) existing.relations.push(row.relation)
       if (!existing.phone && row.phone) existing.phone = row.phone
       if (!existing.occupation && row.occupation) existing.occupation = row.occupation
+      if (!existing.address && row.address) existing.address = row.address
       if (row.student && !existing.students.some((s) => s.id === row.student!.id)) {
         existing.students.push(row.student)
       }
@@ -71,6 +73,7 @@ function groupGuardianFamilies(rows: GuardianFamilyRow[]): FamilyGroup[] {
         relations: [row.relation],
         phone: row.phone,
         occupation: row.occupation,
+        address: row.address,
         students: row.student ? [row.student] : [],
       })
     }
@@ -159,6 +162,7 @@ export function WaliTab({ active }: { active: boolean }) {
   const shortcuts = useShortcuts({ items: shortcutItems, isBlocked: !active })
 
   const hasOccupation = families.some((f) => f.occupation)
+  const hasAddress = families.some((f) => f.address)
 
   const occupationColumn: TableColumnsType<FamilyGroup>[number] = {
     title: 'Pekerjaan',
@@ -166,6 +170,15 @@ export function WaliTab({ active }: { active: boolean }) {
     key: 'occupation',
     width: 150,
     responsive: ['lg'],
+    render: (v: string | null) => v || '-',
+  }
+
+  const addressColumn: TableColumnsType<FamilyGroup>[number] = {
+    title: 'Alamat',
+    dataIndex: 'address',
+    key: 'address',
+    width: 220,
+    responsive: ['xl'],
     render: (v: string | null) => v || '-',
   }
 
@@ -229,6 +242,7 @@ export function WaliTab({ active }: { active: boolean }) {
       },
     },
     ...(hasOccupation ? [occupationColumn] : []),
+    ...(hasAddress ? [addressColumn] : []),
     {
       title: 'Anak',
       key: 'students',

@@ -40,6 +40,8 @@ export async function createAcademicYear(values: YearFormValues): Promise<Academ
       start_date: values.start_date || null,
       end_date: values.end_date || null,
       curriculum: values.curriculum || null,
+      description: values.description?.trim() || null,
+      notes: values.notes?.trim() || null,
       is_active: values.makeActive ?? false,
     })
     .select('*')
@@ -61,6 +63,8 @@ export async function updateAcademicYear(
       start_date: values.start_date || null,
       end_date: values.end_date || null,
       curriculum: values.curriculum || null,
+      description: values.description?.trim() || null,
+      notes: values.notes?.trim() || null,
     })
     .eq('id', id)
     .select('*')

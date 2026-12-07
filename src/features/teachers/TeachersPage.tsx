@@ -8,10 +8,12 @@ import { DataTab } from './components/DataTab'
 import { useTeachers } from './hooks'
 import { LoadPage } from './LoadPage'
 import { ArchivePage } from './ArchivePage'
+import { HomeroomTab } from './tabs/HomeroomTab'
 
-// ─── Shell: satu halaman Guru bertab (pola ?tab= — SKILLS.md §Skill 2) ──────
+// ─── Shell: satu halaman Pegawai bertab (pola ?tab= — SKILLS.md §Skill 2) ───
 const TEACHER_TAB_ITEMS = [
-  { key: 'data', label: 'Data Guru' },
+  { key: 'data', label: 'Data Pegawai' },
+  { key: 'homeroom', label: 'Wali Kelas' },
   { key: 'workload', label: 'Beban Mengajar' },
   { key: 'archive', label: 'Arsip' },
 ]
@@ -19,23 +21,28 @@ const TEACHER_TAB_ITEMS = [
 /** Judul & subtitle per tab — dirender shell di ATAS tab bar (pola AttendancePage). */
 const TEACHER_TAB_META: Record<string, { title: string; subtitle: (total?: number) => string }> = {
   data: {
-    title: 'Guru',
+    title: 'Pegawai',
     subtitle: (total) => `Kelola ${total ?? '…'} guru, musyrif, dan tenaga kependidikan`,
+  },
+  homeroom: {
+    title: 'Wali Kelas',
+    subtitle: () => 'Penetapan wali kelas per kelas',
   },
   workload: {
     title: 'Beban Mengajar',
     subtitle: () => 'Sebaran jam mengajar dan cakupan mapel',
   },
   archive: {
-    title: 'Arsip Guru',
-    subtitle: () => 'Pulihkan guru yang sudah diarsipkan',
+    title: 'Arsip Pegawai',
+    subtitle: () => 'Pulihkan pegawai yang sudah diarsipkan',
   },
 }
 
-/** Halaman Guru: data, workload, dan archive dalam satu route (?tab=). */
+/** Halaman Pegawai: data, wali kelas, workload, dan archive dalam satu route (?tab=). */
 export function TeachersPage() {
   const { tab, setTab } = useUrlTab('data', {
-    legacy: { beban: 'workload', arsip: 'archive' },
+    keys: TEACHER_TAB_ITEMS.map((t) => t.key),
+    legacy: { beban: 'workload', arsip: 'archive', wali: 'homeroom' },
   })
   // Cache dibagi dengan useTeachers di tab data — tanpa fetch ganda
   const teachersQuery = useTeachers({ page: 1, pageSize: 1000 })
@@ -62,6 +69,8 @@ export function TeachersPage() {
               children:
                 t.key === 'workload' ? (
                   <LoadPage active={tab === 'workload'} />
+                ) : t.key === 'homeroom' ? (
+                  <HomeroomTab active={tab === 'homeroom'} />
                 ) : t.key === 'archive' ? (
                   <ArchivePage />
                 ) : (

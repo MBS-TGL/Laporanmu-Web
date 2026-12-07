@@ -1,7 +1,7 @@
 import { ExportModal as SharedExportModal, type ExportColumn, type ExportColumnPreset, type ExportScope } from '../../../shared/export/ExportModal'
 import { fetchAllTeachers, fetchTeachersByIds } from '../api'
 import type { Teacher, TeacherFilters } from '../types'
-import { TEACHER_EMPLOYMENT_LABEL, TEACHER_STATUS_LABEL, TEACHER_TYPE_LABEL } from '../types'
+import { employeeCategoryLabel, TEACHER_EMPLOYMENT_LABEL, TEACHER_STATUS_LABEL, TEACHER_TYPE_LABEL } from '../types'
 
 /** Kolom ekspor — satu sumber untuk CSV & Excel agar kolomnya selalu sinkron */
 const columns: ExportColumn<Teacher>[] = [
@@ -11,9 +11,12 @@ const columns: ExportColumn<Teacher>[] = [
   { header: 'NUPTK', value: (t) => t.nuptk ?? '' },
   { header: 'NIK', value: (t) => t.nik ?? '' },
   { header: 'Mapel', value: (t) => t.subject ?? '' },
+  { header: 'Kategori Pegawai', value: (t) => (t.employee_category ? employeeCategoryLabel(undefined, t.employee_category) : '') },
   { header: 'Jenis', value: (t) => (t.type ? TEACHER_TYPE_LABEL[t.type] : '') },
   { header: 'Status Pegawai', value: (t) => (t.employment_status ? TEACHER_EMPLOYMENT_LABEL[t.employment_status] : '') },
   { header: 'Gender', value: (t) => (t.gender === 'L' ? 'Laki-laki' : t.gender === 'P' ? 'Perempuan' : '') },
+  { header: 'Agama', value: (t) => t.religion ?? '' },
+  { header: 'Status Pernikahan', value: (t) => t.marital_status ?? '' },
   { header: 'Status', value: (t) => TEACHER_STATUS_LABEL[t.status] },
   { header: 'Telepon', value: (t) => t.phone ?? '' },
   { header: 'Email', value: (t) => t.email ?? '' },
@@ -26,7 +29,9 @@ const columns: ExportColumn<Teacher>[] = [
   { header: 'Tahun Lulus', value: (t) => t.graduation_year ?? '' },
   { header: 'Hari Kerja', value: (t) => (t.work_days ?? []).join(', ') },
   { header: 'Fingerspot', value: (t) => t.fingerspot_name ?? '' },
+  { header: 'No. RFID', value: (t) => t.rfid_no ?? '' },
   { header: 'Alamat', value: (t) => t.address ?? '' },
+  { header: 'Alamat KTP', value: (t) => t.ktp_address ?? '' },
   { header: 'Catatan', value: (t) => t.notes ?? '' },
 ]
 
@@ -36,7 +41,7 @@ const presets: ExportColumnPreset[] = [
   {
     key: 'kepegawaian',
     label: 'Kepegawaian',
-    columnKeys: ['Nama', 'NBM', 'Status', 'Jenis', 'Status Pegawai', 'Bergabung', 'Jam Mengajar'],
+    columnKeys: ['Nama', 'NBM', 'Status', 'Kategori Pegawai', 'Jenis', 'Status Pegawai', 'Bergabung', 'Jam Mengajar'],
   },
   {
     key: 'pribadi',

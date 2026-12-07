@@ -11,6 +11,8 @@ export interface TeacherView {
   gender: Gender | undefined
   subject: string | undefined
   type: TeacherType | undefined
+  /** Kategori pegawai (master employee_categories). */
+  employeeCategory: string | undefined
   /** Hanya guru tanpa nomor WhatsApp. */
   missingWa: boolean
   sortBy: TeacherSort | undefined
@@ -37,6 +39,7 @@ export const TEACHER_VIEW_PARAMS = [
   'gender',
   'subject',
   'type',
+  'kategori',
   'wa',
   'sort',
   'page',
@@ -53,6 +56,7 @@ export function defaultTeacherView(): TeacherView {
     gender: undefined,
     subject: undefined,
     type: undefined,
+    employeeCategory: undefined,
     missingWa: false,
     sortBy: undefined,
     page: 1,
@@ -67,6 +71,7 @@ export function parseTeacherView(params: URLSearchParams): TeacherView {
     gender: pick(params.get('gender'), GENDERS),
     subject: params.get('subject') || undefined,
     type: pick(params.get('type'), TYPES),
+    employeeCategory: params.get('kategori') || undefined,
     missingWa: params.get('wa') === 'missing',
     sortBy: pick(params.get('sort'), SORTS),
     page: Number.isInteger(page) && page > 0 ? page : 1,
@@ -82,6 +87,7 @@ export function serializeTeacherView(view: TeacherView, prev?: URLSearchParams):
   if (view.gender) next.set('gender', view.gender)
   if (view.subject) next.set('subject', view.subject)
   if (view.type) next.set('type', view.type)
+  if (view.employeeCategory) next.set('kategori', view.employeeCategory)
   if (view.missingWa) next.set('wa', 'missing')
   if (view.sortBy) next.set('sort', view.sortBy)
   if (view.page > 1) next.set('page', String(view.page))
@@ -91,17 +97,21 @@ export function serializeTeacherView(view: TeacherView, prev?: URLSearchParams):
 
 /** Jumlah filter lanjutan aktif, tanpa pencarian dan status. */
 export function countTeacherFilters(view: TeacherView): number {
-  return [view.subject, view.type, view.sortBy, view.missingWa].filter(Boolean).length
+  return [view.subject, view.type, view.employeeCategory, view.sortBy, view.missingWa].filter(Boolean).length
 }
 
 /** Ringkasan manusiawi untuk daftar tampilan tersimpan. */
-export function describeTeacherView(view: TeacherView): string {
+export function describeTeacherView(
+  view: TeacherView,
+  categoryLabel: (key: string) => string = (k) => k,
+): string {
   const parts: string[] = []
   if (view.search.trim()) parts.push(`cari "${view.search.trim()}"`)
   parts.push(view.status ? TEACHER_STATUS_LABEL[view.status].toLowerCase() : 'semua guru')
   if (view.gender) parts.push(view.gender === 'L' ? 'putra' : 'putri')
   if (view.subject) parts.push(`mapel ${view.subject}`)
   if (view.type) parts.push(TEACHER_TYPE_LABEL[view.type].toLowerCase())
+  if (view.employeeCategory) parts.push(categoryLabel(view.employeeCategory).toLowerCase())
   if (view.missingWa) parts.push('tanpa WA')
   if (view.sortBy) {
     const label = SORT_LABEL[view.sortBy]

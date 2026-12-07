@@ -6,6 +6,14 @@ File hidup untuk agent: catat **keputusan arsitektur** (dengan tanggal), **gotch
 
 ## Keputusan arsitektur
 
+### 2026-12-07: Enhanced Master Data — kategori pegawai, field tersembunyi, bug tab tahun
+
+- **`employee_categories` (0110) sebelumnya tanpa UI**: `EMPLOYEE_CATEGORY_OPTIONS` dulu hardcode salinan seed; filter `employee_category` ada di query tapi tak pernah di-set. Kini: `useEmployeeCategories()` baca tabel asli; pengelolaan lewat **`CategoryManagerModal`** — modal "Kelola kategori" yang dibuka dari dropdown *Jenis Pegawai* di form pegawai (bukan tab terpisah di halaman). Tabel ini lookup kecil yang jarang berubah → tak layak tab penuh/chip. Filter + kolom + chip + export di tab Data tetap ada. `EMPLOYEE_CATEGORY_FALLBACK` hanya untuk tampilan sebelum query termuat. Tabel ini **tak punya `deleted_at`/`id`** (PK `key`) → hapus permanen, sengaja tidak masuk registry Sampah.
+- **Field pegawai yang dulu tulis-saja sekarang tampil**: `employee_category`, `religion`, `marital_status`, `rfid_no`, `ktp_address` di `TeacherDrawer` + kolom export + preset kepegawaian.
+- **Tahun Akademik**: perbaiki bug `useUrlTab('years')` tanpa `keys` (URL `?tab=foo` dulu merender panel kosong); tambah `description`/`notes` di form + API (kolom sudah ada di 0003), tampilkan `description` + tooltip tanggal kunci (`locked_at`) di tabel.
+- **Santri — data wali**: `nik` + `birth_year` kini bisa diisi (`StudentForm`) dan tampil (`DetailInfoTab`); `address` wali ikut tampil di `DetailInfoTab` dan kolom `WaliTab` (`GuardianFamilyRow` menyeleksi `address`).
+- **Verifikasi**: `tsc --noEmit -p tsconfig.app.json` bersih; eslint file tersentuh bersih; 121 test students/teachers/academic-years hijau. Catatan: `tsc -b` sempat menampilkan error unused-var di `LibraryPage`/`SavingsPage` — itu WIP paralel yang tidak terkait (file sedang dimigrasi ke `useUrlView`), bukan dari perubahan ini.
+
 ### 2026-12-07: Cleanup — orphan dihapus, helper impor & WA disatukan (F1/F3)
 
 - **Orphan terbukti 0 import dihapus**: `report-cards/components/ClassGrid.tsx`, `public/Reveal.tsx`, ekspor `useInView`/`useScrollSpy` (sisakan `useCountUp`), plus CSS `.reveal`/`.reveal-in` di `index.css`. **`PublicShell.tsx` DIPERTAHANKAN** — draft `PLAN-code-cleanup.md` lama salah menyebutnya orphan; `quran/QuranPage.tsx` memakainya.

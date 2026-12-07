@@ -7,6 +7,7 @@ const { Text } = Typography
 const TOGGLE_COLUMNS = [
   { key: 'nbm', label: 'NBM' },
   { key: 'subject', label: 'Mapel' },
+  { key: 'employee_category', label: 'Kategori' },
   { key: 'phone', label: 'Kontak' },
   { key: 'status', label: 'Status' },
   { key: 'join_date', label: 'Bergabung' },

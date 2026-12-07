@@ -82,6 +82,7 @@ import {
   useBulkRestoreTeachers,
   useCreateTeacher,
   useDeleteTeacher,
+  useEmployeeCategories,
   useSetTeacherPinned,
   useSetTeacherStatusBulk,
   useTeachers,
@@ -105,14 +106,14 @@ import type {
   TeacherStatus,
   TeacherType,
 } from '../types'
-import { TEACHER_TYPE_LABEL } from '../types'
+import { EMPLOYEE_CATEGORY_FALLBACK, employeeCategoryLabel, TEACHER_TYPE_LABEL } from '../types'
 
 const MASK = '••••••'
 
 const COLUMNS_STORAGE_KEY = 'teachers_columns'
 
 // Default semua kolom opsional tampil — reset dari popover kolom juga pakai ini
-const DEFAULT_COLUMNS: ColumnVisibility = { nbm: true, subject: true, phone: true, status: true, join_date: true }
+const DEFAULT_COLUMNS: ColumnVisibility = { nbm: true, subject: true, employee_category: true, phone: true, status: true, join_date: true }
 
 const STATUS_OPTIONS = [
   { label: 'Semua', value: '' },
@@ -177,6 +178,7 @@ export function DataTab({ active, onNavigateTab }: DataTabProps) {
   const gender = view.gender
   const subject = view.subject
   const type = view.type
+  const employeeCategory = view.employeeCategory
   const missingWa = view.missingWa
   const sortBy = view.sortBy
   // Satu tulisan per event: setter selalu menyertakan reset halaman sekaligus.
@@ -185,6 +187,10 @@ export function DataTab({ active, onNavigateTab }: DataTabProps) {
   const setGender = useCallback((v: Gender | undefined) => setView({ gender: v, page: 1 }), [setView])
   const setSubject = useCallback((v: string | undefined) => setView({ subject: v, page: 1 }), [setView])
   const setType = useCallback((v: TeacherType | undefined) => setView({ type: v, page: 1 }), [setView])
+  const setEmployeeCategory = useCallback(
+    (v: string | undefined) => setView({ employeeCategory: v, page: 1 }),
+    [setView],
+  )
   const setMissingWa = useCallback((v: boolean) => setView({ missingWa: v, page: 1 }), [setView])
   const setSortBy = useCallback((v: TeacherSort | undefined) => setView({ sortBy: v, page: 1 }), [setView])
   const [showAdvanced, setShowAdvanced] = useState(false)
@@ -225,6 +231,7 @@ export function DataTab({ active, onNavigateTab }: DataTabProps) {
   const bulkRestoreMutation = useBulkRestoreTeachers()
   const bulkStatusMutation = useSetTeacherStatusBulk()
   const pinMutation = useSetTeacherPinned()
+  const categoriesQuery = useEmployeeCategories()
 
   const allTeachers = useMemo(() => teachersQuery.data?.data ?? [], [teachersQuery.data])
 
@@ -251,6 +258,19 @@ export function DataTab({ active, onNavigateTab }: DataTabProps) {
     [allTeachers],
   )
 
+  const categoryList = categoriesQuery.data?.length ? categoriesQuery.data : EMPLOYEE_CATEGORY_FALLBACK
+  const categoryOptions = useMemo(
+    () =>
+      categoryList
+        .filter((c) => c.is_active)
+        .map((c) => ({ value: c.key, label: c.label })),
+    [categoryList],
+  )
+  const categoryLabel = useCallback(
+    (key: string) => employeeCategoryLabel(categoryList, key),
+    [categoryList],
+  )
+
   const rows = useMemo(() => {
     const q = debouncedSearch.trim().toLowerCase()
     const data = allTeachers.filter((t) => {
@@ -265,6 +285,7 @@ export function DataTab({ active, onNavigateTab }: DataTabProps) {
       if (gender && t.gender !== gender) return false
       if (subject && t.subject !== subject) return false
       if (type && t.type !== type) return false
+      if (employeeCategory && t.employee_category !== employeeCategory) return false
       if (missingWa && t.phone) return false
       return true
     })
@@ -293,7 +314,7 @@ export function DataTab({ active, onNavigateTab }: DataTabProps) {
     // sort() modern stabil — sort kedua memindahkan pin ke atas tanpa merusak urutan
     const sorted = [...data].sort(comparators[sortBy ?? 'name_asc'])
     return sorted.sort((a, b) => Number(b.is_pinned) - Number(a.is_pinned))
-  }, [allTeachers, debouncedSearch, status, gender, subject, type, missingWa, sortBy])
+  }, [allTeachers, debouncedSearch, status, gender, subject, type, employeeCategory, missingWa, sortBy])
 
   // Pagination client-side — slice dari hasil filter+sort di memori
   const pg = useTablePagination(rows.length, {
@@ -368,6 +389,12 @@ export function DataTab({ active, onNavigateTab }: DataTabProps) {
         label: `Jenis: ${TEACHER_TYPE_LABEL[type]}`,
         onClear: () => setType(undefined),
       })
+    if (employeeCategory)
+      chips.push({
+        key: 'employee-category',
+        label: `Kategori: ${categoryLabel(employeeCategory)}`,
+        onClear: () => setEmployeeCategory(undefined),
+      })
     if (missingWa)
       chips.push({
         key: 'missing-wa',
@@ -381,7 +408,7 @@ export function DataTab({ active, onNavigateTab }: DataTabProps) {
         onClear: () => setSortBy(undefined),
       })
     return chips
-  }, [search, status, gender, subject, type, missingWa, sortBy, setStatus, setGender, setSubject, setType, setMissingWa, setSortBy, setSearch])
+  }, [search, status, gender, subject, type, employeeCategory, categoryLabel, missingWa, sortBy, setStatus, setGender, setSubject, setType, setEmployeeCategory, setMissingWa, setSortBy, setSearch])
 
   const toggleSelectAll = () => {
     // Memilih semua baris HASIL FILTER (lintas halaman) — bukan hanya halaman aktif
@@ -758,6 +785,14 @@ export function DataTab({ active, onNavigateTab }: DataTabProps) {
       render: (v: string | null) => v || '-',
     },
     {
+      title: 'Kategori',
+      dataIndex: 'employee_category',
+      key: 'employee_category',
+      responsive: ['lg'],
+      hidden: !(columnVis.employee_category ?? true),
+      render: (v: string | null) => (v ? categoryLabel(v) : '-'),
+    },
+    {
       title: 'Kontak',
       dataIndex: 'phone',
       key: 'phone',
@@ -1081,7 +1116,7 @@ export function DataTab({ active, onNavigateTab }: DataTabProps) {
             onApply={applyQuery}
             onRemove={removeView}
             canSave={rows.length > 0}
-            describe={(query) => describeTeacherView(parseTeacherView(new URLSearchParams(query)))}
+            describe={(query) => describeTeacherView(parseTeacherView(new URLSearchParams(query)), categoryLabel)}
           />
         </div>
 
@@ -1113,6 +1148,16 @@ export function DataTab({ active, onNavigateTab }: DataTabProps) {
               value={subject}
               onChange={setSubject}
               options={subjectOptions}
+            />
+            <Select
+              placeholder="Kategori pegawai"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ flex: '1 1 0', minWidth: 140 }}
+              value={employeeCategory}
+              onChange={setEmployeeCategory}
+              options={categoryOptions}
             />
             <Select
               placeholder="Urutkan"
@@ -1299,7 +1344,7 @@ export function DataTab({ active, onNavigateTab }: DataTabProps) {
       <SaveViewModal
         open={saveViewOpen}
         onClose={() => setSaveViewOpen(false)}
-        summary={describeTeacherView(view)}
+        summary={describeTeacherView(view, categoryLabel)}
         savedViews={savedViews}
         onSave={(name) => saveView(name, serializeTeacherView(view).toString())}
       />

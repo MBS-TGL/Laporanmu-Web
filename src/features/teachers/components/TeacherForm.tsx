@@ -23,14 +23,17 @@ import {
   MailOutlined,
   ReadOutlined,
   SolutionOutlined,
+  TagsOutlined,
 } from '@ant-design/icons'
 import dayjs, { type Dayjs } from 'dayjs'
 import { AppModal } from '../../../shared/components/AppModal'
 import { ModalSection } from '../../../shared/components/ModalSection'
 import { compressImage } from '../../../shared/utils/imageCompress'
 import type { Teacher, TeacherFormValues } from '../types'
-import { TEACHER_EMPLOYMENT_LABEL, WORK_DAYS } from '../types'
+import { EMPLOYEE_CATEGORY_FALLBACK, TEACHER_EMPLOYMENT_LABEL, WORK_DAYS } from '../types'
 import { nbmExists } from '../api'
+import { useEmployeeCategories } from '../hooks'
+import { CategoryManagerModal } from './CategoryManagerModal'
 
 interface TeacherFormProps {
   open: boolean
@@ -121,6 +124,11 @@ export function TeacherForm({ open, teacher, submitting, onCancel, onSubmit }: T
   const [form] = Form.useForm<FormState>()
   const [photo, setPhoto] = useState<string | undefined>()
   const [uploadingPhoto, setUploadingPhoto] = useState(false)
+  const categoriesQuery = useEmployeeCategories()
+  const [categoryManagerOpen, setCategoryManagerOpen] = useState(false)
+  const categoryOptions = (categoriesQuery.data?.length ? categoriesQuery.data : EMPLOYEE_CATEGORY_FALLBACK)
+    .filter((c) => c.is_active || c.key === teacher?.employee_category)
+    .map((c) => ({ value: c.key, label: c.label }))
 
   // Foto di-reset saat modal dibuka untuk guru berbeda / mode tambah —
   // pola penyesuaian state saat render (bukan effect)
@@ -157,6 +165,11 @@ export function TeacherForm({ open, teacher, submitting, onCancel, onSubmit }: T
         graduation_year: teacher.graduation_year ?? undefined,
         work_days: teacher.work_days ?? [...WORK_DAYS],
         fingerspot_name: teacher.fingerspot_name ?? undefined,
+        employee_category: teacher.employee_category ?? undefined,
+        religion: teacher.religion ?? undefined,
+        marital_status: teacher.marital_status ?? undefined,
+        ktp_address: teacher.ktp_address ?? undefined,
+        rfid_no: teacher.rfid_no ?? undefined,
       })
     } else {
       form.resetFields()
@@ -196,8 +209,9 @@ export function TeacherForm({ open, teacher, submitting, onCancel, onSubmit }: T
   }
 
   return (
-    <AppModal
-      title={teacher ? 'Edit Guru' : 'Tambah Guru'}
+    <>
+      <AppModal
+        title={teacher ? 'Edit Guru' : 'Tambah Guru'}
       subtitle={
         teacher ? 'Perbarui data guru, pengabdian, atau karyawan' : 'Data pengajar, musyrif, dan staf'
       }
@@ -325,11 +339,64 @@ export function TeacherForm({ open, teacher, submitting, onCancel, onSubmit }: T
               ]}
             />
           </Form.Item>
+
+          <Form.Item name="religion" label="Agama">
+            <Select
+              allowClear
+              placeholder="Pilih agama"
+              options={['Islam', 'Kristen', 'Katolik', 'Hindu', 'Buddha', 'Konghucu'].map((v) => ({
+                value: v,
+                label: v,
+              }))}
+            />
+          </Form.Item>
+
+          <Form.Item name="marital_status" label="Status Nikah">
+            <Select
+              allowClear
+              placeholder="Pilih status"
+              options={['Belum Menikah', 'Menikah', 'Janda', 'Duda'].map((v) => ({
+                value: v,
+                label: v,
+              }))}
+            />
+          </Form.Item>
+
+          <Form.Item name="ktp_address" label="Alamat KTP" style={FULL_ROW}>
+            <Input.TextArea rows={2} placeholder="Alamat sesuai KTP" maxLength={300} />
+          </Form.Item>
         </div>
 
         {/* ── Kepegawaian ──────────────────────────────────── */}
         <ModalSection title="Kepegawaian" icon={<SolutionOutlined />} />
         <div style={{ ...GRID_FLOW, marginBottom: 16 }}>
+          <Form.Item name="employee_category" label="Jenis Pegawai" style={FULL_ROW}>
+            <Select
+              allowClear
+              placeholder="Pilih jenis pegawai"
+              options={categoryOptions}
+              dropdownRender={(menu) => (
+                <>
+                  {menu}
+                  <div style={{ borderTop: `1px solid var(--ant-color-border-secondary)`, paddingTop: 6, marginTop: 6 }}>
+                    <Button
+                      type="link"
+                      size="small"
+                      icon={<TagsOutlined />}
+                      style={{ paddingInline: 4 }}
+                      onClick={(e) => {
+                        e.preventDefault()
+                        setCategoryManagerOpen(true)
+                      }}
+                    >
+                      Kelola kategori
+                    </Button>
+                  </div>
+                </>
+              )}
+            />
+          </Form.Item>
+
           <Form.Item name="employment_status" label="Status Kepegawaian">
             <Select
               options={Object.entries(TEACHER_EMPLOYMENT_LABEL).map(([value, label]) => ({
@@ -420,6 +487,10 @@ export function TeacherForm({ open, teacher, submitting, onCancel, onSubmit }: T
             <Input placeholder="Sesuai mesin absensi" maxLength={120} />
           </Form.Item>
 
+          <Form.Item name="rfid_no" label="No. RFID / Kartu">
+            <Input placeholder="Nomor kartu presensi" maxLength={60} />
+          </Form.Item>
+
           <Form.Item
             name="work_days"
             label="Hari Kerja Aktif"
@@ -434,5 +505,7 @@ export function TeacherForm({ open, teacher, submitting, onCancel, onSubmit }: T
         </Form.Item>
       </Form>
     </AppModal>
+    <CategoryManagerModal open={categoryManagerOpen} onClose={() => setCategoryManagerOpen(false)} />
+    </>
   )
 }

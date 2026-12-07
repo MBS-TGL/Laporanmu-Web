@@ -50,7 +50,7 @@ const GUARDIAN_BLOCKS: { relation: GuardianRelation; label: string }[] = [
   { relation: 'guardian', label: 'Data Wali' },
 ]
 
-type GuardianFieldKey = 'name' | 'phone' | 'education' | 'occupation' | 'income_range' | 'address'
+type GuardianFieldKey = 'name' | 'nik' | 'birth_year' | 'phone' | 'education' | 'occupation' | 'income_range' | 'address'
 type GuardianFieldsShape = Partial<Record<GuardianRelation, Partial<Record<GuardianFieldKey, string>>>>
 
 interface StudentFormShape extends Omit<StudentFormValues, 'birth_date' | 'admitted_at' | 'guardians'> {
@@ -78,7 +78,8 @@ function collectGuardians(fields?: GuardianFieldsShape): StudentGuardianInput[] 
     rows.push({
       relation,
       name: block.name?.trim() || undefined,
-      nik: undefined,
+      nik: block.nik?.trim() || undefined,
+      birth_year: block.birth_year?.trim() ? Number(block.birth_year.trim()) : undefined,
       phone: block.phone?.trim() || undefined,
       education: block.education || undefined,
       occupation: block.occupation?.trim() || undefined,
@@ -159,6 +160,8 @@ export function StudentForm({ open, student, submitting, onCancel, onSubmit }: S
     for (const g of guardiansQuery.data) {
       shape[g.relation] = {
         name: g.name ?? undefined,
+        nik: g.nik ?? undefined,
+        birth_year: g.birth_year != null ? String(g.birth_year) : undefined,
         phone: g.phone ?? undefined,
         education: g.education ?? undefined,
         occupation: g.occupation ?? undefined,
@@ -186,6 +189,24 @@ export function StudentForm({ open, student, submitting, onCancel, onSubmit }: S
         <Col xs={24} sm={12}>
           <Form.Item name={[...name('name')]} label="Nama">
             <Input placeholder={`Nama ${relation}`} maxLength={120} />
+          </Form.Item>
+        </Col>
+        <Col xs={24} sm={12}>
+          <Form.Item
+            name={[...name('nik')]}
+            label="NIK"
+            rules={[{ pattern: /^[\d\s]{0,20}$/, message: 'NIK hanya angka' }]}
+          >
+            <Input placeholder="NIK (opsional)" maxLength={20} />
+          </Form.Item>
+        </Col>
+        <Col xs={24} sm={12}>
+          <Form.Item
+            name={[...name('birth_year')]}
+            label="Tahun Lahir"
+            rules={[{ pattern: /^\d{0,4}$/, message: 'Tahun 4 digit' }]}
+          >
+            <Input placeholder="Contoh: 1980" maxLength={4} inputMode="numeric" />
           </Form.Item>
         </Col>
         <Col xs={24} sm={12}>
