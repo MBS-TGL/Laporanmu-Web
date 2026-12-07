@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   App,
   Button,
@@ -51,6 +51,8 @@ import { ShortcutsModal, Kbd } from '../../shared/components/ShortcutsModal'
 import { usePermissions } from '../../shared/hooks/useProfile'
 import { useShortcuts, type ShortcutItem } from '../../shared/hooks/useShortcuts'
 import { useTablePagination } from '../../shared/hooks/useTablePagination'
+import { useUrlView, useSearchField } from '../../shared/view/useUrlView'
+import { DORM_CODEC, DORM_VIEW_PARAMS } from './dormView'
 import {
   fetchDormResidentIds,
   downloadDormsXlsx,
@@ -92,7 +94,6 @@ import type { Dorm, DormFormValues, DormGender, DormStatus } from './types'
 // ------------------------------------------------------------
 const VIEW_KEY = 'dorms-view-v1'
 type ViewMode = 'tabel' | 'papan'
-
 function loadView(): ViewMode {
   try {
     return localStorage.getItem(VIEW_KEY) === 'papan' ? 'papan' : 'tabel'
@@ -113,14 +114,44 @@ export function DormsPage() {
   const { canWrite, canDelete } = usePermissions()
 
   // ------------------------------------------------------------
-  // Filter — dihitung di KLIEN (data kamar ≤200 baris, satu fetch)
+  // Filter — dihitung di KLIEN (data kamar ≤200 baris, satu fetch).
+  // Disimpan di URL lewat useUrlView: refresh dan tautan yang dibagikan
+  // menghasilkan daftar yang sama, dan filter tidak hilang saat pindah halaman.
   // ------------------------------------------------------------
-  const [search, setSearch] = useState('')
-  const [gender, setGender] = useState<DormGender | undefined>()
-  const [status, setStatus] = useState<DormStatus | undefined>()
-  const [musyrifId, setMusyrifId] = useState<string | undefined>()
-  const [showPenuhOnly, setShowPenuhOnly] = useState(false)
-  const [showTersediaOnly, setShowTersediaOnly] = useState(false)
+  const { view: dormView, setView: setDormView, clearView: clearDormView } = useUrlView(DORM_CODEC, {
+    persistKey: 'dorms_view',
+    ownedParams: DORM_VIEW_PARAMS,
+  })
+  const { search, setSearch: setSearchRaw } = useSearchField(dormView.search, setDormView)
+  const setSearch = useCallback((next: string) => setSearchRaw(next), [setSearchRaw])
+  const gender = dormView.gender || undefined
+  const status = dormView.status || undefined
+  const musyrifId = dormView.musyrif || undefined
+  const showPenuhOnly = dormView.penuh
+  const showTersediaOnly = dormView.tersedia
+  // Setter dibungkus useCallback: identitasnya dipakai sebagai dependensi
+  // `filterChips` (useMemo), jadi kalau dibuat ulang tiap render, daftar chip
+  // dihitung ulang tanpa alasan dan eslint menandai dependensi yang hilang.
+  const setGender = useCallback(
+    (next: DormGender | undefined) => setDormView({ gender: next ?? '' }),
+    [setDormView],
+  )
+  const setStatus = useCallback(
+    (next: DormStatus | undefined) => setDormView({ status: next ?? '' }),
+    [setDormView],
+  )
+  const setMusyrifId = useCallback(
+    (next: string | undefined) => setDormView({ musyrif: next ?? '' }),
+    [setDormView],
+  )
+  const setShowPenuhOnly = useCallback(
+    (next: boolean) => setDormView({ penuh: next }),
+    [setDormView],
+  )
+  const setShowTersediaOnly = useCallback(
+    (next: boolean) => setDormView({ tersedia: next }),
+    [setDormView],
+  )
   const [view, setView] = useState<ViewMode>(loadView)
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<Dorm | null>(null)
@@ -198,12 +229,10 @@ export function DormsPage() {
   const pg = useTablePagination(rows.length, { label: 'kamar' })
 
   const resetFilters = () => {
-    setSearch('')
-    setGender(undefined)
-    setStatus(undefined)
-    setMusyrifId(undefined)
-    setShowPenuhOnly(false)
-    setShowTersediaOnly(false)
+    // Satu tulisan, bukan enam setter: semuanya pindah ke URL dan
+    // setSearchParams menangkap nilai dari render saat handler dibuat, jadi
+    // enam panggilan berturut-turut saling menimpa (lihat catatan di useUrlView).
+    clearDormView()
     pg.setPage(1)
   }
 
@@ -232,7 +261,23 @@ export function DormsPage() {
     if (showTersediaOnly)
       chips.push({ key: 'tersedia', label: 'Hanya bersisa slot', onClear: () => setShowTersediaOnly(false) })
     return chips
-  }, [search, gender, status, musyrifId, showPenuhOnly, showTersediaOnly, musyrifQuery.data])
+  }, [
+    search,
+    gender,
+    status,
+    musyrifId,
+    showPenuhOnly,
+    showTersediaOnly,
+    musyrifQuery.data,
+    // Setter ikut didaftarkan: chip menyimpan callback-nya, jadi kalau
+    // identitasnya berubah, chip lama akan memegang setter usang.
+    setSearch,
+    setGender,
+    setStatus,
+    setMusyrifId,
+    setShowPenuhOnly,
+    setShowTersediaOnly,
+  ])
 
   // ------------------------------------------------------------
   // CRUD kamar
@@ -642,8 +687,9 @@ export function DormsPage() {
           loading={dormsQuery.isLoading}
           active={showPenuhOnly}
           onClick={() => {
-            setShowPenuhOnly((v) => !v)
-            setShowTersediaOnly(false)
+            // Dua filter saling eksklusif, jadi satu tulisan gabungan: dua
+            // panggilan setDormView berturut-turut akan saling menimpa.
+            setDormView({ penuh: !showPenuhOnly, tersedia: false })
             pg.setPage(1)
           }}
         />
@@ -655,8 +701,7 @@ export function DormsPage() {
           loading={dormsQuery.isLoading}
           active={showTersediaOnly}
           onClick={() => {
-            setShowTersediaOnly((v) => !v)
-            setShowPenuhOnly(false)
+            setDormView({ tersedia: !showTersediaOnly, penuh: false })
             pg.setPage(1)
           }}
         />
