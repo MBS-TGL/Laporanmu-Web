@@ -13,14 +13,20 @@ import type { ReactNode } from 'react'
 const adminTheme: ThemeConfig = {
   components: {
     Table: {
-      // Header putih, sama seperti tabel di halaman lain. Pemisahnya garis
-      // di bawah header, bukan bidang abu.
-      headerBg: 'transparent',
-      headerColor: '#64748b',
+      // Header tabel berlatar abu muda, sama persis dengan halaman lain
+      // (docs/UI-PATTERN.md §7 dan core/providers.tsx). Sebelumnya di sini
+      // `transparent`, sehingga tabel admin jadi satu-satunya tempat header
+      // menyatu dengan isi sementara halaman lain punya bidang pemisah.
+      headerBg: '#f8fafc',
+      // #475569, bukan #64748b: teks 11px di atas #f8fafc gagal kontras WCAG AA
+      // pada abu yang lebih terang (R-25). Nilai ini sama dengan
+      // docs/UI-PATTERN.md §7 dan index.css.
+      headerColor: '#475569',
       headerSplitColor: 'transparent',
-      // Hover header sortable WAJIB netral (sama dengan headerBg). Ini token
-      // global di core/providers.tsx dan sempat menyimpang di sini.
-      headerSortHoverBg: 'transparent',
+      // Hover header sortable sedikit lebih gelap, bukan putih: kalau hover
+      // kembali ke `transparent`, kolom sortable terlihat kehilangan header
+      // saat disorot.
+      headerSortHoverBg: '#f1f5f9',
       cellPaddingBlock: 9,
       cellPaddingInline: 14,
       // Hampir semua tabel admin memakai size="small", dan AntD mengambil
