@@ -138,10 +138,11 @@ export function QrScanModal({ open, onClose }: QrScanModalProps) {
           : result.attendance === 'kept'
             ? 'absensi sudah diisi guru'
             : 'santri tanpa kelas'
+      const statusNote = result.status === 'late' ? 'Telat' : result.status === 'early_leave' ? 'Pulang awal' : 'Hadir'
       pushLog({
         name: student.name,
         ok: true,
-        detail: `${result.status === 'late' ? 'Telat' : 'Hadir'}, ${attNote}`,
+        detail: `${result.direction === 'out' ? 'Pulang' : 'Masuk'} · ${statusNote}, ${attNote}`,
       })
     } catch (err) {
       scannerBeepFail()

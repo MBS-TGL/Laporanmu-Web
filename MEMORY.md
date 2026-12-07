@@ -55,6 +55,7 @@ File hidup untuk agent: catat **keputusan arsitektur** (dengan tanggal), **gotch
 ### 2026-12-05: Kolom titik QR yang belum berfungsi disembunyikan
 
 - `min_return_minutes`, `wa_guardian`, `wa_parent` tersimpan di DB tetapi tidak dibaca `scan_attendance_qr`. Kontrolnya dihapus dari form (nilai lama tetap dipertahankan saat menyimpan) karena menampilkan saklar yang tidak berpengaruh adalah janji palsu. Kolomnya belum dihapus dari DB.
+- **Diperbarui 2026-12-07 (0118)**: `min_return_minutes` kini **dibaca**. Scan pertama di titik itu pada hari yang sama = `in` (masuk), scan berikutnya = `out` (pulang), bergantian; scan lebih cepat dari jeda ditolak dengan pesan jelas; `0` = tanpa jeda. Telat hanya untuk `in`, pulang awal hanya untuk `out`. Kontrol "Jeda antar scan" dikembalikan ke `QrPointModal`, kolom tabel `Jeda Scan`, dan log scan menyebut Masuk/Pulang. `wa_guardian`/`wa_parent` **tetap** belum dibaca (belum ada pengirim WA server-side) — sengaja tidak diubah di migrasi ini.
 
 ### 2026-12-05: Kerangka enkripsi + retensi biometrik (0115)
 

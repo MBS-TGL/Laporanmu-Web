@@ -120,7 +120,7 @@ export async function issueQrToken(pointId: string): Promise<{ token: string; ex
   return data as { token: string; expires_at: string; ttl: number }
 }
 
-/** Catat scan QR santri. Token, koordinat, dan identitas santri divalidasi di DB. */
+/** Catat scan QR santri. Token, koordinat, jeda, dan identitas santri divalidasi di DB. */
 export async function scanAttendanceQr(payload: {
   token: string
   latitude: number | null
@@ -130,6 +130,8 @@ export async function scanAttendanceQr(payload: {
   ok: boolean
   event_id: string
   status: string
+  /** 'in' = scan pertama hari itu di titik ini, 'out' = scan berikutnya (pulang) */
+  direction: 'in' | 'out'
   /** 'marked' = sel kosong diisi H, 'kept' = sudah diisi guru, 'no_class' = tanpa kelas */
   attendance: 'marked' | 'kept' | 'no_class'
 }> {
@@ -144,6 +146,7 @@ export async function scanAttendanceQr(payload: {
     ok: boolean
     event_id: string
     status: string
+    direction: 'in' | 'out'
     attendance: 'marked' | 'kept' | 'no_class'
   }
 }

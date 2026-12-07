@@ -107,13 +107,13 @@ export function QrPointsTab({ active }: { active: boolean }) {
       responsive: ['md'],
     },
     {
-      title: 'Min. Pulang',
+      title: 'Jeda Scan',
       dataIndex: 'min_return_minutes',
       key: 'min',
       width: 110,
       align: 'center',
       responsive: ['md'],
-      render: (v: number) => `${v} mnt`,
+      render: (v: number) => (v > 0 ? `${v} mnt` : '—'),
     },
     {
       title: 'Status',
@@ -257,7 +257,7 @@ export function QrPointsTab({ active }: { active: boolean }) {
                   <Tag>{QR_CATEGORY_LABEL[r.category]}</Tag>
                 </div>
                 <div style={{ fontSize: 12.5, color: token.colorTextSecondary, marginTop: 6 }}>
-                  Radius {r.radius_m} m · Min pulang {r.min_return_minutes} mnt
+                  Radius {r.radius_m} m · Jeda scan {r.min_return_minutes > 0 ? `${r.min_return_minutes} mnt` : 'nonaktif'}
                 </div>
                 <Space size={8} style={{ marginTop: 10 }} wrap>
                   <Button size="small" icon={<QrcodeOutlined />} onClick={() => void generateToken(r)}>

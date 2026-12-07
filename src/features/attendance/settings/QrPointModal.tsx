@@ -17,6 +17,7 @@ interface FormValue {
   latitude: number | null
   longitude: number | null
   radius_m: number
+  min_return_minutes: number
   is_active: boolean
 }
 
@@ -67,14 +68,14 @@ export function QrPointModal({ open, point, saving, onClose, onSubmit }: QrPoint
           latitude: point?.latitude ?? null,
           longitude: point?.longitude ?? null,
           radius_m: point?.radius_m ?? 50,
+          min_return_minutes: point?.min_return_minutes ?? 15,
           is_active: point?.is_active ?? true,
         }}
         onFinish={(values) =>
-          // Nilai lama dipertahankan untuk kolom yang tidak lagi ditampilkan,
-          // agar menyunting nama/radius tidak mengosongkan setelan lain.
+          // Nilai lama dipertahankan untuk kolom WA yang belum punya pengirim
+          // server-side, agar menyunting titik tidak mengosongkannya.
           onSubmit({
             ...values,
-            min_return_minutes: point?.min_return_minutes ?? 15,
             wa_guardian: point?.wa_guardian ?? false,
             wa_parent: point?.wa_parent ?? false,
           })
@@ -101,13 +102,20 @@ export function QrPointModal({ open, point, saving, onClose, onSubmit }: QrPoint
           </Form.Item>
         </div>
 
+        {/* Scan kedua di titik yang sama otomatis tercatat pulang. Jeda mencegah
+            scan ganda (santri menempelkan kartu dua kali) dihitung dua arah. */}
+        <Form.Item
+          name="min_return_minutes"
+          label="Jeda antar scan (menit)"
+          extra="Scan pertama tercatat masuk, scan berikutnya pulang. 0 = tanpa jeda."
+        >
+          <InputNumber min={0} max={1440} style={{ width: '100%' }} />
+        </Form.Item>
+
         <Button icon={<EnvironmentOutlined />} onClick={useCurrentLocation} style={{ marginBottom: 12 }}>
           Gunakan lokasi saat ini
         </Button>
 
-        {/* `min_return_minutes` dan toggle WA sengaja tidak ditampilkan: server
-            belum membacanya. Menampilkan kontrol yang tidak berpengaruh adalah
-            janji palsu; kolomnya tetap ada di DB untuk implementasi nanti. */}
         <Form.Item name="is_active" label="Aktif" valuePropName="checked">
           <Switch size="small" />
         </Form.Item>
