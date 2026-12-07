@@ -3,6 +3,7 @@ import {
   REPEAT_CAP,
   effectivePredicate,
   hafalanPredicate,
+  levelOfGrade,
 } from './assessmentPredicate'
 
 /**
@@ -53,5 +54,35 @@ describe('effectivePredicate — aturan Mengulang', () => {
         hafalanPredicate(percent),
       )
     }
+  })
+})
+
+/**
+ * Layar penilaian menerima NAMA kelas ("9C Reguler"), bukan grade numerik.
+ * Kalau parser ini salah, guru melihat predikat berbeda dari yang tercetak.
+ */
+describe('levelOfGrade', () => {
+  it('membaca grade numerik murni', () => {
+    expect(levelOfGrade('7')).toBe('smp')
+    expect(levelOfGrade('9')).toBe('smp')
+    expect(levelOfGrade('10')).toBe('sma')
+    expect(levelOfGrade('12')).toBe('sma')
+  })
+
+  it('membaca nama kelas yang diawali angka', () => {
+    expect(levelOfGrade('9C Reguler Putra')).toBe('smp')
+    expect(levelOfGrade('8A Boarding Putra')).toBe('smp')
+    expect(levelOfGrade('10A')).toBe('sma')
+    expect(levelOfGrade('11 IPA 2')).toBe('sma')
+  })
+
+  it('menolak nilai kosong dan di luar rentang, bukan menebak', () => {
+    expect(levelOfGrade(null)).toBeNull()
+    expect(levelOfGrade(undefined)).toBeNull()
+    expect(levelOfGrade('')).toBeNull()
+    expect(levelOfGrade('   ')).toBeNull()
+    expect(levelOfGrade('Reguler Putra')).toBeNull()
+    expect(levelOfGrade('6')).toBeNull()
+    expect(levelOfGrade('13')).toBeNull()
   })
 })

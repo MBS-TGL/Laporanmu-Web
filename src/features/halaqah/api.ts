@@ -353,7 +353,10 @@ export async function fetchAssessmentRoster(
   let query = supabase
     .from('halaqah_members')
     .select(
-      'student_id, group_id, group:halaqah_groups(id, name), students!inner(id, name, registration_code, nisn, status, deleted_at, classes(name))',
+      // `students` punya TIGA relasi ke `classes` (class_id, last_class_id,
+      // previous_class_id), jadi embed `classes(...)` polos ditolak PostgREST
+      // dengan PGRST201 dan seluruh roster gagal dimuat. Selalu sebut FK-nya.
+      'student_id, group_id, group:halaqah_groups(id, name), students!inner(id, name, registration_code, nisn, status, deleted_at, classes!students_class_id_fkey(name))',
     )
     .is('deleted_at', null)
 

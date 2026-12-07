@@ -5,6 +5,7 @@ import {
   effectivePredicate,
   hafalanPercent,
   HAFALAN_PREDICATE_META,
+  levelOfGrade,
   tajwidPercent,
 } from '../../halaqah/assessmentPredicate'
 import { surahByNumber } from '../../../shared/constants/quran'
@@ -46,19 +47,11 @@ const gradeLabel = (grade: AssessmentGrade | null): string =>
   grade ? ASSESSMENT_GRADE_META[grade].label : '-'
 
 /**
- * Level dari `grade` kelas. Rentangnya sama dengan `isSmaClass` (10-12 = SMA),
- * tetapi di sini rentang SMP juga eksplisit supaya grade di luar 7-12 tidak
- * diam-diam dianggap SMP — itu akan menurunkan nilai santri tanpa alasan.
- *
- * `null` bila grade kosong/di luar rentang: aturan "Mengulang" tidak diterapkan.
+ * Level dari `grade` kelas, memakai `levelOfGrade` bersama agar layar
+ * penilaian dan kertas rapor tidak pernah menjawab berbeda. Sengaja TIDAK
+ * membaca nama kelas: "10A" akan salah ditebak SMP oleh parser nama.
  */
-function levelOf(grade: string | null | undefined): 'smp' | 'sma' | null {
-  if (!grade || !String(grade).trim()) return null
-  const n = Number(grade)
-  if (n >= 7 && n <= 9) return 'smp'
-  if (n >= 10 && n <= 12) return 'sma'
-  return null
-}
+const levelOf = levelOfGrade
 
 /**
  * `null` berarti tidak ada penilaian: blok tidak boleh dicetak sebagai tabel kosong.

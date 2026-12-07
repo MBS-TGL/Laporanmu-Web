@@ -78,6 +78,7 @@ import {
 import { LayoutSettings } from './print/LayoutSettings'
 import { PrintCard } from './print/PrintCard'
 import { PageMarkers } from './PageMarkers'
+import { pageCountOf } from './pageCount'
 import { printCards } from './print/printDocument'
 import { toV1ReportType } from './print/predicates'
 import {
@@ -673,10 +674,28 @@ export function PreviewPage() {
     }
 
     measure()
+    // `measure()` langsung sering masih 0, dan satu frame pun belum tentu cukup:
+    // kartu baru terpasang dan font Arab (Amiri) masih dimuat, sehingga tinggi
+    // akhir belum final. Ukur lagi setelah font siap. Tanpa ini tinggi kartu
+    // (dan jumlah halaman) baru benar setelah zoom diubah manual.
+    const raf = requestAnimationFrame(measure)
+    let cancelled = false
+    if (document.fonts?.ready) {
+      void document.fonts.ready.then(() => {
+        if (!cancelled) measure()
+      })
+    }
     const observer = new ResizeObserver(measure)
     observer.observe(element)
-    return () => observer.disconnect()
-  }, [view, zoom, selectedId, pageSize])
+    return () => {
+      cancelled = true
+      cancelAnimationFrame(raf)
+      observer.disconnect()
+    }
+    // Bergantung pada SANTRI YANG TAMPIL, bukan `selectedId`: tanpa memilih
+    // santri, `selectedId` tetap null sementara kartu pertama sudah dirender,
+    // sehingga tinggi tidak pernah terukur dan penanda halaman tidak muncul.
+  }, [view, zoom, selectedStudent?.id, pageSize, cardHeight])
 
   useEffect(() => {
     if (view !== 'card') return
@@ -1378,7 +1397,7 @@ export function PreviewPage() {
                     <PageMarkers
                       pageHeight={PAGE_HEIGHT}
                       zoom={zoom}
-                      pages={MAX_PREVIEW_PAGES}
+                      pages={Math.min(MAX_PREVIEW_PAGES, pageCountOf(cardHeight, PAGE_HEIGHT))}
                     />
                   </div>
                 ) : (

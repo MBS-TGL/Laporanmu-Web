@@ -3,7 +3,7 @@ interface PageMarkersProps {
   pageHeight: number
   /** Skala pratinjau saat ini. */
   zoom: number
-  /** Batas halaman yang digambar; halaman pertama tidak perlu garis. */
+  /** Jumlah halaman NYATA yang ditempati isi; lihat `pageCount.ts`. */
   pages: number
 }
 

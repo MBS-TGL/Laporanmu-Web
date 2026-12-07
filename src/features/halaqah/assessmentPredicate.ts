@@ -74,6 +74,24 @@ export const REPEAT_CAP: Record<'smp' | 'sma', HafalanPredicate> = {
   sma: 'jayyid',
 }
 
+/**
+ * Level dari `grade` atau nama kelas (7-9 SMP, 10-12 SMA). Dipakai layar
+ * penilaian maupun cetak rapor, supaya keduanya tidak menjawab berbeda.
+ *
+ * Nama kelas seperti "9C Reguler" atau "10A" dibaca dari angka di awalannya;
+ * nama tanpa angka ditolak (`null`) alih-alih ditebak SMP, karena menebak akan
+ * menurunkan predikat santri tanpa alasan.
+ */
+export function levelOfGrade(grade: string | null | undefined): 'smp' | 'sma' | null {
+  if (grade === null || grade === undefined) return null
+  const text = String(grade).trim()
+  if (!text) return null
+  const n = Number(text) || Number((text.match(/\d{1,2}/) ?? [])[0])
+  if (n >= 7 && n <= 9) return 'smp'
+  if (n >= 10 && n <= 12) return 'sma'
+  return null
+}
+
 const RANK: Record<HafalanPredicate, number> = {
   mumtaz: 5,
   jayyid_jiddan: 4,

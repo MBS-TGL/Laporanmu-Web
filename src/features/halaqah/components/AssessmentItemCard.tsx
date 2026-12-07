@@ -4,9 +4,10 @@ import { surahByNumber } from '../../../shared/constants/quran'
 import {
   ASSESSMENT_GRADE_META,
   ASSESSMENT_GRADE_ORDER,
+  effectivePredicate,
   hafalanPercent,
-  hafalanPredicate,
   HAFALAN_PREDICATE_META,
+  REPEAT_CAP,
 } from '../assessmentPredicate'
 import type { HalaqahAssessmentItemDraft } from '../types'
 
@@ -14,6 +15,8 @@ interface AssessmentItemCardProps {
   item: HalaqahAssessmentItemDraft
   index: number
   total: number
+  /** Level kelas untuk batas "Mengulang". `null` bila tidak diketahui. */
+  level?: 'smp' | 'sma' | null
   /** Read-only saat penilaian sudah difinalkan atau tahun terkunci. */
   disabled?: boolean
   onChange: (patch: Partial<HalaqahAssessmentItemDraft>) => void
@@ -31,6 +34,7 @@ export function AssessmentItemCard({
   item,
   index,
   total,
+  level = null,
   disabled = false,
   onChange,
   onMove,
@@ -39,8 +43,16 @@ export function AssessmentItemCard({
   const { token } = theme.useToken()
   const surah = surahByNumber(item.surah_number)
   const percent = hafalanPercent(item.ayat_total, item.ayat_wrong)
-  const predicate = hafalanPredicate(percent)
+  /**
+   * Predikat di layar WAJIB memakai aturan yang sama dengan yang tercetak.
+   * Sebelumnya kartu ini memakai predikat mentah, sehingga surat yang ditandai
+   * "Mengulang" tetap tampil Mumtaz di sini padahal rapor mencetak Maqbul
+   * (SMP) atau Jayyid (SMA) — guru melihat angka yang berbeda dari kertas.
+   */
+  const predicate = effectivePredicate(percent, { repeated: item.is_repeated, level })
+  const rawPredicate = effectivePredicate(percent)
   const meta = predicate ? HAFALAN_PREDICATE_META[predicate] : null
+  const cappedByRepeat = predicate !== null && rawPredicate !== null && predicate !== rawPredicate
 
   // Ayat salah tidak boleh melebihi jumlah ayat; input dijepit, bukan ditolak
   // diam-diam saat simpan.
@@ -168,7 +180,7 @@ export function AssessmentItemCard({
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
             Persentase
           </Typography.Text>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, flexWrap: 'wrap', minWidth: 0 }}>
             <span
               style={{
                 fontSize: 20,
@@ -184,11 +196,35 @@ export function AssessmentItemCard({
                 {meta.label}
               </Tag>
             )}
+            {cappedByRepeat && rawPredicate && (
+              <Tooltip
+                title={`Surat ditandai mengulang, jadi predikat dibatasi maksimal ${REPEAT_CAP[level ?? 'smp'] === 'maqbul' ? 'Maqbul (SMP)' : 'Jayyid (SMA)'}. Tanpa batas itu hasilnya ${HAFALAN_PREDICATE_META[rawPredicate].label}.`}
+              >
+                <Typography.Text
+                  type="secondary"
+                  style={{ fontSize: 11, whiteSpace: 'nowrap' }}
+                >
+                  dibatasi karena mengulang
+                </Typography.Text>
+              </Tooltip>
+            )}
           </div>
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 10 }}>
+      {/*
+       * Dua kolom hanya bila kartu cukup lebar. Di drawer ponsel (100% layar),
+       * tiga tombol predikat tidak muat dalam setengah lebar dan terpotong di
+       * kanan tanpa bisa digulir. `auto-fit` menumpuknya saat sempit.
+       */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+          gap: 12,
+          marginBottom: 10,
+        }}
+      >
         <div>
           <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>
             Makharijul huruf

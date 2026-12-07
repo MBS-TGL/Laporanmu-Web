@@ -24,7 +24,7 @@ import {
   SaveOutlined,
   UnlockOutlined,
 } from '@ant-design/icons'
-import { ayatCountOf, surahByNumber, surahOptions } from '../../../shared/constants/quran'
+import { surahByNumber, surahOptions } from '../../../shared/constants/quran'
 import { formatDisplayName } from '../../../shared/utils/displayName'
 import {
   buildTahfizhNarration,
@@ -34,6 +34,7 @@ import {
   hafalanPercent,
   hafalanPredicate,
   HAFALAN_PREDICATE_META,
+  levelOfGrade,
   TAJWID_PREDICATE_META,
   TAJWID_PREDICATE_ORDER,
   tajwidPercent,
@@ -147,6 +148,10 @@ export function AssessmentDrawer({
   if (!open && seededFor !== null) setSeededFor(null)
 
   const locked = isLockedYear || readOnly || Boolean(assessment?.finalized_at)
+  // Level kelas untuk batas "Mengulang", dibaca dari nama kelas santri ini
+  // ("9C Reguler" -> SMP). Nama tanpa angka menghasilkan `null`, sehingga
+  // aturan tidak diterapkan alih-alih menebak.
+  const level = levelOfGrade(student?.class_name)
   const tajwidScore = tajwidPercent(header.tajwid_total, header.tajwid_correct)
   const tajwidBand = tajwidPredicate(tajwidScore)
 
@@ -387,7 +392,9 @@ export function AssessmentDrawer({
                     onChange={setPickedSurah}
                     options={surahPickedOptions.map((option) => ({
                       value: option.value,
-                      label: `${option.label} (${ayatCountOf(option.value) ?? '?'} ayat)`,
+                      // `surahOptions()` sudah memuat jumlah ayat di labelnya;
+                      // menambahkannya lagi menghasilkan "(7 ayat) (7 ayat)".
+                      label: option.label,
                     }))}
                     aria-label="Pilih surat"
                   />
@@ -435,6 +442,7 @@ export function AssessmentDrawer({
                         item={item}
                         index={index}
                         total={items.length}
+                        level={level}
                         disabled={locked}
                         onChange={(patch) => updateItem(index, patch)}
                         onMove={(direction) => moveItem(index, direction)}
