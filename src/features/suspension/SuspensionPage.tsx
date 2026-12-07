@@ -8,6 +8,7 @@ import {
   DatePicker,
   Empty,
   Form,
+  Grid,
   Input,
   Row,
   Select,
@@ -31,13 +32,9 @@ import { supabase } from '../../lib/supabase'
 import { searchStudents } from '../students/api'
 import { useCreateSuspension, useSuspensions } from './hooks'
 import { DetailDrawer } from './DetailDrawer'
+import { SuspensionCards } from './components/SuspensionCards'
+import { STATUS_META } from './meta'
 import type { Suspension, SuspensionStatus } from './types'
-
-const STATUS_META: Record<SuspensionStatus, { label: string; color: string }> = {
-  active: { label: 'Aktif', color: 'orange' },
-  completed: { label: 'Selesai', color: 'green' },
-  cancelled: { label: 'Dibatalkan', color: 'default' },
-}
 
 function isSmaGrade(grade: string | null): boolean {
   const g = Number(grade)
@@ -46,6 +43,8 @@ function isSmaGrade(grade: string | null): boolean {
 
 export function SuspensionPage({ active = true }: { active?: boolean }) {
   const { message } = App.useApp()
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const { canWrite } = usePermissions()
   const suspensionsQuery = useSuspensions()
   const suspensions = useMemo(() => suspensionsQuery.data ?? [], [suspensionsQuery.data])
@@ -184,6 +183,17 @@ export function SuspensionPage({ active = true }: { active?: boolean }) {
       </Row>
 
       <Card>
+        {isMobile ? (
+          <SuspensionCards
+            rows={suspensions}
+            loading={suspensionsQuery.isLoading}
+            emptyText="Belum ada skorsing. Terbitkan saat ada pelanggaran berat."
+            page={pg.page}
+            pageSize={pg.pageSize}
+            onPageChange={pg.setPage}
+            onDetail={(id) => setDetailId(id)}
+          />
+        ) : (
         <Table<Suspension>
           rowKey="id"
           columns={columns}
@@ -200,6 +210,7 @@ export function SuspensionPage({ active = true }: { active?: boolean }) {
           }}
           pagination={pg.pagination}
         />
+        )}
       </Card>
 
       <SuspensionFormModal

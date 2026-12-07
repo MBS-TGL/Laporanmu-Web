@@ -48,13 +48,8 @@ import {
   useSuspensionTokens,
   useUpdateSuspensionStatus,
 } from './hooks'
-import type { SuspensionFollowup, SuspensionStatus, SuspensionTask } from './types'
-
-const STATUS_META: Record<SuspensionStatus, { label: string; color: string }> = {
-  active: { label: 'Aktif', color: 'orange' },
-  completed: { label: 'Selesai', color: 'green' },
-  cancelled: { label: 'Dibatalkan', color: 'default' },
-}
+import { STATUS_META } from './meta'
+import type { SuspensionFollowup, SuspensionTask } from './types'
 
 interface DetailDrawerProps {
   /** ID skorsing yang dibuka — null = tertutup */
