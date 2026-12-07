@@ -5,6 +5,7 @@ import {
   Button,
   Card,
   Empty,
+  Grid,
   Space,
   Table,
   Tooltip,
@@ -26,6 +27,8 @@ import {
 import dayjs from 'dayjs'
 import { hardDeleteErrorMessage } from '../../shared/api/crud'
 import { ActionBar } from '../../shared/components/ActionBar'
+import { ArchiveCardList } from '../../shared/components/ArchiveCardList'
+import { archivedSince } from '../../shared/components/archiveCards'
 import type { FilterChip } from '../../shared/components/FilterChips'
 import { StatChip } from '../../shared/components/StatChip'
 import { ShortcutsModal } from '../../shared/components/ShortcutsModal'
@@ -93,6 +96,8 @@ function archiveDays(deletedAt: string | null): number | null {
 export function ArchivePage({ active }: { active: boolean }) {
   const { message, modal } = App.useApp()
   const { token } = theme.useToken()
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const { canWrite, canDelete } = usePermissions()
   const [search, setSearch] = useState('')
   const [classId, setClassId] = useState<string | undefined>(undefined)
@@ -209,6 +214,23 @@ export function ArchivePage({ active }: { active: boolean }) {
     setSelectedIds([])
     resetPage()
   }
+
+  const cards = useMemo(
+    () =>
+      paginatedRows.map((s) => ({
+        id: s.id,
+        title: formatDisplayName(s.name),
+        subtitle: [s.registration_code, s.nisn].filter(Boolean).join(' · ') || undefined,
+        meta: archivedSince(s.deleted_at),
+        fields: [
+          ...(s.classes?.name ? [{ label: 'Kelas', value: s.classes.name }] : []),
+          ...(s.deleted_at && archiveDays(s.deleted_at) != null
+            ? [{ label: 'Lama', value: `${archiveDays(s.deleted_at)} hari` }]
+            : []),
+        ],
+      })),
+    [paginatedRows],
+  )
 
   const handleTableChange: TableProps<Student>['onChange'] = (_pagination, _filters, sorter, extra) => {
     if (extra.action !== 'sort') return
@@ -465,6 +487,34 @@ export function ArchivePage({ active }: { active: boolean }) {
           filterChips={filterChips}
         />
 
+        {isMobile ? (
+          <ArchiveCardList
+            items={cards}
+            loading={archivedQuery.isPending}
+            emptyText={
+              archived.length > 0
+                ? 'Tidak ada santri yang cocok dengan filter'
+                : 'Belum ada santri di arsip'
+            }
+            canWrite={canWrite}
+            canDelete={canDelete}
+            selectedIds={selectedIds}
+            onSelect={setSelectedIds}
+            page={pg.page}
+            pageSize={pg.pageSize}
+            onPageChange={pg.setPage}
+            onRestore={(id) => {
+              const student = archived.find((s) => s.id === id)
+              if (student) confirmRestore(student)
+            }}
+            onHardDelete={(id) => {
+              const student = archived.find((s) => s.id === id)
+              if (student) confirmHardDelete(student)
+            }}
+            restoringId={restoreMutation.isPending ? restoreMutation.variables ?? null : null}
+            deletingId={hardDeleteMutation.isPending ? hardDeleteMutation.variables ?? null : null}
+          />
+        ) : (
         <Table<Student>
           rowKey="id"
           columns={columns}
@@ -502,6 +552,7 @@ export function ArchivePage({ active }: { active: boolean }) {
             ),
           }}
         />
+        )}
       </Card>
 
       <ActionBar

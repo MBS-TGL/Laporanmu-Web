@@ -4,6 +4,7 @@ import {
   Button,
   Card,
   Empty,
+  Grid,
   Input,
   Popconfirm,
   Space,
@@ -15,6 +16,9 @@ import {
 } from 'antd'
 import { RedoOutlined, SearchOutlined, UndoOutlined } from '@ant-design/icons'
 import dayjs from 'dayjs'
+import { ActionBar } from '../../../shared/components/ActionBar'
+import { ArchiveCardList } from '../../../shared/components/ArchiveCardList'
+import { archivedSince } from '../../../shared/components/archiveCards'
 import { FilterChips, type FilterChip } from '../../../shared/components/FilterChips'
 import { useTablePagination } from '../../../shared/hooks/useTablePagination'
 import { useDebounce } from '../../../shared/hooks/useDebounce'
@@ -42,10 +46,13 @@ interface ArchiveTabProps {
 export function ArchiveTab({ active }: ArchiveTabProps) {
   const { message } = App.useApp()
   const { token } = theme.useToken()
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const { canWrite } = usePermissions()
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebounce(search)
   const [sortBy, setSortBy] = useState<ArchiveSort>('date_desc')
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
 
   const archivedQuery = useArchivedClasses(active)
   const restoreMutation = useRestoreClass()
@@ -96,6 +103,25 @@ export function ArchiveTab({ active }: ArchiveTabProps) {
       },
     ]
   }, [debouncedSearch, resetPage])
+
+  const cards = rows.map((c) => ({
+    id: c.id,
+    title: c.name,
+    subtitle: archivedSince(c.deleted_at ?? null),
+    fields: [
+      ...(c.grade ? [{ label: 'Tingkat', value: c.grade }] : []),
+      ...(c.academic_year?.name ? [{ label: 'Tahun', value: c.academic_year.name }] : []),
+      { label: 'Wali', value: c.homeroom_teacher?.name ?? 'Belum ada' },
+    ],
+  }))
+
+  const bulkRestore = () =>
+    Promise.all(selectedIds.map((id) => restoreMutation.mutateAsync(id)))
+      .then(() => {
+        message.success(`${selectedIds.length} kelas dipulihkan`)
+        setSelectedIds([])
+      })
+      .catch((err: Error) => message.error(err.message || 'Gagal memulihkan kelas'))
 
   const handleRestore = (cls: ClassRow) => {
     restoreMutation.mutate(cls.id, {
@@ -210,6 +236,29 @@ export function ArchiveTab({ active }: ArchiveTabProps) {
 
       <FilterChips chips={filterChips} />
 
+      {isMobile ? (
+        <ArchiveCardList
+          items={cards}
+          loading={active && archivedQuery.isPending}
+          emptyText={
+            archived.length > 0
+              ? 'Tidak ada kelas yang cocok dengan pencarian'
+              : 'Belum ada kelas terarsip — arsipkan dari tab Kelas Aktif'
+          }
+          canWrite={canWrite}
+          canDelete={false}
+          selectedIds={selectedIds}
+          onSelect={setSelectedIds}
+          page={pg.page}
+          pageSize={pg.pageSize}
+          onPageChange={pg.setPage}
+          onRestore={(id) => {
+            const cls = archived.find((c) => c.id === id)
+            if (cls) handleRestore(cls)
+          }}
+          restoringId={restoreMutation.isPending ? restoreMutation.variables ?? null : null}
+        />
+      ) : (
       <Table<ClassRow>
         rowKey="id"
         columns={columns}
@@ -217,6 +266,14 @@ export function ArchiveTab({ active }: ArchiveTabProps) {
         loading={active && archivedQuery.isPending}
         onChange={handleTableChange}
         showSorterTooltip={false}
+        rowSelection={
+          canWrite
+            ? {
+                selectedRowKeys: selectedIds,
+                onChange: (keys) => setSelectedIds(keys as string[]),
+              }
+            : undefined
+        }
         locale={{
           emptyText: (
             <Empty
@@ -231,6 +288,27 @@ export function ArchiveTab({ active }: ArchiveTabProps) {
         }}
         pagination={pg.pagination}
         scroll={{ x: true }}
+      />
+      )}
+
+      <ActionBar
+        count={selectedIds.length}
+        onClear={() => setSelectedIds([])}
+        actions={[
+          {
+            key: 'restore',
+            label: 'Pulihkan',
+            icon: <UndoOutlined />,
+            hidden: !canWrite,
+            loading: restoreMutation.isPending,
+            confirm: {
+              title: `Pulihkan ${selectedIds.length} kelas terpilih?`,
+              description: 'Kelas terpilih kembali ke daftar aktif.',
+              okText: 'Ya, Pulihkan',
+            },
+            onClick: bulkRestore,
+          },
+        ]}
       />
     </Card>
   )
