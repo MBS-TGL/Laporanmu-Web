@@ -4,6 +4,7 @@ import {
   Button,
   Card,
   Empty,
+  Grid,
   Input,
   Popconfirm,
   Select,
@@ -44,6 +45,7 @@ import {
 } from '../hooks'
 import { PHASE_OPTIONS, type CpFormValues } from '../types'
 import { CpForm } from '../components/CpForm'
+import { CurriculumListMobile } from '../components/CurriculumListMobile'
 import { TpDrawer } from '../components/TpDrawer'
 import type { CurriculumCp } from '../../documents/api'
 
@@ -56,6 +58,8 @@ interface CurriculumTabProps {
 export function CurriculumTab({ active }: CurriculumTabProps) {
   const { message } = App.useApp()
   const { token } = theme.useToken()
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const { canWrite, canDelete } = usePermissions()
 
   const [search, setSearch] = useState('')
@@ -437,6 +441,25 @@ export function CurriculumTab({ active }: CurriculumTabProps) {
 
         {/* Satu Card, toolbar menempel tabelnya: sama seperti Data Mapel dan
             halaman data lain. */}
+        {isMobile ? (
+          <CurriculumListMobile
+            rows={paginatedRows}
+            loading={cpsQuery.isPending || tpsQuery.isPending}
+            canWrite={canWrite}
+            canDelete={canDelete}
+            hasFilters={hasActiveFilters}
+            tpCountMap={tpCountMap}
+            page={pg.page}
+            pageSize={pg.pageSize}
+            onPageChange={pg.setPage}
+            onManageTp={setDrawerCp}
+            onEdit={openEdit}
+            onDelete={handleDelete}
+            deletingId={
+              deleteMutation.isPending ? deleteMutation.variables ?? null : null
+            }
+          />
+        ) : (
         <Table<CurriculumCp>
           rowKey="id"
           columns={columns}
@@ -457,6 +480,7 @@ export function CurriculumTab({ active }: CurriculumTabProps) {
           pagination={pg.pagination}
           scroll={{ x: true }}
         />
+        )}
       </Card>
 
       <CpForm

@@ -4,6 +4,7 @@ import {
   Button,
   Card,
   Empty,
+  Grid,
   Input,
   Popconfirm,
   Select,
@@ -48,6 +49,7 @@ import {
   useUpdateSubject,
 } from '../hooks'
 import { SubjectForm } from '../components/SubjectForm'
+import { SubjectListMobile } from '../components/SubjectListMobile'
 import { PHASE_OPTIONS, type Subject, type SubjectFormValues } from '../types'
 
 type ActiveFilter = '' | 'active' | 'inactive'
@@ -61,6 +63,8 @@ interface DataTabProps {
 export function DataTab({ active }: DataTabProps) {
   const { message } = App.useApp()
   const { token } = theme.useToken()
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const { canWrite, canDelete } = usePermissions()
 
   const { view, setView, applyQuery, clearView } = useUrlView(SUBJECT_CODEC, {
@@ -548,6 +552,24 @@ export function DataTab({ active }: DataTabProps) {
             dipisah garis putus-putus. Dulu toolbar berdiri sebagai Card
             tersendiri di atas Card tabel, sehingga halaman ini punya dua
             bingkai bertumpuk yang tidak dipakai halaman data lain. */}
+        {isMobile ? (
+          <SubjectListMobile
+            rows={paginatedRows}
+            loading={subjectsQuery.isPending}
+            canWrite={canWrite}
+            canDelete={canDelete}
+            hasFilters={hasActiveFilters}
+            page={pg.page}
+            pageSize={pg.pageSize}
+            onPageChange={pg.setPage}
+            onEdit={openEdit}
+            onDelete={(s) => handleDelete(s.id)}
+            onToggleActive={handleToggleActive}
+            togglingId={
+              updateMutation.isPending ? updateMutation.variables?.id ?? null : null
+            }
+          />
+        ) : (
         <Table<Subject>
           rowKey="id"
           columns={columns}
@@ -564,6 +586,7 @@ export function DataTab({ active }: DataTabProps) {
           pagination={pg.pagination}
           scroll={{ x: true }}
         />
+        )}
       </Card>
 
       <SubjectForm
