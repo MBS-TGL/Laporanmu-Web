@@ -3,6 +3,7 @@ import {
   App,
   Button,
   Empty,
+  Grid,
   InputNumber,
   Popconfirm,
   Select,
@@ -17,6 +18,7 @@ import {
   DeleteOutlined,
   SaveOutlined,
 } from '@ant-design/icons'
+import { ClassSubjectListMobile } from './ClassSubjectListMobile'
 import { usePermissions } from '../../../shared/hooks/useProfile'
 import { useSubjectsBrief } from '../../subjects/hooks'
 import { useTeachersBriefForClasses } from '../hooks'
@@ -42,6 +44,8 @@ interface EditRow {
 export function SubjectsTab({ cls }: SubjectsTabProps) {
   const { message } = App.useApp()
   const { token } = theme.useToken()
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const { canWrite } = usePermissions()
 
   const academicYearId = cls.academic_year_id ?? undefined
@@ -299,6 +303,18 @@ export function SubjectsTab({ cls }: SubjectsTabProps) {
         </div>
       )}
 
+      {isMobile ? (
+        <ClassSubjectListMobile
+          rows={editRows}
+          loading={classSubjectsQuery.isPending}
+          canWrite={canWrite}
+          teacherOptions={teacherOptions}
+          teachersLoading={teachersQuery.isPending}
+          onTeacherChange={handleTeacherChange}
+          onKkmChange={handleKkmChange}
+          onRemove={handleRemove}
+        />
+      ) : (
       <Table<EditRow>
         rowKey="key"
         size="small"
@@ -324,6 +340,7 @@ export function SubjectsTab({ cls }: SubjectsTabProps) {
           ),
         }}
       />
+      )}
 
       {editRows.length > 0 && (
         <div
