@@ -131,7 +131,7 @@ const FINANCE_ITEMS: NavItem[] = [
 // ─── Master Data: referensi inti sistem ─────────────────────────────────────
 const MASTER_ITEMS: NavItem[] = [
   { to: '/students', label: 'Santri', icon: TeamOutlined, desc: 'Data induk santri aktif', perm: 'students:read', badge: 'students_no_class' },
-  { to: '/teachers', label: 'Guru', icon: IdcardOutlined, desc: 'Data guru, musyrif, dan tenaga kependidikan', perm: 'teachers:read' },
+  { to: '/teachers', label: 'Pegawai', icon: IdcardOutlined, desc: 'Data guru, musyrif, dan tenaga kependidikan', perm: 'teachers:read' },
   { to: '/classes', label: 'Kelas', icon: GroupOutlined, desc: 'Struktur kelas, tingkat, dan wali kelas', perm: 'classes:read' },
   { to: '/subjects', label: 'Mata Pelajaran', icon: OrderedListOutlined, desc: 'Daftar mata pelajaran, CP/TP, dan beban jam', perm: 'subjects:read' },
   { to: '/academic-years', label: 'Tahun Akademik', icon: CalendarOutlined, desc: 'Tahun ajaran, semester, slot jam, dan ruang', perm: 'academic_years:read' },

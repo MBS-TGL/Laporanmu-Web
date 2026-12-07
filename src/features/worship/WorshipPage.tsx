@@ -28,6 +28,7 @@ import { PageHeader } from '../../shared/components/PageHeader'
 import { TabActionsContext, useTabActions } from '../../shared/components/ActionsSlot'
 import { StatChip } from '../../shared/components/StatChip'
 import { usePermissions } from '../../shared/hooks/useProfile'
+import { useFlag } from '../../shared/hooks/useFeatureFlags'
 import { useUrlTab } from '../../shared/hooks/useUrlTab'
 import { useReportCardClasses, useReportCardStudents } from '../report-cards/hooks'
 import {
@@ -48,6 +49,7 @@ import {
   suppressCombinedPresets,
 } from './presets'
 import { WORSHIP_CATEGORY_LABEL, type WorshipCategory, type WorshipFormValues } from './types'
+import { MutabaahTab } from '../extras/MutabaahTab'
 import { WorshipToolbar } from './components/WorshipToolbar'
 import { MasteryGrid } from './components/MasteryGrid'
 import { ScoresGrid } from './components/ScoresGrid'
@@ -102,12 +104,18 @@ const nextSortOrder = (items: Array<{ sort_order: number }>) =>
  * kelas/mode terakhir diingat di perangkat.
  */
 export function WorshipPage() {
-  const { tab, setTab } = useUrlTab('wudhu', { keys: WORSHIP_CATEGORY_ORDER })
+  const kaihEnabled = useFlag('module.kaih', true)
+  const { tab, setTab } = useUrlTab('wudhu', {
+    keys: [...WORSHIP_CATEGORY_ORDER, ...(kaihEnabled ? ['mutabaah'] : [])],
+  })
+  const isMutabaah = kaihEnabled && tab === 'mutabaah'
   const category = (WORSHIP_CATEGORY_ORDER as readonly string[]).includes(tab)
     ? (tab as WorshipCategory)
     : 'wudhu'
   const { canWrite } = usePermissions()
-  const meta = TAB_META[category]
+  const meta = isMutabaah
+    ? { title: 'Ibadah', subtitle: 'Kebiasaan ibadah harian santri' }
+    : TAB_META[category]
   const [actionsHost, setActionsHost] = useState<HTMLDivElement | null>(null)
 
   // Filter bersama semua tab
@@ -147,29 +155,42 @@ export function WorshipPage() {
         extra={<div ref={setActionsHost} style={{ display: 'flex', alignItems: 'center' }} />}
       />
       <Tabs
-        activeKey={category}
+        activeKey={tab}
         onChange={setTab}
-        items={WORSHIP_CATEGORY_ORDER.map((cat) => ({
-          key: cat,
-          label: WORSHIP_CATEGORY_LABEL[cat],
-          children: (
-            <CategorySection
-              key={cat}
-              category={cat}
-              active={cat === category}
-              canWrite={canWrite}
-              classes={classes}
-              classId={activeClassId}
-              setClassId={setClassId}
-              mode={mode}
-              setMode={setMode}
-              month={month}
-              setMonth={setMonth}
-              search={search}
-              setSearch={setSearch}
-            />
-          ),
-        }))}
+        items={[
+          ...WORSHIP_CATEGORY_ORDER.map((cat) => ({
+            key: cat,
+            label: WORSHIP_CATEGORY_LABEL[cat],
+            children: (
+              <CategorySection
+                key={cat}
+                category={cat}
+                active={cat === category && !isMutabaah}
+                canWrite={canWrite}
+                classes={classes}
+                classId={activeClassId}
+                setClassId={setClassId}
+                mode={mode}
+                setMode={setMode}
+                month={month}
+                setMonth={setMonth}
+                search={search}
+                setSearch={setSearch}
+              />
+            ),
+          })),
+          ...(kaihEnabled
+            ? [
+                {
+                  // Tab terpisah: 7 KAIH mencatat KEBIASAAN harian, sedangkan
+                  // tab kategori di atas menilai KEMAHIRAN butir ibadah.
+                  key: 'mutabaah',
+                  label: '7 KAIH',
+                  children: <MutabaahTab />,
+                },
+              ]
+            : []),
+        ]}
       />
     </TabActionsContext.Provider>
   )

@@ -120,6 +120,15 @@ export const MODULE_REGISTRY: RbacModuleMeta[] = [
   },
   { key: 'media', label: 'Media Library', actions: [{ key: 'read', label: 'Lihat' }, { key: 'upload', label: 'Unggah' }, { key: 'delete', label: 'Hapus' }] },
   { key: 'trash', label: 'Sampah', actions: [{ key: 'read', label: 'Lihat' }, { key: 'restore', label: 'Pulihkan' }, { key: 'purge', label: 'Hapus Permanen' }] },
+  {
+    key: 'biometric',
+    label: 'Biometrik',
+    actions: [
+      { key: 'read', label: 'Lihat' },
+      { key: 'enroll', label: 'Daftarkan' },
+      { key: 'delete', label: 'Hapus' },
+    ],
+  },
 ]
 
 /** Semua permission yang sah, diturunkan dari registry. */
@@ -141,7 +150,7 @@ export function permissionSummary(value: Set<string>): { checked: number; total:
 /** Permission modul operasional (non-admin) — set default manager. */
 function operationalPermissions(): string[] {
   return MODULE_REGISTRY
-    .filter((m) => m.key !== 'admin' && m.key !== 'media' && m.key !== 'trash')
+    .filter((m) => m.key !== 'admin' && m.key !== 'media' && m.key !== 'trash' && m.key !== 'biometric')
     .flatMap((m) => m.actions.map((a) => `${m.key}:${a.key}`))
 }
 
