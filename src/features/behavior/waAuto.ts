@@ -1,6 +1,7 @@
 import { supabase } from '../../lib/supabase'
 import { fetchWaSettingsStatus, sendWaBroadcast } from '../students/api'
 import { waPhoneDigits } from '../students/wa'
+import { renderTemplate } from '../../shared/utils/wa'
 import type { BehaviorReport } from './types'
 
 /** Pesan WA default saat pelanggaran dicatat — merge tag manual, data laporan */
@@ -11,10 +12,6 @@ const TEMPLATE =
   'Total poin perilaku saat ini: {poin}.\n' +
   'Detail lengkap bisa dilihat di portal: {portal}\n\n' +
   'Mohon bimbingannya di rumah. Terima kasih.'
-
-function renderTemplate(body: string, fields: Record<string, string>): string {
-  return body.replace(/\{(\w+)\}/g, (_, tag: string) => fields[tag] ?? `{${tag}}`)
-}
 
 interface ViolationStudent {
   name: string

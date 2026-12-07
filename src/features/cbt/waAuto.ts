@@ -1,6 +1,7 @@
 import { supabase } from '../../lib/supabase'
 import { fetchWaSettingsStatus, sendWaBroadcast } from '../students/api'
 import { waPhoneDigits } from '../students/wa'
+import { renderTemplate } from '../../shared/utils/wa'
 import type { CbtAttempt } from './types'
 
 /**
@@ -13,10 +14,6 @@ const TEMPLATE =
   'Nilai: {skor}\n' +
   'Jawaban benar: {benar}\n\n' +
   'Terima kasih.'
-
-function renderTemplate(body: string, fields: Record<string, string>): string {
-  return body.replace(/\{(\w+)\}/g, (_, tag: string) => fields[tag] ?? `{${tag}}`)
-}
 
 /** Fire-and-forget: kegagalan hanya di-log, tidak memblokir alur grading. */
 export async function maybeSendCbtWa(attempt: CbtAttempt, finalScore: number | null): Promise<void> {

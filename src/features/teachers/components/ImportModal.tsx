@@ -36,6 +36,7 @@ import { IconBox } from '../../../shared/components/IconBox'
 import { ModalFooter } from '../../../shared/components/ModalFooter'
 import { UploadDropzone } from '../../../shared/components/UploadDropzone'
 import { WizardSteps } from '../../../shared/components/WizardSteps'
+import { columnLetter, matchHeaders, sampleValues } from '../../../shared/import/parseHelpers'
 import { logAudit } from '../../../shared/utils/auditLogger'
 import {
   importTeachers,
@@ -275,48 +276,8 @@ async function readFileToTable(file: File): Promise<string[][]> {
 // Pemetaan kolom otomatis
 // ---------------------------------------------------------------------------
 
-function normHeader(value: string) {
-  return value
-    .replace(/^\ufeff/, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim()
-}
-
 function autoMatch(headers: string[]): Mapping {
-  const normalized = headers.map(normHeader)
-  const used = new Set<number>()
-  const mapping: Mapping = {}
-  for (const field of FIELDS) {
-    const names = new Set([field.key, ...field.aliases].map(normHeader))
-    const index = normalized.findIndex((h, i) => !used.has(i) && names.has(h))
-    if (index >= 0) {
-      mapping[field.key] = index
-      used.add(index)
-    }
-  }
-  return mapping
-}
-
-function columnLetter(index: number) {
-  let n = index
-  let letters = ''
-  do {
-    letters = String.fromCharCode(65 + (n % 26)) + letters
-    n = Math.floor(n / 26) - 1
-  } while (n >= 0)
-  return letters
-}
-
-function sampleValues(rows: string[][], index?: number) {
-  if (index === undefined) return []
-  const values: string[] = []
-  for (const row of rows) {
-    const v = row[index]?.trim()
-    if (v) values.push(v)
-    if (values.length === 2) break
-  }
-  return values
+  return matchHeaders(headers, FIELDS, { includeLabel: false }) as Mapping
 }
 
 // ---------------------------------------------------------------------------

@@ -22,6 +22,7 @@ import Papa from 'papaparse'
 import { AppModal } from '../../../shared/components/AppModal'
 import { ModalNotice } from '../../../shared/components/ModalNotice'
 import { formatDisplayName } from '../../../shared/utils/displayName'
+import { downloadCsvBlob as downloadCsv } from '../../../shared/import/readFile'
 import {
   checkAlumniDuplicate,
   validateAlumniRow,
@@ -91,16 +92,6 @@ const SAMPLE_ROWS = [
     no_hp: '081987654321',
   },
 ]
-
-function downloadCsv(filename: string, csv: string) {
-  const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = filename
-  link.click()
-  URL.revokeObjectURL(url)
-}
 
 function handleDownloadTemplateXlsx() {
   void import('xlsx').then((XLSX) => {

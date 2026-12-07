@@ -35,6 +35,7 @@ import { IconBox } from '../../../shared/components/IconBox'
 import { ModalFooter } from '../../../shared/components/ModalFooter'
 import { ModalNotice } from '../../../shared/components/ModalNotice'
 import { ModalSection } from '../../../shared/components/ModalSection'
+import { columnLetter, normHeader, sampleValues } from '../../../shared/import/parseHelpers'
 import { UploadDropzone } from '../../../shared/components/UploadDropzone'
 import { formatDisplayName } from '../../../shared/utils/displayName'
 import { useCreateGateLogsBulk, useGateStudentIndex } from '../hooks'
@@ -81,14 +82,6 @@ const TEMPLATE_ROWS: Record<FieldKey, string>[] = [
   { kode: 'SIS-2025-0002', arah: 'keluar', waktu: '2026-01-05 16:30', catatan: 'Pulang izin' },
 ]
 
-function normHeader(value: string) {
-  return value
-    .replace(/^\ufeff/, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim()
-}
-
 function autoMatch(headers: string[]): Mapping {
   const normalized = headers.map(normHeader)
   const used = new Set<number>()
@@ -126,27 +119,6 @@ function autoMatch(headers: string[]): Mapping {
     }
   }
   return mapping
-}
-
-function columnLetter(index: number) {
-  let n = index
-  let letters = ''
-  do {
-    letters = String.fromCharCode(65 + (n % 26)) + letters
-    n = Math.floor(n / 26) - 1
-  } while (n >= 0)
-  return letters
-}
-
-function sampleValues(rows: string[][], index?: number) {
-  if (index === undefined) return []
-  const values: string[] = []
-  for (const row of rows) {
-    const v = row[index]?.trim()
-    if (v) values.push(v)
-    if (values.length === 2) break
-  }
-  return values
 }
 
 // Kolom inti yang ditampilkan di contoh modal — semua kolom template ikut tampil

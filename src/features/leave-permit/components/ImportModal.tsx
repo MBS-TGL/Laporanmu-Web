@@ -33,6 +33,7 @@ import { ModalFooter } from '../../../shared/components/ModalFooter'
 import { ModalNotice } from '../../../shared/components/ModalNotice'
 import { ModalSection } from '../../../shared/components/ModalSection'
 import { UploadDropzone } from '../../../shared/components/UploadDropzone'
+import { downloadCsvBlob as downloadCsv } from '../../../shared/import/readFile'
 import { formatDisplayName } from '../../../shared/utils/displayName'
 import {
   FIELDS,
@@ -95,16 +96,6 @@ async function readFileRows(file: File): Promise<string[][]> {
       error: (err) => reject(err),
     })
   })
-}
-
-function downloadCsv(filename: string, csv: string) {
-  const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = filename
-  link.click()
-  URL.revokeObjectURL(url)
 }
 
 // Header CSV error dipertahankan dari versi lama

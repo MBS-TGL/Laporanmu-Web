@@ -1,5 +1,8 @@
 import dayjs from 'dayjs'
 import type { PermitStudentBrief } from './types'
+import { columnLetter, normHeader, sampleValues } from '../../shared/import/parseHelpers'
+
+export { columnLetter, sampleValues }
 
 /**
  * Fungsi validasi murni (tanpa UI) untuk impor izin & parser hasil scan QR.
@@ -278,13 +281,7 @@ const TEMPLATE_ROWS: Record<PermitFieldKey, string>[] = [
   },
 ]
 
-export function normHeader(value: string) {
-  return value
-    .replace(/^\ufeff/, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim()
-}
+export { normHeader }
 
 export function autoMatch(headers: string[]): PermitMapping {
   const normalized = headers.map(normHeader)
@@ -321,27 +318,6 @@ export function autoMatch(headers: string[]): PermitMapping {
     }
   }
   return mapping
-}
-
-export function columnLetter(index: number) {
-  let n = index
-  let letters = ''
-  do {
-    letters = String.fromCharCode(65 + (n % 26)) + letters
-    n = Math.floor(n / 26) - 1
-  } while (n >= 0)
-  return letters
-}
-
-export function sampleValues(rows: string[][], index?: number) {
-  if (index === undefined) return []
-  const values: string[] = []
-  for (const row of rows) {
-    const v = row[index]?.trim()
-    if (v) values.push(v)
-    if (values.length === 2) break
-  }
-  return values
 }
 
 // Kolom inti yang ditampilkan di contoh modal (maks 7). Semua kolom wajib

@@ -1,5 +1,8 @@
 import { MEDICINE_UNIT_VALUES } from './constants'
 import type { HealthStatus } from './types'
+import { byNaturalOrder, columnLetter, matchHeaders, normHeader, sampleValues } from '../../shared/import/parseHelpers'
+
+export { columnLetter, sampleValues }
 
 /**
  * Parsing murni (tanpa efek samping) untuk impor kesehatan Excel/CSV:
@@ -216,8 +219,6 @@ const TEMPLATE_ROWS: Record<FieldKey, string>[] = [
   },
 ]
 
-const byNaturalOrder = (a: string, b: string) => a.localeCompare(b, 'id', { numeric: true })
-
 export function downloadTemplate(refs?: { medicines?: string[] }) {
   // xlsx (bukan CSV) supaya sheet "Petunjuk" ikut terbawa; sheet pertama =
   // data, karena readSheet membaca SheetNames[0]
@@ -268,48 +269,10 @@ export function downloadTemplate(refs?: { medicines?: string[] }) {
 // Pemetaan kolom otomatis
 // ------------------------------------------------------------
 
-export function normHeader(value: string) {
-  return value
-    .replace(/^\ufeff/, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim()
-}
+export { normHeader }
 
 export function autoMatch(headers: string[]): Mapping {
-  const normalized = headers.map(normHeader)
-  const used = new Set<number>()
-  const mapping: Mapping = {}
-  for (const field of FIELDS) {
-    const names = new Set([field.key, field.label, ...field.aliases].map(normHeader))
-    const index = normalized.findIndex((h, i) => !used.has(i) && names.has(h))
-    if (index >= 0) {
-      mapping[field.key] = index
-      used.add(index)
-    }
-  }
-  return mapping
-}
-
-export function columnLetter(index: number) {
-  let n = index
-  let letters = ''
-  do {
-    letters = String.fromCharCode(65 + (n % 26)) + letters
-    n = Math.floor(n / 26) - 1
-  } while (n >= 0)
-  return letters
-}
-
-export function sampleValues(rows: string[][], index?: number) {
-  if (index === undefined) return []
-  const values: string[] = []
-  for (const row of rows) {
-    const v = row[index]?.trim()
-    if (v) values.push(v)
-    if (values.length === 2) break
-  }
-  return values
+  return matchHeaders(headers, FIELDS) as Mapping
 }
 
 // ------------------------------------------------------------

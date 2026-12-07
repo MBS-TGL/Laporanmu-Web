@@ -2,6 +2,7 @@ import { supabase } from '../../lib/supabase'
 import { fetchWaSettingsStatus, sendWaBroadcast } from '../students/api'
 import { waPhoneDigits } from '../students/wa'
 import { resolveGuardianPhone } from '../../shared/utils/guardianPhone'
+import { renderTemplate } from '../../shared/utils/wa'
 import { formatRupiah } from './api'
 import type { SavingsAccount, SavingsTxnKind } from './types'
 
@@ -16,10 +17,6 @@ const TEMPLATE =
   'Saldo saat ini: {saldo}\n' +
   'Dicatat pada {tanggal}.\n\n' +
   'Terima kasih.'
-
-function renderTemplate(body: string, fields: Record<string, string>): string {
-  return body.replace(/\{(\w+)\}/g, (_, tag: string) => fields[tag] ?? `{${tag}}`)
-}
 
 interface SavingsStudent {
   name: string

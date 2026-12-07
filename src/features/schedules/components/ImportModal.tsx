@@ -31,6 +31,7 @@ import { AppModal } from '../../../shared/components/AppModal'
 import { ModalFooter } from '../../../shared/components/ModalFooter'
 import { UploadDropzone } from '../../../shared/components/UploadDropzone'
 import { WizardSteps } from '../../../shared/components/WizardSteps'
+import { matchHeaders } from '../../../shared/import/parseHelpers'
 import {
   useBulkCreateSchedules,
   useClassesBrief,
@@ -115,27 +116,8 @@ interface ImportModalProps {
   onClose: () => void
 }
 
-function normHeader(value: string) {
-  return value
-    .replace(/^\ufeff/, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim()
-}
-
 function autoMatchHeaders(headers: string[]): Mapping {
-  const normalized = headers.map(normHeader)
-  const used = new Set<number>()
-  const mapping: Mapping = {}
-  for (const field of SCHEDULE_FIELDS) {
-    const names = new Set([field.key, ...field.aliases].map(normHeader))
-    const index = normalized.findIndex((h, i) => !used.has(i) && names.has(h))
-    if (index >= 0) {
-      mapping[field.key] = index
-      used.add(index)
-    }
-  }
-  return mapping
+  return matchHeaders(headers, SCHEDULE_FIELDS, { includeLabel: false }) as Mapping
 }
 
 export function ImportModal({ open, existing, onClose }: ImportModalProps) {

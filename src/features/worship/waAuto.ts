@@ -1,6 +1,7 @@
 import { fetchWaSettingsStatus, sendWaBroadcast } from '../students/api'
 import { supabase } from '../../lib/supabase'
 import { waPhoneDigits } from '../students/wa'
+import { renderTemplate } from '../../shared/utils/wa'
 import { WORSHIP_CATEGORY_LABEL } from './types'
 import type { WorshipCategory } from './types'
 
@@ -21,10 +22,6 @@ const TEMPLATE =
   '{kategori}: {butir}\n\n' +
   'Mari bersama membimbing kelanjutan pembinaannya.\n' +
   'Barakallahu fiikum.'
-
-function renderTemplate(body: string, fields: Record<string, string>): string {
-  return body.replace(/\{(\w+)\}/g, (_, tag: string) => fields[tag] ?? `{${tag}}`)
-}
 
 /** Kirim WA kemahiran (fire-and-forget) bila toggle aktif & belum pernah terkirim. */
 export async function maybeSendMasteryWa(

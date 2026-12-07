@@ -17,3 +17,12 @@ export function canWhatsApp(phone?: string | null): boolean {
   if (!phone) return false
   return waPhoneDigits(phone).length >= 9
 }
+
+/**
+ * Ganti merge tag `{tag}` pada template pesan dengan nilai dari `fields`.
+ * Tag yang tidak punya nilai dibiarkan apa adanya (`{tag}`) agar pesan tidak
+ * diam-diam kehilangan konteks. Satu sumber untuk semua fitur WA.
+ */
+export function renderTemplate(body: string, fields: Record<string, string>): string {
+  return body.replace(/\{(\w+)\}/g, (_, tag: string) => fields[tag] ?? `{${tag}}`)
+}

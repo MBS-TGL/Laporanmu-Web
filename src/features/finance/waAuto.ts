@@ -2,6 +2,7 @@ import { supabase } from '../../lib/supabase'
 import { fetchWaSettingsStatus, sendWaBroadcast } from '../students/api'
 import { waPhoneDigits } from '../students/wa'
 import { resolveGuardianPhone } from '../../shared/utils/guardianPhone'
+import { renderTemplate } from '../../shared/utils/wa'
 import { formatRupiah } from './sppUtil'
 import type { SppPayment } from './types'
 
@@ -16,10 +17,6 @@ const TEMPLATE =
   'Nominal: {nominal}\n' +
   'Sisa tagihan: {sisa}\n\n' +
   'Terima kasih.'
-
-function renderTemplate(body: string, fields: Record<string, string>): string {
-  return body.replace(/\{(\w+)\}/g, (_, tag: string) => fields[tag] ?? `{${tag}}`)
-}
 
 interface SppStudent {
   name: string

@@ -1,6 +1,7 @@
 import { fetchWaSettingsStatus, sendWaBroadcast } from '../students/api'
 import { waPhoneDigits } from '../students/wa'
 import { resolveGuardianPhone } from '../../shared/utils/guardianPhone'
+import { renderTemplate } from '../../shared/utils/wa'
 import dayjs from 'dayjs'
 import type { BookLoan } from './types'
 
@@ -14,10 +15,6 @@ const TEMPLATE =
   'Batas pengembalian: {batas} ({telat} hari lewat).\n\n' +
   'Mohon bantuan agar buku segera dikembalikan ke perpustakaan.\n' +
   'Terima kasih.'
-
-function renderTemplate(body: string, fields: Record<string, string>): string {
-  return body.replace(/\{(\w+)\}/g, (_, tag: string) => fields[tag] ?? `{${tag}}`)
-}
 
 /** Kirim pengingat keterlambatan (manual). Mengembalikan hasil agar UI bisa memberi tahu. */
 export async function sendOverdueReminder(loan: BookLoan): Promise<{ ok: boolean; reason?: string }> {

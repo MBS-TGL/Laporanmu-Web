@@ -16,13 +16,13 @@ describe('COUNSELING_CODEC', () => {
   it('membaca semua filter termasuk rentang tanggal', () => {
     expect(
       COUNSELING_CODEC.parse(
-        new URLSearchParams('q=bola&kategori=akademik&urgensi=high&status=open&dari=2026-01-01&sampai=2026-01-31'),
+        new URLSearchParams('q=bola&kategori=academic&urgensi=high&status=in_progress&dari=2026-01-01&sampai=2026-01-31'),
       ),
     ).toEqual({
       search: 'bola',
-      category: 'akademik',
+      category: 'academic',
       urgency: 'high',
-      status: 'open',
+      status: 'in_progress',
       from: '2026-01-01',
       to: '2026-01-31',
     })
@@ -51,9 +51,9 @@ describe('COUNSELING_CODEC', () => {
   it('round-trip menghasilkan tampilan yang sama', () => {
     const view = {
       search: 'malas',
-      category: 'akademik' as const,
+      category: 'academic' as const,
       urgency: 'high' as const,
-      status: 'open' as const,
+      status: 'in_progress' as const,
       from: '2026-02-01',
       to: '2026-02-28',
     }

@@ -21,6 +21,7 @@ import Papa from 'papaparse'
 import { AppModal } from '../../../shared/components/AppModal'
 import { ModalFooter } from '../../../shared/components/ModalFooter'
 import { UploadDropzone } from '../../../shared/components/UploadDropzone'
+import { downloadCsvBlob as downloadCsv } from '../../../shared/import/readFile'
 import { MONTH_NAMES, STATUS_META } from '../constants'
 import { parseAttendanceTable, type ParsedImportRow } from '../importParse'
 import type { AttendanceDays } from '../types'
@@ -77,16 +78,6 @@ async function readFileRows(file: File): Promise<string[][]> {
 }
 
 const DAY_HEADERS = (daysInMonth: number) => Array.from({ length: daysInMonth }, (_, i) => String(i + 1))
-
-function downloadCsv(filename: string, csv: string) {
-  const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = filename
-  link.click()
-  URL.revokeObjectURL(url)
-}
 
 const SAMPLE = [
   { kode: 'LPM-0001-001', nama: 'Ahmad Fulan' },

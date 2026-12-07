@@ -2,6 +2,7 @@ import { supabase } from '../../lib/supabase'
 import { fetchWaSettingsStatus, sendWaBroadcast } from '../students/api'
 import { waPhoneDigits } from '../students/wa'
 import { pickGuardianContact } from '../../shared/utils/guardianPhone'
+import { renderTemplate } from '../../shared/utils/wa'
 
 /**
  * WA wali saat santri alpa jam pelajaran (P2, toggle auto_absen_mapel_wa).
@@ -14,10 +15,6 @@ const TEMPLATE =
   '{tanggal}, jam {jam} ({mapel}).\n\n' +
   'Mohon konfirmasi ke sekolah bila ada ketidakhadiran yang belum diizinkan.\n' +
   'Terima kasih perhatian dan kerja samanya.'
-
-function renderTemplate(body: string, fields: Record<string, string>): string {
-  return body.replace(/\{(\w+)\}/g, (_, tag: string) => fields[tag] ?? `{${tag}}`)
-}
 
 const debounceKey = (studentId: string, date: string) => `laporanmu_wa_absen_mapel_${studentId}_${date}`
 

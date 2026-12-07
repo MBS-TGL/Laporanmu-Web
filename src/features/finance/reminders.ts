@@ -2,6 +2,7 @@ import { formatRupiah, outstandingOf } from './sppUtil'
 import { fetchWaSettingsStatus, sendWaBroadcast } from '../students/api'
 import { waPhoneDigits } from '../students/wa'
 import { resolveGuardianPhone } from '../../shared/utils/guardianPhone'
+import { renderTemplate } from '../../shared/utils/wa'
 import type { SppObligation } from './types'
 
 /**
@@ -15,10 +16,6 @@ const TEMPLATE =
   'Total tunggakan: {total}\n\n' +
   'Mohon segera diselesaikan. Bila sudah dibayar, abaikan pesan ini.\n' +
   'Terima kasih.'
-
-function renderTemplate(body: string, fields: Record<string, string>): string {
-  return body.replace(/\{(\w+)\}/g, (_, tag: string) => fields[tag] ?? `{${tag}}`)
-}
 
 export interface ReminderResult {
   studentName: string

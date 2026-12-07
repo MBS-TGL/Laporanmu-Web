@@ -1,10 +1,10 @@
-import { useMemo, useRef, useState } from 'react'
-import type { Dayjs } from 'dayjs'
-import { useSearchParams } from 'react-router-dom'
+import { useCallback, useMemo, useRef } from 'react'
+import dayjs, { type Dayjs } from 'dayjs'
 import type { InputRef } from 'antd'
-import { useDebounce } from '../../shared/hooks/useDebounce'
 import { useClassesBrief } from '../students/hooks'
 import type { FilterChip } from '../../shared/components/FilterChips'
+import { useUrlView, useSearchField } from '../../shared/view/useUrlView'
+import { PERMIT_CODEC, PERMIT_VIEW_PARAMS } from './permitView'
 import { filterPermits, STATUS_META, type PermitFilters } from './permitUtils'
 import type { LeavePermit, PermitStatus } from './types'
 
@@ -14,15 +14,22 @@ import type { LeavePermit, PermitStatus } from './types'
  * hasil filter in-memory. Dipakai PermitPage.
  */
 export function usePermitFilters(permits: LeavePermit[]) {
-  const [searchParams, setSearchParams] = useSearchParams()
-
-  const [statusFilter, setStatusFilter] = useState<PermitStatus | ''>(
-    (searchParams.get('status') as PermitStatus | null) ?? '',
+  const { view: permitView, setView: setPermitView, clearView: clearPermitView } = useUrlView(
+    PERMIT_CODEC,
+    { persistKey: 'permit_view', ownedParams: PERMIT_VIEW_PARAMS },
   )
-  const [search, setSearch] = useState('')
-  const debouncedSearch = useDebounce(search)
-  const [dateRange, setDateRange] = useState<[Dayjs, Dayjs] | null>(null)
-  const [classId, setClassId] = useState<string | undefined>(undefined)
+
+  const statusFilter = permitView.status
+  // useSearchField menahan tulisan ke URL selama pengguna mengetik (delay
+  // bawaan 250ms), jadi input tetap responsif tanpa menulis URL tiap huruf.
+  // Yang jadi sumber filter adalah nilai di URL, bukan nilai input.
+  const { search, setSearch } = useSearchField(permitView.search, setPermitView)
+  const debouncedSearch = permitView.search
+  const dateRange = useMemo<[Dayjs, Dayjs] | null>(
+    () => (permitView.from && permitView.to ? [dayjs(permitView.from), dayjs(permitView.to)] : null),
+    [permitView.from, permitView.to],
+  )
+  const classId = permitView.classId || undefined
   const searchInputRef = useRef<InputRef | null>(null)
 
   const classesQuery = useClassesBrief()
@@ -40,11 +47,24 @@ export function usePermitFilters(permits: LeavePermit[]) {
 
   const filtered = useMemo(() => filterPermits(permits, filters), [permits, filters])
 
-  /** Ganti status + sinkronkan ke URL untuk deep-link */
-  const changeStatus = (next: PermitStatus | '') => {
-    setStatusFilter(next)
-    setSearchParams(next ? { status: next } : {}, { replace: true })
-  }
+  const setClassId = useCallback(
+    (next: string | undefined) => setPermitView({ classId: next ?? '' }),
+    [setPermitView],
+  )
+  const setDateRange = useCallback(
+    (next: [Dayjs, Dayjs] | null) =>
+      setPermitView({
+        from: next ? next[0].format('YYYY-MM-DD') : '',
+        to: next ? next[1].format('YYYY-MM-DD') : '',
+      }),
+    [setPermitView],
+  )
+
+  /** Ganti status; ikut tersimpan di URL untuk deep-link. */
+  const changeStatus = useCallback(
+    (next: PermitStatus | '') => setPermitView({ status: next }),
+    [setPermitView],
+  )
 
   const chips = useMemo<FilterChip[]>(() => {
     const list: FilterChip[] = []
@@ -62,9 +82,22 @@ export function usePermitFilters(permits: LeavePermit[]) {
         onClear: () => setDateRange(null),
       })
     }
+    if (list.length > 1) {
+      list.push({ key: 'reset-all', label: 'Hapus semua filter', onClear: clearPermitView })
+    }
     return list
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statusFilter, debouncedSearch, classId, dateRange, classesQuery.data])
+  }, [
+    statusFilter,
+    debouncedSearch,
+    classId,
+    dateRange,
+    classesQuery.data,
+    changeStatus,
+    setSearch,
+    setClassId,
+    setDateRange,
+    clearPermitView,
+  ])
 
   return {
     search,
