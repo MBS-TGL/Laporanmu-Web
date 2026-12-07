@@ -3,6 +3,7 @@ import {
   Button,
   Card,
   Empty,
+  Grid,
   Input,
   Segmented,
   Select,
@@ -30,6 +31,7 @@ import { useAcademicYearsBrief } from '../classes/hooks'
 import { useClassSubjectsByYear } from '../classes/hooks'
 import { useTeachers } from './hooks'
 import { AssignModal } from './components/AssignModal'
+import { LoadListMobile } from './components/LoadListMobile'
 import type { Teacher } from './types'
 
 interface TeacherLoadRow {
@@ -63,6 +65,8 @@ interface ClassCoverageRow {
 
 export function LoadPage({ active }: { active: boolean }) {
   const { token } = theme.useToken()
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const { canWrite } = usePermissions()
 
   const yearsQuery = useAcademicYearsBrief()
@@ -429,7 +433,24 @@ export function LoadPage({ active }: { active: boolean }) {
           />
         </div>
 
-        {viewMode === 'teacher' ? (
+        {isMobile ? (
+          <LoadListMobile
+            mode={viewMode}
+            teacherRows={filteredTeacherRows}
+            classRows={filteredClassRows}
+            loading={teachersQuery.isPending || csQuery.isPending}
+            canWrite={canWrite}
+            pagination={
+              viewMode === 'teacher'
+                ? { page: pgTeacher.page, pageSize: pgTeacher.pageSize }
+                : { page: pgClass.page, pageSize: pgClass.pageSize }
+            }
+            onPageChange={viewMode === 'teacher' ? pgTeacher.setPage : pgClass.setPage}
+            onAssign={(teacherId) =>
+              setAssignTeacher(allTeachers.find((t) => t.id === teacherId) ?? null)
+            }
+          />
+        ) : viewMode === 'teacher' ? (
           <Table<TeacherLoadRow>
             rowKey="teacherId"
             size="middle"
