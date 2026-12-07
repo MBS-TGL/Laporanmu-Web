@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type Key } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type Key } from 'react'
 import {
   App,
   Button,
@@ -42,6 +42,8 @@ import { formatDisplayName } from '../../shared/utils/displayName'
 import { supabase } from '../../lib/supabase'
 import { useDebounce } from '../../shared/hooks/useDebounce'
 import { useTablePagination } from '../../shared/hooks/useTablePagination'
+import { useUrlView, useSearchField } from '../../shared/view/useUrlView'
+import { COUNSELING_CODEC, COUNSELING_VIEW_PARAMS } from './counselingView'
 import { useStudentDetail } from '../students/useStudentDetail'
 import {
   useCounselingLogs,
@@ -84,13 +86,43 @@ function CounselingSessions({ active = true }: { active?: boolean }) {
   const { open: openStudentDetail } = useStudentDetail()
   const [searchParams, setSearchParams] = useSearchParams()
 
-  // Filter tabel
-  const [search, setSearch] = useState('')
+  // Filter tabel — hidup di URL. Kuncinya berbeda dari deep-link formulir
+  // (`new`/`studentId`/`complaint`) supaya keduanya tidak saling menghapus.
+  const { view: bkView, setView: setBkView, clearView: clearBkView } = useUrlView(COUNSELING_CODEC, {
+    persistKey: 'counseling_view',
+    ownedParams: COUNSELING_VIEW_PARAMS,
+  })
+  const { search, setSearch } = useSearchField(bkView.search, setBkView)
   const debouncedSearch = useDebounce(search)
-  const [category, setCategory] = useState<CounselingCategory | undefined>()
-  const [urgency, setUrgency] = useState<CounselingUrgency | undefined>()
-  const [status, setStatus] = useState<CounselingStatus | undefined>()
-  const [dateRange, setDateRange] = useState<[Dayjs, Dayjs] | null>(null)
+  const category = bkView.category || undefined
+  const urgency = bkView.urgency || undefined
+  const status = bkView.status || undefined
+  // useMemo: `dateRange` dipakai sebagai dependensi useMemo lain (filters), jadi
+  // kalau array baru dibuat tiap render, daftar sesi ikut difetch ulang terus.
+  const dateRange = useMemo<[Dayjs, Dayjs] | null>(
+    () => (bkView.from && bkView.to ? [dayjs(bkView.from), dayjs(bkView.to)] : null),
+    [bkView.from, bkView.to],
+  )
+  const setCategory = useCallback(
+    (next: CounselingCategory | undefined) => setBkView({ category: next ?? '' }),
+    [setBkView],
+  )
+  const setUrgency = useCallback(
+    (next: CounselingUrgency | undefined) => setBkView({ urgency: next ?? '' }),
+    [setBkView],
+  )
+  const setStatus = useCallback(
+    (next: CounselingStatus | undefined) => setBkView({ status: next ?? '' }),
+    [setBkView],
+  )
+  const setDateRange = useCallback(
+    (next: [Dayjs, Dayjs] | null) =>
+      setBkView({
+        from: next ? next[0].format('YYYY-MM-DD') : '',
+        to: next ? next[1].format('YYYY-MM-DD') : '',
+      }),
+    [setBkView],
+  )
   // Tabel server-paginated: total asli dari logsQuery, di-override di prop Table.
   const pg = useTablePagination(0, { label: 'sesi' })
 
@@ -325,8 +357,25 @@ function CounselingSessions({ active = true }: { active?: boolean }) {
         onClear: () => setDateRange(null),
       })
     }
+    // Satu chip untuk membersihkan semuanya: dengan enam filter, menghapus
+    // satu per satu jadi pekerjaan yang tidak perlu.
+    if (chips.length > 1) {
+      chips.push({ key: 'reset-all', label: 'Hapus semua filter', onClear: clearBkView })
+    }
     return chips
-  }, [search, category, urgency, status, dateRange])
+  }, [
+    search,
+    category,
+    urgency,
+    status,
+    dateRange,
+    clearBkView,
+    setSearch,
+    setCategory,
+    setUrgency,
+    setStatus,
+    setDateRange,
+  ])
 
   const shortcutItems: ShortcutItem[] = [
     { keys: ['N'], label: 'Catat Sesi BK', group: 'Aksi', run: openCreate, when: canWrite },

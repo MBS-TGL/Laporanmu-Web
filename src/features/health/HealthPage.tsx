@@ -44,6 +44,8 @@ import { StatusTag } from '../../shared/components/StatusTag'
 import { usePermissions } from '../../shared/hooks/useProfile'
 import { useTablePagination } from '../../shared/hooks/useTablePagination'
 import { logAudit } from '../../shared/utils/auditLogger'
+import { useUrlView, useSearchField } from '../../shared/view/useUrlView'
+import { HEALTH_CODEC, HEALTH_VIEW_PARAMS } from './healthView'
 import { useStudentDetail } from '../students/useStudentDetail'
 import { supabase } from '../../lib/supabase'
 import {
