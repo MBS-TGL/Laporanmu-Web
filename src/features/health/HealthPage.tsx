@@ -80,7 +80,24 @@ export function HealthPage() {
   const isMobile = !screens.md
   const { canWrite, canDelete } = usePermissions()
   const { open: openStudentDetail } = useStudentDetail()
-  const [tab, setTab] = useState<TabKey>('rekam')
+  // Filter dan tab hidup di URL: refresh, tautan, dan tombol kembali
+  // menghasilkan tampilan yang sama.
+  const { view: healthView, setView: setHealthView } = useUrlView(HEALTH_CODEC, {
+    persistKey: 'health_view',
+    ownedParams: HEALTH_VIEW_PARAMS,
+  })
+  const { search, setSearch } = useSearchField(healthView.search, setHealthView)
+  const period = healthView.period
+  const statusFilter = healthView.status
+  const classFilter = healthView.className || 'all'
+  const tab = healthView.tab
+  // Tab dan filter ditulis bersama: setSearchParams menangkap searchParams dari
+  // render saat handler dibuat, jadi dua panggilan berurutan saling menimpa.
+  const setTab = (next: TabKey) => setHealthView({ tab: next })
+  const setPeriod = (next: HealthPeriod) => setHealthView({ period: next })
+  const setStatusFilter = (next: HealthStatus | 'all') => setHealthView({ status: next })
+  const setClassFilter = (next: string) => setHealthView({ className: next === 'all' ? '' : next })
+  const [medSearch, setMedSearch] = useState('')
   const [logOpen, setLogOpen] = useState(false)
   const [formStudentId, setFormStudentId] = useState<string | undefined>(undefined)
   const [medicineOpen, setMedicineOpen] = useState(false)
@@ -91,12 +108,9 @@ export function HealthPage() {
   const [exportOpen, setExportOpen] = useState(false)
   const [detailLogId, setDetailLogId] = useState<string | null>(null)
 
-  // Filter tab rekam — semua client-side (logs sudah termuat penuh)
-  const [search, setSearch] = useState('')
-  const [period, setPeriod] = useState<HealthPeriod>('all')
-  const [statusFilter, setStatusFilter] = useState<HealthStatus | 'all'>('all')
-  const [classFilter, setClassFilter] = useState<string | 'all'>('all')
-  const [medSearch, setMedSearch] = useState('')
+  // Filter tab rekam — semua client-side (logs sudah termuat penuh).
+  // Nilainya datang dari URL di atas; yang tersisa lokal hanya pencarian stok
+  // obat dan seleksi baris.
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([])
 
   const medicinesQuery = useMedicines()
@@ -594,8 +608,12 @@ export function HealthPage() {
           color="sky"
           active={tab === 'rekam' && period === 'today'}
           onClick={() => {
-            setTab('rekam')
-            setPeriod('today')
+            // Tab dan periode satu patch: dua setter terpisah akan saling
+            // menimpa karena setSearchParams menangkap searchParams lama.
+            // Klik ulang mengembalikan periode ke semua, bukan menyalakan
+            // filter yang sama terus-menerus.
+            const alreadyToday = tab === 'rekam' && period === 'today'
+            setHealthView({ tab: 'rekam', period: alreadyToday ? 'all' : 'today' })
           }}
         />
         <StatChip
@@ -621,12 +639,11 @@ export function HealthPage() {
         medicines={medicines}
         today={today}
         onSearchComplaint={(term) => {
-          setSearch(term)
-          setTab('rekam')
+          // Satu patch: pencarian dan tab ditulis bersama.
+          setHealthView({ search: term, tab: 'rekam' })
         }}
         onFilterClass={(className) => {
-          setClassFilter(className)
-          setTab('rekam')
+          setHealthView({ className, tab: 'rekam' })
         }}
       />
 

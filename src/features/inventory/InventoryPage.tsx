@@ -40,6 +40,8 @@ import { useDebounce } from '../../shared/hooks/useDebounce'
 import { useShortcuts, type ShortcutItem } from '../../shared/hooks/useShortcuts'
 import { usePermissions } from '../../shared/hooks/useProfile'
 import { useTablePagination } from '../../shared/hooks/useTablePagination'
+import { useUrlView, useSearchField } from '../../shared/view/useUrlView'
+import { INVENTORY_CODEC, INVENTORY_VIEW_PARAMS } from './inventoryView'
 import { useCreateItem, useDeleteItem, useItems, useUpdateItem } from './hooks'
 import { ItemForm } from './components/ItemForm'
 import { CONDITION_COLORS, CONDITION_OPTIONS } from './ConditionOptions'
@@ -53,11 +55,19 @@ export function InventoryPage() {
   const isMobile = !screens.md
   const { canWrite, canDelete } = usePermissions()
 
-  const [search, setSearch] = useState('')
+  // Filter hidup di URL: refresh dan tautan yang dibagikan membuka daftar yang sama.
+  const { view: invView, setView: setInvView, clearView: clearInvView } = useUrlView(INVENTORY_CODEC, {
+    persistKey: 'inventory_view',
+    ownedParams: INVENTORY_VIEW_PARAMS,
+  })
+  const { search, setSearch } = useSearchField(invView.search, setInvView)
   const debouncedSearch = useDebounce(search, 300)
-  const [category, setCategory] = useState<string | undefined>(undefined)
-  const [condition, setCondition] = useState<ItemCondition | ''>('')
-  const [lowOnly, setLowOnly] = useState(false)
+  const category = invView.category || undefined
+  const setCategory = (next: string | undefined) => setInvView({ category: next ?? '' })
+  const condition = invView.condition
+  const setCondition = (next: ItemCondition | '') => setInvView({ condition: next })
+  const lowOnly = invView.lowOnly
+  const setLowOnly = (next: boolean) => setInvView({ lowOnly: next })
 
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<InventoryItem | null>(null)
@@ -102,12 +112,11 @@ export function InventoryPage() {
 
   const { setPage } = pg
   const resetFilters = useCallback(() => {
-    setSearch('')
-    setCategory(undefined)
-    setCondition('')
-    setLowOnly(false)
+    // Satu tulisan ke URL; empat setter berturut-turut saling menimpa
+    // (lihat catatan di useUrlView).
+    clearInvView()
     setPage(1)
-  }, [setPage])
+  }, [clearInvView, setPage])
 
   const hasActiveFilters = Boolean(debouncedSearch || category || condition || lowOnly)
 
