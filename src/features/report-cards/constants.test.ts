@@ -11,6 +11,8 @@ import {
   criterionShortLabel,
   daysInMonth,
   getCriteria,
+  getCriteriaForStudent,
+  getOralCriteriaFor,
   getOralProgram,
   groupCriteria,
   hasCopySuggestion,
@@ -19,7 +21,9 @@ import {
   isTahfidzKey,
   monthlyCopySuggestion,
   monthlySectionStatus,
+  normalizeOralJuz,
   oralGroupOf,
+  resolveOralJuz,
 } from './constants'
 import { buildSemesterPayload, semesterHasContent } from './savePayloads'
 import type { SemesterReport } from './types'
@@ -94,6 +98,160 @@ describe('kriteria lisan per program', () => {
   it('peta statis per program konsisten dengan getCriteria', () => {
     expect(PONDOK_ORAL_CRITERIA_BY_GRADE[7].filter((c) => !isPracticalKey(c.key))).toHaveLength(12)
     expect(PONDOK_ORAL_CRITERIA_REGULAR_BY_GRADE[7].filter((c) => !isPracticalKey(c.key))).toHaveLength(11)
+  })
+})
+
+describe('capaian juz per santri', () => {
+  it('normalizeOralJuz membuang nilai tak sah dan duplikat, urutan dipertahankan', () => {
+    // '25' string tetap diterima (jsonb bisa menyimpan angka sebagai string).
+    expect(normalizeOralJuz([30, 29, 30, 1, 2, 0, 31, 2.5, '25', 'x'])).toEqual([30, 29, 1, 2, 25])
+  })
+
+  it('nilai bukan array atau kosong = null, bukan daftar kosong', () => {
+    expect(normalizeOralJuz(null)).toBeNull()
+    expect(normalizeOralJuz('bukan array')).toBeNull()
+    expect(normalizeOralJuz([])).toBeNull()
+    expect(normalizeOralJuz([0, 31, 'x'])).toBeNull()
+  })
+
+  it('tanpa oral_juz memakai juz bawaan, arsip lama tidak berubah', () => {
+    expect(resolveOralJuz(null)).toEqual(ORAL_TAHFIDZ_JUZ)
+    expect(resolveOralJuz({})).toEqual(ORAL_TAHFIDZ_JUZ)
+    expect(resolveOralJuz({ oral_juz: [] })).toEqual(ORAL_TAHFIDZ_JUZ)
+  })
+
+  it('capaian tersimpan menimpa daftar bawaan', () => {
+    expect(resolveOralJuz({ oral_juz: [30] })).toEqual([30])
+    expect(resolveOralJuz({ oral_juz: [30, 29, 28, 27, 26, 25, 1, 2, 3, 4, 5] })).toHaveLength(11)
+  })
+
+  it('kriteria santri hanya memuat juz miliknya', () => {
+    const criteria = getOralCriteriaFor('7', '7A Boarding', [30])
+    const juzKeys = criteria.filter((c) => isTahfidzKey(c.key)).map((c) => c.key)
+    expect(juzKeys).toEqual(['tahfidz_juz_30'])
+  })
+
+  it('kriteria santri mempertahankan urutan rentang pilihan guru', () => {
+    const criteria = getCriteriaForStudent(
+      'pondok_oral',
+      '7',
+      '7A Boarding',
+      { oral_juz: [30, 29, 1, 2] },
+    )
+    expect(criteria.filter((c) => isTahfidzKey(c.key)).map((c) => c.key)).toEqual([
+      'tahfidz_juz_30',
+      'tahfidz_juz_29',
+      'tahfidz_juz_1',
+      'tahfidz_juz_2',
+    ])
+  })
+
+  it('materi dan praktik tetap utuh walau juz hanya satu', () => {
+    const criteria = getOralCriteriaFor('7', '7A Boarding', [30])
+    expect(criteria.some((c) => c.key === 'wafa')).toBe(true)
+    expect(criteria.some((c) => c.key === 'tuhfatul_athfal')).toBe(true)
+    expect(criteria.some((c) => c.key === 'wudhu_practice')).toBe(true)
+  })
+
+  it('tipe non-lisan tidak terpengaruh capaian juz', () => {
+    const withJuz = getCriteriaForStudent('pondok_subject', '7', '7A', { oral_juz: [1] })
+    const without = getCriteriaForStudent('pondok_subject', '7', '7A', null)
+    expect(withJuz).toEqual(without)
+  })
+})
+
+describe('isComplete dengan capaian juz', () => {
+  it('juz terpilih yang belum dinilai = belum lengkap', () => {
+    const criteria = getOralCriteriaFor('7', '7A Boarding', [30, 29])
+    const filled = (key: string) => (isPracticalKey(key) ? 80 : 80)
+    const scores = scoresFor(criteria, filled)
+    scores['tahfidz_juz_29'] = null
+    expect(
+      isComplete('pondok_oral', scores, '7', '7A Boarding', undefined, { oral_juz: [30, 29] }),
+    ).toBe(false)
+  })
+
+  it('semua juz terpilih terisi = lengkap, walau hanya 2 juz', () => {
+    const criteria = getOralCriteriaFor('7', '7A Boarding', [30, 29])
+    const scores = scoresFor(criteria, () => 80)
+    expect(
+      isComplete('pondok_oral', scores, '7', '7A Boarding', undefined, { oral_juz: [30, 29] }),
+    ).toBe(true)
+  })
+
+  it('tanpa capaian tersimpan, aturan celah lama tetap berlaku', () => {
+    const criteria = getCriteria('pondok_oral', '7', '7A Boarding')
+    const scores = scoresFor(criteria, (key) => {
+      if (key === 'tahfidz_juz_30' || key === 'tahfidz_juz_29') return 80
+      if (isTahfidzKey(key)) return null
+      return 85
+    })
+    expect(isComplete('pondok_oral', scores, '7', '7A Boarding', undefined, null)).toBe(true)
+  })
+})
+
+describe('calcAverage dengan capaian juz', () => {
+  it('hanya membagi juz yang dicetak', () => {
+    const criteria = getOralCriteriaFor('7', '7A Boarding', [30])
+    const scores = scoresFor(criteria, (key) => (key === 'tahfidz_juz_30' ? 100 : 80))
+    // 7 materi @80 + 1 juz @100 = 660 / 8 = 82.5 (praktik dikecualikan)
+    expect(
+      calcAverage('pondok_oral', scores, '7', '7A Boarding', undefined, { oral_juz: [30] }),
+    ).toBe(82.5)
+  })
+})
+
+describe('capaian juz tersimpan di extras', () => {
+  it('payload menyimpan oral_juz yang dipilih', () => {
+    const payload = buildSemesterPayload({
+      studentId: 's1',
+      draft: { scores: {}, oral_juz: [30, 29] },
+      saved: undefined,
+      reportType: 'pondok_oral',
+      semester: 1,
+      academicYearId: 'y1',
+      musyrifName: null,
+      updatedBy: null,
+    })
+    expect(payload?.extras.oral_juz).toEqual([30, 29])
+  })
+
+  it('draf kosong tidak menghapus capaian yang sudah tersimpan', () => {
+    const saved = {
+      id: 'r1',
+      student_id: 's1',
+      report_type: 'pondok_oral',
+      semester: 1,
+      academic_year_id: 'y1',
+      scores: { tahfidz_juz_30: 80 },
+      extras: { oral_juz: [30, 29] },
+      musyrif_name: null,
+    } as unknown as SemesterReport
+    const payload = buildSemesterPayload({
+      studentId: 's1',
+      draft: { scores: {} },
+      saved,
+      reportType: 'pondok_oral',
+      semester: 1,
+      academicYearId: 'y1',
+      musyrifName: null,
+      updatedBy: null,
+    })
+    expect(payload?.extras.oral_juz).toEqual([30, 29])
+  })
+
+  it('oral_juz saja sudah dianggap berisi, tidak dilewati', () => {
+    expect(semesterHasContent({}, { oral_juz: [30] })).toBe(true)
+    expect(buildSemesterPayload({
+      studentId: 's1',
+      draft: { scores: {}, oral_juz: [30] },
+      saved: undefined,
+      reportType: 'pondok_oral',
+      semester: 1,
+      academicYearId: 'y1',
+      musyrifName: null,
+      updatedBy: null,
+    })).not.toBeNull()
   })
 })
 

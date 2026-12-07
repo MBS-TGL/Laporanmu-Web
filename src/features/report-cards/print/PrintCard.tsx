@@ -22,6 +22,8 @@ import {
   type PrintStudent,
 } from './adapters'
 import type { PrintCriterion, PrintFlags } from './criteria'
+import type { PrintHalaqahPayload } from './halaqah'
+import { HalaqahBlock } from './HalaqahBlock'
 import { Block } from './Block'
 import { isBlockApplicable, resolveTemplate, type BlockConfig, type ReportBlockId } from './template'
 import { resolveLogoConfig, resolveLogoSource } from './logo'
@@ -34,6 +36,8 @@ interface PrintCardProps {
   criteria: PrintCriterion[]
   scores: Record<string, number | null>
   extra: PrintExtra
+  /** Penilaian halaqah santri ini; null = tidak dicetak walau bloknya aktif. */
+  halaqah?: PrintHalaqahPayload | null
   settings: PrintSettings
   reportType: V1ReportType
   flags: PrintFlags
@@ -59,6 +63,7 @@ export function PrintCard({
   criteria,
   scores,
   extra,
+  halaqah = null,
   settings: rawSettings,
   reportType,
   flags,
@@ -96,16 +101,30 @@ export function PrintCard({
   } as const
   // Template khusus tipe rapor ini; jika belum ada, pakai template dasar.
   const template = resolveTemplate(settings.report_template, reportType)
+  /**
+   * `order` dipakai sebagai CSS `order` di dalam satu kontainer. Nilai dari
+   * template dihitung per zona (body 0..n, footer 0..1). Karena footer kini
+   * berada di kontainer yang SAMA dengan body, nilai footer harus digeser ke
+   * belakang; kalau tidak, tanda tangan mendapat `order: 0` dan naik ke urutan
+   * paling atas (tampil tepat di bawah kop).
+   */
+  const bodyCount = template.body.length
   const blockConfig = (id: ReportBlockId): { config: BlockConfig; order: number } => {
-    for (const zone of [template.body, template.footer]) {
-      const order = zone.findIndex((block) => block.id === id)
-      if (order >= 0) {
-        // Blok yang tidak punya isi untuk tipe ini disembunyikan agar jarak atasnya tidak menyisakan ruang kosong.
-        const config = isBlockApplicable(id, reportType) ? zone[order] : { ...zone[order], visible: false }
-        return { config, order }
-      }
+    const bodyIndex = template.body.findIndex((block) => block.id === id)
+    if (bodyIndex >= 0) {
+      const config = isBlockApplicable(id, reportType)
+        ? template.body[bodyIndex]
+        : { ...template.body[bodyIndex], visible: false }
+      return { config, order: bodyIndex }
     }
-    return { config: { id, visible: isBlockApplicable(id, reportType) }, order: 0 }
+    const footerIndex = template.footer.findIndex((block) => block.id === id)
+    if (footerIndex >= 0) {
+      const config = isBlockApplicable(id, reportType)
+        ? template.footer[footerIndex]
+        : { ...template.footer[footerIndex], visible: false }
+      return { config, order: bodyCount + footerIndex }
+    }
+    return { config: { id, visible: isBlockApplicable(id, reportType) }, order: bodyCount }
   }
   const lc = { ...DEFAULT_LAYOUT_CONFIG, ...layoutConfig }
   const isA4 = pageSize === 'a4'
@@ -169,6 +188,12 @@ export function PrintCard({
   const cellPadding = isA4 ? (isLisan ? '1px' : '1.5px') : '2px'
   // Ujian Lisan memuat banyak bagian (12 baris + praktik + skala); di A4 kop dan judul dikecilkan sedikit
   const compactLisan = isLisan && isA4
+  /**
+   * Ruang tanda tangan dipadatkan untuk rapor lisan di SEMUA kertas, bukan hanya
+   * A4. Rapor lisan adalah yang paling panjang; tanpa ini blok footer (QR +
+   * nomor rapor) terdorong ke halaman 2 walau di F4.
+   */
+  const compactSignature = isA4 || isLisan
   const logoPt = compactLisan ? '58pt' : '68pt'
 
   const displayVal = (value: PrintExtra[string], zeroAsDash = false): string | number => {
@@ -506,11 +531,12 @@ export function PrintCard({
         fontFamily: RAPORT_SERIF,
         width: pageW,
         minWidth: pageW,
-        height: pageH,
+        // Tanpa `height` tetap: rapor dengan banyak baris juz harus mengalir ke
+        // halaman berikutnya, bukan meluber keluar kertas.
         minHeight: pageH,
         background: '#fff',
         color: '#000',
-        padding: isA4 ? '4mm 10mm 2mm 20mm' : '8mm 10mm 2mm 20mm',
+        padding: isA4 ? '4mm 10mm 0 20mm' : '8mm 10mm 0 20mm',
         boxSizing: 'border-box',
         fontSize: '11pt',
         lineHeight: 1.4,
@@ -524,7 +550,17 @@ export function PrintCard({
       <style>{`
         .raport-signature-row { display: flex !important; flex-direction: row !important; justify-content: space-between !important; gap: 10px !important; }
         .raport-card-body { flex: 1 1 auto; min-height: 0; display: flex !important; flex-direction: column !important; }
-        .raport-card-footer { flex-shrink: 0; margin-top: auto; display: flex !important; flex-direction: column !important; }
+        /*
+         * Footer mengalir setelah isi, TANPA margin-top:auto. Alasannya: dengan
+         * auto, footer selalu menempel di dasar kertas sehingga rapor yang isinya
+         * lewat sedikit mendorong SELURUH blok tanda tangan ke halaman 2 dan
+         * meninggalkan halaman kosong bertanda tangan saja.
+         * break-inside sengaja tidak 'avoid' agar blok ini boleh mengalir, bukan
+         * melompat utuh.
+         */
+        .raport-card-footer { flex-shrink: 0; display: flex !important; flex-direction: column !important; }
+        .raport-card-body table tr { page-break-inside: avoid; break-inside: avoid; }
+        .raport-card-body thead { display: table-header-group; }
       `}</style>
 
       <div className="raport-card-body">
@@ -649,7 +685,7 @@ export function PrintCard({
 
         <Block {...blockConfig('scores')}>
         {/* Tabel nilai */}
-        <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', fontSize: '10.5pt', marginBottom: isA4 ? 6 : 12 }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', fontSize: '10.5pt', marginBottom: compactSignature ? 6 : 12 }}>
           <thead>
             <tr>
               {isAr ? (
@@ -858,6 +894,10 @@ export function PrintCard({
         {lisanSummary}
         </Block>
 
+        <Block {...blockConfig('halaqah')}>
+          <HalaqahBlock halaqah={halaqah} lang={lang} isA4={isA4} />
+        </Block>
+
         <Block {...blockConfig('support')}>
         {showBlocks && (
           <>
@@ -1028,7 +1068,7 @@ export function PrintCard({
                   <span data-label-key="role_wali_kelas">{isAr ? RL.role_wali_kelas.ar : RL.role_wali_kelas.id}</span>
                 </div>
                 <div style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                  <div style={{ height: '80px' }} />
+                  <div style={{ height: compactSignature ? '56px' : '80px' }} />
                   <div style={{ width: isAr ? '148px' : '128px', borderTop: '1px solid rgb(156, 163, 175)' }} />
                   <div style={{ width: '100%', fontWeight: 700, fontSize: isAr ? '14pt' : '11.5pt', fontFamily: isAr ? RAPORT_AR_FONT : 'inherit', marginTop: '8px', textAlign: 'center' }}>
                     {displayMusyrif || '......................'}
@@ -1039,9 +1079,21 @@ export function PrintCard({
           </>
         )}
         </Block>
-      </div>
 
-      <div className="raport-card-footer">
+        {/*
+         * Footer berada DI DALAM alur isi (bukan elemen terpisah dengan
+         * `margin-top: auto`). Dengan cara lama, isi yang meluber sedikit
+         * mendorong SELURUH tanda tangan ke halaman 2.
+         *
+         * `order` WAJIB diberikan di pembungkus ini: tanpa itu nilainya 0, sama
+         * dengan kop, sehingga flex menaruhnya tepat di bawah kop. `order` pada
+         * `Block` di dalamnya tidak menolong karena ia bukan anak langsung
+         * kontainer body.
+         */}
+        <div
+          className="raport-card-footer"
+          style={{ order: bodyCount + template.footer.length }}
+        >
         <Block {...blockConfig('signature')}>
         <div className="raport-signature-row" style={{ display: 'flex', flexDirection: 'row', justifyContent: 'space-between', direction: isAr ? 'rtl' : 'ltr', gap: 10 }}>
           {signatures.map((signature) => (
@@ -1054,13 +1106,14 @@ export function PrintCard({
               mode={signature.mode}
               qrValue={signature.qrValue}
               isAr={isAr}
+              compact={compactSignature}
             />
           ))}
         </div>
         </Block>
 
         <Block {...blockConfig('footer')}>
-        <div style={{ marginTop: isA4 ? '6mm' : '8mm', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '7.5pt', color: '#888', borderTop: '1px solid #eee', paddingTop: '6px', direction: isAr ? 'rtl' : 'ltr' }}>
+        <div style={{ marginTop: compactSignature ? '4mm' : '8mm', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '7.5pt', color: '#888', borderTop: '1px solid #eee', paddingTop: '6px', direction: isAr ? 'rtl' : 'ltr' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             {signMode === 'qrcode' ? null : verifyUrl ? (
               <QRCodeSVG value={verifyUrl} size={42} level="M" bgColor="#ffffff" fgColor="#111827" style={{ display: 'block', padding: 2, border: '1px solid #eee', borderRadius: 4 }} />
@@ -1095,6 +1148,7 @@ export function PrintCard({
           </div>
         </div>
         </Block>
+        </div>
       </div>
     </div>
   )

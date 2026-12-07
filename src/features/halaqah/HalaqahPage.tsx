@@ -10,6 +10,8 @@ import { KelompokTab } from './tabs/KelompokTab'
 import { PrestasiTab } from './tabs/PrestasiTab'
 import { PresensiTab } from './tabs/PresensiTab'
 import { SetoranTab } from './tabs/SetoranTab'
+import { AssessmentTab } from './tabs/AssessmentTab'
+import { TahfidzTargetsTab } from '../extras/TahfidzTargetsTab'
 
 const TAB_META: Record<string, { title: string; subtitle: string }> = {
   attendance: {
@@ -20,6 +22,10 @@ const TAB_META: Record<string, { title: string; subtitle: string }> = {
     title: 'Halaqah',
     subtitle: 'Setoran hafalan ziyadah dan murojaah',
   },
+  penilaian: {
+    title: 'Halaqah',
+    subtitle: 'Penilaian sumatif per surat dan kelengkapan rapor',
+  },
   prestasi: {
     title: 'Halaqah',
     subtitle: 'Buku prestasi harian per santri',
@@ -27,6 +33,10 @@ const TAB_META: Record<string, { title: string; subtitle: string }> = {
   kelompok: {
     title: 'Halaqah',
     subtitle: 'Kelompok, musyrif, dan anggota',
+  },
+  targets: {
+    title: 'Halaqah',
+    subtitle: 'Target dan capaian hafalan per juz',
   },
 }
 
@@ -53,7 +63,9 @@ export function HalaqahPage() {
     ...(profile && setoranEnabled
       ? [{ key: 'setoran', label: 'Setoran', children: <SetoranTab active={tab === 'setoran'} /> }]
       : []),
+    { key: 'penilaian', label: 'Penilaian', children: <AssessmentTab active={tab === 'penilaian'} /> },
     { key: 'prestasi', label: 'Prestasi', children: <PrestasiTab active={tab === 'prestasi'} /> },
+    { key: 'targets', label: 'Capaian Juz', children: <TahfidzTargetsTab /> },
     { key: 'kelompok', label: 'Kelompok', children: <KelompokTab active={tab === 'kelompok'} /> },
   ]
 

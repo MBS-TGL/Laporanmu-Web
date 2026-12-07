@@ -9,7 +9,7 @@ import {
   type KeyboardEvent,
 } from 'react'
 import { Badge, Button, Empty, Popconfirm, Space, Tooltip, Typography, theme } from 'antd'
-import { BookOutlined, CheckCircleFilled, DeleteOutlined, FormOutlined } from '@ant-design/icons'
+import { CheckCircleFilled, DeleteOutlined, FormOutlined } from '@ant-design/icons'
 import {
   MONTHLY_SUPPORT_TOTAL,
   ORAL_GROUP_LABEL,
@@ -57,12 +57,17 @@ interface EntryGridProps {
   supportById: Map<string, Record<string, unknown>>
   onCommitScore: (studentId: string, key: string, value: number | null) => void
   onOpenExtras: (student: ReportCardStudent) => void
-  onOpenHafalan: (student: ReportCardStudent) => void
   onResetRow: (studentId: string) => void
   onClearFilters: () => void
   onUndo: () => void
   onRedo: () => void
   onPasteScores: (studentId: string, criterionKey: string, values: (number | null)[][]) => void
+  /**
+   * Sel yang tidak berlaku untuk santri ini (mis. juz di luar capaiannya pada
+   * rapor lisan). Sel dinonaktifkan, bukan disembunyikan, supaya kolom tetap
+   * lurus dan tidak ada nilai yang ikut tercetak dari juz yang tidak diuji.
+   */
+  isCellDisabled?: (studentId: string, criterionKey: string) => boolean
 }
 
 const fmtValue = (value: number | null) => (value === null ? '' : String(value))
@@ -227,13 +232,13 @@ interface ScoreRowProps {
   support: Record<string, unknown> | undefined
   onCommitScore: (studentId: string, key: string, value: number | null) => void
   onOpenExtras: (student: ReportCardStudent) => void
-  onOpenHafalan: (student: ReportCardStudent) => void
   onResetRow: (studentId: string) => void
   focusCell: (row: number, col: number) => void
   onJumpNextIncomplete: (row: number) => void
   onUndo: () => void
   onRedo: () => void
   onPasteBlock: (row: number, col: number, text: string) => void
+  isCellDisabled?: (criterionKey: string) => boolean
 }
 
 const ScoreRow = memo(function ScoreRow({
@@ -253,13 +258,13 @@ const ScoreRow = memo(function ScoreRow({
   support,
   onCommitScore,
   onOpenExtras,
-  onOpenHafalan,
   onResetRow,
   focusCell,
   onJumpNextIncomplete,
   onUndo,
   onRedo,
   onPasteBlock,
+  isCellDisabled,
 }: ScoreRowProps) {
   const { token } = theme.useToken()
   const filled = scores.filter((value) => typeof value === 'number').length
@@ -394,7 +399,7 @@ const ScoreRow = memo(function ScoreRow({
             value={scores[col]}
             max={maxScore}
             type={type}
-            disabled={!canWrite}
+            disabled={!canWrite || Boolean(isCellDisabled?.(criterion.key))}
             label={`${student.name} ${criterion.label}`}
             cellId={`${rowIndex}-${col}`}
             onCommit={(value) => onCommitScore(student.id, criterion.key, value)}
@@ -471,30 +476,20 @@ const ScoreRow = memo(function ScoreRow({
         }}
       >
         <Space size={2}>
-          {type === 'pondok_oral' ? (
-            <Tooltip title={hafalanNote ? `Hafalan: ${hafalanNote}` : 'Hafalan di luar Juz 30–26'}>
-              <Button
-                type="text"
-                size="small"
-                icon={<BookOutlined />}
-                disabled={!canWrite}
-                onClick={() => onOpenHafalan(student)}
-                aria-label={`Hafalan ${student.name}`}
-                style={hafalanNote ? { color: token.colorPrimary } : undefined}
-              />
-            </Tooltip>
-          ) : (
-            <Tooltip title="Data pendukung (fisik, kehadiran, catatan)">
-              <Button
-                type="text"
-                size="small"
-                icon={<FormOutlined />}
-                disabled={!canWrite}
-                onClick={() => onOpenExtras(student)}
-                aria-label={`Data pendukung ${student.name}`}
-              />
-            </Tooltip>
-          )}
+          {/* Satu pintu untuk semua data pendukung. Untuk rapor lisan, drawer
+              ini juga memuat pemilih capaian juz. Tombol buku (catatan hafalan
+              di luar juz) sudah dihapus: cakupan juz kini satu tempat. */}
+          <Tooltip title={type === 'pondok_oral' ? 'Capaian juz, fisik, kehadiran, catatan' : 'Data pendukung (fisik, kehadiran, catatan)'}>
+            <Button
+              type="text"
+              size="small"
+              icon={<FormOutlined />}
+              disabled={!canWrite}
+              onClick={() => onOpenExtras(student)}
+              aria-label={`Data pendukung ${student.name}`}
+              style={type === 'pondok_oral' && hafalanNote ? { color: token.colorPrimary } : undefined}
+            />
+          </Tooltip>
           {canDelete && (
             <Popconfirm
               title="Hapus data raport siswa ini?"
@@ -537,7 +532,6 @@ function areRowPropsEqual(prev: ScoreRowProps, next: ScoreRowProps) {
     prev.support !== next.support ||
     prev.onCommitScore !== next.onCommitScore ||
     prev.onOpenExtras !== next.onOpenExtras ||
-    prev.onOpenHafalan !== next.onOpenHafalan ||
     prev.onResetRow !== next.onResetRow ||
     prev.focusCell !== next.focusCell ||
     prev.onJumpNextIncomplete !== next.onJumpNextIncomplete ||
@@ -572,12 +566,12 @@ export function EntryGrid({
   supportById,
   onCommitScore,
   onOpenExtras,
-  onOpenHafalan,
   onResetRow,
   onClearFilters,
   onUndo,
   onRedo,
   onPasteScores,
+  isCellDisabled,
 }: EntryGridProps) {
   const { token } = theme.useToken()
   const gridRef = useRef<HTMLDivElement>(null)
@@ -861,13 +855,15 @@ export function EntryGrid({
               support={supportById.get(student.id)}
               onCommitScore={onCommitScore}
               onOpenExtras={onOpenExtras}
-              onOpenHafalan={onOpenHafalan}
               onResetRow={onResetRow}
               focusCell={focusCell}
               onJumpNextIncomplete={jumpNextIncomplete}
               onUndo={onUndo}
               onRedo={onRedo}
               onPasteBlock={handlePasteBlock}
+              isCellDisabled={
+                isCellDisabled ? (key) => isCellDisabled(student.id, key) : undefined
+              }
             />
           ))}
         </tbody>

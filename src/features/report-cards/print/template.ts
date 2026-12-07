@@ -16,6 +16,7 @@ export type ReportBlockId =
   | 'scores'
   | 'summary'
   | 'support'
+  | 'halaqah'
   | 'signature'
   | 'footer'
 
@@ -53,6 +54,7 @@ export const REPORT_BLOCK_META: ReportBlockMeta[] = [
   { id: 'scores', zone: 'body', label: 'Tabel nilai' },
   { id: 'summary', zone: 'body', label: 'Skala & jumlah' },
   { id: 'support', zone: 'body', label: 'Data pendukung' },
+  { id: 'halaqah', zone: 'body', label: 'Tabel penilaian halaqah' },
   { id: 'signature', zone: 'footer', label: 'Tanda tangan' },
   { id: 'footer', zone: 'footer', label: 'Info verifikasi' },
 ]
@@ -67,7 +69,14 @@ export const MAX_BLOCK_MARGIN = 48
 export function isBlockApplicable(id: ReportBlockId, reportType: V1ReportType): boolean {
   const isLisan = reportType === 'pondok_lisan'
   const isSemesterExam = isLisan || reportType === 'pondok_mapel'
-  
+
+  if (id === 'halaqah') {
+    // Penilaian halaqah bersifat PER SEMESTER, jadi hanya masuk rapor ujian
+    // lisan. Rapor bulanan dulu ikut menampilkannya, akibatnya tabel semester
+    // yang sama tercetak ulang di setiap rapor bulan dengan angka yang tidak
+    // berubah — terlihat seperti nilai bulan itu padahal bukan.
+    return isLisan
+  }
   if (id === 'support') {
     // Data pendukung (fisik, ketertiban, absensi) muncul di bulanan & umum,
     // tetapi tidak di ujian lisan/mapel (showBlocks = ... && !isSemesterExam).
@@ -129,8 +138,15 @@ export function resolveTemplate(saved: unknown, reportType?: V1ReportType): {
   for (const id of DEFAULT_BLOCK_ORDER) {
     if (seen.has(id)) continue
     seen.add(id)
-    // Blok baru otomatis tampil jika relevan untuk tipenya
-    ordered.push({ id, visible: reportType ? isBlockApplicable(id, reportType) : true })
+    // Blok baru otomatis tampil jika relevan untuk tipenya.
+    //
+    // Blok halaqah dulu dipaksa tersembunyi agar rapor lama "tidak berubah
+    // diam-diam". Alasan itu tidak berlaku lagi: `HalaqahBlock` mengembalikan
+    // `null` saat santri belum punya penilaian, sehingga menyalakannya tidak
+    // mengubah satu huruf pun pada rapor tanpa data halaqah. Menyembunyikannya
+    // justru membuat guru mengira penilaian yang sudah diisi tidak tercetak.
+    const visible = reportType ? isBlockApplicable(id, reportType) : true
+    ordered.push({ id, visible })
   }
   const inZone = (zone: ReportBlockZone) =>
     ordered.filter((block) => REPORT_BLOCK_META.find((meta) => meta.id === block.id)!.zone === zone)

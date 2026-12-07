@@ -4,6 +4,7 @@ import { AudioOutlined } from '@ant-design/icons'
 import dayjs, { type Dayjs } from 'dayjs'
 import { AppModal } from '../../../shared/components/AppModal'
 import { StudentSelect } from '../../../shared/components/StudentSelect'
+import { ayatCountOf, surahByNumber, surahOptions } from '../../../shared/constants/quran'
 import { useTeachersBrief, useTahfidzByStudent } from '../hooks'
 import type { TahfidzKind, TahfidzQuality, TahfidzRecord, TahfidzFormValues } from '../types'
 import { QUALITY_META } from '../types'
@@ -11,7 +12,7 @@ import { QUALITY_META } from '../types'
 interface TahfidzFormShape {
   student_id: string
   kind: TahfidzKind
-  surah: string
+  surah_number: number
   from_ayat?: number
   to_ayat?: number
   quality?: TahfidzQuality
@@ -44,6 +45,10 @@ export function TahfidzForm({
   const [form] = Form.useForm<TahfidzFormShape>()
   const teachersQuery = useTeachersBrief()
   const watchedStudentId = Form.useWatch('student_id', form)
+  const watchedSurah = Form.useWatch('surah_number', form)
+  // Batas ayat mengikuti surah terpilih; sebelum memilih, pakai batas tertinggi
+  // agar field tidak memblokir input. 286 = surah terpanjang (Al-Baqarah).
+  const maxAyat = ayatCountOf(watchedSurah) ?? 286
 
   // Riwayat terakhir santri — konteks bagi mudarris sebelum mencatat
   const historyQuery = useTahfidzByStudent(open ? watchedStudentId : undefined)
@@ -75,7 +80,7 @@ export function TahfidzForm({
       form.setFieldsValue({
         student_id: record.student_id,
         kind: record.kind,
-        surah: record.surah,
+        surah_number: record.surah_number ?? undefined,
         from_ayat: record.from_ayat ?? undefined,
         to_ayat: record.to_ayat ?? undefined,
         quality: record.quality ?? undefined,
@@ -94,10 +99,14 @@ export function TahfidzForm({
   }, [open, record, form, defaultTeacherId])
 
   const handleFinish = (values: TahfidzFormShape) => {
+    const surah = surahByNumber(values.surah_number)
     onSubmit({
       student_id: values.student_id,
       kind: values.kind,
-      surah: values.surah,
+      // `surah` (teks) tetap dikirim agar kolom lama & ekspor tidak kosong;
+      // `surah_number` adalah kunci yang bisa diandalkan untuk laporan.
+      surah: surah?.nameLatin ?? String(values.surah_number),
+      surah_number: values.surah_number,
       from_ayat: values.from_ayat,
       to_ayat: values.to_ayat,
       quality: values.quality,
@@ -160,14 +169,19 @@ export function TahfidzForm({
 
         <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: '0 12px' }}>
           <Form.Item
-            name="surah"
+            name="surah_number"
             label="Surah"
-            rules={[{ required: true, message: 'Nama surah wajib diisi' }]}
+            rules={[{ required: true, message: 'Surah wajib dipilih' }]}
           >
-            <Input placeholder="Contoh: Al-Baqarah" maxLength={80} />
+            <Select
+              showSearch
+              optionFilterProp="label"
+              placeholder="Pilih surah"
+              options={surahOptions()}
+            />
           </Form.Item>
           <Form.Item name="from_ayat" label="Ayat Awal">
-            <InputNumber style={{ width: '100%' }} min={1} max={286} precision={0} placeholder="1" />
+            <InputNumber style={{ width: '100%' }} min={1} max={maxAyat} precision={0} placeholder="1" />
           </Form.Item>
           <Form.Item
             name="to_ayat"
@@ -183,7 +197,7 @@ export function TahfidzForm({
               }),
             ]}
           >
-            <InputNumber style={{ width: '100%' }} min={1} max={286} precision={0} placeholder="20" />
+            <InputNumber style={{ width: '100%' }} min={1} max={maxAyat} precision={0} placeholder="20" />
           </Form.Item>
         </div>
 
@@ -223,7 +237,8 @@ export function TahfidzForm({
               <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
                 {history.map((h) => (
                   <li key={h.id}>
-                    {h.kind === 'ziyadah' ? 'Ziyadah' : 'Murojaah'} {h.surah}
+                    {h.kind === 'ziyadah' ? 'Ziyadah' : 'Murojaah'}{' '}
+                    {surahByNumber(h.surah_number)?.nameLatin ?? h.surah}
                     {h.from_ayat ? ` : ${h.from_ayat}${h.to_ayat && h.to_ayat !== h.from_ayat ? `–${h.to_ayat}` : ''}` : ''}{' '}
                     — {dayjs(h.recorded_at).format('DD MMM YYYY')}
                   </li>

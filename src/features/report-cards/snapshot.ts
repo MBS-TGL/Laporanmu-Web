@@ -4,6 +4,8 @@ import type { ReportCardStudent, ReportSnapshot } from './types'
 interface BuildSnapshotArgs {
   settings: PrintSettings
   className: string
+  /** Grade kelas saat finalisasi; dibekukan untuk aturan SMP/SMA tabel halaqah. */
+  grade?: string | null
   academicYear: string
   musyrif: string | null
   criteriaLabels: Record<string, { id?: string; ar?: string } | undefined>
@@ -20,6 +22,7 @@ export function buildReportSnapshot(args: BuildSnapshotArgs): ReportSnapshot {
     version: 1,
     settings: args.settings,
     className: args.className,
+    grade: args.grade ?? null,
     academicYear: args.academicYear,
     musyrif: args.musyrif,
     criteriaLabels: args.criteriaLabels,

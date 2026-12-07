@@ -72,6 +72,12 @@ interface ExtrasDrawerProps {
 const SECTION_BY_KEY = (sections: MonthlySectionStatus[], key: MonthlySectionKey) =>
   sections.find((s) => s.key === key)
 
+/** Pilihan capaian juz rapor lisan. 1..30, urutan seperti di mushaf (30 lebih dulu). */
+const JUZ_OPTIONS = Array.from({ length: 30 }, (_, index) => 30 - index).map((juz) => ({
+  value: juz,
+  label: `Juz ${juz}`,
+}))
+
 const STATUS_MEANING: Record<MonthlySectionStatus['status'], string> = {
   complete: 'Lengkap',
   partial: 'Sebagian',
@@ -608,6 +614,26 @@ export function ExtrasDrawer({
           <Form.Item name="sholat" style={{ marginBottom: 12 }}>
             <Input placeholder="Contoh: Berjamaah teratur" maxLength={120} />
           </Form.Item>
+
+          {type === 'pondok_oral' && (
+            <>
+              <SectionDivider>Capaian Juz (Rapor Lisan)</SectionDivider>
+              <Typography.Paragraph type="secondary" style={{ fontSize: 12.5, marginTop: 0 }}>
+                Pilih juz yang diuji semester ini. Baris juz di rapor mengikuti pilihan ini,
+                bukan daftar tetap. Kosongkan untuk memakai Juz 30–26 seperti sebelumnya.
+              </Typography.Paragraph>
+              <Form.Item name="oral_juz" style={{ marginBottom: 12 }}>
+                <Select
+                  mode="multiple"
+                  allowClear
+                  placeholder="Belum dipilih (Juz 30–26)"
+                  optionFilterProp="label"
+                  options={JUZ_OPTIONS}
+                  aria-label="Capaian juz rapor lisan"
+                />
+              </Form.Item>
+            </>
+          )}
 
           {!isMonthly && (
             <>

@@ -50,6 +50,8 @@ import {
   getPredicate,
   getScoreWithFallback,
   isComplete,
+  isTahfidzKey,
+  normalizeOralJuz,
   MONTH_NAMES,
   oralGroupOf,
   REPORT_CARD_TYPE_LABEL,
@@ -63,7 +65,9 @@ import {
   toPrintSettings,
   toPrintStudent,
 } from './print/adapters'
-import { getPrintCriteria, getPrintFlags } from './print/criteria'
+import { toPrintHalaqah } from './print/halaqah'
+import { useAssessments, useSetAssessmentFinalization } from '../halaqah/hooks'
+import { getPrintCriteria, getPrintCriteriaForJuz, getPrintFlags } from './print/criteria'
 import { resolvePrintLabels } from './print/resolveLabels'
 import { DEFAULT_REPORT_LABELS } from './print/labels'
 import {
@@ -73,6 +77,7 @@ import {
 } from './print/layout'
 import { LayoutSettings } from './print/LayoutSettings'
 import { PrintCard } from './print/PrintCard'
+import { PageMarkers } from './PageMarkers'
 import { printCards } from './print/printDocument'
 import { toV1ReportType } from './print/predicates'
 import {
@@ -145,6 +150,13 @@ function buildRekapColumns(
   )
 }
 
+/**
+ * Jumlah batas halaman yang digambar di pratinjau. Rapor dengan 11 baris juz
+ * bisa melewati dua halaman; empat sudah lebih dari cukup dan mencegah garis
+ * tak berujung bila ada data aneh.
+ */
+const MAX_PREVIEW_PAGES = 4
+
 export function PreviewPage() {
   const { message, modal } = App.useApp()
   const { canWrite, canDelete } = usePermissions()
@@ -172,6 +184,10 @@ export function PreviewPage() {
   const [panelHeight, setPanelHeight] = useState(640)
   const listRef = useRef<HTMLDivElement>(null)
   const previewRef = useRef<HTMLDivElement>(null)
+  // Tinggi kartu rapor yang sudah dirender (belum diskalakan). Dipakai memberi
+  // tinggi wadah pratinjau, karena transform tidak mengubah layout.
+  const cardInnerRef = useRef<HTMLDivElement>(null)
+  const [cardHeight, setCardHeight] = useState(0)
   const panelsRef = useRef<HTMLDivElement>(null)
   const printRef = useRef<HTMLDivElement>(null)
 
@@ -235,8 +251,10 @@ export function PreviewPage() {
 
   const monthlyQuery = useMonthlyRows(studentIds, month, year)
   const semesterQuery = useSemesterRows(studentIds, type as SemesterType, semester, effectiveAy || undefined)
+
   const finalizeMutation = useFinalizeReports()
   const unfinalizeMutation = useUnfinalizeReports()
+  const setHalaqahFinalization = useSetAssessmentFinalization()
 
   const monthlyById = useMemo(
     () => new Map((monthlyQuery.data ?? []).map((r) => [r.student_id, r])),
@@ -245,6 +263,18 @@ export function PreviewPage() {
   const semesterById = useMemo(
     () => new Map((semesterQuery.data ?? []).map((r) => [r.student_id, r])),
     [semesterQuery.data],
+  )
+
+  // Penilaian halaqah untuk santri di kelas ini. `enabled` mencegah query
+  // berjalan tanpa tahun ajaran: penilaian bersifat per semester PER TAHUN,
+  // jadi tanpa tahun ia akan mencampur periode lain.
+  const halaqahQuery = useAssessments(
+    { academicYearId: effectiveAy, semester, studentIds },
+    { enabled: Boolean(effectiveAy) && studentIds.length > 0 },
+  )
+  const halaqahByStudent = useMemo(
+    () => new Map((halaqahQuery.data ?? []).map((row) => [row.student_id, row])),
+    [halaqahQuery.data],
   )
 
   const savedMusyrif =
@@ -264,11 +294,33 @@ export function PreviewPage() {
     ? `${MONTH_NAMES[month - 1]} ${year}`
     : `Semester ${semester} · ${yearName ?? 'Tahun Ajaran'}`
 
+  // Capaian juz per santri untuk rapor lisan. Dipakai mengganti daftar kriteria
+  // kelas dengan juz milik santri saat mencetak dan menghitung kelengkapan.
+  const oralJuzByStudent = useMemo(() => {
+    const map = new Map<string, number[]>()
+    if (type !== 'pondok_oral') return map
+    for (const student of students) {
+      const normalized = normalizeOralJuz(semesterById.get(student.id)?.extras?.oral_juz)
+      if (normalized) map.set(student.id, normalized)
+    }
+    return map
+  }, [type, students, semesterById])
+
+  // Sama seperti peta nilai di bawah: fungsi biasa, bukan memo. Dipanggil di
+  // dalam render yang sudah dihitung ulang saat data berubah.
+  const getOralJuz = (studentId: string) => oralJuzByStudent.get(studentId)
+
+  const criteriaForStudent = (studentId: string) => {
+    const juz = getOralJuz(studentId)
+    if (!juz) return getPrintCriteria(type, grade, classRow?.name, criteriaLabels)
+    return getPrintCriteriaForJuz(type, grade, classRow?.name, juz, criteriaLabels)
+  }
+
   const scoresByStudent = new Map<string, Record<string, number | null>>()
   for (const student of students) {
     const scores: Record<string, number | null> = {}
     const saved = semesterById.get(student.id)?.scores ?? {}
-    for (const criterion of criteria) {
+    for (const criterion of criteriaForStudent(student.id)) {
       scores[criterion.key] = isMonthly
         ? (((monthlyById.get(student.id) as unknown as Record<string, number | null> | undefined)?.[
             criterion.key
@@ -279,9 +331,17 @@ export function PreviewPage() {
   }
   const completeById = new Map<string, boolean>()
   for (const student of students) {
+    const juz = oralJuzByStudent.get(student.id)
     completeById.set(
       student.id,
-      isComplete(type, scoresByStudent.get(student.id) ?? {}, grade, classRow?.name),
+      isComplete(
+        type,
+        scoresByStudent.get(student.id) ?? {},
+        grade,
+        classRow?.name,
+        undefined,
+        juz ? { oral_juz: juz } : null,
+      ),
     )
   }
 
@@ -314,7 +374,6 @@ export function PreviewPage() {
   })
 
   const v1Type = toV1ReportType(type)
-  const printCriteria = getPrintCriteria(type, grade, classRow?.name, criteriaLabels)
   const printFlags = getPrintFlags(type)
   const reportPrefix = resolvedLabels.report_number_prefix || DEFAULT_REPORT_LABELS.report_number_prefix
 
@@ -333,6 +392,7 @@ export function PreviewPage() {
         const snapshot = buildReportSnapshot({
           settings: printSettings,
           className: classNameLabel,
+          grade,
           academicYear: yearName ?? '',
           musyrif: musyrifName,
           criteriaLabels,
@@ -351,6 +411,16 @@ export function PreviewPage() {
                   reportType: type as SemesterType,
                 },
           )
+          // Tabel halaqah ikut tercetak di rapor ini, jadi penilaiannya ikut
+          // dikunci pada saat yang sama agar arsip tidak berubah belakangan.
+          if (effectiveAy) {
+            await setHalaqahFinalization.mutateAsync({
+              studentIds,
+              semester,
+              academicYearId: effectiveAy,
+              finalize: true,
+            })
+          }
           message.success(`${count} rapor difinalkan`)
         } catch (err) {
           message.error((err as Error).message || 'Gagal memfinalkan rapor')
@@ -380,6 +450,14 @@ export function PreviewPage() {
                   reportType: type as SemesterType,
                 },
           )
+          if (effectiveAy) {
+            await setHalaqahFinalization.mutateAsync({
+              studentIds,
+              semester,
+              academicYearId: effectiveAy,
+              finalize: false,
+            })
+          }
           message.success(`${count} rapor dibuka kembali`)
         } catch (err) {
           message.error((err as Error).message || 'Gagal membuka finalisasi')
@@ -394,9 +472,15 @@ export function PreviewPage() {
     const snapshot = readSnapshot(savedRow?.snapshot)
     const cardSettings = snapshot?.settings ?? printSettings
     const cardLabels = snapshot ? resolvePrintLabels(cardSettings, v1Type) : resolvedLabels
+    // Rapor lisan: juz mengikuti capaian santri, bukan daftar kelas. Snapshot
+    // hanya menyimpan tampilan; data capaian tetap dibaca dari baris rapor yang
+    // sudah immutable setelah difinalkan.
+    const studentJuz = oralJuzByStudent.get(student.id)
     const cardCriteria = snapshot
-      ? getPrintCriteria(type, grade, snapshot.className, cardLabels.criteria_labels)
-      : printCriteria
+      ? studentJuz
+        ? getPrintCriteriaForJuz(type, grade, snapshot.className, studentJuz, cardLabels.criteria_labels)
+        : getPrintCriteria(type, grade, snapshot.className, cardLabels.criteria_labels)
+      : criteriaForStudent(student.id)
     const cardClassName = snapshot?.className ?? classNameLabel
     const cardYear = snapshot?.academicYear ?? yearName ?? ''
     const cardMusyrif = snapshot?.musyrif ?? musyrifName
@@ -426,6 +510,13 @@ export function PreviewPage() {
       criteria: cardCriteria,
       scores: payload.scores,
       extra: payload.extra,
+      // Grade dibekukan saat finalisasi supaya batas "Mengulang" (SMP vs SMA)
+      // tidak bergeser bila santri sudah naik kelas saat rapor dicetak ulang.
+      // Snapshot lama belum menyimpannya; untuk itu pakai grade sekarang.
+      halaqah: toPrintHalaqah(
+        halaqahByStudent.get(student.id) ?? null,
+        snapshot ? (snapshot.grade ?? null) : grade,
+      ),
       settings: cardSettings,
       reportType: v1Type,
       flags: printFlags,
@@ -466,7 +557,15 @@ export function PreviewPage() {
       key: 'avg',
       width: 90,
       render: (_: unknown, row: ReportCardStudent) => {
-        const average = calcAverage(type, scoresByStudent.get(row.id) ?? {}, grade, classRow?.name)
+        const juz = oralJuzByStudent.get(row.id)
+        const average = calcAverage(
+          type,
+          scoresByStudent.get(row.id) ?? {},
+          grade,
+          classRow?.name,
+          undefined,
+          juz ? { oral_juz: juz } : null,
+        )
         return <Typography.Text strong>{average ?? '—'}</Typography.Text>
       },
     },
@@ -474,8 +573,20 @@ export function PreviewPage() {
       title: 'Predikat',
       key: 'pred',
       width: 130,
-      render: (_: unknown, row: ReportCardStudent) =>
-        getPredicate(type, calcAverage(type, scoresByStudent.get(row.id) ?? {}, grade, classRow?.name)),
+      render: (_: unknown, row: ReportCardStudent) => {
+        const juz = oralJuzByStudent.get(row.id)
+        return getPredicate(
+          type,
+          calcAverage(
+            type,
+            scoresByStudent.get(row.id) ?? {},
+            grade,
+            classRow?.name,
+            undefined,
+            juz ? { oral_juz: juz } : null,
+          ),
+        )
+      },
     },
   ]
 
@@ -485,18 +596,54 @@ export function PreviewPage() {
     ...criteria.map((criterion) => ({
       key: criterion.key,
       header: criterion.label,
-      value: (row: ReportCardStudent) => scoresByStudent.get(row.id)?.[criterion.key] ?? '',
+      value: (row: ReportCardStudent) => {
+        // Juz di luar capaian santri tidak diekspor sebagai sel kosong: kolomnya
+        // hanya berlaku untuk santri yang memang menguji juz itu.
+        const juz = getOralJuz(row.id)
+        if (
+          juz &&
+          isTahfidzKey(criterion.key) &&
+          !juz.includes(Number(criterion.key.replace('tahfidz_juz_', '')))
+        ) {
+          return ''
+        }
+        return scoresByStudent.get(row.id)?.[criterion.key] ?? ''
+      },
     })),
     {
       key: 'avg',
       header: 'Rata-rata',
-      value: (row) => calcAverage(type, scoresByStudent.get(row.id) ?? {}, grade, classRow?.name) ?? '',
+      value: (row) => {
+        const juz = getOralJuz(row.id)
+        return (
+          calcAverage(
+            type,
+            scoresByStudent.get(row.id) ?? {},
+            grade,
+            classRow?.name,
+            undefined,
+            juz ? { oral_juz: juz } : null,
+          ) ?? ''
+        )
+      },
     },
     {
       key: 'pred',
       header: 'Predikat',
-      value: (row) =>
-        getPredicate(type, calcAverage(type, scoresByStudent.get(row.id) ?? {}, grade, classRow?.name)),
+      value: (row) => {
+        const juz = getOralJuz(row.id)
+        return getPredicate(
+          type,
+          calcAverage(
+            type,
+            scoresByStudent.get(row.id) ?? {},
+            grade,
+            classRow?.name,
+            undefined,
+            juz ? { oral_juz: juz } : null,
+          ),
+        )
+      },
     },
   ]
 
@@ -510,6 +657,26 @@ export function PreviewPage() {
     setZoomMode('custom')
     setCustomZoom(Number(Math.max(0.3, Math.min(1.4, value)).toFixed(2)))
   }
+
+  // Ukur tinggi kartu nyata. Rapor bisa memanjang (banyak baris juz), jadi
+  // tingginya tidak boleh dianggap satu halaman tetap. ResizeObserver membuat
+  // wadah ikut menyesuaikan saat isi atau zoom berubah.
+  useEffect(() => {
+    if (view !== 'card') return
+    const element = cardInnerRef.current
+    if (!element) return
+
+    const measure = () => {
+      // scrollHeight memakai ukuran layout (tidak terpengaruh transform).
+      const height = element.scrollHeight
+      if (height > 0) setCardHeight(height)
+    }
+
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [view, zoom, selectedId, pageSize])
 
   useEffect(() => {
     if (view !== 'card') return
@@ -1180,27 +1347,39 @@ export function PreviewPage() {
                 </div>
 
                 {selectedStudent ? (
+                  // Pratinjau 1 santri. Tinggi tidak dipatok: rapor dengan banyak
+                  // baris juz mengalir melewati batas halaman, dan garis putus
+                  // menandai di mana kertas akan terpotong saat dicetak.
+                  //
+                  // `transform: scale()` TIDAK mengubah tinggi layout, jadi wadah
+                  // ini harus diberi tinggi hasil ukur kartu x zoom. Tanpa itu
+                  // wadah setinggi kartu belum diskalakan dan menyisakan ruang
+                  // kosong di bawah kertas.
                   <div
                     style={{
                       width: PAGE_WIDTH * zoom,
-                      height: PAGE_HEIGHT * zoom,
+                      height: cardHeight ? cardHeight * zoom : undefined,
                       position: 'relative',
-                      overflow: 'hidden',
                       flexShrink: 0,
                       boxShadow: '0 6px 24px rgba(15, 23, 42, 0.12)',
                       borderRadius: 2,
                     }}
                   >
                     <div
+                      ref={cardInnerRef}
                       style={{
                         transform: `scale(${zoom})`,
                         transformOrigin: 'top left',
                         width: PAGE_WIDTH,
-                        height: PAGE_HEIGHT,
                       }}
                     >
                       <PrintCard {...cardProps(selectedStudent)} />
                     </div>
+                    <PageMarkers
+                      pageHeight={PAGE_HEIGHT}
+                      zoom={zoom}
+                      pages={MAX_PREVIEW_PAGES}
+                    />
                   </div>
                 ) : (
                   <Empty description="Pilih santri di daftar untuk melihat preview" />

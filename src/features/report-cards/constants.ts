@@ -56,6 +56,20 @@ interface OralGradeSpec {
   practical: Criterion | null
 }
 
+/**
+ * Kriteria praktik dikecualikan dari rata-rata (mengikuti V1).
+ * Didefinisikan sebelum pembangun kriteria lisan karena dipakai memisahkan
+ * baris praktik dari materi saat menyusun urutan kolom.
+ */
+export const PRACTICAL_KEYS = new Set([
+  'praktek',
+  'praktek_wudhu',
+  'wudhu_practice',
+  'sujud_sahwi_tilawah',
+  'prostration_practice',
+  'eid_prayer_practice',
+])
+
 export type OralProgram = 'boarding' | 'regular'
 
 /** Program lisan diturunkan dari nama kelas: "Reguler"/"Regular" → regular, selain itu boarding. */
@@ -63,9 +77,21 @@ export function getOralProgram(className: string | null | undefined): OralProgra
   return className && /reguler|regular/i.test(className) ? 'regular' : 'boarding'
 }
 
-export const ORAL_TAHFIDZ_JUZ = [30, 29, 28, 27, 26]
+/**
+ * Juz bawaan untuk rapor lisan saat santri BELUM punya capaian tersimpan.
+ * Ini perilaku lama yang dipertahankan supaya rapor/arsip yang sudah ada tidak
+ * berubah isinya saat dicetak ulang. Capaian per santri menimpa daftar ini.
+ */
+export const DEFAULT_ORAL_JUZ = [30, 29, 28, 27, 26]
 
-function buildOralCriteria(spec: OralGradeSpec, program: OralProgram): Criterion[] {
+/** @deprecated Pakai `DEFAULT_ORAL_JUZ`. Nama lama dipertahankan agar import tidak putus. */
+export const ORAL_TAHFIDZ_JUZ = DEFAULT_ORAL_JUZ
+
+/**
+ * Kriteria materi + praktik lisan, TANPA baris juz. Dipisah supaya baris juz
+ * bisa mengikuti capaian tiap santri, bukan daftar tetap per kelas.
+ */
+function buildOralBaseCriteria(spec: OralGradeSpec, program: OralProgram): Criterion[] {
   return [
     { key: 'wafa', label: 'Wafa', shortLabel: 'Wafa', desc: spec.wafa },
     { key: 'daily_prayers', label: "Do'a Harian", shortLabel: "Do'a", desc: spec.doa },
@@ -93,14 +119,25 @@ function buildOralCriteria(spec: OralGradeSpec, program: OralProgram): Criterion
           },
         ]
       : []),
-    ...ORAL_TAHFIDZ_JUZ.map((juz) => ({
-      key: `tahfidz_juz_${juz}`,
-      label: `Tahfidz Al-Qur'an Juz ${juz}`,
-      shortLabel: `Juz ${juz}`,
-      desc: `Hafalan Juz ${juz}`,
-    })),
     ...(spec.practical ? [spec.practical] : []),
   ]
+}
+
+/** Baris kriteria untuk satu daftar juz, urut sesuai daftar yang diberikan. */
+export function oralJuzCriteria(juz: readonly number[]): Criterion[] {
+  return juz.map((n) => ({
+    key: `tahfidz_juz_${n}`,
+    label: `Tahfidz Al-Qur'an Juz ${n}`,
+    shortLabel: `Juz ${n}`,
+    desc: `Hafalan Juz ${n}`,
+  }))
+}
+
+function buildOralCriteria(spec: OralGradeSpec, program: OralProgram): Criterion[] {
+  const base = buildOralBaseCriteria(spec, program)
+  const practical = base.filter((criterion) => PRACTICAL_KEYS.has(criterion.key))
+  const materi = base.filter((criterion) => !PRACTICAL_KEYS.has(criterion.key))
+  return [...materi, ...oralJuzCriteria(DEFAULT_ORAL_JUZ), ...practical]
 }
 
 const WUDHU: Criterion = {
@@ -190,6 +227,139 @@ function getOralCriteria(grade: string | null, className?: string | null): Crite
   const gNum = Number(grade)
   if (gNum in map) return map[gNum]
   return map[isSmaClass(grade) ? 10 : 7]
+}
+
+/**
+ * Normalisasi capaian juz dari jsonb (bisa apa saja). Urutan dipertahankan
+ * karena guru memilih rentang seperti 30-25 lalu 1-5; mengurutkan ulang
+ * berisiko membalik rentang yang sengaja disusun menurun.
+ */
+export function normalizeOralJuz(value: unknown): number[] | null {
+  if (!Array.isArray(value)) return null
+  const seen = new Set<number>()
+  const out: number[] = []
+  for (const raw of value) {
+    const n = typeof raw === 'number' ? raw : Number(raw)
+    if (!Number.isInteger(n) || n < 1 || n > 30) continue
+    if (seen.has(n)) continue
+    seen.add(n)
+    out.push(n)
+  }
+  return out.length > 0 ? out : null
+}
+
+/**
+ * Juz yang dipakai satu santri. Kosong = santri lama tanpa capaian tersimpan,
+ * memakai daftar bawaan supaya cetak ulang arsip tidak berubah.
+ */
+export function resolveOralJuz(extras?: { oral_juz?: unknown } | null): number[] {
+  return normalizeOralJuz(extras?.oral_juz) ?? DEFAULT_ORAL_JUZ
+}
+
+/**
+ * Baca rentang juz dari teks bebas lama (`extras.hafalan_note`), mis.
+ * "Juz 30–25, 1–5" menjadi [30,29,28,27,26,25,1,2,3,4,5].
+ *
+ * Konservatif dengan sengaja:
+ * - Teks harus memuat kata "juz". Isi seperti "Lancar" atau "1 Halaman" tidak
+ *   boleh berubah menjadi juz 1.
+ * - Setelah kata "juz" pertama, semua angka/rentang lanjutan dipisah koma,
+ *   "dan", atau "s.d" ikut dibaca, karena guru lazim menulis
+ *   "Juz 30–25, 1–5" tanpa mengulang kata "juz".
+ * - Rentang hampir penuh (>= 30 juz) diperlakukan sebagai salah tulis dan
+ *   hanya titik awalnya yang diambil, bukan 30 baris tak terduga.
+ *
+ * Hasil migrasi tetap harus diperiksa manusia; ini alat bantu, bukan otoritas.
+ */
+export function parseOralJuzText(text: string | null | undefined): number[] | null {
+  if (!text) return null
+  const source = text.trim()
+  if (!/juz/i.test(source)) return null
+
+  // Buang kata "juz" dan pemisah lazim supaya seluruh daftar bisa dipindai
+  // dengan satu pola.
+  const normalized = source
+    .replace(/\bjuz\b/gi, ' ')
+    .replace(/\b(?:dan|s\.?d|s\/d)\b/gi, ' ')
+    .replace(/[;,/&]+/g, ' ')
+
+  const out: number[] = []
+  const push = (n: number) => {
+    if (Number.isInteger(n) && n >= 1 && n <= 30 && !out.includes(n)) out.push(n)
+  }
+  const expand = (start: number, end: number) => {
+    if (!Number.isInteger(start) || !Number.isInteger(end)) return
+    if (start < 1 || start > 30 || end < 1 || end > 30) return
+    const distance = Math.abs(end - start) + 1
+    if (distance >= 30) {
+      push(start)
+      return
+    }
+    const step = end >= start ? 1 : -1
+    for (let n = start; step > 0 ? n <= end : n >= end; n += step) push(n)
+  }
+
+  // Rentang dulu, lalu sisa angka tunggal. Penanda posisi dipakai agar urutan
+  // tetap mengikuti tulisan guru.
+  const consumed = new Set<number>()
+  const rangePattern = /(\d{1,2})\s*(?:[–\-—]|\.\.)\s*(\d{1,2})/g
+  let match: RegExpExecArray | null
+  const ranges: { at: number; start: number; end: number }[] = []
+  while ((match = rangePattern.exec(normalized)) !== null) {
+    ranges.push({ at: match.index, start: Number(match[1]), end: Number(match[2]) })
+    for (let i = match.index; i < match.index + match[0].length; i++) consumed.add(i)
+  }
+
+  type Item = { at: number; run: () => void }
+  const items: Item[] = ranges.map((range) => ({
+    at: range.at,
+    run: () => expand(range.start, range.end),
+  }))
+
+  const singlePattern = /\d{1,2}/g
+  while ((match = singlePattern.exec(normalized)) !== null) {
+    if (consumed.has(match.index)) continue
+    const value = Number(match[0])
+    if (value < 1 || value > 30) continue
+    items.push({ at: match.index, run: () => push(value) })
+  }
+
+  for (const item of items.sort((a, b) => a.at - b.at)) item.run()
+  return out.length > 0 ? out : null
+}
+
+/**
+ * Kriteria rapor lisan untuk satu santri: materi + praktik + juz miliknya.
+ * Hanya untuk `pondok_oral`; tipe lain jatuh ke kriteria per kelas.
+ */
+export function getOralCriteriaFor(
+  grade: string | null,
+  className: string | null | undefined,
+  juz: readonly number[],
+): Criterion[] {
+  const gNum = Number(grade)
+  const spec = ORAL_GRADE_SPECS[gNum in ORAL_GRADE_SPECS ? gNum : isSmaClass(grade) ? 10 : 7]
+  const base = buildOralBaseCriteria(spec, getOralProgram(className))
+  const materi = base.filter((criterion) => !PRACTICAL_KEYS.has(criterion.key))
+  const practical = base.filter((criterion) => PRACTICAL_KEYS.has(criterion.key))
+  return [...materi, ...oralJuzCriteria(juz), ...practical]
+}
+
+/**
+ * Kriteria efektif satu santri. Untuk lisan, juz mengikuti `extras.oral_juz`;
+ * tanpa itu, perilaku lama (juz bawaan) tetap berlaku.
+ */
+export function getCriteriaForStudent(
+  type: ReportCardType,
+  grade: string | null,
+  className: string | null | undefined,
+  extras?: { oral_juz?: unknown } | null,
+  subjectsList?: { id: string; name: string; sort_order: number }[],
+): Criterion[] {
+  if (type !== 'pondok_oral') {
+    return getCriteriaEnhanced(type, grade, className, subjectsList)
+  }
+  return getOralCriteriaFor(grade, className, resolveOralJuz(extras))
 }
 
 // Peta alias legacy key -> English key untuk kompatibilitas data nilai lama
@@ -384,16 +554,6 @@ export function isSmaClass(grade: string | null): boolean {
   const g = Number(grade)
   return g === 10 || g === 11 || g === 12
 }
-
-// Kriteria praktik dikecualikan dari rata-rata (mengikuti V1)
-export const PRACTICAL_KEYS = new Set([
-  'praktek',
-  'praktek_wudhu',
-  'wudhu_practice',
-  'sujud_sahwi_tilawah',
-  'prostration_practice',
-  'eid_prayer_practice',
-])
 
 export function isTahfidzKey(key: string): boolean {
   return key.startsWith('tahfidz_juz_')
@@ -693,8 +853,9 @@ export function calcAverage(
   grade: string | null,
   className?: string | null,
   subjectsList?: { id: string; name: string; sort_order: number }[],
+  extras?: { oral_juz?: unknown } | null,
 ): number | null {
-  const criteria = getCriteriaEnhanced(type, grade, className, subjectsList)
+  const criteria = getCriteriaForStudent(type, grade, className, extras, subjectsList)
   const values = criteria
     .filter((c) => !isPracticalKey(c.key))
     .map((c) => getScoreWithFallback(scores, c.key))
@@ -707,9 +868,11 @@ export function calcAverage(
 /**
  * Status Lengkap.
  * Non-lisan: semua kriteria wajib bernilai.
- * Lisan: materi + praktik wajib; tahfidz Juz 30-26 wajib berurutan mulai dari awal —
- * boleh berhenti di celah pertama (mis. baru Juz 30-29), tapi tidak boleh bolong
- * (nilai setelah celah dianggap belum lengkap).
+ * Lisan: materi + praktik wajib; tahfidz mengikuti capaian santri.
+ * - Santri dengan `oral_juz` tersimpan: SEMUA juz yang dipilih wajib bernilai,
+ *   karena guru sudah menyatakan itu yang diuji.
+ * - Santri lama tanpa `oral_juz`: aturan celah dipertahankan (boleh berhenti di
+ *   celah pertama, tidak boleh bolong) supaya status arsip tidak berubah mundur.
  */
 export function isComplete(
   type: ReportCardType,
@@ -717,16 +880,23 @@ export function isComplete(
   grade: string | null,
   className?: string | null,
   subjectsList?: { id: string; name: string; sort_order: number }[],
+  extras?: { oral_juz?: unknown } | null,
 ): boolean {
-  const criteria = getCriteriaEnhanced(type, grade, className, subjectsList)
+  const criteria = getCriteriaForStudent(type, grade, className, extras, subjectsList)
   const hasScore = (key: string) => typeof getScoreWithFallback(scores, key) === 'number'
   if (type !== 'pondok_oral') return criteria.every((c) => hasScore(c.key))
 
   const nonJuz = criteria.filter((c) => !isTahfidzKey(c.key))
   if (!nonJuz.every((c) => hasScore(c.key))) return false
 
+  const juzCriteria = criteria.filter((c) => isTahfidzKey(c.key))
+  // Capaian eksplisit: setiap juz yang dipilih harus sudah dinilai.
+  if (normalizeOralJuz(extras?.oral_juz)) {
+    return juzCriteria.every((criterion) => hasScore(criterion.key))
+  }
+
   let gap = false
-  for (const criterion of criteria.filter((c) => isTahfidzKey(c.key))) {
+  for (const criterion of juzCriteria) {
     if (hasScore(criterion.key)) {
       if (gap) return false
     } else {

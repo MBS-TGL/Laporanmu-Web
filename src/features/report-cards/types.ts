@@ -89,6 +89,11 @@ export interface SemesterReport {
     notes?: string | null
     /** Ringkasan hafalan di luar Juz 30-26 (mis. "Juz 30–25, 1–5") — hanya tampil bila terisi. */
     hafalan_note?: string | null
+    /**
+     * Juz yang diuji/dicapai santri ini pada semester ini (rapor lisan).
+     * Kosong = perilaku lama (Juz 30-26). Urutan dipertahankan sesuai pilihan guru.
+     */
+    oral_juz?: number[]
     /** Penilaian ekskul semester (Kurikulum Merdeka) — nama + keterangan/capaian */
     ekskul?: { name: string; note: string | null }[]
   }
@@ -132,6 +137,13 @@ export interface ReportSnapshot {
   version: 1
   settings: PrintSettings
   className: string
+  /**
+   * Grade kelas saat finalisasi. Dibekukan karena aturan "Mengulang" pada tabel
+   * halaqah bergantung pada SMP/SMA: tanpa ini, rapor yang dicetak ulang setelah
+   * santri naik kelas bisa berubah predikatnya. Opsional agar snapshot lama (yang
+   * belum menyimpannya) tetap terbaca; bila kosong, aturan tidak diterapkan.
+   */
+  grade?: string | null
   academicYear: string
   musyrif: string | null
   criteriaLabels: Record<string, { id?: string; ar?: string } | undefined>
@@ -215,5 +227,7 @@ export interface SemesterDraft {
   early_leave_days?: number
   notes?: string
   hafalan_note?: string
+  /** Juz yang diuji/dicapai santri ini (rapor lisan). Kosong = pakai juz bawaan. */
+  oral_juz?: number[]
   ekskul?: { name: string; note: string | null }[]
 }

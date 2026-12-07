@@ -59,6 +59,12 @@ type ClassItem = {
 
 const LAST_OPENED_KEY = 'raport:last-opened'
 
+/** Baris nilai semester yang membawa extras (capaian juz) untuk rata-rata/kelengkapan. */
+type AverageRow = { scores: Record<string, number | null>; extras?: { oral_juz?: unknown } | null }
+
+const isAverageRow = (row: Record<string, number | null> | AverageRow): row is AverageRow =>
+  typeof (row as AverageRow).scores === 'object' && (row as AverageRow).scores !== null
+
 type LastOpened = {
   path: string
   className: string
@@ -206,15 +212,21 @@ function ReportCardsTab() {
     return counts
   }, [studentClasses, classIds])
 
-  // Rata-rata kelas = rata-rata dari rata-rata tiap santri yang sudah punya nilai
+  // Rata-rata kelas = rata-rata dari rata-rata tiap santri yang sudah punya nilai.
+  // Baris boleh membawa `extras` (capaian juz) agar rapor lisan menghitung rata-rata
+  // dari juz yang benar-benar dicetak untuk santri itu.
   const classAverage = (
-    rows: Record<string, number | null>[],
+    rows: (Record<string, number | null> | AverageRow)[],
     type: ReportCardType,
     grade: string | null,
     className: string,
   ): number | null => {
     const avgs = rows
-      .map((r) => calcAverage(type, r, grade, className))
+      .map((r) =>
+        isAverageRow(r)
+          ? calcAverage(type, r.scores, grade, className, undefined, r.extras ?? null)
+          : calcAverage(type, r, grade, className),
+      )
       .filter((v): v is number => v !== null)
     if (avgs.length === 0) return null
     return Math.round((avgs.reduce((a, b) => a + b, 0) / avgs.length) * 100) / 100
@@ -252,20 +264,27 @@ function ReportCardsTab() {
   }, [monthlyQuery.data, studentClassMap, classes, studentsInClass])
 
   const semesterItems = useMemo<ClassItem[]>(() => {
-    const rowsByClass = new Map<string, Record<string, number | null>[]>()
+    // Simpan scores + extras: rapor lisan menghitung kelengkapan dan rata-rata
+    // dari juz milik santri, bukan daftar juz kelas.
+    const rowsByClass = new Map<
+      string,
+      { scores: Record<string, number | null>; extras: { oral_juz?: unknown } | null }[]
+    >()
     for (const row of semesterQuery.data ?? []) {
       if (row.semester !== semester) continue
       if (ay && row.academic_year_id !== ay) continue
       const classId = studentClassMap.get(row.student_id)
       if (!classId) continue
       const list = rowsByClass.get(classId) ?? []
-      list.push(row.scores ?? {})
+      list.push({ scores: row.scores ?? {}, extras: row.extras ?? null })
       rowsByClass.set(classId, list)
     }
     return classes.map((c) => {
       const grade = c.grade ?? null
       const rows = rowsByClass.get(c.id) ?? []
-      const complete = rows.filter((r) => isComplete(semesterType, r, grade, c.name)).length
+      const complete = rows.filter((r) =>
+        isComplete(semesterType, r.scores, grade, c.name, undefined, r.extras),
+      ).length
       return {
         id: c.id,
         name: c.name,

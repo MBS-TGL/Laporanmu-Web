@@ -24,6 +24,35 @@ describe('buildReportSnapshot', () => {
     expect(snap.academicYear).toBe('2026/2027')
     expect(snap.criteriaLabels.character_score?.id).toBe('Akhlak')
   })
+
+  /**
+   * Grade dibekukan karena tabel halaqah membatasi predikat santri yang
+   * "Mengulang" berdasarkan SMP/SMA. Tanpa dibekukan, rapor lama berubah
+   * predikatnya hanya karena santri sudah naik kelas.
+   */
+  it('membekukan grade kelas bila diberikan', () => {
+    const snap = buildReportSnapshot({
+      settings,
+      className: 'VII A',
+      grade: '7',
+      academicYear: '2026/2027',
+      musyrif: null,
+      criteriaLabels: {},
+    })
+    expect(snap.grade).toBe('7')
+  })
+
+  it('snapshot tanpa grade tetap sah (snapshot lama)', () => {
+    const snap = buildReportSnapshot({
+      settings,
+      className: 'VII A',
+      academicYear: '2026/2027',
+      musyrif: null,
+      criteriaLabels: {},
+    })
+    expect(snap.grade).toBeNull()
+    expect(readSnapshot(snap)?.grade).toBeNull()
+  })
 })
 
 describe('readSnapshot', () => {

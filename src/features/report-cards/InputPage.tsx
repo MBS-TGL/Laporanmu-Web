@@ -41,18 +41,21 @@ import { ShortcutsModal } from '../../shared/components/ShortcutsModal'
 import { SetupBar } from './components/SetupBar'
 import { useAcademicYearsBrief } from '../classes/hooks'
 import { ExtrasDrawer } from './components/ExtrasDrawer'
-import { HafalanModal } from './components/HafalanModal'
 import { EntryGrid } from './components/EntryGrid'
 import { MobileEntry } from './components/MobileEntry'
 import { BulkFillModal, type BulkFillValues } from './components/BulkFillModal'
 import {
   BULANAN_MAX_SCORE,
+  DEFAULT_ORAL_JUZ,
   academicYearFromMonth,
   calcAverage,
   getCriteria,
+  getOralCriteriaFor,
   getScoreWithFallback,
   isComplete,
   isPracticalKey,
+  isTahfidzKey,
+  normalizeOralJuz,
   MONTHLY_COPY_SUPPORT_KEYS,
   MONTH_NAMES,
   periodKey,
@@ -182,7 +185,6 @@ export function InputPage() {
   const tahfidzRange = useTahfidzForRange(isMonthly ? studentIds : [], monthFrom, monthTo)
 
   const [extrasStudent, setExtrasStudent] = useState<ReportCardStudent | null>(null)
-  const [hafalanStudent, setHafalanStudent] = useState<ReportCardStudent | null>(null)
   const [bulkOpen, setBulkOpen] = useState(false)
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebounce(search, 300)
@@ -227,10 +229,6 @@ export function InputPage() {
     { report_labels: settingsQuery.data?.report_labels },
     toV1ReportType(type),
   ).criteria_labels
-  const criteria = useMemo(
-    () => applyCriterionLabels(getCriteria(type, grade, classRow?.name), criteriaLabels),
-    [type, grade, classRow?.name, criteriaLabels],
-  )
   const maxScore = isMonthly ? BULANAN_MAX_SCORE : SEMESTER_MAX_SCORE
   const musyrifName = musyrif || classRow?.homeroom_teacher?.name || null
   const updatedBy = sessionQuery.data?.user?.id ?? null
@@ -266,6 +264,51 @@ export function InputPage() {
     clearStudentDraft,
   } = draftsEngine
 
+  // Capaian juz per santri (draf ?? tersimpan). Untuk grid per kelas, kolom
+  // lisan memakai GABUNGAN juz semua santri agar tidak ada santri yang juz-nya
+  // tidak punya kolom.
+  const oralJuzByStudent = useMemo(() => {
+    const map = new Map<string, number[]>()
+    if (type !== 'pondok_oral') return map
+    for (const student of students) {
+      const draft = semesterDrafts[student.id]?.oral_juz
+      if (draft && draft.length > 0) {
+        map.set(student.id, draft)
+        continue
+      }
+      const normalized = normalizeOralJuz(savedSemesterById.get(student.id)?.extras?.oral_juz)
+      if (normalized) map.set(student.id, normalized)
+    }
+    return map
+  }, [type, students, semesterDrafts, savedSemesterById])
+
+  const criteria = useMemo(() => {
+    if (type !== 'pondok_oral') {
+      return applyCriterionLabels(getCriteria(type, grade, classRow?.name), criteriaLabels)
+    }
+    const union: number[] = []
+    for (const juz of oralJuzByStudent.values()) {
+      for (const n of juz) if (!union.includes(n)) union.push(n)
+    }
+    // Belum ada santri yang memilih: pakai juz bawaan supaya guru bisa mulai
+    // mengisi sebelum mengatur capaian.
+    const juz = union.length > 0 ? union : DEFAULT_ORAL_JUZ
+    return applyCriterionLabels(getOralCriteriaFor(grade, classRow?.name, juz), criteriaLabels)
+  }, [type, grade, classRow?.name, criteriaLabels, oralJuzByStudent])
+
+  // Sel juz yang tidak dicapai santri dinonaktifkan: nilai yang tidak diuji
+  // tidak boleh bisa diketik, apalagi ikut tercetak.
+  const isCellDisabled = useCallback(
+    (studentId: string, key: string) => {
+      if (type !== 'pondok_oral' || !isTahfidzKey(key)) return false
+      const juz = oralJuzByStudent.get(studentId)
+      if (!juz) return false
+      const number = Number(key.replace('tahfidz_juz_', ''))
+      return !juz.includes(number)
+    },
+    [type, oralJuzByStudent],
+  )
+
   // ---------------------------------------------------------------
   // Nilai efektif (draf ?? tersimpan) + progres
   // ---------------------------------------------------------------
@@ -294,9 +337,18 @@ export function InputPage() {
     (studentId: string) => {
       const scores: Record<string, number | null> = {}
       for (const criterion of criteria) scores[criterion.key] = getScore(studentId, criterion.key)
-      return isComplete(type, scores, grade, classRow?.name)
+      // Capaian juz santri menentukan juz mana yang wajib dinilai.
+      const juz = oralJuzByStudent.get(studentId)
+      return isComplete(
+        type,
+        scores,
+        grade,
+        classRow?.name,
+        undefined,
+        juz ? { oral_juz: juz } : null,
+      )
     },
-    [criteria, getScore, type, grade, classRow?.name],
+    [criteria, getScore, type, grade, classRow?.name, oralJuzByStudent],
   )
 
   const completeCount = useMemo(
@@ -311,6 +363,9 @@ export function InputPage() {
     for (const student of students) {
       for (const criterion of criteria) {
         if (isPracticalKey(criterion.key)) continue
+        // Juz di luar capaian santri tidak ikut rata-rata: nilainya memang
+        // tidak diuji, jadi tidak boleh menarik angka kelas ke bawah.
+        if (isCellDisabled(student.id, criterion.key)) continue
         const value = getScore(student.id, criterion.key)
         if (typeof value === 'number') {
           sum += value
@@ -319,7 +374,7 @@ export function InputPage() {
       }
     }
     return count > 0 ? Math.round((sum / count) * 100) / 100 : null
-  }, [students, criteria, getScore])
+  }, [students, criteria, getScore, isCellDisabled])
 
   const undoRef = useRef<ScoreEdit[][]>([])
   const redoRef = useRef<ScoreEdit[][]>([])
@@ -550,6 +605,9 @@ export function InputPage() {
         const newScores: Record<string, number | null> = {}
         for (const c of criteria) {
           const v = values.scores[c.key]
+          // Juz di luar capaian santri tidak diisi massal: selnya juga
+          // dinonaktifkan di grid, jadi isi massal harus mengikuti aturan sama.
+          if (isCellDisabled(student.id, c.key)) continue
           if (typeof v === 'number' && typeof cur[c.key] !== 'number') newScores[c.key] = v
         }
         const extrasPatch: Partial<SemesterDraft> = {}
@@ -669,7 +727,7 @@ export function InputPage() {
         run: () => shortcutsOpenRef.current(),
       },
     ],
-    isBlocked: bulkOpen || !!extrasStudent || !!hafalanStudent,
+    isBlocked: bulkOpen || !!extrasStudent,
   })
 
   useEffect(() => {
@@ -776,18 +834,20 @@ export function InputPage() {
       })()
     : undefined
 
-  // Catatan hafalan luar Juz 30-26 (draf ?? tersimpan) untuk tombol buku per baris.
+  // Catatan hafalan luar Juz 30-26 hanya-baca untuk tombol buku per baris.
+  // Input-nya sudah dihapus: cakupan juz kini diatur lewat pemilih juz di drawer
+  // data pendukung. Field ini dipertahankan agar rapor lama tetap bisa membaca
+  // dan mencetak teks yang sudah tersimpan.
   const hafalanById = useMemo(() => {
     const map = new Map<string, string>()
     if (type !== 'pondok_oral') return map
     for (const student of students) {
       const saved = savedSemesterById.get(student.id)?.extras?.hafalan_note ?? ''
-      const draft = semesterDrafts[student.id]?.hafalan_note
-      const value = (draft ?? saved).trim()
+      const value = saved.trim()
       if (value) map.set(student.id, value)
     }
     return map
-  }, [type, students, savedSemesterById, semesterDrafts])
+  }, [type, students, savedSemesterById])
 
   // Baris bulan lalu per santri — sumber chip "Salin" di drawer data pendukung.
   const prevMonthlyById = useMemo(
@@ -807,18 +867,6 @@ export function InputPage() {
     return map
   }, [isMonthly, students, savedMonthlyById, drafts])
 
-  const hafalanInitial = hafalanStudent
-    ? (hafalanById.get(hafalanStudent.id) ?? '')
-    : ''
-
-  const handleSaveHafalan = (studentId: string, value: string) => {
-    setSemesterDrafts((prev) => {
-      const draft = prev[studentId] ?? { scores: {} }
-      return { ...prev, [studentId]: { ...draft, hafalan_note: value } }
-    })
-    draftsEngine.scheduleAutosave(studentId)
-  }
-
   // Rata-rata santri yang sedang dibuka di drawer: nilai efektif (draf ?? tersimpan)
   // dihitung dengan rumus yang sama seperti grid/rekap, tidak diduplikasi di drawer.
   const extrasAverage = useMemo(() => {
@@ -827,8 +875,16 @@ export function InputPage() {
     for (const criterion of criteria) {
       scores[criterion.key] = getScore(extrasStudent.id, criterion.key)
     }
-    return calcAverage(type, scores, grade, classRow?.name)
-  }, [extrasStudent, criteria, getScore, type, grade, classRow?.name])
+    const juz = oralJuzByStudent.get(extrasStudent.id)
+    return calcAverage(
+      type,
+      scores,
+      grade,
+      classRow?.name,
+      undefined,
+      juz ? { oral_juz: juz } : null,
+    )
+  }, [extrasStudent, criteria, getScore, type, grade, classRow?.name, oralJuzByStudent])
 
   // Rekap read-only dari modul Poin & Halaqah untuk santri yang sedang dibuka.
   // Sumbernya data yang sudah dicatat modul lain; tidak ada yang disimpan balik.
@@ -1126,8 +1182,8 @@ export function InputPage() {
             hafalanById={hafalanById}
             onCommitScore={handleCommitScore}
             onOpenExtras={setExtrasStudent}
-            onOpenHafalan={setHafalanStudent}
             onClearFilters={clearFilters}
+            isCellDisabled={isCellDisabled}
           />
         ) : (
           <EntryGrid
@@ -1148,12 +1204,12 @@ export function InputPage() {
             supportById={supportById}
             onCommitScore={handleCommitScore}
             onOpenExtras={setExtrasStudent}
-            onOpenHafalan={setHafalanStudent}
             onResetRow={handleResetRow}
             onClearFilters={clearFilters}
             onUndo={undo}
             onRedo={redo}
             onPasteScores={handlePasteScores}
+            isCellDisabled={isCellDisabled}
           />
         )}
 
@@ -1203,14 +1259,6 @@ export function InputPage() {
         maxScore={maxScore}
         onClose={() => setBulkOpen(false)}
         onApply={handleBulkApply}
-      />
-
-      <HafalanModal
-        open={!!hafalanStudent}
-        student={hafalanStudent}
-        initialValue={hafalanInitial}
-        onClose={() => setHafalanStudent(null)}
-        onSave={handleSaveHafalan}
       />
 
       <ShortcutsModal open={shortcuts.isOpen} onClose={shortcuts.close} sections={shortcuts.sections} />

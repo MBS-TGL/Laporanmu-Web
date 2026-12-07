@@ -9,6 +9,8 @@ interface SignatureBlockProps {
   mode: 'basah' | 'qrcode'
   qrValue?: string
   isAr?: boolean
+  /** Ruang tanda tangan dipangkas (kertas A4 yang lebih pendek). */
+  compact?: boolean
 }
 
 export function SignatureBlock({
@@ -19,6 +21,7 @@ export function SignatureBlock({
   mode,
   qrValue,
   isAr = false,
+  compact = false,
 }: SignatureBlockProps) {
   const labelSize = isAr ? '13pt' : '10.5pt'
   const nameSize = isAr ? '14pt' : '11.5pt'
@@ -87,7 +90,10 @@ export function SignatureBlock({
       >
         <div
           style={{
-            height: '58px',
+            // Ruang tanda tangan basah. Dipangkas dari 58px ke 46px: pada A4
+            // sisa ruang inilah yang menentukan apakah blok footer masih muat
+            // di halaman pertama. 46px masih cukup untuk tanda tangan spidol.
+            height: compact ? '46px' : '58px',
             width: '100%',
             display: 'flex',
             alignItems: 'center',

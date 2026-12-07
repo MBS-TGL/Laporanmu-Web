@@ -120,6 +120,7 @@ export function semesterHasContent(scores: Record<string, number | null>, extras
         extras.absent_days ||
         extras.early_leave_days ||
         extras.hafalan_note ||
+        extras.oral_juz?.length ||
         (extras.ekskul && extras.ekskul.length > 0),
     )
   )
@@ -181,6 +182,13 @@ export function buildSemesterPayload(args: {
     early_leave_days: draft?.early_leave_days ?? saved?.extras?.early_leave_days ?? 0,
     notes: draft?.notes ?? saved?.extras?.notes ?? null,
     hafalan_note: draft?.hafalan_note ?? saved?.extras?.hafalan_note ?? null,
+    // Disimpan hanya bila guru benar-benar memilih. Array kosong berarti
+    // "belum dipilih", bukan "tidak ada juz", agar data lama tetap memakai
+    // juz bawaan dan cetak ulang arsip tidak berubah.
+    oral_juz:
+      draft?.oral_juz && draft.oral_juz.length > 0
+        ? draft.oral_juz
+        : (saved?.extras?.oral_juz ?? undefined),
     ekskul: draft?.ekskul ?? saved?.extras?.ekskul,
   }
   if (!saved && !semesterHasContent(scores, extras)) return null

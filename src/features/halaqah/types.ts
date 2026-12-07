@@ -1,5 +1,6 @@
 import type { AttendanceStatus } from '../attendance/types'
 import type { WafaLevel } from '../students/types'
+import type { AssessmentGrade } from './assessmentPredicate'
 
 export interface HalaqahGroup {
   id: string
@@ -113,6 +114,8 @@ export interface TahfidzRecord {
   teacher_id: string | null
   kind: TahfidzKind
   surah: string
+  /** Nomor surah (1..114) — kunci katalog `quran_surahs`. Null untuk baris lama. */
+  surah_number: number | null
   from_ayat: number | null
   to_ayat: number | null
   quality: TahfidzQuality | null
@@ -148,6 +151,7 @@ export interface TahfidzFormValues {
   student_id: string
   kind: TahfidzKind
   surah: string
+  surah_number: number
   from_ayat?: number
   to_ayat?: number
   quality?: TahfidzQuality
@@ -161,4 +165,107 @@ export interface TahfidzStats {
   ziyadah: number
   murojaah: number
   week: number
+}
+
+// ─── Penilaian sumatif halaqah per surat ────────────────────────────────────
+
+/** Satu surat yang dinilai dalam satu periode penilaian. */
+export interface HalaqahAssessmentItem {
+  id: string
+  assessment_id: string
+  surah_number: number
+  ayat_from: number | null
+  ayat_to: number | null
+  ayat_total: number
+  ayat_wrong: number
+  makharijul: AssessmentGrade | null
+  tajwid_grade: AssessmentGrade | null
+  is_repeated: boolean
+  note: string | null
+  sort_order: number
+}
+
+/** Kepala penilaian: satu santri, satu semester, satu tahun ajaran. */
+export interface HalaqahAssessment {
+  id: string
+  academic_year_id: string
+  semester: 1 | 2
+  group_id: string | null
+  class_id: string | null
+  student_id: string
+  teacher_id: string | null
+  tajwid_total: number | null
+  tajwid_correct: number | null
+  tajwid_material: string | null
+  adab_comment: string | null
+  tafhizh_comment: string | null
+  tajwid_comment: string | null
+  tasmi_note: string | null
+  narrator_name: string | null
+  finalized_at: string | null
+  finalized_by: string | null
+  items?: HalaqahAssessmentItem[]
+  student?: {
+    id: string
+    name: string
+    registration_code: string
+    nisn?: string | null
+    classes?: { name: string } | null
+  } | null
+  group?: { id: string; name: string } | null
+  teacher?: { id: string; name: string } | null
+}
+
+export interface HalaqahAssessmentFilters {
+  /**
+   * Wajib. Penilaian bersifat per semester PER TAHUN; tanpa tahun, query akan
+   * mencampur penilaian tahun lain. Pemanggil yang tidak punya tahun tidak
+   * boleh memanggil ini sama sekali.
+   */
+  academicYearId: string
+  semester: 1 | 2
+  groupId?: string
+  /** Scope musyrif / daftar santri satu layar. Array kosong = tidak ada data. */
+  studentIds?: string[]
+}
+
+/** Baris item yang dikirim klien; id diisi saat sudah tersimpan. */
+export type HalaqahAssessmentItemDraft = Omit<HalaqahAssessmentItem, 'id' | 'assessment_id'> & {
+  id?: string
+}
+
+/** Satu payload simpan: kepala + seluruh item, ditulis ulang sebagai satu set. */
+export interface HalaqahAssessmentDraft {
+  id?: string
+  student_id: string
+  academic_year_id: string
+  semester: 1 | 2
+  group_id: string | null
+  class_id: string | null
+  teacher_id: string | null
+  tajwid_total: number | null
+  tajwid_correct: number | null
+  tajwid_material: string | null
+  adab_comment: string | null
+  tafhizh_comment: string | null
+  tajwid_comment: string | null
+  tasmi_note: string | null
+  narrator_name: string | null
+  items: HalaqahAssessmentItemDraft[]
+}
+
+/** Status baris di daftar: belum ada, draft, atau final. */
+export type AssessmentStatus = 'empty' | 'draft' | 'done'
+
+/** Satu baris daftar: santri + penilaian (bila sudah ada). */
+export interface AssessmentRow {
+  student: {
+    id: string
+    name: string
+    registration_code: string
+    class_name: string | null
+    group_name: string | null
+  }
+  assessment: HalaqahAssessment | null
+  status: AssessmentStatus
 }

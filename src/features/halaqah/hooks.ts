@@ -6,6 +6,8 @@ import {
   createHalaqah,
   createTahfidz,
   deleteTahfidz,
+  fetchAssessmentRoster,
+  fetchAssessments,
   fetchHalaqah,
   fetchHalaqahAttendance,
   fetchHalaqahMembers,
@@ -13,15 +15,21 @@ import {
   fetchTahfidzByStudent,
   fetchTahfidzForBook,
   fetchTahfidzStats,
+  finalizeAssessment,
   removeHalaqahMember,
+  saveAssessment,
   saveHalaqahAttendance,
   saveTahfidzVerification,
+  setAssessmentFinalization,
   softDeleteHalaqah,
+  unfinalizeAssessment,
   updateHalaqah,
   updateHalaqahMemberRole,
   updateTahfidz,
 } from './api'
 import type {
+  HalaqahAssessmentDraft,
+  HalaqahAssessmentFilters,
   HalaqahAttendanceUpsert,
   HalaqahFormValues,
   HalaqahMemberRole,
@@ -295,6 +303,78 @@ export function useVerifyTahfidz() {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['prestasi'] })
       void qc.invalidateQueries({ queryKey: ['tahfidz'] })
+    },
+  })
+}
+
+// ─── Penilaian sumatif halaqah per surat ─────────────────────────────────────
+
+export function useAssessmentRoster(groupIds?: string[]) {
+  return useQuery({
+    queryKey: ['halaqah-assessments', 'roster', groupIds ?? null],
+    queryFn: () => fetchAssessmentRoster(groupIds),
+    staleTime: 60_000,
+  })
+}
+
+export function useAssessments(
+  filters: HalaqahAssessmentFilters,
+  options?: { enabled?: boolean },
+) {
+  return useQuery({
+    queryKey: ['halaqah-assessments', 'list', filters],
+    queryFn: () => fetchAssessments(filters),
+    placeholderData: keepPreviousData,
+    enabled: options?.enabled,
+  })
+}
+
+export function useSaveAssessment() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (draft: HalaqahAssessmentDraft) => saveAssessment(draft),
+    onSuccess: (saved) => {
+      void logAudit({
+        action: 'UPDATE',
+        source: 'OPERATIONAL',
+        tableName: 'halaqah_assessments',
+        recordId: saved.id,
+        newData: {
+          student_id: saved.student_id,
+          semester: saved.semester,
+          items: saved.items?.length ?? 0,
+        },
+      })
+      void qc.invalidateQueries({ queryKey: ['halaqah-assessments'] })
+      void qc.invalidateQueries({ queryKey: ['dashboard'] })
+    },
+  })
+}
+
+export function useFinalizeAssessment() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, finalize }: { id: string; finalize: boolean }) =>
+      finalize ? finalizeAssessment(id) : unfinalizeAssessment(id),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['halaqah-assessments'] })
+      void qc.invalidateQueries({ queryKey: ['dashboard'] })
+    },
+  })
+}
+
+/** Dipanggil dari finalisasi rapor: ikut mengunci tabel halaqah periode itu. */
+export function useSetAssessmentFinalization() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (args: {
+      studentIds: string[]
+      semester: 1 | 2
+      academicYearId: string
+      finalize: boolean
+    }) => setAssessmentFinalization(args),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['halaqah-assessments'] })
     },
   })
 }

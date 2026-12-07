@@ -2,7 +2,6 @@ import { useState, type KeyboardEvent } from 'react'
 import { Badge, Button, Empty, Select, Typography, theme } from 'antd'
 import {
   ArrowDownOutlined,
-  BookOutlined,
   CheckCircleFilled,
   FormOutlined,
   LeftOutlined,
@@ -38,8 +37,9 @@ interface MobileEntryProps {
   hafalanById: Map<string, string>
   onCommitScore: (studentId: string, key: string, value: number | null) => void
   onOpenExtras: (student: ReportCardStudent) => void
-  onOpenHafalan: (student: ReportCardStudent) => void
   onClearFilters: () => void
+  /** Sel di luar capaian santri (mis. juz yang tidak diuji) dinonaktifkan. */
+  isCellDisabled?: (studentId: string, criterionKey: string) => boolean
 }
 
 function tintFor(token: Token, type: ReportCardType, value: number | null): string {
@@ -69,8 +69,8 @@ export function MobileEntry({
   hafalanById,
   onCommitScore,
   onOpenExtras,
-  onOpenHafalan,
   onClearFilters,
+  isCellDisabled,
 }: MobileEntryProps) {
   const { token } = theme.useToken()
   const [index, setIndex] = useState(0)
@@ -206,7 +206,7 @@ export function MobileEntry({
                         value={getScore(student.id, criterion.key)}
                         max={maxScore}
                         type={type}
-                        disabled={!canWrite}
+                        disabled={!canWrite || Boolean(isCellDisabled?.(student.id, criterion.key))}
                         label={`${criterion.label} ${student.name}`}
                         onCommit={(value) => onCommitScore(student.id, criterion.key, value)}
                       />
@@ -230,7 +230,7 @@ export function MobileEntry({
                   value={values[position] ?? null}
                   max={maxScore}
                   type={type}
-                  disabled={!canWrite}
+                  disabled={!canWrite || Boolean(isCellDisabled?.(student.id, criterion.key))}
                   label={`${criterion.label} ${student.name}`}
                   onCommit={(value) => onCommitScore(student.id, criterion.key, value)}
                 />
@@ -239,27 +239,22 @@ export function MobileEntry({
           </div>
         )}
 
-        {type === 'pondok_oral' ? (
-          <Button
-            block
-            icon={<BookOutlined />}
-            disabled={!canWrite}
-            onClick={() => onOpenHafalan(student)}
-            style={{ marginTop: 14 }}
-          >
-            {hafalanNote ? `Hafalan: ${hafalanNote}` : 'Hafalan di luar Juz 30–26'}
-          </Button>
-        ) : (
-          <Button
-            block
-            icon={<FormOutlined />}
-            disabled={!canWrite}
-            onClick={() => onOpenExtras(student)}
-            style={{ marginTop: 14 }}
-          >
-            Data Pendukung (fisik, kehadiran, catatan)
-          </Button>
-        )}
+        {/* Satu pintu untuk semua data pendukung. Untuk rapor lisan, drawer ini
+            juga memuat pemilih capaian juz; tombol hafalan terpisah sudah
+            dihapus supaya tidak ada dua tempat mengatur cakupan juz. */}
+        <Button
+          block
+          icon={<FormOutlined />}
+          disabled={!canWrite}
+          onClick={() => onOpenExtras(student)}
+          style={{ marginTop: 14 }}
+        >
+          {type === 'pondok_oral'
+            ? hafalanNote
+              ? `Capaian Juz & Data Pendukung (hafalan: ${hafalanNote})`
+              : 'Capaian Juz & Data Pendukung'
+            : 'Data Pendukung (fisik, kehadiran, catatan)'}
+        </Button>
       </div>
 
       <Button

@@ -10,7 +10,9 @@ const pageSizeOf = (pageSize: 'a4' | 'f4') =>
   pageSize === 'f4' ? { w: '215mm', h: '330mm', at: '215mm 330mm' } : { w: '210mm', h: '297mm', at: 'A4' }
 
 const padOf = (pageSize: 'a4' | 'f4') =>
-  pageSize === 'f4' ? '8mm 10mm 2mm 20mm' : '4mm 10mm 2mm 20mm'
+  // Padding bawah 0: pada A4 ruang cetak paling sempit, dan sisa 2mm di dasar
+  // kerap cukup untuk mendorong blok footer (QR + nomor rapor) ke halaman 2.
+  (pageSize === 'f4' ? '8mm 10mm 0 20mm' : '4mm 10mm 0 20mm')
 
 /**
  * CSS dasar dokumen cetak — terpisah dari CSS aplikasi supaya aturan `@page`
@@ -33,6 +35,12 @@ export function printBaseCss(pageSize: 'a4' | 'f4'): string {
     }
     img { max-width: 100%; height: auto; }
     table { border-collapse: collapse; }
+    /*
+     * Kartu rapor memakai min-height, BUKAN height tetap: rapor dengan banyak
+     * baris (mis. capaian juz 30-25 + 1-5) harus mengalir ke halaman kedua.
+     * Dengan height tetap, isi yang melebihi satu halaman meluber keluar kertas
+     * dan hilang saat dicetak. Lebar tetap dipatok agar tidak menyusut.
+     */
     .raport-card {
       position: relative;
       background: #fff !important;
@@ -42,7 +50,6 @@ export function printBaseCss(pageSize: 'a4' | 'f4'): string {
       line-height: 1.4 !important;
       width: ${page.w} !important;
       min-width: ${page.w} !important;
-      height: ${page.h} !important;
       min-height: ${page.h} !important;
       margin: 0 !important;
       padding: ${padOf(pageSize)} !important;
@@ -57,8 +64,18 @@ export function printBaseCss(pageSize: 'a4' | 'f4'): string {
       page-break-after: auto;
       break-after: auto;
     }
+    /* Jangan memenggal satu baris tabel di tengah; header tabel diulang
+       otomatis karena memakai <thead>. */
+    .raport-card-body table tr { page-break-inside: avoid; break-inside: avoid; }
+    .raport-card-body thead { display: table-header-group; }
     .raport-card-body { flex: 1 1 auto; min-height: 0; display: flex !important; flex-direction: column !important; }
-    .raport-card-footer { flex-shrink: 0; margin-top: auto; display: flex !important; flex-direction: column !important; }
+    /*
+     * Footer mengalir setelah isi, TANPA margin-top:auto. Dengan auto, footer
+     * selalu menempel di dasar kertas sehingga rapor yang isinya lewat sedikit
+     * mendorong SELURUH blok tanda tangan ke halaman 2 (halaman 2 berisi tanda
+     * tangan saja). break-inside juga tidak 'avoid' agar blok boleh mengalir.
+     */
+    .raport-card-footer { flex-shrink: 0; display: flex !important; flex-direction: column !important; }
     .raport-print-metadata { font-family: ${RAPORT_SANS} !important; }
     .school-name-ar, .school-subtitle-ar, [dir="rtl"] {
       font-family: ${RAPORT_AR_FONT} !important;
@@ -72,7 +89,9 @@ export function printBaseCss(pageSize: 'a4' | 'f4'): string {
     }
     @page { size: ${page.at}; margin: 0; }
     @media print {
-      html, body { width: ${page.w}; height: ${page.h}; }
+      /* Jangan patok tinggi body: isi yang lebih panjang dari satu halaman
+         harus melanjutkan ke halaman berikutnya. Hanya lebarnya yang dipatok. */
+      html, body { width: ${page.w}; }
       .raport-card { box-shadow: none !important; border: none !important; }
     }
   `

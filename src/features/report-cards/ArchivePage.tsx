@@ -188,7 +188,7 @@ export function ArchivePage() {
         const classRow = classById.get(b.classId)
         const grade = classRow?.grade ?? null
         const complete = b.rows.filter((r) =>
-          isComplete(semesterType, r.scores ?? {}, grade, classRow?.name),
+          isComplete(semesterType, r.scores ?? {}, grade, classRow?.name, undefined, r.extras),
         ).length
         const sp = new URLSearchParams({ type: semesterType, semester: String(b.semester), ay: b.taId })
         const taName = yearNameById.get(b.taId)
