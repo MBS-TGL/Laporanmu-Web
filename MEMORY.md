@@ -6,6 +6,14 @@ File hidup untuk agent: catat **keputusan arsitektur** (dengan tanggal), **gotch
 
 ## Keputusan arsitektur
 
+### 2026-12-07: Master data lanjutan — Absensi Pegawai, scan QR, TTL QR
+
+- **Absensi Pegawai** (`teachers/attendance`): mode **Harian** dan **Rekap** mendapat kartu ponsel (`AttendanceListMobile`), dengan tombol status 44px dan catatan sebagai baris sendiri. Mode **Grid** sengaja dibiarkan: bentuknya memang matriks bulanan, sudah bisa digulir sendiri.
+- **Scan QR kartu tidak lagi dibatasi 1000 santri**: `QrScanModal` dulu `useStudents({ pageSize: 1000 })` lalu mencocokkan di klien, sehingga santri ke-1001 selalu dijawab "tidak ditemukan" dan setiap modal menarik ±1000 baris. Sekarang `students/api.fetchStudentByCode` (satu query, limit 1). Cooldown 1,5 detik dipindah ke kunci **kode kartu**, karena id santri baru diketahui setelah lookup.
+- **Sanitasi wajib sebelum `.or(...)`**: nilai dari hasil pindai adalah teks bebas; koma atau tanda kurung akan memecah sintaks filter PostgREST. `shared/utils/scanCode.sanitizeScanCode` membuang semua selain huruf/angka/tanda hubung, diuji di `attendance/settings/scanCode.test.ts`.
+- **TTL token QR kini bisa diatur** dari tab Pengaturan (30 dtk–10 mnt, batas skema 5–600). Jalur simpan `qr_ttl_seconds` sudah ada; `QrDisplayModal` tidak perlu diubah karena interval refresh dihitung dari `ttl` balikan RPC.
+- **Audit ulang mengoreksi diri sendiri**: `students/tabs/ProfileTab` sempat ditandai "tanpa kartu", padahal sudah punya cabang kartu — ia menerima prop `isMobile` dari halaman induk, bukan memanggil `useBreakpoint`. `PromotePage` juga tidak perlu diubah: `AppModal` otomatis menjadi bottom-sheet di ponsel. **Jangan percaya grep tunggal untuk audit mobile**; periksa apakah file menerima `isMobile` sebagai prop.
+
 ### 2026-12-07: Master data — kartu ponsel untuk tujuh halaman bertabel
 
 - **Audit, bukan asumsi**: skrip yang sama dipakai dua kali. Putaran pertama menandai 12 file, tetapi setelah diperiksa satu per satu sebagian besar **false positive** (`YearsTab`/`RoomsTab`/`SlotsTab` punya `*ListMobile` di file terpisah; `AchievementTab` sudah punya kartu; filter `ActiveTab` ada di `StudentsPage`). Yang benar-benar tanpa fallback: Data Mapel, CP/TP, Beban Mengajar, tiga arsip, dan Mapel per Kelas.
