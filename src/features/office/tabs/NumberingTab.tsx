@@ -5,6 +5,7 @@ import {
   Card,
   Empty,
   Form,
+  Grid,
   Input,
   Popconfirm,
   Select,
@@ -35,6 +36,7 @@ import {
 } from '../hooks'
 import { LETTER_GROUP_META, LETTER_SPECS, specFor } from '../letters'
 import { NUMBER_PLACEHOLDERS, formatLetterNumber, isValidFormat } from '../letterNumber'
+import { NumberingListMobile } from '../components/NumberingListMobile'
 import type { LetterGroup, LetterType, NumberingRule, NumberingRuleFormValues } from '../types'
 
 interface RuleFormValues {
@@ -65,6 +67,7 @@ export function NumberingTab({ active }: { active: boolean }) {
   const { message } = App.useApp()
   const { token } = theme.useToken()
   const { canWrite, canDelete } = usePermissions()
+  const screens = Grid.useBreakpoint()
 
   const rulesQuery = useNumberingRules()
   const createMutation = useCreateNumberingRule()
@@ -76,6 +79,14 @@ export function NumberingTab({ active }: { active: boolean }) {
   const [form] = Form.useForm<RuleFormValues>()
 
   const rules = useMemo(() => rulesQuery.data ?? [], [rulesQuery.data])
+
+  // Satu handler hapus untuk tabel dan kartu.
+  const handleDelete = (rule: NumberingRule) => {
+    deleteMutation
+      .mutateAsync(rule.id)
+      .then(() => message.success('Aturan dihapus'))
+      .catch((err: unknown) => message.error(letterErrorMessage(err)))
+  }
 
   const openCreate = () => {
     setEditing(null)
@@ -205,12 +216,7 @@ export function NumberingTab({ active }: { active: boolean }) {
                 okText="Ya, Hapus"
                 okButtonProps={{ danger: true }}
                 cancelText="Batal"
-                onConfirm={() => {
-                  deleteMutation
-                    .mutateAsync(row.id)
-                    .then(() => message.success('Aturan dihapus'))
-                    .catch((err: unknown) => message.error(letterErrorMessage(err)))
-                }}
+                onConfirm={() => handleDelete(row)}
               >
                 <Button
                   type="text"
@@ -276,23 +282,34 @@ export function NumberingTab({ active }: { active: boolean }) {
       </Card>
 
       <Card>
-        <Table<NumberingRule>
-          rowKey="id"
-          size="middle"
-          columns={columns}
-          dataSource={rules}
-          loading={rulesQuery.isPending}
-          pagination={false}
-          scroll={{ x: 'max-content' }}
-          locale={{
-            emptyText: (
-              <Empty
-                image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description="Belum ada aturan penomoran. Surat tidak bisa diterbitkan sebelum aturan dibuat."
-              />
-            ),
-          }}
-        />
+        {screens.md === false ? (
+          <NumberingListMobile
+            rows={rules}
+            loading={rulesQuery.isPending}
+            canWrite={canWrite}
+            canDelete={canDelete}
+            onEdit={openEdit}
+            onDelete={handleDelete}
+          />
+        ) : (
+          <Table<NumberingRule>
+            rowKey="id"
+            size="middle"
+            columns={columns}
+            dataSource={rules}
+            loading={rulesQuery.isPending}
+            pagination={false}
+            scroll={{ x: 'max-content' }}
+            locale={{
+              emptyText: (
+                <Empty
+                  image={Empty.PRESENTED_IMAGE_SIMPLE}
+                  description="Belum ada aturan penomoran. Surat tidak bisa diterbitkan sebelum aturan dibuat."
+                />
+              ),
+            }}
+          />
+        )}
       </Card>
 
       <AppModal
