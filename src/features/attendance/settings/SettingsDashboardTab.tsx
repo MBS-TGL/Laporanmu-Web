@@ -1,11 +1,20 @@
 import { useState } from 'react'
-import { App, Alert, Button, Card, Segmented, Skeleton, Switch, Tag, theme } from 'antd'
+import { App, Alert, Button, Card, Segmented, Select, Skeleton, Switch, Tag, theme } from 'antd'
 import { SaveOutlined } from '@ant-design/icons'
 import { usePermissions } from '../../../shared/hooks/useProfile'
 import { useFlag } from '../../../shared/hooks/useFeatureFlags'
 import { useEntityScope } from '../../entities/hooks'
 import { useAttendanceSettings, useSaveAttendanceSettings } from './hooks'
 import type { AttendanceSettings } from './types'
+
+/** Batas dari skema: `qr_ttl_seconds` antara 5 dan 600 (migrasi 0111). */
+const TTL_OPTIONS = [
+  { value: 30, label: '30 detik' },
+  { value: 60, label: '1 menit' },
+  { value: 120, label: '2 menit' },
+  { value: 300, label: '5 menit' },
+  { value: 600, label: '10 menit' },
+]
 
 /** Tab pengaturan mode presensi: kamera/wajah, QR dinamis, dan mode verifikasi. */
 export function SettingsDashboardTab() {
@@ -186,20 +195,32 @@ export function SettingsDashboardTab() {
           style={{
             display: 'flex',
             flexWrap: 'wrap',
-            gap: 8,
+            gap: 12,
             alignItems: 'center',
             paddingTop: 12,
             marginTop: 4,
             borderTop: `1px solid ${token.colorBorderSecondary}`,
           }}
         >
-          <span style={{ fontSize: 12, color: token.colorTextTertiary }}>
-            Masa berlaku token QR
-          </span>
-          <Tag style={{ marginInlineEnd: 0 }}>{value.qr_ttl_seconds} detik</Tag>
-          <span style={{ fontSize: 12, color: token.colorTextTertiary }}>
-            Nilai tetap dari konfigurasi server.
-          </span>
+          <div style={{ flex: '1 1 260px', minWidth: 200 }}>
+            <div style={{ fontWeight: 600 }}>Masa berlaku token QR</div>
+            <div style={{ fontSize: 12.5, color: token.colorTextSecondary }}>
+              Token di layar petugas berganti sendiri sebelum kedaluwarsa. Lebih pendek
+              lebih aman; lebih panjang mengurangi risiko petugas memindai QR basi.
+            </div>
+          </div>
+          <Select
+            style={{ width: 150 }}
+            value={value.qr_ttl_seconds}
+            disabled={!canWrite}
+            onChange={(v) => patch({ qr_ttl_seconds: v })}
+            options={TTL_OPTIONS}
+            aria-label="Masa berlaku token QR"
+          />
+          {/* Tampilkan nilai tersimpan bila berada di luar pilihan umum. */}
+          {!TTL_OPTIONS.some((o) => o.value === value.qr_ttl_seconds) && (
+            <Tag style={{ marginInlineEnd: 0 }}>{value.qr_ttl_seconds} detik</Tag>
+          )}
         </div>
       </Card>
     </div>
