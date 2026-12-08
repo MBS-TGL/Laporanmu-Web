@@ -1,4 +1,4 @@
-import { App, Alert, Button, Card, Empty, Progress, Skeleton, Table, Typography, theme } from 'antd'
+import { App, Alert, Button, Card, Empty, Grid, Progress, Skeleton, Table, Typography, theme } from 'antd'
 import type { TableColumnsType } from 'antd'
 import {
   CheckCircleOutlined,
@@ -22,6 +22,7 @@ import { YearSelect } from '../../../shared/components/YearSelect'
 import { useActiveYear } from '../../../shared/hooks/useActiveYear'
 import { usePermissions } from '../../../shared/hooks/useProfile'
 import { useAnalyticsOverview, useRefreshAnalytics } from '../analytics'
+import { AnalyticsListMobile } from '../components/AnalyticsListMobile'
 import type { AnalyticsReportRow } from '../analyticsTypes'
 
 const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
@@ -39,6 +40,8 @@ function monthLabel(year: number, month: number): string {
 export function AnalyticsTab() {
   const { message } = App.useApp()
   const { token } = theme.useToken()
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const { canDelete } = usePermissions()
   const { year, years, setYear } = useActiveYear()
   const overviewQuery = useAnalyticsOverview(year?.id)
@@ -262,6 +265,9 @@ export function AnalyticsTab() {
           </div>
 
           <Card title="Kelengkapan rapor per kelas" size="small">
+            {isMobile ? (
+              <AnalyticsListMobile rows={reports} />
+            ) : (
             <Table<AnalyticsReportRow>
               rowKey={(row) => row.class_id ?? row.class_name ?? 'kelas'}
               size="small"
@@ -278,6 +284,7 @@ export function AnalyticsTab() {
                 ),
               }}
             />
+            )}
           </Card>
         </>
       )}

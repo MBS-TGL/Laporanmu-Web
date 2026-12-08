@@ -5,6 +5,7 @@ import {
   Card,
   DatePicker,
   Empty,
+  Grid,
   Popconfirm,
   Select,
   Space,
@@ -41,11 +42,14 @@ import {
 } from './hooks'
 import { MachineModal } from './MachineModal'
 import { ImportModal } from './ImportModal'
+import { MachineListMobile, MachineLogListMobile } from './components/MachineListMobile'
 import type { AttendanceMachine, MachineAttendanceLog } from './types'
 
 export function AttendancePage() {
   const { message } = App.useApp()
   const { token } = theme.useToken()
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const { canWrite, canDelete } = usePermissions()
 
   const [date, setDate] = useState<dayjs.Dayjs>(dayjs())
@@ -403,6 +407,16 @@ export function AttendancePage() {
                   />
                 </div>
 
+                {isMobile ? (
+                  <MachineLogListMobile
+                    rows={logs}
+                    loading={logsQuery.isPending}
+                    page={pg.page}
+                    pageSize={pg.pageSize}
+                    onPageChange={pg.setPage}
+                    dateStr={dateStr}
+                  />
+                ) : (
                 <Table<MachineAttendanceLog>
                   rowKey="id"
                   size="small"
@@ -420,6 +434,7 @@ export function AttendancePage() {
                   }}
                   scroll={{ x: true }}
                 />
+                )}
               </Card>
             ),
           },
@@ -444,6 +459,19 @@ export function AttendancePage() {
                   )
                 }
               >
+                {isMobile ? (
+                  <MachineListMobile
+                    rows={machines}
+                    loading={machinesQuery.isPending}
+                    canWrite={canWrite}
+                    canDelete={canDelete}
+                    onEdit={(m) => {
+                      setEditingMachine(m)
+                      setModalOpen(true)
+                    }}
+                    onDelete={(m) => void handleDeleteMachine(m)}
+                  />
+                ) : (
                 <Table<AttendanceMachine>
                   rowKey="id"
                   size="middle"
@@ -460,6 +488,7 @@ export function AttendancePage() {
                     ),
                   }}
                 />
+                )}
               </Card>
             ),
           },
