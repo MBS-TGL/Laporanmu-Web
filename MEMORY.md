@@ -6,6 +6,21 @@ File hidup untuk agent: catat **keputusan arsitektur** (dengan tanggal), **gotch
 
 ## Keputusan arsitektur
 
+### 2026-12-08: RBAC ditegakkan di DB, role kustom bisa dipakai, gating UI berbasis izin
+
+- **Celah yang dilaporkan**: sistem role "sudah bekerja?" Ternyata dua cacat nyata. (1) `profiles.role` bertipe enum `app_role`, jadi tombol "Tambah Role" menyimpan key ke tabel `roles` tetapi **menetapkannya ke akun gagal** dengan error tipe Postgres — fitur role kustom praktis mati. (2) `role_permissions` hanya dibaca klien; semua RLS memakai role keras (`is_staff_writer()`/`has_any_role`), sehingga izin yang dicabut di tab Peran **tidak menolak API langsung** — tombol hilang, data tetap bisa dihapus lewat REST.
+- **Migrasi `0120_rbac_enforce.sql`**: `profiles.role` enum→text (enum tetap ada karena policy lama memakai cast `::app_role[]`); tabel `role_overrides` (penanda konfigurasi eksplisit); seed `role_permissions` manager/teacher **persis** dari `DEFAULT_ROLES`; `has_permission(text)`; RPC transaksional `set_role_permissions`/`reset_role_permissions`; policy **restrictive** INSERT/UPDATE/DELETE per tabel domain. Flag `rbac.enforce_db` **default MATI** — selama mati `has_permission()` true, perilaku tak berubah.
+- **SELECT sengaja tidak dibatasi matriks**: embed PostgREST (`schedules` menempel `teachers`, `students` menempel `classes`) akan kosong bila izin baca per tabel dipersempit di policy. Batas baca hari ini tetap `is_staff()`; yang ditutup adalah aksi tulis. Ini keputusan, bukan lupa.
+- **Policy restrictive, bukan mengganti policy lama**: syarat izin di-AND dengan escape hatch yang sudah ada (`is_halaqah_musyrif_*`, `is_class_subject_owner`, `created_by = auth.uid()`), jadi guru yang memegang kelas tetap bisa menilai. Tabel non-domain (profiles, roles, role_permissions, feature_flags, entities, audit_logs, ...) tidak diberi policy matriks.
+- **Bug "kosongkan izin = balik ke default"**: role yang seluruh izinnya dicabut menyimpan nol baris dan klien jatuh ke default kode. `role_overrides` membedakannya. `effectiveRolePermissions` di `permissions.ts` jadi **sumber tunggal** `useRbac` dan `effectivePermissions`; penjaga tes memastikan seed SQL = registry.
+- **Gotcha yang hampir memakan korban**: menandai `developer`/`admin` di `role_overrides` tanpa baris izin membuat menu mereka kosong. Keduanya sengaja TIDAK ditandai; dikunci di kode dan `has_permission`. Dijaga `migration.test.ts`.
+- **Klien**: `usePermissions()` kini menurunkan modul dari route (`shared/rbac/sections.ts`, `/students` → `students`) lalu cek `<modul>:create|update` / `<modul>:delete`. Ini membereskan ~75 pemanggil `canWrite/canDelete` tanpa menyentuh satu per satu. `ProtectedRoute` memakai izin (role kustom yang diberi izin bisa masuk); `filterNavItems` hanya menyembunyikan `pending`. Edge Function `create-user` menerima role kustom yang ada di tabel `roles`.
+- **Rollout**: jalankan `0120`, lalu `supabase/tests/rbac_matrix.sql` harus kosong, baru nyalakan `rbac.enforce_db`. Panduan: `docs/VERIFY-RBAC.md`.
+- **Gotcha `0A000` (kejadian nyata, 2026-12-08)**: `alter column profiles.role type text` ditolak karena `trg_profiles_entity_membership` (0092) memakai `update of role`, sehingga trigger bergantung pada kolom itu. Solusi di migrasi: lepas trigger → ubah tipe → buat ulang. Default `'pending'::app_role` juga wajib dilepas sebelum alter. Dua jebakan lain di jalur yang sama: `guard_profile_role` (0066) melempar pada `update profiles set role` bila `auth.uid()` terisi (dilepas sementara), dan seed `role_overrides`/`role_permissions` gagal FK bila 0039 belum jalan (baris `roles` bawaan ditanam lebih dulu).
+- **Bug rollout (2026-12-08): tabel kosong untuk guru, normal untuk admin — bukan izin.** Setelah 0120, akun guru melihat Santri/Kelas/Jadwal/Penilaian kosong. Akarnya entity: policy baca `students`/`classes` memuat `entity_id = current_entity_id()`, dan `current_entity_id()`/`entities_select` (0092) memberi bypass hanya untuk developer/admin. Guru wajib punya baris `entity_members`; tanpa itu `useEntities()` kosong → header entity tak pernah terkirim → semua baris ber-`entity_id` tersaring (kosong, bukan error). Keanggotaan hanya dibuat trigger `trg_profiles_entity_membership`, yang dilepas 0120 untuk `alter type` — bila pembuatan ulangnya tidak berjalan, staf sesudahnya tidak pernah menjadi anggota. Perbaikan: `0122_entity_membership_backfill.sql` (idempoten: backfill + pasang trigger + diagnostik). 0120 kini `raise notice` bila fungsi trigger tidak ada, bukan diam. Uji cepat sebagai guru: `select * from entity_members where profile_id = auth.uid()` harus ≥ 1 baris.
+- **Verifikasi**: `tsc -b` bersih, eslint 0, `npm test` 966/966 (rbac 19, termasuk paritas seed dan peta route).
+- **Sisa (dicatat, belum dikerjakan)**: SELECT per modul belum dipersempit (lihat alasan embed); tabel periode baru wajib ditambahkan ke `v_map` migrasi berikutnya; RPC lama yang memakai `is_staff_writer()` keras belum diubah ke `has_permission` (policy sudah menutup jalur utama).
+
 ### 2026-12-07: Regresi `search_path` — DDL fungsi MENGGANTI config, bukan menambah
 
 - **Kejadian**: setelah `0118_qr_min_return.sql` dijalankan, `proconfig` menjadi `issue_qr_token = {public, extensions}` (0119, benar) tetapi `scan_attendance_qr = {public}` (salah). Error `hmac(...) does not exist (42883)` akan muncul lagi saat scan — persis gejala awal.
@@ -16,12 +31,18 @@ File hidup untuk agent: catat **keputusan arsitektur** (dengan tanggal), **gotch
 
 ### 2026-12-08: Notifikasi Telegram untuk sesi Command Code & OpenCode
 
-- **Dua jalur terpisah, keduanya aktif**: Command Code memakai `.commandcode/hooks/telegram-notify.mjs` (`SessionStart` → 🚀 sesi mulai, `Stop` → ✅ tugas selesai); OpenCode memakai `.opencode/plugins/telegram-notify/index.ts` (`session.execution.*`, disalin dari Esceha.id). Proyek ini sebelumnya tidak punya keduanya.
+- **Dua jalur terpisah, keduanya aktif**: Command Code memakai `.commandcode/hooks/telegram-notify.mjs` (`SessionStart` → 🚀 sesi mulai, `Stop` → ✅ tugas selesai); OpenCode memakai `.opencode/plugin/telegram-notify.ts`. Proyek ini sebelumnya tidak punya keduanya.
 - **Durasi tanpa state**: hook `Stop` menghitung durasi dari `timestamp` pesan user terakhir di transcript JSONL (`~/.commandcode/projects/<slug>/<session>.jsonl`), bukan dari file timer — hook tidak bisa menyimpan state antar-fire. `SessionStart` tidak membawa durasi.
 - **Ambil hasil dari transcript, bukan stdin**: payload `Stop` hanya berisi field umum. Permintaan diambil dari blok `text` pesan `meta.source === "user"` terakhir; hasil dari blok `text` asisten terakhir sesudahnya; jumlah aksi = blok `tool_use`. Durasi/hasil test nyata terverifikasi (dry-run).
-- **Kredensial dua tempat, sama-sama di-gitignore**: `.commandcode/hooks/telegram-secrets.json` dan `.opencode/plugins/telegram-notify/secrets.json`. Env `TELEGRAM_BOT_TOKEN`/`TELEGRAM_CHAT_ID` menang bila diisi. Tanpa kredensial hook diam (exit 0) — tidak pernah memblokir tool atau turn.
+- **Plugin OpenCode 1.19.3 TIDAK kompatibel dengan salinan Esceha.id** — tiga cacat nyata, dibuktikan lewat probe + log `~/.local/share/opencode/log/opencode.log`:
+  1. Discovery hanya satu level: glob `{plugin,plugins}/*.{ts,js}`. Struktur bersarang `.opencode/plugins/<nama>/index.ts` **tidak pernah dimuat**. Harus flat: `.opencode/plugin/telegram-notify.ts`.
+  2. Bentuk export wajib `default { id, server() }`. `Plugin.define({ id, setup })` dari `@opencode/plugin` 2.x ditolak dengan `must default export an object with server()`.
+  3. Event `session.execution.*` tidak ada di SDK 1.19.3. Yang tersedia: `session.idle` (turn selesai) dan `session.error`. Transcript diambil via `client.session.messages({ path: { id } })` → `[{ info, parts }]`, bukan `session.context()`.
+- **Kredensial dua tempat, sama-sama di-gitignore**: `.commandcode/hooks/telegram-secrets.json` dan `.opencode/plugin/telegram-notify.secrets.json`. Env `TELEGRAM_BOT_TOKEN`/`TELEGRAM_CHAT_ID` menang bila diisi. Tanpa kredensial hook diam (exit 0) — tidak pernah memblokir tool atau turn.
+- **Gotcha BOM**: file secrets yang ditulis PowerShell memakai BOM UTF-8 dan membuat `JSON.parse` gagal **diam-diam** (plugin terlihat "tidak mengirim apa pun"). Pembacaan sekarang `readFileSync(...).replace(/^\uFEFF/, "")`. Tulis secrets dengan `write_file`, jangan `Set-Content -Encoding UTF8`.
 - **Hook tidak boleh menggagalkan turn**: semua error ditelan ke `console.error`, `process.exit(0)` di `finally`, timeout 10–15 dtk. Dry-run: `TELEGRAM_DEBUG=1`.
 - **Gotcha**: hook `Stop` **tidak boleh** memasang `matcher` (matcher membuatnya tidak pernah fire), dan hook di-skip total saat plan mode. `jq` tidak dipakai — hook ditulis Node agar tidak bergantung pada utilitas eksternal di Windows.
+- **Verifikasi**: kirim nyata sampai ke chat (message_id diterima), plugin diuji dengan client palsu untuk jalur sukses & gagal — durasi, permintaan, hasil, jumlah aksi, dan blok error semuanya terisi.
 
 ### 2026-12-07: Master data lanjutan — Absensi Pegawai, scan QR, TTL QR
 
@@ -2700,9 +2721,59 @@ File hidup untuk agent: catat **keputusan arsitektur** (dengan tanggal), **gotch
 - **`Topbar`**: tombol ikon 36px → 44px lewat satu konstanta `iconButtonStyle`. Efek samping: lima kontrol 44px + wordmark melebihi 360px, jadi `.tb-wordmark` disembunyikan di `max-width: 380px` (logo tetap, nama produk tetap ada di drawer).
 - **`PreviewPage` focus mode**: `position: fixed; inset: 0` menutup `BottomNav`, jadi padding bawah diberi `env(safe-area-inset-bottom)` agar tombol terakhir tidak tertutup home indicator.
 
+### 2026-12-08 — Sapuan kartu ponsel selesai: sisa daftar habis
+- **Status akhir**: deteksi 2026-12-05 menyebut "34 halaman bertabel tanpa kartu". Angka itu **melebih-lebihkan**: deteksi berbasis teks ikut menghitung modal, drawer, dan lembar cetak. Setelah dibaca satu per satu tersisa **22**, dan dari situ **12 mendapat kartu** sementara **10 memang tidak perlu**.
+- **Kartu baru (gelombang ini)**: `attendance/settings/{ShiftTab→ShiftsListMobile, FaceTab→ConsentsListMobile}`, `documents/tabs/{DimensionsTab→DimensionsListMobile, CocurricularTab→CocurricularListMobile}`, `extras/{TahfidzTargetsTab→TahfidzListMobile, KaihMasterTab→KaihItemsListMobile}`, `office/NumberingTab→NumberingListMobile`, `evaluation/ManageTab→InstrumentsListMobile`, `extracurricular/ActivityTab→ActivitiesListMobile`, `dorms/TabPlacements→PlacementsListMobile`, `cbt/BankTab→QuestionsListMobile`, `students/PromotePage→PromoteListMobile`.
+- **Sengaja TIDAK dibuatkan kartu (keputusan pemilik produk, 2026-12-08)**:
+  - **Tabel sempit tanpa `scroll.x`**: `documents/RaporTab` (lembar rapor 4 kolom). Masih terbaca di 390px; kartu hanya menambah tinggi.
+  - **Matriks berkolom dinamis** (12-16 kolom dibangkitkan dari data): `attendance/SubjectsTab`, `documents/DocTabs`, `schedules/SchedulesPage`, `extracurricular/tabs/AttendanceTab`. Memaksakan kartu menghilangkan kemampuan membandingkan antar-baris, yang justru tujuan tabelnya.
+  - **Sudah punya state mobile sendiri** (deteksi teks melewatkannya): `students/tabs/ProfileTab` (tracer), `admin/components/UserPanel` (prop `mobileList`).
+- **Pola baku, ikuti salah satunya**:
+  - **Client-side pagination** → `CardList` dengan `pagination={{ page, pageSize, onPageChange }}`.
+  - **Server-side pagination** → kartu merender `rows` apa adanya; **halaman** yang merender `<Pagination simple>` dari `data.total`. Jangan pakai `CardList` di sini: ia memotong array yang sudah satu halaman.
+  - **Ada seleksi massal** → checkbox WAJIB ikut di kartu, kalau tidak `ActionBar`/bilah aksi tidak pernah muncul di ponsel. Berlaku di `InstrumentsListMobile`, `ActivitiesListMobile`, `QuestionsListMobile`, `PlacementsListMobile`.
+  - **Ada kontrol per baris** (`Segmented` keputusan di Yudisium, `Select` kelas tujuan di PromotePage) → kontrol itu jadi isi utama kartu; jangan diringkas jadi teks.
+- **Helper lintas tampilan wajib jadi modul, bukan ekspor dari file komponen.** `eslint react-refresh/only-export-components` menolak file komponen yang juga mengekspor fungsi biasa. Yang dibuat: `evaluation/instrumentMeta.ts` (`isPublished`), `cbt/questionMeta.ts` (`answerKeyLabel`), `behavior/pointRuleMeta.ts` (`formatPoints`, `pointTagColor`).
+- **Verifikasi**: eslint bersih pada 16 folder/file yang disentuh, **321/321** tes lulus (38 file), `vite build` sukses.
+- **Sisa pekerjaan**: filter ke URL di ~19 halaman lain (acuan: `RulesPage` + `rulesView.ts`), dan uji klik-through browser yang masih terblokir Device Guard.
+
+### 2026-12-08 — Filter ke URL: Keuangan, Persuratan, Aturan Poin
+- **Pola resmi** (sudah ada, jangan bikin baru): `useUrlView` + `UrlViewCodec` per fitur di `src/features/<domain>/<fitur>View.ts`, plus `useSearchField` untuk input pencarian (state lokal, URL ditulis setelah jeda). Acuan baru: `finance/arrearsView.ts`, `finance/obligationsView.ts`, `office/lettersView.ts`, `behavior/rulesView.ts`.
+- **Halaman yang selesai**: `finance/ArrearsTab` (Tunggakan), `finance/ObligationsTab` (Tagihan), `office/LettersTab` (arsip surat), `behavior/RulesPage` (Aturan Poin).
+- **Aturan wajib: prefiks kunci per tab.** Semua tab dalam satu route berbagi satu query string. Kalau kuncinya sama, filter tab A menimpa tab B. Yang dipakai: Tunggakan `q/kelas/status/hal`, Tagihan `qq/sstatus/shal` (sengaja beda), Surat `q/grup/arah/hal`, Aturan `q/kategori/tipe/urut/arah/hal`. Dijaga tes: `obligationsView.test.ts` punya kasus "tidak bertabrakan dengan filter tab Tunggakan".
+- **`page` ikut di URL, `pageSize` tidak.** Halaman adalah bagian tampilan yang dibagikan; ukuran halaman adalah preferensi perangkat (`localStorage` di `useTablePagination`).
+- **Tab yang mengunci filter**: `LettersTab` dipakai dua tempat (`fixedGroup="bk"` di tab BK). Saat `fixedGroup` diberikan, nilai URL untuk grup **diabaikan** (`fixedGroup ?? (view.group || undefined)`) — kalau tidak, tab BK bisa menampilkan surat kedinasan karena URL menyimpan grup lain.
+- **Status default tidak ditulis ke URL** supaya tautan tetap pendek (mis. `status=belum` di Tunggakan, `status=semua` di Tagihan). Konsekuensinya `ownedParams` tetap harus memuat kunci itu, kalau tidak `useUrlView` menganggap URL polos lalu memulihkan filter tersimpan dan menimpa pilihan pengguna.
+- **Tes codec wajib ada 4 kasus minimum**: default, baca lengkap, nilai tak dikenal dibuang (bukan diteruskan ke query), dan "setiap kunci yang ditulis terdaftar di `ownedParams`". Kasus terakhir menangkap bug paling sering: kunci ditulis tapi tidak terdaftar → filter tersimpan menimpa URL.
+- **Verifikasi**: tsc bersih untuk file terkait, eslint bersih, **50/50** tes lulus (7 file), `vite build` sukses.
+- **Sisa filter ke URL**: `organization/AssignmentsTab`, `academic-years/RoomsTab`, `halaqah/KelompokTab`, `extracurricular/ActivityTab`, `students/AchievementTab`. Pola dan tesnya sudah ada; tinggal disalin dengan prefiks kunci yang tidak bentrok.
+
+### 2026-12-08 — Filter ke URL, gelombang 2: Evaluasi, CBT, Catatan Poin
+- **Selesai**: `evaluation/ManageTab` (`instrumentsView.ts`), `cbt/BankTab` (`bankView.ts`), `behavior/ReportsPage` (`reportsView.ts`). Total dengan gelombang 1: **7 halaman**.
+- **TEMUAN PENTING — `hal` bentrok, dan tes yang menangkapnya.** `ReportsPage` (Catatan Poin) dan `RulesPage` (Aturan Poin) berada di route `/discipline` yang sama. Keduanya memakai `hal` untuk paginasi, jadi membuka Catatan Poin halaman 2 ikut mengubah halaman Aturan Poin. Diperbaiki menjadi `cHal`. **Pelajaran: kunci paginasi juga wajib berprefiks per tab, bukan hanya kunci filter.** Aturan itu sekarang dikunci tes di `reportsView.test.ts`.
+- **Kunci boleh sama antar-tab hanya bila entitasnya tidak pernah tampil bersamaan** (mis. `q` di Kelola vs `q` di Hasil angket). Selain itu beri prefiks.
+- **`classSubjectId` di `BankTab` ikut URL.** Tanpa pilihan kelas-mapel, daftar soal tidak dimuat dan tombol tambah/impor dinonaktifkan; menyimpannya di URL membuat tautan ke satu bank soal langsung berguna.
+- **Rentang tanggal disimpan `YYYY-MM-DD`**, dibentuk ulang ke `dayjs` saat dibaca. Filter hanya butuh hari; ISO lengkap membuat URL panjang dan membuka celah beda zona waktu.
+- **Jebakan berulang saat migrasi filter**: variabel turunan (`search`, `ruleId`, `statusFilter`) dipindah ke `view.*`, tetapi isi `useMemo`/handler masih menyebut nama lama. Sempat memicu warning `react-hooks/exhaustive-deps` di `ReportsPage`; perbaiki, jangan dimatikan.
+- **Verifikasi**: eslint bersih, **100/100** tes lulus (14 file), `vite build` sukses.
+
 ### Gotcha lingkungan (bukan kode)
 - Folder `src/features/report-cards/` dan `students/components/AlumniImport.tsx` sedang diedit proses lain. Test di sana bisa gagal acak saat suite penuh dan lulus saat dijalankan sendiri; `tsc` bisa melaporkan error di sana yang bukan berasal dari perubahan sesi ini. Jangan "perbaiki" tanpa memeriksa `git status`.
 - **Jangan jalankan `prettier`** di repo ini: tidak ada `.prettierrc`, default-nya menulis ulang seluruh file (double quote, semi, print-width 80) dan membuat diff 1200 baris. Repo memakai eslint saja.
 - **JANGAN `git stash` di repo ini, dalam bentuk apa pun.** `git stash push --include-untracked` ikut menyapu pekerjaan sesi paralel (`rbac.ts`, `useRbac.ts`, `useProfile.ts`, migrasi `0120`) ke dalam stash lalu mengosongkan working tree. Pada 2026-12-08 sempat terjadi dan dipulihkan dengan `git stash pop` (utuh), tapi risikonya nyata. Kalau butuh baseline, jalankan `git diff` / `git worktree`, atau batasi verifikasi ke file sendiri (`npx eslint <file...>`), **bukan** dengan menstash tree.
 - Sesi paralel 2026-12-08 menyentuh: `src/features/admin/{rbac.ts,tabs/RolesTab.tsx}`, `src/shared/rbac/useRbac.ts`, `src/shared/hooks/useProfile.ts`, `src/features/attendance/settings/QrScanModal.tsx`, `src/features/students/api.ts`, `src/shared/utils/scanCode.ts`, `supabase/migrations/0120_rbac_enforce.sql`. Error `tsc` di file-file itu **bukan** dari perubahan sesi ini.
+
+### 2026-12-08 — Filter ke URL: selesai (12 halaman)
+- **Daftar final yang menyimpan filter di URL**: `finance/ArrearsTab`, `finance/ObligationsTab`, `office/LettersTab`, `behavior/RulesPage`, `behavior/ReportsPage`, `evaluation/ManageTab`, `cbt/BankTab`, `students/tabs/AchievementTab`, `organization/tabs/AssignmentsTab`, `academic-years/tabs/RoomsTab`, `halaqah/tabs/KelompokTab`, `extracurricular/tabs/ActivityTab`.
+- **Pola per halaman**: satu file `<fitur>View.ts` berisi `Codec` + `_VIEW_PARAMS`, satu tes `<fitur>View.test.ts`. Semua memakai `useUrlView` + `useSearchField` dari `src/shared/view/useUrlView.ts`. Tidak ada pola baru yang dikarang.
+- **Konvensi kunci yang akhirnya baku** — beri prefiks domain saat beberapa tab berbagi satu route:
+  - halaman satu-tab: kunci polos (`q`, `kelas`, `status`, `hal`).
+  - route bertab / dua tab satu domain: prefiks domain + paginasi berprefiks (`tugas_*`, `ruang_q`, `kelompok_gender`/`gHal`, `prestasi_*`/`pHal`, `catatan_*`/`cHal`, `pembina*`/`eHal`, `sstatus`/`shal`).
+- **Dua tabrakan nyata ditemukan oleh tes**, bukan oleh mata:
+  1. `hal` dipakai `RulesPage` dan `ReportsPage` di `/discipline` → diganti `cHal`.
+  2. Kebutuhan yang sama berpotensi muncul di setiap tab baru; karena itu **setiap tes codec wajib memuat satu kasus "kunci tidak bertabrakan dengan tab saudara"**.
+- **`clearView()` untuk tombol Reset.** Jangan menyusun ulang reset dari beberapa `setView` berurutan (saling menimpa). Di `KelompokTab` sempat muncul panggilan `useUrlView` **dua kali** — cukup satu panggilan, ambil `{ view, setView, clearView }` sekaligus.
+- **Jangan hapus import `usePermissions`/`useState` saat mengganti blok filter** — dua kali kejadian di sesi ini (`ObligationsTab`, `AssignmentsTab`, `KelompokTab`), langsung tertangkap `tsc`/eslint. Jalankan `npx tsc -b` setelah tiap halaman, jangan menumpuk.
+- **Verifikasi akhir**: **1016/1016** tes lulus (126 file), eslint bersih pada semua folder tersentuh, `vite build` sukses.
+- **Sisa**: uji klik-through di browser (terblokir Device Guard, butuh kredensial), dan halaman yang filternya memang sengaja state sesi (modal, wizard, input nilai per sel).
 
