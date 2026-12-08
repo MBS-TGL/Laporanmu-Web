@@ -6,6 +6,23 @@ File hidup untuk agent: catat **keputusan arsitektur** (dengan tanggal), **gotch
 
 ## Keputusan arsitektur
 
+### 2026-12-07: Regresi `search_path` — DDL fungsi MENGGANTI config, bukan menambah
+
+- **Kejadian**: setelah `0118_qr_min_return.sql` dijalankan, `proconfig` menjadi `issue_qr_token = {public, extensions}` (0119, benar) tetapi `scan_attendance_qr = {public}` (salah). Error `hmac(...) does not exist (42883)` akan muncul lagi saat scan — persis gejala awal.
+- **Sebab**: `0118` memakai `create or replace function … set search_path = public`. DDL itu **mengganti** konfigurasi fungsi, sehingga `alter function … set search_path = public, extensions` dari `0119` terhapus. Urutan menjalankan migrasi jadi menentukan hasil.
+- **Perbaikan**: (a) sumber `0118` diperbaiki menjadi `public, extensions`; (b) `0121_qr_search_path_regression.sql` menyetel ulang kedua fungsi agar DB yang sudah terlanjur aman tanpa menjalankan ulang `0118`.
+- **Aturan**: setiap `create or replace function` yang menyentuh pgcrypto wajib menulis `set search_path = public, extensions` **di badan definisinya**, bukan hanya lewat `alter function` di migrasi lain. `alter function` hanya menambal keadaan, tidak bertahan terhadap DDL berikutnya.
+- **Catatan nomor**: `0120` sudah dipakai migrasi RBAC sesi paralel, jadi perbaikan ini bernomor `0121`. Cek `glob supabase/migrations/*.sql` sebelum menomori.
+
+### 2026-12-08: Notifikasi Telegram untuk sesi Command Code & OpenCode
+
+- **Dua jalur terpisah, keduanya aktif**: Command Code memakai `.commandcode/hooks/telegram-notify.mjs` (`SessionStart` → 🚀 sesi mulai, `Stop` → ✅ tugas selesai); OpenCode memakai `.opencode/plugins/telegram-notify/index.ts` (`session.execution.*`, disalin dari Esceha.id). Proyek ini sebelumnya tidak punya keduanya.
+- **Durasi tanpa state**: hook `Stop` menghitung durasi dari `timestamp` pesan user terakhir di transcript JSONL (`~/.commandcode/projects/<slug>/<session>.jsonl`), bukan dari file timer — hook tidak bisa menyimpan state antar-fire. `SessionStart` tidak membawa durasi.
+- **Ambil hasil dari transcript, bukan stdin**: payload `Stop` hanya berisi field umum. Permintaan diambil dari blok `text` pesan `meta.source === "user"` terakhir; hasil dari blok `text` asisten terakhir sesudahnya; jumlah aksi = blok `tool_use`. Durasi/hasil test nyata terverifikasi (dry-run).
+- **Kredensial dua tempat, sama-sama di-gitignore**: `.commandcode/hooks/telegram-secrets.json` dan `.opencode/plugins/telegram-notify/secrets.json`. Env `TELEGRAM_BOT_TOKEN`/`TELEGRAM_CHAT_ID` menang bila diisi. Tanpa kredensial hook diam (exit 0) — tidak pernah memblokir tool atau turn.
+- **Hook tidak boleh menggagalkan turn**: semua error ditelan ke `console.error`, `process.exit(0)` di `finally`, timeout 10–15 dtk. Dry-run: `TELEGRAM_DEBUG=1`.
+- **Gotcha**: hook `Stop` **tidak boleh** memasang `matcher` (matcher membuatnya tidak pernah fire), dan hook di-skip total saat plan mode. `jq` tidak dipakai — hook ditulis Node agar tidak bergantung pada utilitas eksternal di Windows.
+
 ### 2026-12-07: Master data lanjutan — Absensi Pegawai, scan QR, TTL QR
 
 - **Absensi Pegawai** (`teachers/attendance`): mode **Harian** dan **Rekap** mendapat kartu ponsel (`AttendanceListMobile`), dengan tombol status 44px dan catatan sebagai baris sendiri. Mode **Grid** sengaja dibiarkan: bentuknya memang matriks bulanan, sudah bisa digulir sendiri.
@@ -2666,6 +2683,26 @@ File hidup untuk agent: catat **keputusan arsitektur** (dengan tanggal), **gotch
 - **Verifikasi**: tsc 0 error, eslint bersih, 900/900 suite lulus dua kali paralel, `vite build` sukses.
 - **Sisa**: 34 halaman bertabel belum punya kartu ponsel (sebagian memang matriks/laporan yang tidak perlu kartu), dan filter di ~20 halaman lain belum masuk URL.
 
+### 2026-12-08 — Gelombang kartu ponsel: kantor, CBT, perilaku, akademik
+- **Halaman yang mendapat kartu**: `office/LettersTab` (`LettersListMobile`), `cbt/ExamsTab` (`ExamsListMobile`), `behavior/ReportsPage` (`ReportsListMobile`), `behavior/RulesPage` (`RulesListMobile`), `evaluation/ResultsTab` (`ResultsListMobile`), `documents/YudisiumTab` (`YudisiumListMobile`), `halaqah/KelompokTab` (`GroupsListMobile`).
+- **Dua pola paginasi, jangan tertukar**:
+  - **Client-side** (data sudah di memori): pakai `CardList` dengan `pagination={{ page, pageSize, onPageChange }}`. Contoh: `ExamsTab`, `ResultsTab`, `GroupsListMobile`, `YudisiumListMobile`, `LettersTab`.
+  - **Server-side** (halaman disaring DB): `CardList` **tidak dipakai** — ia memotong array yang sudah hanya berisi satu halaman. Kartu merender `rows` apa adanya, dan **halaman pemanggil** yang merender `<Pagination simple>` memakai `data?.total`. Contoh: `ReportsListMobile`, `RulesListMobile`.
+- **Handler satu sumber**: aksi (cetak, hapus, arsipkan) diekstrak ke satu fungsi di halaman, lalu dipakai tabel DAN kartu. Tanpa itu konfirmasi/pesan punya dua implementasi yang bisa menyimpang.
+- **Helper yang dipakai dua tampilan dipindah ke module**: `behavior/pointRuleMeta.ts` (`formatPoints`, `pointTagColor`) — dulu disalin di `RulesPage` dan akan disalin lagi di kartunya.
+- **`KelompokTab` juga membereskan bug paginasi**: `dataSource` sudah dipotong manual per halaman, lalu `<Table>` memotongnya lagi. Terbukti **aman** lewat tes: antd hanya memotong ulang bila `dataSource.length > pageSize` **dan** `< total` (`InternalTable.js` `pageData`); array yang sudah pas per halaman dikembalikan utuh. Jadi pola `paginatedRows` + `pagination` yang tersebar di ~20 halaman **bukan bug** — jangan "diperbaiki" massal. Yang tidak konsisten hanya `KelompokTab` (memotong manual padahal tidak perlu), dan sudah disamakan ke `rows` penuh.
+- **Yudisium**: kolom `fixed: 'left'` justru menutupi isi di 390px; kartu menaruh nama sebagai judul, tag syarat membungkus, dan `Segmented` keputusan di dasar kartu.
+- **URL state `RulesPage`**: `behavior/rulesView.ts` + `useUrlView` (`q`, `kategori`, `tipe`, `urut`, `arah`, `hal`). `pageSize` sengaja tetap lokal (preferensi perangkat, bukan bagian tautan). Sort dan reset halaman ditulis dalam **satu** patch `setView`. Tes codec: `rulesView.test.ts` (6 kasus, termasuk "setiap kunci yang ditulis harus terdaftar di `ownedParams`").
+
+### 2026-12-08 — Polish mobile: tap target shell
+- **`FilterChips`**: dulu `Tag closable`. Silang bawaan Tag ~14px dan itu satu-satunya jalan melepas filter, jadi gagal minimum 44px. Sekarang `<button>` 44px dengan label aksesibel `Hapus filter <label>`.
+- **`Sidebar`**: baris 38px (desktop) tetap; drawer ponsel memakai prop `tallRows` → baris item dan header grup 44px. Hanya instance drawer yang menyalakannya (`MainLayout`).
+- **`Topbar`**: tombol ikon 36px → 44px lewat satu konstanta `iconButtonStyle`. Efek samping: lima kontrol 44px + wordmark melebihi 360px, jadi `.tb-wordmark` disembunyikan di `max-width: 380px` (logo tetap, nama produk tetap ada di drawer).
+- **`PreviewPage` focus mode**: `position: fixed; inset: 0` menutup `BottomNav`, jadi padding bawah diberi `env(safe-area-inset-bottom)` agar tombol terakhir tidak tertutup home indicator.
+
 ### Gotcha lingkungan (bukan kode)
 - Folder `src/features/report-cards/` dan `students/components/AlumniImport.tsx` sedang diedit proses lain. Test di sana bisa gagal acak saat suite penuh dan lulus saat dijalankan sendiri; `tsc` bisa melaporkan error di sana yang bukan berasal dari perubahan sesi ini. Jangan "perbaiki" tanpa memeriksa `git status`.
 - **Jangan jalankan `prettier`** di repo ini: tidak ada `.prettierrc`, default-nya menulis ulang seluruh file (double quote, semi, print-width 80) dan membuat diff 1200 baris. Repo memakai eslint saja.
+- **JANGAN `git stash` di repo ini, dalam bentuk apa pun.** `git stash push --include-untracked` ikut menyapu pekerjaan sesi paralel (`rbac.ts`, `useRbac.ts`, `useProfile.ts`, migrasi `0120`) ke dalam stash lalu mengosongkan working tree. Pada 2026-12-08 sempat terjadi dan dipulihkan dengan `git stash pop` (utuh), tapi risikonya nyata. Kalau butuh baseline, jalankan `git diff` / `git worktree`, atau batasi verifikasi ke file sendiri (`npx eslint <file...>`), **bukan** dengan menstash tree.
+- Sesi paralel 2026-12-08 menyentuh: `src/features/admin/{rbac.ts,tabs/RolesTab.tsx}`, `src/shared/rbac/useRbac.ts`, `src/shared/hooks/useProfile.ts`, `src/features/attendance/settings/QrScanModal.tsx`, `src/features/students/api.ts`, `src/shared/utils/scanCode.ts`, `supabase/migrations/0120_rbac_enforce.sql`. Error `tsc` di file-file itu **bukan** dari perubahan sesi ini.
+

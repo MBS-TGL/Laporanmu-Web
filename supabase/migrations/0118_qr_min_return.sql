@@ -21,6 +21,12 @@
 -- kolomnya dibiarkan untuk implementasi terpisah.
 --
 -- Idempoten (create or replace). Penomoran 0118.
+--
+-- PENTING: `search_path` WAJIB memuat `extensions`. pgcrypto di Supabase
+-- dipasang di schema itu, dan `hmac()` di bawah dipanggil tanpa kualifikasi.
+-- Versi pertama file ini hanya `public`, sehingga menjalankannya menimpa
+-- perbaikan 0119 dan memunculkan lagi:
+--   function hmac(text, text, unknown) does not exist (42883)
 -- ============================================================
 
 create or replace function public.scan_attendance_qr(
@@ -32,7 +38,7 @@ create or replace function public.scan_attendance_qr(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, extensions
 as $$
 declare
   v_decoded text;
