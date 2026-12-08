@@ -13,9 +13,10 @@ import {
 import { ShellItem } from '../../../shared/components/ShellMotion'
 import { StatChip } from '../../../shared/components/StatChip'
 import { useTabActions } from '../../../shared/components/ActionsSlot'
-import { useDebounce } from '../../../shared/hooks/useDebounce'
 import { usePermissions } from '../../../shared/hooks/useProfile'
 import { useTablePagination } from '../../../shared/hooks/useTablePagination'
+import { useSearchField, useUrlView } from '../../../shared/view/useUrlView'
+import { OBLIGATIONS_CODEC, OBLIGATIONS_VIEW_PARAMS } from '../obligationsView'
 import { useActiveYear } from '../../../shared/hooks/useActiveYear'
 import { useAcademicYearsBrief } from '../../classes/hooks'
 import {
@@ -58,14 +59,19 @@ export function ObligationsTab({ active }: { active: boolean }) {
   })
   const [generateOpen, setGenerateOpen] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
-  const [statusFilter, setStatusFilter] = useState<Status | 'semua'>('semua')
-  const [search, setSearch] = useState('')
-  const debouncedSearch = useDebounce(search)
+  // Filter hidup di URL (docs/UI-PATTERN.md §11). Kunci `qq`/`sstatus`/`shal`
+  // berbeda dari tab Tunggakan yang berbagi route ini.
+  const { view, setView } = useUrlView(OBLIGATIONS_CODEC, {
+    ownedParams: OBLIGATIONS_VIEW_PARAMS,
+    persistKey: 'finance-obligations-view',
+  })
+  const { search, setSearch } = useSearchField(view.search, setView)
+  const statusFilter = view.status
 
   const rows = useMemo(() => {
     let list = obligations
-    if (debouncedSearch) {
-      const s = debouncedSearch.toLowerCase()
+    if (view.search) {
+      const s = view.search.toLowerCase()
       list = list.filter(
         (o) => o.student?.name?.toLowerCase().includes(s) || o.student?.registration_code?.toLowerCase().includes(s),
       )
@@ -74,9 +80,15 @@ export function ObligationsTab({ active }: { active: boolean }) {
       list = list.filter((o) => obligationStatus({ amount: o.amount, paid: o.paid ?? 0 }) === statusFilter)
     }
     return list
-  }, [obligations, debouncedSearch, statusFilter])
+  }, [obligations, view.search, statusFilter])
 
-  const pg = useTablePagination(rows.length, { label: 'kewajiban', showSizeChanger: false, defaultPageSize: 15 })
+  const pg = useTablePagination(rows.length, {
+    label: 'kewajiban',
+    showSizeChanger: false,
+    defaultPageSize: 15,
+    page: view.page,
+    onPageChange: (page) => setView({ page }),
+  })
 
   const summary = useMemo(() => {
     const total = obligations.reduce((s, o) => s + o.amount, 0)
@@ -281,7 +293,7 @@ export function ObligationsTab({ active }: { active: boolean }) {
         />
         <Segmented
           value={statusFilter}
-          onChange={(v) => setStatusFilter(v as Status | 'semua')}
+          onChange={(v) => setView({ status: v as Status | 'semua', page: 1 })}
           options={[
             { value: 'semua', label: 'Semua' },
             { value: 'belum', label: SPP_STATUS_META.belum.label },

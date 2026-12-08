@@ -4,6 +4,7 @@ import {
   Button,
   Card,
   Empty,
+  Grid,
   Input,
   Popconfirm,
   Select,
@@ -26,13 +27,15 @@ import {
 } from '@ant-design/icons'
 import { StatChip } from '../../../shared/components/StatChip'
 import { useTabActions } from '../../../shared/components/ActionsSlot'
-import { useDebounce } from '../../../shared/hooks/useDebounce'
 import { usePermissions } from '../../../shared/hooks/useProfile'
 import { useTablePagination } from '../../../shared/hooks/useTablePagination'
+import { useSearchField, useUrlView } from '../../../shared/view/useUrlView'
+import { LETTERS_CODEC, LETTERS_VIEW_PARAMS } from '../lettersView'
 import { letterErrorMessage } from '../api'
 import { useDeleteLetter, useLetters } from '../hooks'
 import { LETTER_GROUP_META, LETTER_GROUP_ORDER, specFor } from '../letters'
 import { LetterModal } from '../components/LetterModal'
+import { LettersListMobile } from '../components/LettersListMobile'
 import { PrintModal } from '../components/PrintModal'
 import type { LetterGroup, OfficialLetter } from '../types'
 
@@ -59,11 +62,17 @@ export function LettersTab({
   const { message } = App.useApp()
   const { token } = theme.useToken()
   const { canWrite, canDelete } = usePermissions()
+  const screens = Grid.useBreakpoint()
 
-  const [search, setSearch] = useState('')
-  const debouncedSearch = useDebounce(search, 300)
-  const [groupFilter, setGroupFilter] = useState<LetterGroup | undefined>(fixedGroup)
-  const [directionFilter, setDirectionFilter] = useState<'outgoing' | 'incoming' | undefined>()
+  // Filter hidup di URL (docs/UI-PATTERN.md §11). Saat `fixedGroup` diberikan
+  // (tab Surat Resmi BK), kelompok dikunci pemanggil dan URL-nya diabaikan.
+  const { view, setView } = useUrlView(LETTERS_CODEC, {
+    ownedParams: LETTERS_VIEW_PARAMS,
+    persistKey: 'office-letters-view',
+  })
+  const { search, setSearch } = useSearchField(view.search, setView)
+  const groupFilter = fixedGroup ?? (view.group || undefined)
+  const directionFilter = view.direction || undefined
   const [printLetter, setPrintLetter] = useState<OfficialLetter | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
 
@@ -72,7 +81,7 @@ export function LettersTab({
   const letters = useMemo(() => lettersQuery.data ?? [], [lettersQuery.data])
 
   const filtered = useMemo(() => {
-    const q = debouncedSearch.trim().toLowerCase()
+    const q = view.search.trim().toLowerCase()
     return letters.filter((row) => {
       if (groupFilter && row.group_key !== groupFilter) return false
       if (directionFilter && row.direction !== directionFilter) return false
@@ -89,9 +98,14 @@ export function LettersTab({
         .toLowerCase()
         .includes(q)
     })
-  }, [letters, debouncedSearch, groupFilter, directionFilter])
+  }, [letters, view.search, groupFilter, directionFilter])
 
-  const pg = useTablePagination(filtered.length, { label: 'surat', defaultPageSize: 15 })
+  const pg = useTablePagination(filtered.length, {
+    label: 'surat',
+    defaultPageSize: 15,
+    page: view.page,
+    onPageChange: (page) => setView({ page }),
+  })
 
   const counts = useMemo(() => {
     // Saat dikunci ke satu kelompok, angka mengikuti cakupan yang tampil.
@@ -103,6 +117,15 @@ export function LettersTab({
       bk: scoped.filter((row) => row.group_key === 'bk').length,
     }
   }, [letters, fixedGroup])
+
+  // Satu handler untuk tabel dan kartu: konfirmasi dan pesan tidak boleh
+  // punya dua implementasi yang bisa menyimpang.
+  const handleDelete = (row: OfficialLetter) => {
+    deleteMutation
+      .mutateAsync(row.id)
+      .then(() => message.success('Surat dihapus dari arsip'))
+      .catch((err: unknown) => message.error(letterErrorMessage(err)))
+  }
 
   const columns: TableColumnsType<OfficialLetter> = [
     {
@@ -181,12 +204,7 @@ export function LettersTab({
               okText="Ya, Hapus"
               okButtonProps={{ danger: true }}
               cancelText="Batal"
-              onConfirm={() => {
-                deleteMutation
-                  .mutateAsync(row.id)
-                  .then(() => message.success('Surat dihapus dari arsip'))
-                  .catch((err: unknown) => message.error(letterErrorMessage(err)))
-              }}
+              onConfirm={() => handleDelete(row)}
             >
               <Button
                 type="text"
@@ -228,7 +246,7 @@ export function LettersTab({
           color="indigo"
           loading={lettersQuery.isPending}
           active={directionFilter === 'outgoing'}
-          onClick={() => setDirectionFilter(directionFilter === 'outgoing' ? undefined : 'outgoing')}
+          onClick={() => setView({ direction: directionFilter === 'outgoing' ? '' : 'outgoing', page: 1 })}
         />
         <StatChip
           icon={<InboxOutlined />}
@@ -237,7 +255,7 @@ export function LettersTab({
           color="sky"
           loading={lettersQuery.isPending}
           active={directionFilter === 'incoming'}
-          onClick={() => setDirectionFilter(directionFilter === 'incoming' ? undefined : 'incoming')}
+          onClick={() => setView({ direction: directionFilter === 'incoming' ? '' : 'incoming', page: 1 })}
         />
         {fixedGroup === undefined && (
           <StatChip
@@ -247,7 +265,7 @@ export function LettersTab({
             color="rose"
             loading={lettersQuery.isPending}
             active={groupFilter === 'bk'}
-            onClick={() => setGroupFilter(groupFilter === 'bk' ? undefined : 'bk')}
+            onClick={() => setView({ group: groupFilter === 'bk' ? '' : 'bk', page: 1 })}
           />
         )}
       </div>
@@ -259,10 +277,7 @@ export function LettersTab({
             prefix={<SearchOutlined />}
             allowClear
             value={search}
-            onChange={(event) => {
-              setSearch(event.target.value)
-              pg.setPage(1)
-            }}
+            onChange={(event) => setSearch(event.target.value)}
             style={{ maxWidth: 340 }}
           />
           {fixedGroup === undefined && (
@@ -271,10 +286,7 @@ export function LettersTab({
               allowClear
               style={{ width: 200 }}
               value={groupFilter}
-              onChange={(value) => {
-                setGroupFilter(value ?? undefined)
-                pg.setPage(1)
-              }}
+              onChange={(value) => setView({ group: value ?? '', page: 1 })}
               options={LETTER_GROUP_ORDER.map((key) => ({
                 value: key,
                 label: LETTER_GROUP_META[key].label,
@@ -283,27 +295,41 @@ export function LettersTab({
           )}
         </div>
 
-        <Table<OfficialLetter>
-          rowKey="id"
-          size="middle"
-          columns={columns}
-          dataSource={filtered}
-          loading={lettersQuery.isPending}
-          scroll={{ x: 'max-content' }}
-          pagination={pg.pagination}
-          locale={{
-            emptyText: (
-              <Empty
-                image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description={
-                  letters.length > 0
-                    ? 'Tidak ada surat yang cocok dengan filter'
-                    : 'Belum ada surat terbit. Mulai dari Terbitkan Surat.'
-                }
-              />
-            ),
-          }}
-        />
+        {screens.md === false ? (
+          <LettersListMobile
+            rows={filtered}
+            loading={lettersQuery.isPending}
+            canDelete={canDelete}
+            hasFilters={Boolean(view.search.trim() || groupFilter || directionFilter)}
+            page={pg.page}
+            pageSize={pg.pageSize}
+            onPageChange={pg.setPage}
+            onPrint={setPrintLetter}
+            onDelete={handleDelete}
+          />
+        ) : (
+          <Table<OfficialLetter>
+            rowKey="id"
+            size="middle"
+            columns={columns}
+            dataSource={filtered}
+            loading={lettersQuery.isPending}
+            scroll={{ x: 'max-content' }}
+            pagination={pg.pagination}
+            locale={{
+              emptyText: (
+                <Empty
+                  image={Empty.PRESENTED_IMAGE_SIMPLE}
+                  description={
+                    letters.length > 0
+                      ? 'Tidak ada surat yang cocok dengan filter'
+                      : 'Belum ada surat terbit. Mulai dari Terbitkan Surat.'
+                  }
+                />
+              ),
+            }}
+          />
+        )}
       </Card>
 
       <LetterModal open={createOpen} onClose={() => setCreateOpen(false)} />

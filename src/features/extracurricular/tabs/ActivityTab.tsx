@@ -5,6 +5,7 @@ import {
   Button,
   Card,
   Empty,
+  Grid,
   Input,
   Popconfirm,
   Select,
@@ -43,7 +44,8 @@ import { ShellItem, ShellStagger } from '../../../shared/components/ShellMotion'
 import { SortIcon } from '../../../shared/components/SortIcon'
 import { columnSortOrder, sortByFromTableChange } from '../../../shared/utils/tableSort'
 import { downloadCsv } from '../../../shared/utils/csv'
-import { useDebounce } from '../../../shared/hooks/useDebounce'
+import { useSearchField, useUrlView } from '../../../shared/view/useUrlView'
+import { ACTIVITIES_CODEC, ACTIVITIES_VIEW_PARAMS } from '../activitiesView'
 import { useShortcuts, type ShortcutItem } from '../../../shared/hooks/useShortcuts'
 import { useTabActions } from '../../../shared/components/ActionsSlot'
 import { usePermissions } from '../../../shared/hooks/useProfile'
@@ -57,6 +59,7 @@ import {
   useUpdateActivity,
 } from '../hooks'
 import { ActivityForm } from '../components/ActivityForm'
+import { ActivitiesListMobile } from '../components/ActivitiesListMobile'
 import { ImportModal } from '../components/ImportModal'
 import { MemberDrawer } from '../components/MemberDrawer'
 import type { Activity, ActivityFormValues } from '../types'
@@ -77,15 +80,17 @@ export function ActivityTab({ active }: { active: boolean }) {
   const { message } = App.useApp()
   const { token } = theme.useToken()
   const { canWrite, canDelete } = usePermissions()
+  const screens = Grid.useBreakpoint()
 
-  const [search, setSearch] = useState('')
-  const debouncedSearch = useDebounce(search, 300)
-  // undefined = semua, 'coached' = ada pembina, 'uncoached' = tanpa pembina
-  const [coachFilter, setCoachFilter] = useState<'coached' | 'uncoached' | undefined>()
-  const [coachId, setCoachId] = useState<string | undefined>()
-  // Default undefined: fetch sudah urut nama, dan highlight kolom ter-sort antd
-  // tidak boleh menyala permanen di kolom Kegiatan
-  const [sortBy, setSortBy] = useState<SortOption | undefined>()
+  // Filter + urutan hidup di URL (docs/UI-PATTERN.md §11).
+  const { view, setView } = useUrlView(ACTIVITIES_CODEC, {
+    ownedParams: ACTIVITIES_VIEW_PARAMS,
+    persistKey: 'extracurricular-activities-view',
+  })
+  const { search, setSearch } = useSearchField(view.search, setView)
+  const coachFilter = view.coach || undefined
+  const coachId = view.coachId || undefined
+  const sortBy = view.sort || undefined
 
   const [formOpen, setFormOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
@@ -106,7 +111,7 @@ export function ActivityTab({ active }: { active: boolean }) {
   // Filter + sort di memori sebelum slice pagination — sorter antd bekerja pada
   // dataSource yang sudah dipaginasi, jadi urutan HARUS selesai di sini (pola StudentsPage)
   const rows = useMemo(() => {
-    const q = debouncedSearch.trim().toLowerCase()
+    const q = view.search.trim().toLowerCase()
     const filtered = allActivity.filter((e) => {
       if (
         q &&
@@ -130,59 +135,50 @@ export function ActivityTab({ active }: { active: boolean }) {
       members_desc: (a, b) => cmpMembers(b, a),
     }
     return [...filtered].sort(comparators[sortBy ?? 'name_asc'])
-  }, [allActivity, debouncedSearch, coachFilter, coachId, sortBy])
+  }, [allActivity, view.search, coachFilter, coachId, sortBy])
 
-  const pg = useTablePagination(rows.length, { label: 'kegiatan' })
+  const pg = useTablePagination(rows.length, {
+    label: 'kegiatan',
+    page: view.page,
+    onPageChange: (page) => setView({ page }),
+  })
 
   const paginatedRows = useMemo(
     () => rows.slice((pg.page - 1) * pg.pageSize, pg.page * pg.pageSize),
     [rows, pg.page, pg.pageSize],
   )
 
-  const { setPage } = pg
   const resetFilters = useCallback(() => {
-    setSearch('')
-    setCoachFilter(undefined)
-    setCoachId(undefined)
-    setPage(1)
-  }, [setPage])
+    setView({ search: '', coach: '', coachId: '', page: 1 })
+  }, [setView])
 
-  const hasActiveFilters = Boolean(debouncedSearch || coachFilter || coachId)
+  const hasActiveFilters = Boolean(view.search || coachFilter || coachId)
 
   // Chip filter aktif — bisa dihapus satu per satu (pola StudentsPage)
   const filterChips = useMemo<FilterChip[]>(() => {
     const chips: FilterChip[] = []
-    if (debouncedSearch.trim())
+    if (view.search.trim())
       chips.push({
         key: 'search',
-        label: `Cari: "${debouncedSearch.trim()}"`,
-        onClear: () => {
-          setSearch('')
-          pg.setPage(1)
-        },
+        label: `Cari: "${view.search.trim()}"`,
+        onClear: () => setView({ search: '', page: 1 }),
       })
     if (coachFilter)
       chips.push({
         key: 'coach',
         label: coachFilter === 'coached' ? 'Ada pembina' : 'Tanpa pembina',
-        onClear: () => {
-          setCoachFilter(undefined)
-          pg.setPage(1)
-        },
+        onClear: () => setView({ coach: '', page: 1 }),
       })
     if (coachId) {
       const name = teachersQuery.data?.find((t) => t.id === coachId)?.name
       chips.push({
         key: 'coach-id',
         label: `Pembina: ${name ?? coachId}`,
-        onClear: () => {
-          setCoachId(undefined)
-          pg.setPage(1)
-        },
+        onClear: () => setView({ coachId: '', page: 1 }),
       })
     }
     return chips
-  }, [debouncedSearch, coachFilter, coachId, teachersQuery.data, pg])
+  }, [view.search, coachFilter, coachId, teachersQuery.data, setView])
 
   const stats = useMemo(
     () => ({
@@ -357,8 +353,7 @@ export function ActivityTab({ active }: { active: boolean }) {
   const handleTableChange: TableProps<Activity>['onChange'] = (_pagination, _filters, sorter, extra) => {
     if (extra.action !== 'sort') return
     const s = Array.isArray(sorter) ? sorter[0] : sorter
-    setSortBy(sortByFromTableChange(s, SORT_PAIRS) ?? 'name_asc')
-    pg.setPage(1)
+    setView({ sort: sortByFromTableChange(s, SORT_PAIRS) ?? 'name_asc', page: 1 })
   }
 
   const columns: TableColumnsType<Activity> = [
@@ -519,10 +514,7 @@ export function ActivityTab({ active }: { active: boolean }) {
             color="indigo"
             loading={activityQuery.isPending}
             active={coachFilter === undefined}
-            onClick={() => {
-              setCoachFilter(undefined)
-              pg.setPage(1)
-            }}
+            onClick={() => setView({ coach: '', page: 1 })}
           />
           <StatChip
             icon={<UserOutlined />}
@@ -531,10 +523,9 @@ export function ActivityTab({ active }: { active: boolean }) {
             color="emerald"
             loading={activityQuery.isPending}
             active={coachFilter === 'coached'}
-            onClick={() => {
-              setCoachFilter(coachFilter === 'coached' ? undefined : 'coached')
-              pg.setPage(1)
-            }}
+            onClick={() =>
+              setView({ coach: coachFilter === 'coached' ? '' : 'coached', page: 1 })
+            }
           />
           <StatChip
             icon={<StopOutlined />}
@@ -544,10 +535,9 @@ export function ActivityTab({ active }: { active: boolean }) {
             loading={activityQuery.isPending}
             active={coachFilter === 'uncoached'}
             hideIfZero
-            onClick={() => {
-              setCoachFilter(coachFilter === 'uncoached' ? undefined : 'uncoached')
-              pg.setPage(1)
-            }}
+            onClick={() =>
+              setView({ coach: coachFilter === 'uncoached' ? '' : 'uncoached', page: 1 })
+            }
           />
           <StatChip
             icon={<TeamOutlined />}
@@ -600,10 +590,7 @@ export function ActivityTab({ active }: { active: boolean }) {
               prefix={<SearchOutlined />}
               allowClear
               value={search}
-              onChange={(e) => {
-                setSearch(e.target.value)
-                pg.setPage(1)
-              }}
+              onChange={(e) => setSearch(e.target.value)}
               style={{ flex: '1 1 240px', minWidth: 220 }}
             />
             <Select
@@ -612,10 +599,7 @@ export function ActivityTab({ active }: { active: boolean }) {
               showSearch
               optionFilterProp="label"
               value={coachId}
-              onChange={(v) => {
-                setCoachId(v)
-                pg.setPage(1)
-              }}
+              onChange={(v) => setView({ coachId: v ?? '', page: 1 })}
               loading={teachersQuery.isPending}
               options={(teachersQuery.data ?? []).map((t) => ({ value: t.id, label: t.name }))}
               style={{ minWidth: 170 }}
@@ -629,7 +613,24 @@ export function ActivityTab({ active }: { active: boolean }) {
 
           <FilterChips chips={filterChips} marginTop={0} />
 
-          <Table<Activity>
+          {screens.md === false ? (
+            <ActivitiesListMobile
+              rows={rows}
+              loading={activityQuery.isPending}
+              canWrite={canWrite}
+              canDelete={canDelete}
+              hasFilters={hasActiveFilters}
+              page={pg.page}
+              pageSize={pg.pageSize}
+              onPageChange={pg.setPage}
+              selectedIds={selectedIds}
+              onSelectChange={setSelectedIds}
+              onOpenMembers={setMemberActivity}
+              onEdit={openEdit}
+              onDelete={handleDelete}
+            />
+          ) : (
+            <Table<Activity>
             rowKey="id"
             columns={columns}
             dataSource={paginatedRows}
@@ -672,6 +673,7 @@ export function ActivityTab({ active }: { active: boolean }) {
             pagination={pg.pagination}
             scroll={{ x: true }}
           />
+          )}
         </Card>
       </ShellItem>
 

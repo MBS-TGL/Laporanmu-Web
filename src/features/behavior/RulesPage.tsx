@@ -4,7 +4,9 @@ import {
   Button,
   Card,
   Empty,
+  Grid,
   Input,
+  Pagination,
   Popconfirm,
   Segmented,
   Select,
@@ -34,10 +36,11 @@ import { useTabActions } from '../../shared/components/ActionsSlot'
 import { ShortcutsModal } from '../../shared/components/ShortcutsModal'
 import { StatChip } from '../../shared/components/StatChip'
 import { StatusTag } from '../../shared/components/StatusTag'
-import { useDebounce } from '../../shared/hooks/useDebounce'
 import { useShortcuts, type ShortcutItem } from '../../shared/hooks/useShortcuts'
 import { usePermissions } from '../../shared/hooks/useProfile'
 import { useTablePagination } from '../../shared/hooks/useTablePagination'
+import { useSearchField, useUrlView } from '../../shared/view/useUrlView'
+import { RULES_CODEC, RULES_VIEW_PARAMS } from './rulesView'
 import { fetchPointRulesForExport } from './api'
 import {
   useCreatePointRule,
@@ -47,6 +50,8 @@ import {
   useUpdatePointRule,
 } from './hooks'
 import { RuleForm } from './components/RuleForm'
+import { RulesListMobile } from './components/RulesListMobile'
+import { formatPoints, pointTagColor } from './pointRuleMeta'
 import type {
   PointRule,
   PointRuleFilters,
@@ -55,31 +60,31 @@ import type {
   ReportKind,
 } from './types'
 
-function formatPoints(points: number): string {
-  return points > 0 ? `+${points}` : `${points}`
-}
-
-// Warna poin bertingkat: positif hijau; negatif merah ≥20, orange ≥10, gold sisanya
-function pointTagColor(points: number): string {
-  if (points > 0) return 'green'
-  const abs = Math.abs(points)
-  if (abs >= 20) return 'red'
-  if (abs >= 10) return 'orange'
-  return 'gold'
-}
-
 export function RulesPage({ active = true }: { active?: boolean }) {
   const { message } = App.useApp()
   const { canWrite, canDelete } = usePermissions()
+  const screens = Grid.useBreakpoint()
 
-  // Filter state (search di-debounce agar tidak request per ketikan)
-  const [search, setSearch] = useState('')
-  const debouncedSearch = useDebounce(search, 300)
-  const [category, setCategory] = useState<string | undefined>(undefined)
-  const [kind, setKind] = useState<ReportKind>('')
-  const [sort, setSort] = useState<{ key: PointRuleSort; dir: 'asc' | 'desc' } | null>(null)
+  // Filter hidup di URL (docs/UI-PATTERN.md §11): refresh dan tautan yang
+  // dibagikan menghasilkan daftar yang sama. `pageSize` sengaja tetap lokal:
+  // itu preferensi perangkat, bukan bagian dari tampilan yang dibagikan.
+  const { view, setView, clearView } = useUrlView(RULES_CODEC, {
+    ownedParams: RULES_VIEW_PARAMS,
+    persistKey: 'behavior-rules-view',
+  })
+  const { search, setSearch } = useSearchField(view.search, setView)
+  const category = view.category || undefined
+  const kind: ReportKind = view.kind
+  const sort = useMemo(
+    () => (view.sort ? { key: view.sort, dir: view.dir || 'asc' } : null),
+    [view.sort, view.dir],
+  )
   // Tabel server-paginated: total asli dari rulesQuery, di-override di prop Table.
-  const pg = useTablePagination(0, { label: 'aturan' })
+  const pg = useTablePagination(0, {
+    label: 'aturan',
+    page: view.page,
+    onPageChange: (page) => setView({ page }),
+  })
 
   // UI state
   const [formOpen, setFormOpen] = useState(false)
@@ -92,15 +97,15 @@ export function RulesPage({ active = true }: { active?: boolean }) {
 
   const filters: PointRuleFilters = useMemo(
     () => ({
-      search: debouncedSearch || undefined,
-      category: category || undefined,
+      search: view.search || undefined,
+      category,
       kind: kind || undefined,
       sort: sort?.key,
       dir: sort?.dir,
       page: pg.page,
       pageSize: pg.pageSize,
     }),
-    [debouncedSearch, category, kind, sort, pg.page, pg.pageSize],
+    [view.search, category, kind, sort, pg.page, pg.pageSize],
   )
 
   const rulesQuery = usePointRules(filters)
@@ -108,7 +113,7 @@ export function RulesPage({ active = true }: { active?: boolean }) {
   const updateMutation = useUpdatePointRule()
   const deleteMutation = useDeletePointRule()
 
-  const hasActiveFilters = Boolean(debouncedSearch || category || kind || sort)
+  const hasActiveFilters = Boolean(view.search || category || kind || sort)
 
   const openCreate = () => {
     setEditing(null)
@@ -120,14 +125,11 @@ export function RulesPage({ active = true }: { active?: boolean }) {
     setFormOpen(true)
   }
 
-  const { setPage } = pg
+  // Satu patch gabungan: dua panggilan setView dalam satu event saling menimpa
+  // (lihat docs/ di useUrlView). `clearView` sekaligus menghapus filter tersimpan.
   const resetFilters = useCallback(() => {
-    setSearch('')
-    setCategory(undefined)
-    setKind('')
-    setSort(null)
-    setPage(1)
-  }, [setPage])
+    clearView()
+  }, [clearView])
 
   const handleSubmit = (values: RuleFormValues) => {
     const onError = (err: Error) => message.error(err.message || 'Gagal menyimpan aturan poin')
@@ -267,12 +269,17 @@ export function RulesPage({ active = true }: { active?: boolean }) {
     }
     if (extra.action === 'sort') {
       const s = Array.isArray(sorter) ? sorter[0] : sorter
-      setSort(
+      // Satu patch gabungan: sort dan reset halaman ditulis sekali, karena dua
+      // setView berurutan saling menimpa.
+      setView(
         s.order && s.column
-          ? { key: s.column.key as PointRuleSort, dir: s.order === 'ascend' ? 'asc' : 'desc' }
-          : null,
+          ? {
+              sort: s.column.key as PointRuleSort,
+              dir: s.order === 'ascend' ? 'asc' : 'desc',
+              page: 1,
+            }
+          : { sort: '', dir: '', page: 1 },
       )
-      pg.setPage(1)
     }
   }
 
@@ -371,10 +378,7 @@ export function RulesPage({ active = true }: { active?: boolean }) {
           color="indigo"
           loading={briefQuery.isPending}
           active={!kind}
-          onClick={() => {
-            setKind('')
-            pg.setPage(1)
-          }}
+          onClick={() => setView({ kind: '', page: 1 })}
         />
         <StatChip
           icon={<FallOutlined />}
@@ -383,10 +387,7 @@ export function RulesPage({ active = true }: { active?: boolean }) {
           color="rose"
           loading={briefQuery.isPending}
           active={kind === 'negative'}
-          onClick={() => {
-            setKind(kind === 'negative' ? '' : 'negative')
-            pg.setPage(1)
-          }}
+          onClick={() => setView({ kind: kind === 'negative' ? '' : 'negative', page: 1 })}
         />
         <StatChip
           icon={<RiseOutlined />}
@@ -395,10 +396,7 @@ export function RulesPage({ active = true }: { active?: boolean }) {
           color="emerald"
           loading={briefQuery.isPending}
           active={kind === 'positive'}
-          onClick={() => {
-            setKind(kind === 'positive' ? '' : 'positive')
-            pg.setPage(1)
-          }}
+          onClick={() => setView({ kind: kind === 'positive' ? '' : 'positive', page: 1 })}
         />
       </div>
 
@@ -410,10 +408,7 @@ export function RulesPage({ active = true }: { active?: boolean }) {
             prefix={<SearchOutlined />}
             allowClear
             value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              pg.setPage(1)
-            }}
+            onChange={(e) => setSearch(e.target.value)}
             style={{ flex: '1 1 240px', minWidth: 220 }}
           />
           <Select
@@ -421,18 +416,12 @@ export function RulesPage({ active = true }: { active?: boolean }) {
             allowClear
             options={categoryOptions}
             value={category}
-            onChange={(v) => {
-              setCategory(v)
-              pg.setPage(1)
-            }}
+            onChange={(v) => setView({ category: v ?? '', page: 1 })}
             style={{ minWidth: 150 }}
           />
           <Segmented
             value={kind}
-            onChange={(v) => {
-              setKind(v as ReportKind)
-              pg.setPage(1)
-            }}
+            onChange={(v) => setView({ kind: v as ReportKind, page: 1 })}
             options={[
               { label: 'Semua', value: '' },
               { label: 'Pelanggaran', value: 'negative' },
@@ -448,27 +437,49 @@ export function RulesPage({ active = true }: { active?: boolean }) {
       </Card>
 
       <Card>
-        <Table<PointRule>
-          rowKey="id"
-          columns={columns}
-          dataSource={rulesQuery.data?.data ?? []}
-          loading={rulesQuery.isPending}
-          locale={{
-            emptyText: (
-              <Empty
-                image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description={
-                  hasActiveFilters
-                    ? 'Tidak ada aturan yang cocok dengan filter'
-                    : 'Belum ada aturan poin'
-                }
-              />
-            ),
-          }}
-          onChange={handleTableChange}
-          pagination={{ ...pg.pagination, total: rulesQuery.data?.total ?? 0 }}
-          scroll={{ x: true }}
-        />
+        {screens.md === false ? (
+          <>
+            <RulesListMobile
+              rows={rulesQuery.data?.data ?? []}
+              loading={rulesQuery.isPending}
+              canWrite={canWrite}
+              canDelete={canDelete}
+              hasFilters={hasActiveFilters}
+              onEdit={openEdit}
+              onDelete={handleDelete}
+            />
+            <Pagination
+              simple
+              current={pg.page}
+              pageSize={pg.pageSize}
+              total={rulesQuery.data?.total ?? 0}
+              onChange={pg.setPage}
+              style={{ display: 'flex', justifyContent: 'center', marginTop: 14 }}
+            />
+          </>
+        ) : (
+          <Table<PointRule>
+            rowKey="id"
+            columns={columns}
+            dataSource={rulesQuery.data?.data ?? []}
+            loading={rulesQuery.isPending}
+            locale={{
+              emptyText: (
+                <Empty
+                  image={Empty.PRESENTED_IMAGE_SIMPLE}
+                  description={
+                    hasActiveFilters
+                      ? 'Tidak ada aturan yang cocok dengan filter'
+                      : 'Belum ada aturan poin'
+                  }
+                />
+              ),
+            }}
+            onChange={handleTableChange}
+            pagination={{ ...pg.pagination, total: rulesQuery.data?.total ?? 0 }}
+            scroll={{ x: true }}
+          />
+        )}
       </Card>
 
       <RuleForm

@@ -4,6 +4,7 @@ import {
   Button,
   Card,
   Empty,
+  Grid,
   Input,
   Popconfirm,
   Progress,
@@ -29,8 +30,9 @@ import {
 import { useTabActions } from '../../../shared/components/ActionsSlot'
 import { ShortcutsModal } from '../../../shared/components/ShortcutsModal'
 import { StatChip } from '../../../shared/components/StatChip'
-import { useDebounce } from '../../../shared/hooks/useDebounce'
 import { useShortcuts, type ShortcutItem } from '../../../shared/hooks/useShortcuts'
+import { useSearchField, useUrlView } from '../../../shared/view/useUrlView'
+import { HALAQAH_GROUPS_CODEC, HALAQAH_GROUPS_VIEW_PARAMS } from '../halaqahGroupsView'
 import { usePermissions } from '../../../shared/hooks/useProfile'
 import { useTablePagination } from '../../../shared/hooks/useTablePagination'
 import {
@@ -41,6 +43,7 @@ import {
 import { useScopedHalaqah } from '../useHalaqahScope'
 import { formatRoleCounts, summarizeMembers } from '../memberRoles'
 import { HalaqahForm } from '../components/HalaqahForm'
+import { GroupsListMobile } from '../components/GroupsListMobile'
 import { MemberDrawer } from '../components/MemberDrawer'
 import type { HalaqahGroup, HalaqahFormValues } from '../types'
 
@@ -52,14 +55,20 @@ function memberCount(group: HalaqahGroup): number {
 export function KelompokTab({ active }: { active: boolean }) {
   const { message } = App.useApp()
   const { canWrite, canDelete } = usePermissions()
+  const screens = Grid.useBreakpoint()
   const scope = useScopedHalaqah()
   // Musyrif pemegang kelompok (akun guru) boleh mengelola anggota kelompoknya,
   // tapi tetap tidak boleh membuat/edit/menghapus grup.
   const canManageMembers = canWrite || canDelete || scope.scoped
 
-  const [search, setSearch] = useState('')
-  const debouncedSearch = useDebounce(search, 300)
-  const [gender, setGender] = useState<'L' | 'P' | undefined>(undefined)
+  // Filter hidup di URL (docs/UI-PATTERN.md §11); kunci `kelompok_`/`gHal`
+  // menjaga tab Kelompok tidak menimpa filter tab Halaqah lain.
+  const { view, setView, clearView } = useUrlView(HALAQAH_GROUPS_CODEC, {
+    ownedParams: HALAQAH_GROUPS_VIEW_PARAMS,
+    persistKey: 'halaqah-groups-view',
+  })
+  const { search, setSearch } = useSearchField(view.search, setView)
+  const gender = view.gender || undefined
 
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<HalaqahGroup | null>(null)
@@ -76,7 +85,7 @@ export function KelompokTab({ active }: { active: boolean }) {
   const isRefreshing = halaqahQuery.isFetching
 
   const rows = useMemo(() => {
-    const q = debouncedSearch.trim().toLowerCase()
+    const q = view.search.trim().toLowerCase()
     return allGroups.filter((g) => {
       if (
         q &&
@@ -88,23 +97,19 @@ export function KelompokTab({ active }: { active: boolean }) {
       if (gender && g.gender !== gender) return false
       return true
     })
-  }, [allGroups, debouncedSearch, gender])
+  }, [allGroups, view.search, gender])
 
-  const pg = useTablePagination(rows.length, { label: 'halaqah' })
+  const pg = useTablePagination(rows.length, {
+    label: 'halaqah',
+    page: view.page,
+    onPageChange: (page) => setView({ page }),
+  })
 
-  const paginatedRows = useMemo(
-    () => rows.slice((pg.page - 1) * pg.pageSize, pg.page * pg.pageSize),
-    [rows, pg.page, pg.pageSize],
-  )
-
-  const { setPage } = pg
   const resetFilters = useCallback(() => {
-    setSearch('')
-    setGender(undefined)
-    setPage(1)
-  }, [setPage])
+    clearView()
+  }, [clearView])
 
-  const hasActiveFilters = Boolean(debouncedSearch || gender)
+  const hasActiveFilters = Boolean(view.search || gender)
 
   const stats = useMemo(() => {
     const totalMembers = allGroups.reduce((sum, g) => sum + memberCount(g), 0)
@@ -367,10 +372,7 @@ export function KelompokTab({ active }: { active: boolean }) {
             prefix={<SearchOutlined />}
             allowClear
             value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              pg.setPage(1)
-            }}
+            onChange={(e) => setSearch(e.target.value)}
             style={{ flex: '1 1 240px', minWidth: 220 }}
           />
           <Select
@@ -378,10 +380,7 @@ export function KelompokTab({ active }: { active: boolean }) {
             allowClear
             style={{ minWidth: 130 }}
             value={gender}
-            onChange={(v) => {
-              setGender(v)
-              pg.setPage(1)
-            }}
+            onChange={(v) => setView({ gender: (v as 'L' | 'P' | undefined) ?? '', page: 1 })}
             options={[
               { value: 'L', label: 'Putra' },
               { value: 'P', label: 'Putri' },
@@ -396,10 +395,27 @@ export function KelompokTab({ active }: { active: boolean }) {
       </Card>
 
       <Card>
+        {screens.md === false ? (
+          <GroupsListMobile
+            rows={rows}
+            loading={scope.isLoading}
+            canWrite={canWrite}
+            canDelete={canDelete}
+            canManageMembers={canManageMembers}
+            hasFilters={hasActiveFilters}
+            scoped={scope.scoped}
+            page={pg.page}
+            pageSize={pg.pageSize}
+            onPageChange={pg.setPage}
+            onOpenMembers={setMemberGroup}
+            onEdit={openEdit}
+            onDelete={handleDelete}
+          />
+        ) : (
         <Table<HalaqahGroup>
           rowKey="id"
           columns={columns}
-          dataSource={paginatedRows}
+          dataSource={rows}
           loading={scope.isLoading}
           locale={{
             emptyText: (
@@ -418,6 +434,7 @@ export function KelompokTab({ active }: { active: boolean }) {
           pagination={pg.pagination}
           scroll={{ x: true }}
         />
+        )}
       </Card>
 
       <HalaqahForm

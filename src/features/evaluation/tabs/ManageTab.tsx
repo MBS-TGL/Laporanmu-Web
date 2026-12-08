@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { App, Alert, Button, Input, Popconfirm, Segmented, Space, Table, Tag, Tooltip, Typography, theme } from 'antd'
+import { App, Alert, Button, Grid, Input, Popconfirm, Segmented, Space, Table, Tag, Tooltip, Typography, theme } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import {
   CheckCircleOutlined,
@@ -18,9 +18,10 @@ import { FilterChips, type FilterChip } from '../../../shared/components/FilterC
 import { StatChip } from '../../../shared/components/StatChip'
 import { ShortcutsModal } from '../../../shared/components/ShortcutsModal'
 import { useShortcuts, type ShortcutItem } from '../../../shared/hooks/useShortcuts'
-import { useDebounce } from '../../../shared/hooks/useDebounce'
 import { usePermissions } from '../../../shared/hooks/useProfile'
 import { useTablePagination } from '../../../shared/hooks/useTablePagination'
+import { useSearchField, useUrlView } from '../../../shared/view/useUrlView'
+import { INSTRUMENTS_CODEC, INSTRUMENTS_VIEW_PARAMS } from '../instrumentsView'
 import { softDeleteMany } from '../../../shared/api/crud'
 import { useQueryClient } from '@tanstack/react-query'
 import { logAudit } from '../../../shared/utils/auditLogger'
@@ -35,6 +36,8 @@ import {
 import { generateInstrumentToken } from '../api'
 import { INSTRUMENT_KIND_LABEL, type Instrument, type InstrumentKind } from '../types'
 import { InstrumentModal } from '../components/InstrumentModal'
+import { InstrumentsListMobile } from '../components/InstrumentsListMobile'
+import { isPublished } from '../instrumentMeta'
 import { QuestionsEditorModal } from '../components/QuestionsEditorModal'
 
 const KIND_OPTIONS = [
@@ -45,14 +48,12 @@ const KIND_OPTIONS = [
   { label: 'EDOM', value: 'edom' },
 ] as unknown as Array<{ label: string; value: string }>
 
-const isPublished = (i: Instrument) =>
-  i.is_published && Boolean(i.token_expires_at) && new Date(i.token_expires_at!) > new Date()
-
 /** Tab Kelola: daftar angket, penerbitan token, sunting pertanyaan. */
 export function ManageTab({ active }: { active: boolean }) {
   const { message } = App.useApp()
   const { token } = theme.useToken()
   const { canWrite } = usePermissions()
+  const screens = Grid.useBreakpoint()
   const qc = useQueryClient()
   const instrumentsQuery = useInstruments()
   const activateToken = useActivateInstrumentToken()
@@ -62,12 +63,16 @@ export function ManageTab({ active }: { active: boolean }) {
   const updateQuestions = useUpdateInstrumentQuestions()
 
   const [createOpen, setCreateOpen] = useState(false)
+  // Filter hidup di URL (docs/UI-PATTERN.md §11).
+  const { view, setView } = useUrlView(INSTRUMENTS_CODEC, {
+    ownedParams: INSTRUMENTS_VIEW_PARAMS,
+    persistKey: 'evaluation-instruments-view',
+  })
+  const { search, setSearch } = useSearchField(view.search, setView)
+  const kindFilter = view.kind
+  const statusFilter = view.status
   const [questionsEdit, setQuestionsEdit] = useState<Instrument | null>(null)
   const [tokenModal, setTokenModal] = useState<{ display: string; expiresAt: string } | null>(null)
-  const [search, setSearch] = useState('')
-  const debouncedSearch = useDebounce(search, 300)
-  const [kindFilter, setKindFilter] = useState<'all' | InstrumentKind>('all')
-  const [statusFilter, setStatusFilter] = useState<'all' | 'terbit' | 'draft'>('all')
   const [selectedKeys, setSelectedKeys] = useState<React.Key[]>([])
   const [bulkDeleting, setBulkDeleting] = useState(false)
 
@@ -93,9 +98,28 @@ export function ManageTab({ active }: { active: boolean }) {
     message.success('Token disalin')
   }
 
+  // Satu handler untuk tabel dan kartu.
+  const handleRevoke = async (instrument: Instrument) => {
+    try {
+      await revokeToken.mutateAsync(instrument.id)
+      message.success('Token dicabut')
+    } catch (err) {
+      message.error((err as Error).message)
+    }
+  }
+
+  const handleArchive = async (instrument: Instrument) => {
+    try {
+      await deleteInstrument.mutateAsync(instrument.id)
+      message.success('Angket diarsipkan')
+    } catch (err) {
+      message.error((err as Error).message)
+    }
+  }
+
   const rows = useMemo(() => instrumentsQuery.data ?? [], [instrumentsQuery.data])
   const filtered = useMemo(() => {
-    const term = debouncedSearch.trim().toLowerCase()
+    const term = view.search.trim().toLowerCase()
     return rows.filter((i) => {
       if (kindFilter !== 'all' && i.kind !== kindFilter) return false
       if (statusFilter === 'terbit' && !isPublished(i)) return false
@@ -103,9 +127,15 @@ export function ManageTab({ active }: { active: boolean }) {
       if (term && !i.title.toLowerCase().includes(term)) return false
       return true
     })
-  }, [rows, debouncedSearch, kindFilter, statusFilter])
+  }, [rows, view.search, kindFilter, statusFilter])
 
-  const pg = useTablePagination(filtered.length, { label: 'angket', defaultPageSize: 10, showSizeChanger: false })
+  const pg = useTablePagination(filtered.length, {
+    label: 'angket',
+    defaultPageSize: 10,
+    showSizeChanger: false,
+    page: view.page,
+    onPageChange: (page) => setView({ page }),
+  })
 
   const stats = useMemo(
     () => ({
@@ -117,9 +147,9 @@ export function ManageTab({ active }: { active: boolean }) {
   )
 
   const chips: FilterChip[] = [
-    ...(debouncedSearch.trim() ? [{ key: 'search', label: `Cari: ${debouncedSearch.trim()}`, onClear: () => setSearch('') }] : []),
-    ...(kindFilter !== 'all' ? [{ key: 'kind', label: `Jenis: ${INSTRUMENT_KIND_LABEL[kindFilter]}`, onClear: () => setKindFilter('all') }] : []),
-    ...(statusFilter !== 'all' ? [{ key: 'status', label: `Status: ${statusFilter === 'terbit' ? 'Terbit' : 'Draft'}`, onClear: () => setStatusFilter('all') }] : []),
+    ...(view.search.trim() ? [{ key: 'search', label: `Cari: ${view.search.trim()}`, onClear: () => setView({ search: '', page: 1 }) }] : []),
+    ...(kindFilter !== 'all' ? [{ key: 'kind', label: `Jenis: ${INSTRUMENT_KIND_LABEL[kindFilter]}`, onClear: () => setView({ kind: 'all', page: 1 }) }] : []),
+    ...(statusFilter !== 'all' ? [{ key: 'status', label: `Status: ${statusFilter === 'terbit' ? 'Terbit' : 'Draft'}`, onClear: () => setView({ status: 'all', page: 1 }) }] : []),
   ]
 
   const bulkArchive = async () => {
@@ -217,14 +247,7 @@ export function ManageTab({ active }: { active: boolean }) {
               okText="Ya, Cabut"
               cancelText="Batal"
               okButtonProps={{ loading: revokeToken.isPending }}
-              onConfirm={async () => {
-                try {
-                  await revokeToken.mutateAsync(i.id)
-                  message.success('Token dicabut')
-                } catch (err) {
-                  message.error((err as Error).message)
-                }
-              }}
+              onConfirm={() => void handleRevoke(i)}
             >
               <Button type="text" size="small" icon={<StopOutlined />} title="Cabut token" />
             </Popconfirm>
@@ -241,14 +264,7 @@ export function ManageTab({ active }: { active: boolean }) {
             okText="Ya, Arsipkan"
             cancelText="Batal"
             okButtonProps={{ loading: deleteInstrument.isPending }}
-            onConfirm={async () => {
-              try {
-                await deleteInstrument.mutateAsync(i.id)
-                message.success('Angket diarsipkan')
-              } catch (err) {
-                message.error((err as Error).message)
-              }
-            }}
+            onConfirm={() => void handleArchive(i)}
           >
             <Button type="text" size="small" danger icon={<DeleteOutlined />} title="Arsipkan angket" />
           </Popconfirm>
@@ -290,12 +306,12 @@ export function ManageTab({ active }: { active: boolean }) {
       />
       <Segmented
         value={kindFilter}
-        onChange={(v) => setKindFilter(v as 'all' | InstrumentKind)}
+        onChange={(v) => setView({ kind: v as 'all' | InstrumentKind, page: 1 })}
         options={KIND_OPTIONS}
       />
       <Segmented
         value={statusFilter}
-        onChange={(v) => setStatusFilter(v as 'all' | 'terbit' | 'draft')}
+        onChange={(v) => setView({ status: v as 'all' | 'terbit' | 'draft', page: 1 })}
         options={[
           { label: 'Semua', value: 'all' },
           { label: 'Terbit', value: 'terbit' },
@@ -321,10 +337,7 @@ export function ManageTab({ active }: { active: boolean }) {
           value={stats.total}
           color="indigo"
           loading={instrumentsQuery.isPending}
-          onClick={() => {
-            setStatusFilter('all')
-            setKindFilter('all')
-          }}
+          onClick={() => setView({ status: 'all', kind: 'all', page: 1 })}
         />
         <StatChip
           icon={<CheckCircleOutlined />}
@@ -332,7 +345,7 @@ export function ManageTab({ active }: { active: boolean }) {
           value={stats.terbit}
           color="emerald"
           loading={instrumentsQuery.isPending}
-          onClick={() => setStatusFilter('terbit')}
+          onClick={() => setView({ status: 'terbit', page: 1 })}
           hideIfZero={false}
         />
         <StatChip
@@ -341,7 +354,7 @@ export function ManageTab({ active }: { active: boolean }) {
           value={stats.draft}
           color="sky"
           loading={instrumentsQuery.isPending}
-          onClick={() => setStatusFilter('draft')}
+          onClick={() => setView({ status: 'draft', page: 1 })}
           hideIfZero={false}
         />
       </div>
@@ -359,17 +372,35 @@ export function ManageTab({ active }: { active: boolean }) {
         />
       ) : null}
 
-      <Table<Instrument>
-        rowKey="id"
-        size="middle"
-        loading={instrumentsQuery.isPending}
-        columns={columns}
-        dataSource={filtered}
-        rowSelection={canWrite ? { selectedRowKeys: selectedKeys, onChange: setSelectedKeys } : undefined}
-        pagination={pg.pagination}
-        scroll={{ x: 'max-content' }}
-        locale={{ emptyText: 'Belum ada angket. Buat dari template AKPD/Sosiometri/MBTI/EDOM.' }}
-      />
+      {screens.md === false ? (
+        <InstrumentsListMobile
+          rows={filtered}
+          loading={instrumentsQuery.isPending}
+          canWrite={canWrite}
+          hasFilters={chips.length > 0}
+          page={pg.page}
+          pageSize={pg.pageSize}
+          onPageChange={pg.setPage}
+          selectedKeys={selectedKeys as string[]}
+          onSelectChange={(keys) => setSelectedKeys(keys)}
+          onActivate={(instrument) => void handleActivate(instrument)}
+          onRevoke={(instrument) => void handleRevoke(instrument)}
+          onEditQuestions={setQuestionsEdit}
+          onArchive={(instrument) => void handleArchive(instrument)}
+        />
+      ) : (
+        <Table<Instrument>
+          rowKey="id"
+          size="middle"
+          loading={instrumentsQuery.isPending}
+          columns={columns}
+          dataSource={filtered}
+          rowSelection={canWrite ? { selectedRowKeys: selectedKeys, onChange: setSelectedKeys } : undefined}
+          pagination={pg.pagination}
+          scroll={{ x: 'max-content' }}
+          locale={{ emptyText: 'Belum ada angket. Buat dari template AKPD/Sosiometri/MBTI/EDOM.' }}
+        />
+      )}
 
       <ActionBar
         count={selectedKeys.length}

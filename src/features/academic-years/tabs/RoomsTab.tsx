@@ -17,7 +17,8 @@ import { CardList, CardRow } from '../../../shared/components/CardList'
 import { useTabActions } from '../../../shared/components/ActionsSlot'
 import { ShortcutsModal } from '../../../shared/components/ShortcutsModal'
 import { useShortcuts, type ShortcutItem } from '../../../shared/hooks/useShortcuts'
-import { useDebounce } from '../../../shared/hooks/useDebounce'
+import { useSearchField, useUrlView } from '../../../shared/view/useUrlView'
+import { ROOMS_CODEC, ROOMS_VIEW_PARAMS } from '../roomsView'
 import { usePermissions } from '../../../shared/hooks/useProfile'
 import { useCreateRoom, useDeleteRoom, useRooms, useUpdateRoom } from '../hooks'
 import { RoomForm } from '../components/RoomForm'
@@ -30,8 +31,10 @@ export function RoomsTab({ active }: { active: boolean }) {
   const screens = Grid.useBreakpoint()
   const isMobile = !screens.md
   const { canWrite, canDelete } = usePermissions()
-  const [search, setSearch] = useState('')
-  const debouncedSearch = useDebounce(search, 350)
+  // Pencarian hidup di URL (docs/UI-PATTERN.md §11); kunci `ruang_q` agar tidak
+  // bentrok dengan pencarian tab Tahun di halaman yang sama.
+  const { view, setView } = useUrlView(ROOMS_CODEC, { ownedParams: ROOMS_VIEW_PARAMS })
+  const { search, setSearch } = useSearchField(view.search, setView, 350)
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<Room | null>(null)
   const searchInputRef = useRef<InputRef>(null)
@@ -42,12 +45,12 @@ export function RoomsTab({ active }: { active: boolean }) {
   const deleteMutation = useDeleteRoom()
 
   const rows = useMemo(() => {
-    const q = debouncedSearch.trim().toLowerCase()
+    const q = view.search.trim().toLowerCase()
     if (!q) return roomsQuery.data ?? []
     return (roomsQuery.data ?? []).filter((r) =>
       `${r.name} ${r.code ?? ''} ${r.notes ?? ''}`.toLowerCase().includes(q),
     )
-  }, [roomsQuery.data, debouncedSearch])
+  }, [roomsQuery.data, view.search])
 
   const openCreate = () => {
     setEditing(null)

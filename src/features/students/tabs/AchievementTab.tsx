@@ -19,6 +19,8 @@ import { ExportModal, type ExportColumn } from '../../../shared/export/ExportMod
 import { StudentSelect } from '../../../shared/components/StudentSelect'
 import { usePermissions } from '../../../shared/hooks/useProfile'
 import { useTablePagination } from '../../../shared/hooks/useTablePagination'
+import { useSearchField, useUrlView } from '../../../shared/view/useUrlView'
+import { ACHIEVEMENTS_CODEC, ACHIEVEMENTS_VIEW_PARAMS } from '../achievementsView'
 import { useAcademicYearsBrief } from '../../classes/hooks'
 import { useReportCardClasses } from '../../report-cards/hooks'
 import { useAchievementRecap, useSaveAchievement } from '../../extras/hooks'
@@ -42,11 +44,17 @@ export function AchievementTab({ active }: { active: boolean }) {
   const screens = Grid.useBreakpoint()
   const { canWrite } = usePermissions()
 
-  const [academicYearId, setAcademicYearId] = useState<string | undefined>()
-  const [semester, setSemester] = useState<string | undefined>()
-  const [classId, setClassId] = useState<string | undefined>()
-  const [achievementType, setAchievementType] = useState<string | undefined>()
-  const [search, setSearch] = useState('')
+  // Filter hidup di URL (docs/UI-PATTERN.md §11). Kunci berprefiks `prestasi_`
+  // agar tidak bentrok dengan tab Santri lain yang berbagi query string.
+  const { view, setView } = useUrlView(ACHIEVEMENTS_CODEC, {
+    ownedParams: ACHIEVEMENTS_VIEW_PARAMS,
+    persistKey: 'students-achievements-view',
+  })
+  const { search, setSearch } = useSearchField(view.search, setView)
+  const academicYearId = view.academicYearId || undefined
+  const semester = view.semester || undefined
+  const classId = view.classId || undefined
+  const achievementType = view.type || undefined
   const [exportOpen, setExportOpen] = useState(false)
   const [formOpen, setFormOpen] = useState(false)
   const [studentId, setStudentId] = useState<string | undefined>()
@@ -59,14 +67,19 @@ export function AchievementTab({ active }: { active: boolean }) {
       semester: semester ?? null,
       classId: classId ?? null,
       achievementType: achievementType ?? null,
-      search: search.trim() || null,
+      search: view.search.trim() || null,
     },
     active,
   )
   const save = useSaveAchievement(studentId)
   const rows = useMemo(() => recapQuery.data ?? [], [recapQuery.data])
 
-  const pg = useTablePagination(rows.length, { label: 'prestasi', defaultPageSize: 25 })
+  const pg = useTablePagination(rows.length, {
+    label: 'prestasi',
+    defaultPageSize: 25,
+    page: view.page,
+    onPageChange: (page) => setView({ page }),
+  })
   const paginatedRows = useMemo(
     () => rows.slice((pg.page - 1) * pg.pageSize, pg.page * pg.pageSize),
     [rows, pg.page, pg.pageSize],
@@ -191,7 +204,7 @@ export function AchievementTab({ active }: { active: boolean }) {
             allowClear
             style={{ minWidth: 160 }}
             value={academicYearId}
-            onChange={setAcademicYearId}
+            onChange={(v) => setView({ academicYearId: v ?? '', page: 1 })}
             options={(yearsQuery.data ?? []).map((y) => ({ value: y.id, label: y.name }))}
           />
           <Select
@@ -199,7 +212,7 @@ export function AchievementTab({ active }: { active: boolean }) {
             allowClear
             style={{ minWidth: 130 }}
             value={semester}
-            onChange={setSemester}
+            onChange={(v) => setView({ semester: v ?? '', page: 1 })}
             options={SEMESTER_OPTIONS}
           />
           <Select
@@ -209,7 +222,7 @@ export function AchievementTab({ active }: { active: boolean }) {
             optionFilterProp="label"
             style={{ minWidth: 160 }}
             value={classId}
-            onChange={setClassId}
+            onChange={(v) => setView({ classId: v ?? '', page: 1 })}
             options={(classesQuery.data ?? []).map((c) => ({ value: c.id, label: c.name }))}
           />
           <Select
@@ -217,7 +230,7 @@ export function AchievementTab({ active }: { active: boolean }) {
             allowClear
             style={{ minWidth: 130 }}
             value={achievementType}
-            onChange={setAchievementType}
+            onChange={(v) => setView({ type: v ?? '', page: 1 })}
             options={TYPE_OPTIONS}
           />
           <Input

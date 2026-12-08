@@ -4,7 +4,9 @@ import {
   Button,
   Card,
   DatePicker,
+  Grid,
   Input,
+  Pagination,
   Popconfirm,
   Segmented,
   Select,
@@ -23,15 +25,19 @@ import {
   SearchOutlined,
 } from '@ant-design/icons'
 import type { Dayjs } from 'dayjs'
+import dayjs from 'dayjs'
 import { useTabActions } from '../../shared/components/ActionsSlot'
 import { StatusTag } from '../../shared/components/StatusTag'
 import { YearSelect } from '../../shared/components/YearSelect'
 import { useActiveYear } from '../../shared/hooks/useActiveYear'
 import { usePermissions } from '../../shared/hooks/useProfile'
 import { useTablePagination } from '../../shared/hooks/useTablePagination'
+import { useSearchField, useUrlView } from '../../shared/view/useUrlView'
+import { REPORTS_CODEC, REPORTS_VIEW_PARAMS } from './reportsView'
 import { useStudentDetail } from '../students/useStudentDetail'
 import { useCreateReport, useDeleteReport, usePointRulesBrief, useReports } from './hooks'
 import { ReportForm } from './components/ReportForm'
+import { ReportsListMobile } from './components/ReportsListMobile'
 import type { BehaviorReport, ReportFilters, ReportFormValues, ReportKind } from './types'
 
 const KIND_OPTIONS = [
@@ -53,19 +59,36 @@ function formatDateTime(iso: string): string {
 export function ReportsPage({ active = true }: { active?: boolean }) {
   const { message } = App.useApp()
   const { canDelete } = usePermissions()
+  const screens = Grid.useBreakpoint()
   const { open: openStudentDetail } = useStudentDetail()
   const { year, years, setYear } = useActiveYear()
-  const [search, setSearch] = useState('')
-  const [ruleId, setRuleId] = useState<string | undefined>()
-  const [kind, setKind] = useState<ReportKind>('')
-  const [dateRange, setDateRange] = useState<[Dayjs, Dayjs] | null>(null)
+  // Filter hidup di URL (docs/UI-PATTERN.md §11). Kuncinya berprefiks `catatan_`
+  // karena Aturan Poin berbagi route /discipline.
+  const { view, setView } = useUrlView(REPORTS_CODEC, {
+    ownedParams: REPORTS_VIEW_PARAMS,
+    persistKey: 'behavior-reports-view',
+  })
+  const { search, setSearch } = useSearchField(view.search, setView)
+  const ruleId = view.ruleId || undefined
+  const kind: ReportKind = view.kind
+  const dateRange = useMemo(
+    () =>
+      view.from && view.to
+        ? ([dayjs(view.from).startOf('day'), dayjs(view.to).endOf('day')] as [Dayjs, Dayjs])
+        : null,
+    [view.from, view.to],
+  )
   // Tabel server-paginated: total asli dari reportsQuery, di-override di prop Table.
-  const pg = useTablePagination(0, { label: 'catatan' })
+  const pg = useTablePagination(0, {
+    label: 'catatan',
+    page: view.page,
+    onPageChange: (page) => setView({ page }),
+  })
   const [formOpen, setFormOpen] = useState(false)
 
   const filters: ReportFilters = useMemo(
     () => ({
-      search: search || undefined,
+      search: view.search || undefined,
       ruleId,
       kind,
       academicYearId: year?.id,
@@ -74,7 +97,7 @@ export function ReportsPage({ active = true }: { active?: boolean }) {
       page: pg.page,
       pageSize: pg.pageSize,
     }),
-    [search, ruleId, kind, year?.id, dateRange, pg.page, pg.pageSize],
+    [view.search, ruleId, kind, year?.id, dateRange, pg.page, pg.pageSize],
   )
 
   const reportsQuery = useReports(filters)
@@ -205,10 +228,7 @@ export function ReportsPage({ active = true }: { active?: boolean }) {
             prefix={<SearchOutlined />}
             allowClear
             value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              pg.setPage(1)
-            }}
+            onChange={(e) => setSearch(e.target.value)}
             style={{ width: 220 }}
           />
           <Select
@@ -219,10 +239,7 @@ export function ReportsPage({ active = true }: { active?: boolean }) {
             style={{ minWidth: 220 }}
             value={ruleId}
             loading={rulesQuery.isPending}
-            onChange={(v) => {
-              setRuleId(v)
-              pg.setPage(1)
-            }}
+            onChange={(v) => setView({ ruleId: v ?? '', page: 1 })}
             options={(rulesQuery.data ?? []).map((r) => ({
               value: r.id,
               label: r.name,
@@ -231,17 +248,17 @@ export function ReportsPage({ active = true }: { active?: boolean }) {
           <Segmented
             options={KIND_OPTIONS}
             value={kind}
-            onChange={(v) => {
-              setKind(v as ReportKind)
-              pg.setPage(1)
-            }}
+            onChange={(v) => setView({ kind: v as ReportKind, page: 1 })}
           />
           <DatePicker.RangePicker
             value={dateRange}
-            onChange={(v) => {
-              setDateRange(v as [Dayjs, Dayjs] | null)
-              pg.setPage(1)
-            }}
+            onChange={(v) =>
+              setView({
+                from: v?.[0]?.format('YYYY-MM-DD') ?? '',
+                to: v?.[1]?.format('YYYY-MM-DD') ?? '',
+                page: 1,
+              })
+            }
           />
           <YearSelect
             years={years}
@@ -255,14 +272,35 @@ export function ReportsPage({ active = true }: { active?: boolean }) {
       </Card>
 
       <Card>
-        <Table<BehaviorReport>
-          rowKey="id"
-          columns={columns}
-          dataSource={reportsQuery.data?.data ?? []}
-          loading={reportsQuery.isPending}
-          pagination={{ ...pg.pagination, total: reportsQuery.data?.total ?? 0 }}
-          scroll={{ x: true }}
-        />
+        {screens.md === false ? (
+          <>
+            <ReportsListMobile
+              rows={reportsQuery.data?.data ?? []}
+              loading={reportsQuery.isPending}
+              canDelete={canDelete}
+              hasFilters={Boolean(view.search || ruleId || kind || dateRange)}
+              onOpenStudent={openStudentDetail}
+              onDelete={handleDelete}
+            />
+            <Pagination
+              simple
+              current={pg.page}
+              pageSize={pg.pageSize}
+              total={reportsQuery.data?.total ?? 0}
+              onChange={pg.setPage}
+              style={{ display: 'flex', justifyContent: 'center', marginTop: 14 }}
+            />
+          </>
+        ) : (
+          <Table<BehaviorReport>
+            rowKey="id"
+            columns={columns}
+            dataSource={reportsQuery.data?.data ?? []}
+            loading={reportsQuery.isPending}
+            pagination={{ ...pg.pagination, total: reportsQuery.data?.total ?? 0 }}
+            scroll={{ x: true }}
+          />
+        )}
       </Card>
 
       <ReportForm

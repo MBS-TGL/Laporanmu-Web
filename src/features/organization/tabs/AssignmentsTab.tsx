@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import {
   Button,
   Card,
@@ -24,7 +24,8 @@ import {
 import { StatChip } from '../../../shared/components/StatChip'
 import { CardList, CardRow } from '../../../shared/components/CardList'
 import { useTabActions } from '../../../shared/components/ActionsSlot'
-import { useDebounce } from '../../../shared/hooks/useDebounce'
+import { useSearchField, useUrlView } from '../../../shared/view/useUrlView'
+import { ASSIGNMENTS_CODEC, ASSIGNMENTS_VIEW_PARAMS } from '../assignmentsView'
 import type { PositionAssignment, StaffPosition } from '../types'
 
 interface AssignmentsTabProps {
@@ -58,12 +59,17 @@ export function AssignmentsTab({
   const { token } = theme.useToken()
   const screens = Grid.useBreakpoint()
   const isMobile = !screens.md
-  const [search, setSearch] = useState('')
-  const debouncedSearch = useDebounce(search, 300)
-  const [positionFilter, setPositionFilter] = useState<string | undefined>()
+  // Filter hidup di URL (docs/UI-PATTERN.md §11); kunci `tugas_*` agar tidak
+  // bentrok dengan tab Organisasi lain.
+  const { view, setView } = useUrlView(ASSIGNMENTS_CODEC, {
+    ownedParams: ASSIGNMENTS_VIEW_PARAMS,
+    persistKey: 'organization-assignments-view',
+  })
+  const { search, setSearch } = useSearchField(view.search, setView)
+  const positionFilter = view.positionId || undefined
 
   const rows = useMemo(() => {
-    const q = debouncedSearch.trim().toLowerCase()
+    const q = view.search.trim().toLowerCase()
     return assignments.filter((row) => {
       if (positionFilter && row.position_id !== positionFilter) return false
       if (!q) return true
@@ -71,7 +77,7 @@ export function AssignmentsTab({
         .toLowerCase()
         .includes(q)
     })
-  }, [assignments, debouncedSearch, positionFilter])
+  }, [assignments, view.search, positionFilter])
 
   const primaryCount = assignments.filter((row) => row.is_primary).length
 
@@ -218,7 +224,7 @@ export function AssignmentsTab({
             allowClear
             style={{ width: 240 }}
             value={positionFilter}
-            onChange={(v) => setPositionFilter(v ?? undefined)}
+            onChange={(v) => setView({ positionId: v ?? '' })}
             options={positions.map((p) => ({ value: p.id, label: p.label }))}
           />
         </div>

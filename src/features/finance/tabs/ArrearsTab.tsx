@@ -5,8 +5,9 @@ import { BellOutlined, ExportOutlined, MoneyCollectOutlined, ReloadOutlined, Tea
 import { ShellItem } from '../../../shared/components/ShellMotion'
 import { StatChip } from '../../../shared/components/StatChip'
 import { useTabActions } from '../../../shared/components/ActionsSlot'
-import { useDebounce } from '../../../shared/hooks/useDebounce'
 import { useTablePagination } from '../../../shared/hooks/useTablePagination'
+import { useSearchField, useUrlView } from '../../../shared/view/useUrlView'
+import { ARREARS_CODEC, ARREARS_VIEW_PARAMS } from '../arrearsView'
 import { useSppWithPayments } from '../hooks'
 import { formatRupiah, obligationStatus, outstandingOf, periodLabel } from '../sppUtil'
 import type { SppObligation } from '../types'
@@ -23,10 +24,16 @@ export function ArrearsTab({ active }: { active: boolean }) {
   const isMobile = !screens.md
   const { obligations, loading, isError, refetch } = useSppWithPayments()
 
-  const [statusFilter, setStatusFilter] = useState<'belum' | 'kurang'>('belum')
-  const [classFilter, setClassFilter] = useState<string | undefined>()
-  const [search, setSearch] = useState('')
-  const debouncedSearch = useDebounce(search)
+  // Filter hidup di URL (docs/UI-PATTERN.md §11): refresh dan tautan yang
+  // dibagikan menghasilkan daftar yang sama.
+  const { view, setView } = useUrlView(ARREARS_CODEC, {
+    ownedParams: ARREARS_VIEW_PARAMS,
+    persistKey: 'finance-arrears-view',
+  })
+  const { search, setSearch } = useSearchField(view.search, setView)
+  const statusFilter = view.status
+  const classFilter = view.classId || undefined
+
   const [payModal, setPayModal] = useState<{ open: boolean; studentId?: string; studentName?: string }>({ open: false })
   const [exportOpen, setExportOpen] = useState(false)
   const [reminding, setReminding] = useState(false)
@@ -52,16 +59,22 @@ export function ArrearsTab({ active }: { active: boolean }) {
   const rows = useMemo(() => {
     let list = outstanding
     if (classFilter) list = list.filter((o) => o.student?.class?.id === classFilter)
-    if (debouncedSearch) {
-      const s = debouncedSearch.toLowerCase()
+    if (view.search) {
+      const s = view.search.toLowerCase()
       list = list.filter(
         (o) => o.student?.name?.toLowerCase().includes(s) || o.student?.registration_code?.toLowerCase().includes(s),
       )
     }
     return list.sort((a, b) => (b.amount - (b.paid ?? 0)) - (a.amount - (a.paid ?? 0)))
-  }, [outstanding, classFilter, debouncedSearch])
+  }, [outstanding, classFilter, view.search])
 
-  const pg = useTablePagination(rows.length, { label: 'kewajiban', showSizeChanger: false, defaultPageSize: 15 })
+  const pg = useTablePagination(rows.length, {
+    label: 'kewajiban',
+    showSizeChanger: false,
+    defaultPageSize: 15,
+    page: view.page,
+    onPageChange: (page) => setView({ page }),
+  })
 
   const perStudent = useMemo(() => {
     const map = new Map<string, { name: string; className: string; total: number; count: number }>()
@@ -186,7 +199,7 @@ export function ArrearsTab({ active }: { active: boolean }) {
       <Space size={12} wrap style={{ marginBottom: 12 }}>
         <Segmented
           value={statusFilter}
-          onChange={(v) => setStatusFilter(v as 'belum' | 'kurang')}
+          onChange={(v) => setView({ status: v as 'belum' | 'kurang', page: 1 })}
           options={[
             { value: 'belum', label: 'Belum Bayar' },
             { value: 'kurang', label: 'Bayar Kurang' },
@@ -198,7 +211,7 @@ export function ArrearsTab({ active }: { active: boolean }) {
           placeholder="Filter kelas"
           style={{ minWidth: 180 }}
           value={classFilter}
-          onChange={setClassFilter}
+          onChange={(v) => setView({ classId: v ?? '', page: 1 })}
           options={classOptions}
           filterOption={(input, option) => String(option?.label ?? '').toLowerCase().includes(input.toLowerCase())}
         />

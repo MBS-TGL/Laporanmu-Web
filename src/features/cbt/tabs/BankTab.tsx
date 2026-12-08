@@ -1,5 +1,5 @@
 import { useMemo, useState, type Key as ReactKey } from 'react'
-import { Alert, App, Button, Input, Popconfirm, Select, Space, Table, Tag, Tooltip } from 'antd'
+import { Alert, App, Button, Grid, Input, Popconfirm, Select, Space, Table, Tag, Tooltip } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import {
   DatabaseOutlined,
@@ -17,13 +17,16 @@ import { FilterChips } from '../../../shared/components/FilterChips'
 import { ActionBar } from '../../../shared/components/ActionBar'
 import { ShellItem } from '../../../shared/components/ShellMotion'
 import { useTabActions } from '../../../shared/components/ActionsSlot'
-import { useDebounce } from '../../../shared/hooks/useDebounce'
-import { usePermissions } from '../../../shared/hooks/useProfile'
 import { useTablePagination } from '../../../shared/hooks/useTablePagination'
+import { useSearchField, useUrlView } from '../../../shared/view/useUrlView'
+import { usePermissions } from '../../../shared/hooks/useProfile'
+import { BANK_CODEC, BANK_VIEW_PARAMS } from '../bankView'
 import { useSubjectOptions } from '../useSubjectOptions'
 import { useCbtQuestions, useBulkDeleteCbtQuestions, useCreateCbtQuestion, useDeleteCbtQuestion, useUpdateCbtQuestion } from '../hooks'
 import { QUESTION_TYPE_LABEL, type CbtQuestion, type QuestionFormValues, type QuestionType } from '../types'
 import { QuestionModal } from '../components/QuestionModal'
+import { QuestionsListMobile } from '../components/QuestionsListMobile'
+import { answerKeyLabel } from '../questionMeta'
 import { ImportModal } from '../components/ImportModal'
 import { ExportModal } from '../components/ExportModal'
 import { InputModal } from '../components/InputModal'
@@ -124,13 +127,19 @@ function buildQuestionInput(
 export function BankTab({ active }: { active: boolean }) {
   const { message } = App.useApp()
   const { canWrite } = usePermissions()
+  const screens = Grid.useBreakpoint()
 
   const csOptions = useSubjectOptions()
   const questionsQuery = useCbtQuestions()
 
-  const [classSubjectId, setClassSubjectId] = useState<string>()
-  const [search, setSearch] = useState('')
-  const debouncedSearch = useDebounce(search)
+  // Filter hidup di URL (docs/UI-PATTERN.md §11). `classSubjectId` ikut di URL
+  // karena tanpa pilihan itu daftar soal tidak dimuat sama sekali.
+  const { view, setView } = useUrlView(BANK_CODEC, {
+    ownedParams: BANK_VIEW_PARAMS,
+    persistKey: 'cbt-bank-view',
+  })
+  const { search, setSearch } = useSearchField(view.search, setView)
+  const classSubjectId = view.classSubjectId || undefined
   const [selected, setSelected] = useState<ReactKey[]>([])
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<CbtQuestion | null>(null)
@@ -150,14 +159,20 @@ export function BankTab({ active }: { active: boolean }) {
   const rows = useMemo(() => {
     let list = allQuestions
     if (classSubjectId) list = list.filter((q) => q.class_subject_id === classSubjectId)
-    if (debouncedSearch) {
-      const s = debouncedSearch.toLowerCase()
+    if (view.search) {
+      const s = view.search.toLowerCase()
       list = list.filter((q) => q.question.toLowerCase().includes(s))
     }
     return list
-  }, [allQuestions, classSubjectId, debouncedSearch])
+  }, [allQuestions, classSubjectId, view.search])
 
-  const pg = useTablePagination(rows.length, { label: 'soal', defaultPageSize: 15, showSizeChanger: false })
+  const pg = useTablePagination(rows.length, {
+    label: 'soal',
+    defaultPageSize: 15,
+    showSizeChanger: false,
+    page: view.page,
+    onPageChange: (page) => setView({ page }),
+  })
 
   const filledCsCount = useMemo(
     () => new Set(allQuestions.map((q) => q.class_subject_id)).size,
@@ -170,14 +185,14 @@ export function BankTab({ active }: { active: boolean }) {
       out.push({
         key: 'cs',
         label: `Mapel: ${csOptions.labelOf(classSubjectId)}`,
-        onClear: () => setClassSubjectId(undefined),
+        onClear: () => setView({ classSubjectId: '', page: 1 }),
       })
     }
-    if (debouncedSearch) {
-      out.push({ key: 'q', label: `Cari: ${debouncedSearch}`, onClear: () => setSearch('') })
+    if (view.search) {
+      out.push({ key: 'q', label: `Cari: ${view.search}`, onClear: () => setView({ search: '', page: 1 }) })
     }
     return out
-  }, [classSubjectId, csOptions, debouncedSearch])
+  }, [classSubjectId, csOptions, view.search, setView])
 
   const handleSave = async (values: QuestionFormValues, id?: string) => {
     if (!classSubjectId) return
@@ -197,6 +212,16 @@ export function BankTab({ active }: { active: boolean }) {
       await bulkDelete.mutateAsync(selected.map(String))
       message.success(`${selected.length} soal diarsipkan`)
       setSelected([])
+    } catch (err) {
+      message.error((err as Error).message)
+    }
+  }
+
+  // Satu handler arsip untuk tabel dan kartu.
+  const handleArchive = async (question: CbtQuestion) => {
+    try {
+      await deleteQ.mutateAsync(question.id)
+      message.success('Soal diarsipkan')
     } catch (err) {
       message.error((err as Error).message)
     }
@@ -228,15 +253,7 @@ export function BankTab({ active }: { active: boolean }) {
     {
       title: 'Kunci',
       width: 90,
-      render: (_, q) => {
-        if (q.type === 'pg_multi' && Array.isArray(q.answer)) {
-          return <Tag color="indigo">{(q.answer as string[]).sort().join('')}</Tag>
-        }
-        if (q.type === 'true_false') return <Tag color="indigo">{q.answer === 'B' ? 'Benar' : 'Salah'}</Tag>
-        if (q.type === 'matching') return <Tag color="indigo">{Object.keys(q.pairs?.correct ?? {}).length} pasang</Tag>
-        if (q.type === 'essay') return <Tag color="purple">Manual</Tag>
-        return <Tag color="indigo">{q.answer_key}</Tag>
-      },
+      render: (_, q) => <Tag color={q.type === 'essay' ? 'purple' : 'indigo'}>{answerKeyLabel(q)}</Tag>,
     },
     {
       title: 'Poin',
@@ -269,14 +286,7 @@ export function BankTab({ active }: { active: boolean }) {
             okText="Ya, Arsipkan"
             cancelText="Batal"
             okButtonProps={{ loading: deleteQ.isPending }}
-            onConfirm={async () => {
-              try {
-                await deleteQ.mutateAsync(q.id)
-                message.success('Soal diarsipkan')
-              } catch (err) {
-                message.error((err as Error).message)
-              }
-            }}
+            onConfirm={() => void handleArchive(q)}
           >
             <Button type="text" size="small" danger icon={<DeleteOutlined />} title="Arsipkan soal" />
           </Popconfirm>
@@ -298,7 +308,7 @@ export function BankTab({ active }: { active: boolean }) {
           loading={csOptions.loading}
           value={classSubjectId}
           onChange={(v) => {
-            setClassSubjectId(v)
+            setView({ classSubjectId: v ?? '', page: 1 })
             setSelected([])
           }}
           options={classSubjectOptions.map((o) => ({ value: o.value, label: o.label }))}
@@ -353,19 +363,43 @@ export function BankTab({ active }: { active: boolean }) {
         />
       )}
 
-      <Table<CbtQuestion>
-        rowKey="id"
-        size="middle"
-        loading={questionsQuery.isPending}
-        columns={columns}
-        dataSource={rows}
-        pagination={pg.pagination}
-        rowSelection={
-          canWrite ? { selectedRowKeys: selected, onChange: (keys) => setSelected(keys) } : undefined
-        }
-        scroll={{ x: 'max-content' }}
-        locale={{ emptyText: noCsSelected ? 'Pilih kelas & mapel untuk melihat soal' : 'Belum ada soal di mapel ini. Tambah soal atau impor dari Excel.' }}
-      />
+      {screens.md === false ? (
+        <QuestionsListMobile
+          rows={rows}
+          loading={questionsQuery.isPending}
+          canWrite={canWrite}
+          hasFilters={chips.length > 0}
+          emptyText={
+            noCsSelected
+              ? 'Pilih kelas & mapel untuk melihat soal'
+              : 'Belum ada soal di mapel ini. Tambah soal atau impor dari Excel.'
+          }
+          page={pg.page}
+          pageSize={pg.pageSize}
+          onPageChange={pg.setPage}
+          selected={selected.map(String)}
+          onSelectChange={(keys) => setSelected(keys)}
+          onEdit={(question) => {
+            setEditing(question)
+            setFormOpen(true)
+          }}
+          onArchive={(question) => void handleArchive(question)}
+        />
+      ) : (
+        <Table<CbtQuestion>
+          rowKey="id"
+          size="middle"
+          loading={questionsQuery.isPending}
+          columns={columns}
+          dataSource={rows}
+          pagination={pg.pagination}
+          rowSelection={
+            canWrite ? { selectedRowKeys: selected, onChange: (keys) => setSelected(keys) } : undefined
+          }
+          scroll={{ x: 'max-content' }}
+          locale={{ emptyText: noCsSelected ? 'Pilih kelas & mapel untuk melihat soal' : 'Belum ada soal di mapel ini. Tambah soal atau impor dari Excel.' }}
+        />
+      )}
 
       <ActionBar
         count={selected.length}
