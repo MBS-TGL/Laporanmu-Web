@@ -6,6 +6,7 @@ import {
   Card,
   Dropdown,
   Empty,
+  Grid,
   Input,
   Progress,
   Segmented,
@@ -32,6 +33,7 @@ import { usePermissions } from '../../shared/hooks/useProfile'
 import { useAcademicYearsBrief } from '../classes/hooks'
 import { isComplete, MONTH_NAMES, REPORT_CARD_TYPE_LABEL } from './constants'
 import { matchesYearFilter, resolveArchiveClassId, resolveArchiveYearId } from './archiveGroups'
+import { ReportArchiveListMobile } from './components/ReportArchiveListMobile'
 import {
   useAllMonthlyRows,
   useAllSemesterRows,
@@ -78,6 +80,8 @@ export function ArchivePage() {
   const navigate = useNavigate()
   const { modal } = App.useApp()
   const { token } = theme.useToken()
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const { canDelete } = usePermissions()
   const [tab, setTab] = useState<TabKey>('monthly')
   const [semesterType, setSemesterType] = useState<SemesterType>('general')
@@ -500,6 +504,35 @@ export function ArchivePage() {
         />
       )}
 
+      {isMobile ? (
+        <ReportArchiveListMobile
+          rows={visibleBuckets.map((b) => ({
+            key: b.key,
+            className: b.className,
+            periodText: b.periodText,
+            taLabel: b.taLabel,
+            musyrif: b.musyrif,
+            complete: b.complete,
+            total: b.total,
+            final: b.final,
+          }))}
+          loading={loading}
+          emptyText={emptyDescription}
+          canDelete={canDelete}
+          onOpen={(key) => {
+            const bucket = visibleBuckets.find((b) => b.key === key)
+            if (bucket) navigate(`/report-cards/input/${bucket.classId}?${bucket.navigateParams}`)
+          }}
+          onPrint={(key) => {
+            const bucket = visibleBuckets.find((b) => b.key === key)
+            if (bucket) navigate(`/report-cards/preview/${bucket.classId}?${bucket.navigateParams}`)
+          }}
+          onDelete={(key) => {
+            const bucket = visibleBuckets.find((b) => b.key === key)
+            if (bucket) confirmDelete(bucket)
+          }}
+        />
+      ) : (
       <Table<ArchiveBucket>
         rowKey="key"
         columns={columns}
@@ -521,6 +554,7 @@ export function ArchivePage() {
         }}
         pagination={{ pageSize: 10, showSizeChanger: false }}
       />
+      )}
     </Card>
   )
 }
