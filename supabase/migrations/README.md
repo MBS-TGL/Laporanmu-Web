@@ -21,6 +21,16 @@ riwayatnya (`git log -- supabase/migrations/_archive`).
 5. 14 file terakhir (`0102`–`0117` + backfill) baru di-commit pada
    `f263b3e` — sebelum itu untracked. Jangan menghapus `_archive/` tanpa
    memastikan database bisa dipulihkan dari backup.
+6. **pgcrypto ada di schema `extensions`, bukan `public`.** Setiap
+   `create or replace function` yang memakai `hmac`, `digest`,
+   `gen_random_bytes`, atau `pgp_sym_*` wajib menulis
+   `set search_path = public, extensions` **di badan fungsinya**.
+   `alter function … set search_path` di migrasi lain **tidak bertahan**:
+   DDL `create or replace` mengganti konfigurasi fungsi, bukan menambah.
+   Ini pernah terjadi dua kali (0118 menimpa 0119; 0111/0114 asli hanya
+   `public`). Perbaikan terakhir: `0119`, `0121`, dan tiga file `_archive/`
+   (`0111`, `0114`, `0117`) diselaraskan agar menjalankan ulang migrasi lama
+   tidak memunculkan `function hmac(text, text, unknown) does not exist`.
 
 ## Kenapa arsip, bukan squash
 

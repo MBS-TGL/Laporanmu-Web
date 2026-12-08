@@ -69,7 +69,7 @@ returns jsonb
 language plpgsql
 stable
 security definer
-set search_path = public
+set search_path = public, extensions
 as $$
 declare
   v_point public.attendance_qr_points;
@@ -126,7 +126,7 @@ create or replace function public.scan_attendance_qr(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, extensions
 as $$
 declare
   v_decoded text;
