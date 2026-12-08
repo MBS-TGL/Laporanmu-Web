@@ -8,6 +8,7 @@ import {
   Col,
   DatePicker,
   Empty,
+  Grid,
   Row,
   Select,
   Space,
@@ -40,6 +41,7 @@ import { fetchAbsentContacts, maybeSendAbsentWa } from './waAuto'
 import { useReportCardClasses, useReportCardStudents } from '../report-cards/hooks'
 import { usePermissions, useProfile } from '../../shared/hooks/useProfile'
 import { STATUS_META } from './constants'
+import { SubjectAttendanceListMobile } from './components/SubjectAttendanceListMobile'
 
 const SUBJECT_STATUSES = ['H', 'S', 'I', 'A'] as const
 type SubjectStatus = (typeof SUBJECT_STATUSES)[number]
@@ -183,6 +185,8 @@ function GridCard({
 }) {
   const { message } = App.useApp()
   const { token } = theme.useToken()
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const { canWrite } = usePermissions()
   const { profile } = useProfile()
   const qc = useQueryClient()
@@ -369,8 +373,21 @@ function GridCard({
         type="info"
         showIcon
         style={{ marginBottom: 8 }}
-        message="Klik sel untuk mengganti: Hadir → Sakit → Izin → Alpa → Hadir. Guru per jam diambil dari jadwal (termasuk guru pengganti)."
+        message={
+          isMobile
+            ? 'Ketuk kotak jam untuk mengganti: Hadir → Sakit → Izin → Alpa → Hadir.'
+            : 'Klik sel untuk mengganti: Hadir → Sakit → Izin → Alpa → Hadir. Guru per jam diambil dari jadwal (termasuk guru pengganti).'
+        }
       />
+      {isMobile ? (
+        <SubjectAttendanceListMobile
+          slots={slots}
+          students={students}
+          drafts={drafts}
+          canWrite={canWrite}
+          onCycle={(studentId, scheduleId, current) => cycle(cellKey(studentId, scheduleId), current)}
+        />
+      ) : (
       <Table
         rowKey="id"
         size="small"
@@ -380,6 +397,7 @@ function GridCard({
         scroll={{ x: 180 + slots.length * 72, y: 420 }}
         sticky
       />
+      )}
     </Card>
   )
 }
