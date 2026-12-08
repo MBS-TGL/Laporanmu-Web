@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { Button, DatePicker, Input, Segmented, Space, Spin, Table, Tag, theme } from 'antd'
+import { Button, DatePicker, Grid, Input, Segmented, Space, Spin, Table, Tag, theme } from 'antd'
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import dayjs, { type Dayjs } from 'dayjs'
 import type { ColumnsType } from 'antd/es/table'
 import { AppModal } from '../../../shared/components/AppModal'
+import { CardList, CardRow } from '../../../shared/components/CardList'
 import { TabEmpty } from './DetailBehaviorTab'
 import { useCareJournals, useSaveCareJournal } from '../../extras/hooks'
 import type { CareJournal } from '../../extras/api'
@@ -27,6 +28,8 @@ interface Props {
  */
 export function DetailCareJournalTab({ studentId, canWrite }: Props) {
   const { token } = theme.useToken()
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const from = dayjs().subtract(6, 'month').format('YYYY-MM-DD')
   const to = dayjs().add(1, 'day').format('YYYY-MM-DD')
   const query = useCareJournals(from, to, studentId)
@@ -104,6 +107,30 @@ export function DetailCareJournalTab({ studentId, canWrite }: Props) {
           actionLabel={canWrite ? 'Catat pengasuhan' : undefined}
           actionIcon={<PlusOutlined />}
           onAction={canWrite ? () => setOpen(true) : undefined}
+        />
+      ) : isMobile ? (
+        <CardList
+          items={rows}
+          getKey={(r) => r.id}
+          flush
+          emptyText="Belum ada catatan pengasuhan"
+          renderRow={(row) => {
+            const meta = TONE_META[row.tone] ?? TONE_META.positif
+            return (
+              <CardRow
+                title={dayjs(row.journal_date).format('DD MMM YYYY')}
+                badge={
+                  <Tag color={meta.color} style={{ marginInlineEnd: 0 }}>
+                    {meta.label}
+                  </Tag>
+                }
+                fields={[
+                  { label: 'Catatan', value: row.summary || '—' },
+                  ...(row.follow_up ? [{ label: 'Tindak lanjut', value: row.follow_up }] : []),
+                ]}
+              />
+            )
+          }}
         />
       ) : (
         <Table<CareJournal>

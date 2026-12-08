@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { Button, Spin, Table, Tag, theme, type TableColumnsType } from 'antd'
+import { Button, Grid, Spin, Table, Tag, theme, type TableColumnsType } from 'antd'
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import dayjs from 'dayjs'
+import { CardList, CardRow } from '../../../shared/components/CardList'
 import { TabEmpty } from './DetailBehaviorTab'
 import { AchievementModal } from './AchievementModal'
 import { ACHIEVEMENT_CATEGORY_META, ACHIEVEMENT_LEVEL_LABEL } from '../achievementMeta'
@@ -19,6 +20,8 @@ interface Props {
  */
 export function DetailAchievementsTab({ studentId, canWrite }: Props) {
   const { token } = theme.useToken()
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const query = useAchievements(studentId)
   const save = useSaveAchievement(studentId)
   const [open, setOpen] = useState(false)
@@ -116,6 +119,49 @@ export function DetailAchievementsTab({ studentId, canWrite }: Props) {
           actionLabel={canWrite ? 'Tambah prestasi' : undefined}
           actionIcon={<PlusOutlined />}
           onAction={canWrite ? () => setOpen(true) : undefined}
+        />
+      ) : isMobile ? (
+        <CardList
+          items={rows}
+          getKey={(r) => r.id}
+          flush
+          emptyText="Belum ada prestasi"
+          renderRow={(row) => {
+            const meta = ACHIEVEMENT_CATEGORY_META[row.category] ?? ACHIEVEMENT_CATEGORY_META.lainnya
+            return (
+              <CardRow
+                title={row.title}
+                subtitle={dayjs(row.achieved_at).format('DD MMM YYYY')}
+                badge={
+                  <>
+                    <Tag color={meta.color} style={{ marginInlineEnd: 0 }}>
+                      {meta.label}
+                    </Tag>
+                    {row.level && (
+                      <Tag style={{ marginInlineEnd: 0 }}>
+                        {ACHIEVEMENT_LEVEL_LABEL[row.level] ?? row.level}
+                      </Tag>
+                    )}
+                  </>
+                }
+                fields={[
+                  ...(row.rank ? [{ label: 'Peringkat', value: row.rank }] : []),
+                  ...(row.attachment_url
+                    ? [
+                        {
+                          label: 'Lampiran',
+                          value: (
+                            <a href={row.attachment_url} target="_blank" rel="noreferrer">
+                              Buka
+                            </a>
+                          ),
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+            )
+          }}
         />
       ) : (
         <Table<Achievement>
