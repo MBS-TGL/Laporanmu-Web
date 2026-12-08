@@ -6,6 +6,7 @@ import {
   Button,
   Card,
   Empty,
+  Grid,
   Input,
   Popconfirm,
   Segmented,
@@ -47,6 +48,7 @@ import { useShortcuts, type ShortcutItem } from '../../shared/hooks/useShortcuts
 import { usePermissions } from '../../shared/hooks/useProfile'
 import { useUrlTab } from '../../shared/hooks/useUrlTab'
 import { useTablePagination } from '../../shared/hooks/useTablePagination'
+import { useUrlFilter } from '../../shared/hooks/useUrlFilter'
 import {
   analyzeAllConflicts,
   findConflicts,
@@ -58,6 +60,7 @@ import {
   useUpdateSchedule,
 } from './hooks'
 import { ScheduleForm } from './components/ScheduleForm'
+import { ScheduleListMobile } from './components/ScheduleListMobile'
 import { GridView } from './components/GridView'
 import { ImportModal } from './components/ImportModal'
 import { ExportModal } from './components/ExportModal'
@@ -95,13 +98,15 @@ function shortTime(t: string): string {
 
 export function SchedulesPage() {
   const { message, modal } = App.useApp()
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const { canWrite, canDelete } = usePermissions()
   const { tab: activeTab, setTab: setActiveTab } = useUrlTab('smp')
 
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useUrlFilter('schedSearch')
   const debouncedSearch = useDebounce(search, 300)
-  const [day, setDay] = useState<string>('')
-  const [classId, setClassId] = useState<string | undefined>(undefined)
+  const [day, setDay] = useUrlFilter('schedDay')
+  const [classId, setClassId] = useUrlFilter('schedClass')
   const [onlyConflicts, setOnlyConflicts] = useState(false)
   const [conflictDrawerOpen, setConflictDrawerOpen] = useState(false)
   const [view, setView] = useState<'grid' | 'list'>('grid')
@@ -195,7 +200,7 @@ export function SchedulesPage() {
     setClassId(undefined)
     setOnlyConflicts(false)
     setPage(1)
-  }, [setPage])
+  }, [setPage, setSearch, setDay, setClassId])
 
   const hasActiveFilters = Boolean(debouncedSearch || day || classId || onlyConflicts)
 
@@ -659,6 +664,7 @@ export function SchedulesPage() {
                   { label: 'Daftar', value: 'list', icon: <UnorderedListOutlined /> },
                 ]}
               />
+              {/* Di ponsel, matriks grid tidak terbaca: bentuk daftar dipakai otomatis. */}
               <Segmented
                 value={day}
                 onChange={(v) => {
@@ -706,7 +712,28 @@ export function SchedulesPage() {
             </div>
           </Card>
 
-          {view === 'grid' ? (
+          {isMobile ? (
+            <Card>
+              <ScheduleListMobile
+                rows={paginatedRows}
+                loading={schedulesQuery.isPending}
+                canWrite={canWrite}
+                canDelete={canDelete}
+                hasFilters={hasActiveFilters}
+                dayLabels={DAY_LABELS}
+                todayDay={todayDay}
+                substitutions={substitutionsMap}
+                conflictIds={conflictScheduleIds}
+                conflictInfo={conflictInfoMap}
+                page={pg.page}
+                pageSize={pg.pageSize}
+                onPageChange={pg.setPage}
+                onEdit={openEdit}
+                onDelete={handleDelete}
+                onSubstitute={setSubstitutionSchedule}
+              />
+            </Card>
+          ) : view === 'grid' ? (
             <Card loading={schedulesQuery.isPending}>
               <GridView
                 schedules={rows}
