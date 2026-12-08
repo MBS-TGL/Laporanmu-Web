@@ -1,5 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
+import { useLocation } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
+import { useRbac } from '../rbac/useRbac'
+import { moduleOfPath } from '../rbac/sections'
 
 export type ProfileRole = 'developer' | 'admin' | 'manager' | 'teacher' | 'pending'
 
@@ -20,7 +23,9 @@ export function isRoleAllowed(role: string | null | undefined): boolean {
   return ALLOWED_ROLES.includes(role as ProfileRole)
 }
 
-// Sesuai matrix RLS: tulis = developer|admin|manager, hapus = developer|admin
+// Sesuai matrix RLS: tulis = developer|admin|manager, hapus = developer|admin.
+// Dipertahankan untuk kode lama, tetapi `usePermissions()` tidak lagi
+// memakai daftar ini — ia membaca matriks izin (RBAC).
 const WRITE_ROLES: ProfileRole[] = ['developer', 'admin', 'manager']
 const DELETE_ROLES: ProfileRole[] = ['developer', 'admin']
 
@@ -34,9 +39,29 @@ export function canDelete(role: string | null | undefined): boolean {
   return DELETE_ROLES.includes(role as ProfileRole)
 }
 
+/**
+ * Gating aksi tulis halaman. Modul diturunkan dari route (`/students` →
+ * `students`), lalu dicek lewat matriks izin: `canWrite` = `<modul>:create`
+ * atau `<modul>:update`, `canDelete` = `<modul>:delete`.
+ *
+ * Sebelumnya fungsi ini membandingkan string role (manager boleh tulis,
+ * admin boleh hapus) di semua halaman, sehingga mencabut izin di tab Peran
+ * tidak berpengaruh ke tombol. Route tanpa modul (mis. /account) memakai
+ * arti lama: developer/admin/manager boleh tulis, developer/admin hapus.
+ */
 export function usePermissions() {
   const { role } = useProfile()
-  return { canWrite: canWrite(role), canDelete: canDelete(role) }
+  const { can } = useRbac()
+  const { pathname } = useLocation()
+  const module = moduleOfPath(pathname)
+
+  if (!module) {
+    return { canWrite: canWrite(role), canDelete: canDelete(role) }
+  }
+  return {
+    canWrite: can(`${module}:create`) || can(`${module}:update`),
+    canDelete: can(`${module}:delete`),
+  }
 }
 
 export function useSession() {

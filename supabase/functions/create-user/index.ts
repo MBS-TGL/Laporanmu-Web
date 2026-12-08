@@ -46,8 +46,8 @@ function isOriginAllowed(origin: string | null): boolean {
   return configuredOrigins.includes(origin)
 }
 
-/** Role yang boleh dipilih saat membuat akun. 'developer' hanya untuk caller developer. */
-const STAFF_ROLES = new Set(['admin', 'manager', 'teacher'])
+/** Role bawaan aplikasi (seed migrasi 0039). Role lain harus ada di tabel `roles`. */
+const BUILTIN_ROLES = new Set(['developer', 'admin', 'manager', 'teacher', 'pending'])
 
 /** Nilai enum lama (pra-rename 0021) dipetakan ke nilai baru agar pemanggil lawas tetap jalan. */
 const ROLE_ALIASES: Record<string, string> = { pengurus: 'manager', guru: 'teacher' }
@@ -119,8 +119,22 @@ Deno.serve(async (req) => {
   if (role === 'developer' && callerRole !== 'developer') {
     return json({ error: 'Hanya developer yang boleh membuat akun developer' }, 403, origin)
   }
-  if (role !== 'developer' && !STAFF_ROLES.has(role)) {
-    return json({ error: `Role tidak dikenal: ${role}` }, 400, origin)
+
+  // Service role: boleh menulis auth.users & tabel apa pun (RLS dilewati)
+  const admin = createClient(
+    Deno.env.get('SUPABASE_URL') ?? '',
+    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
+  )
+
+  // Role bawaan selalu sah. Role kustom (tab Peran & Hak Akses) wajib
+  // terdaftar di tabel `roles`; selain itu ditolak agar tidak ada role hantu.
+  if (!BUILTIN_ROLES.has(role)) {
+    const { data: knownRole } = await admin
+      .from('roles')
+      .select('key')
+      .eq('key', role)
+      .maybeSingle()
+    if (!knownRole) return json({ error: `Role tidak dikenal: ${role}` }, 400, origin)
   }
   const password = body.password?.trim() ?? ''
   if (password && password.length < 8) {

@@ -11,6 +11,7 @@ import { ROLE_META } from '../usersMeta'
 import {
   useRoles,
   useRolePermissionMap,
+  useRoleOverrideKeys,
   useRoleUserCounts,
   useSaveRolePermissions,
   useResetRoleToDefault,
@@ -21,6 +22,7 @@ import {
   type RbacRole,
 } from '../rbac'
 import { defaultPermissionsForRole, permissionSummary } from '../../../shared/rbac/permissions'
+import { useFlag } from '../../../shared/hooks/useFeatureFlags'
 import { RolesMatrix, LockedRoleIcon } from '../components/RolesMatrix'
 
 // Preset warna tag AntD yang dipakai aplikasi — role baru hanya boleh
@@ -161,7 +163,10 @@ export function RolesTab({ active }: { active: boolean }) {
 
   const rolesQuery = useRoles()
   const permMapQuery = useRolePermissionMap()
+  const overrideKeysQuery = useRoleOverrideKeys()
+  const overrideKeys = overrideKeysQuery.data
   const userCountsQuery = useRoleUserCounts()
+  const enforceDb = useFlag('rbac.enforce_db', false)
   const saveMutation = useSaveRolePermissions()
   const resetMutation = useResetRoleToDefault()
   const deleteMutation = useDeleteRole()
@@ -182,14 +187,25 @@ export function RolesTab({ active }: { active: boolean }) {
   // Draft mengikuti role terpilih / data terbaru — hanya saat belum ada editan.
   // Disesuaikan saat render (pola "adjust state when props change"), bukan di effect,
   // agar tidak kena react-hooks/set-state-in-effect.
-  const [draftSrc, setDraftSrc] = useState<{ role: RbacRole | null; rows: typeof permRows; dirty: boolean }>({
+  const [draftSrc, setDraftSrc] = useState<{
+    role: RbacRole | null
+    rows: typeof permRows
+    keys: typeof overrideKeys
+    dirty: boolean
+  }>({
     role: null,
     rows: undefined,
+    keys: undefined,
     dirty: false,
   })
-  if (selectedRole !== draftSrc.role || permRows !== draftSrc.rows || dirty !== draftSrc.dirty) {
-    setDraftSrc({ role: selectedRole, rows: permRows, dirty })
-    if (selectedRole && !dirty) setDraft(effectivePermissions(selectedRole.key, permRows))
+  if (
+    selectedRole !== draftSrc.role ||
+    permRows !== draftSrc.rows ||
+    overrideKeys !== draftSrc.keys ||
+    dirty !== draftSrc.dirty
+  ) {
+    setDraftSrc({ role: selectedRole, rows: permRows, keys: overrideKeys, dirty })
+    if (selectedRole && !dirty) setDraft(effectivePermissions(selectedRole.key, permRows, overrideKeys))
   }
 
   const userCounts = userCountsQuery.data ?? {}
@@ -296,10 +312,21 @@ export function RolesTab({ active }: { active: boolean }) {
           type="warning"
           showIcon
           style={{ marginBottom: 16 }}
-          message="Tabel RBAC belum tersedia"
+          title="Tabel RBAC belum tersedia"
           description="Jalankan migrasi 0039_rbac_roles.sql di Supabase untuk mengaktifkan penyimpanan role & permission. Untuk sekarang matrix ditampilkan read-only dari default aplikasi."
         />
       )}
+      <Alert
+        type={enforceDb ? 'success' : 'info'}
+        showIcon
+        style={{ marginBottom: 16 }}
+        title={enforceDb ? 'Matriks ini ditegakkan di database' : 'Matriks ini baru menutup tampilan'}
+        description={
+          enforceDb
+            ? 'Aksi tulis yang tidak diizinkan ditolak database, termasuk bila API dipanggil langsung di luar aplikasi.'
+            : 'Mencabut izin menyembunyikan tombol dan menu, tetapi belum menolak permintaan API langsung. Nyalakan "Tegakkan matriks izin di database" di Pengaturan Sistem setelah verifikasi supabase/tests/rbac_matrix.sql bersih.'
+        }
+      />
 
       <Row gutter={[12, 12]}>
         {/* ── Daftar role ── */}
@@ -318,7 +345,7 @@ export function RolesTab({ active }: { active: boolean }) {
           >
             {roles.map((role, idx) => {
               const isActive = selectedRole?.key === role.key
-              const permCount = effectivePermissions(role.key, permRows).size
+              const permCount = effectivePermissions(role.key, permRows, overrideKeys).size
               return (
                 <button
                   key={role.key}
@@ -460,7 +487,7 @@ export function RolesTab({ active }: { active: boolean }) {
                           icon={<UndoOutlined />}
                           disabled={
                             !tablesReady ||
-                            (!dirty && !effectiveRoleDiffersFromDefault(selectedRole.key, permRows))
+                            (!dirty && !effectiveRoleDiffersFromDefault(selectedRole.key, permRows, overrideKeys))
                           }
                           onClick={confirmReset}
                         >
@@ -501,7 +528,7 @@ export function RolesTab({ active }: { active: boolean }) {
                 </motion.div>
               </>
             ) : (
-              <Alert type="info" showIcon message="Pilih role di kiri untuk mengatur permission-nya." />
+              <Alert type="info" showIcon title="Pilih role di kiri untuk mengatur permission-nya." />
             )}
             </Panel>
           </div>
@@ -513,12 +540,13 @@ export function RolesTab({ active }: { active: boolean }) {
   )
 }
 
-/** Reset Default hanya aktif saat override DB benar-benar berbeda dari default kode. */
+/** Reset Default hanya aktif saat konfigurasi role benar-benar berbeda dari default kode. */
 function effectiveRoleDiffersFromDefault(
   roleKey: string,
   rows: { role_key: string; permission: string }[] | undefined,
+  overrideKeys: string[] | undefined,
 ): boolean {
-  const effective = [...effectivePermissions(roleKey, rows)].sort()
+  const effective = [...effectivePermissions(roleKey, rows, overrideKeys)].sort()
   const defaults = [...defaultPermissionsForRole(roleKey)].sort()
   if (effective.length !== defaults.length) return true
   return effective.some((p, i) => p !== defaults[i])

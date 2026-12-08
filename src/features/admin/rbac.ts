@@ -2,8 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabase'
 import {
   ALL_PERMISSIONS,
-  DEFAULT_ROLES,
   defaultPermissionsForRole,
+  effectiveRolePermissions,
   isValidPermission,
 } from '../../shared/rbac/permissions'
 import { fetchRolePermissionRows, type RolePermissionRow } from '../../shared/rbac/useRbac'
@@ -46,9 +46,10 @@ export async function fetchRoleUserCounts(): Promise<Record<string, number>> {
 }
 
 /**
- * Simpan matrix permission satu role: hapus baris lamanya lalu insert
- * set baru (dua operasi, bukan transaksi — kegagalan tengah jalan hanya
- * meninggalkan role tanpa override, yang berarti fallback ke default kode).
+ * Simpan matrix permission satu role lewat RPC `set_role_permissions`
+ * (satu transaksi: kosongkan + tandai configured + isi). Sebelumnya klien
+ * delete lalu insert terpisah; gagal di tengah meninggalkan role tanpa
+ * override, sehingga izin yang baru dicabut hidup lagi lewat default kode.
  * Role developer selalu dipaksa mendapat SEMUA permission.
  */
 export async function saveRolePermissions(roleKey: string, permissions: string[]): Promise<void> {
@@ -56,21 +57,13 @@ export async function saveRolePermissions(roleKey: string, permissions: string[]
   for (const perm of perms) {
     if (!isValidPermission(perm)) throw new Error(`Permission tidak dikenal: ${perm}`)
   }
-  const del = await supabase.from('role_permissions').delete().eq('role_key', roleKey)
-  if (del.error) throw del.error
-  if (perms.length === 0) {
-    await logAudit({
-      action: 'UPDATE',
-      tableName: 'role_permissions',
-      recordId: roleKey,
-      newData: { permissions: [] },
-    })
-    return
-  }
-  const ins = await supabase
-    .from('role_permissions')
-    .insert(perms.map((permission) => ({ role_key: roleKey, permission })))
-  if (ins.error) throw ins.error
+
+  const { error } = await supabase.rpc('set_role_permissions', {
+    p_role_key: roleKey,
+    p_permissions: perms,
+  })
+  if (error) throw error
+
   await logAudit({
     action: 'UPDATE',
     tableName: 'role_permissions',
@@ -79,9 +72,21 @@ export async function saveRolePermissions(roleKey: string, permissions: string[]
   })
 }
 
-/** Kembalikan role ke set default kode (role kustom: kosongkan override). */
+/** Kembalikan role ke set default kode (hapus penanda override). */
 export async function resetRoleToDefault(roleKey: string): Promise<void> {
-  return saveRolePermissions(roleKey, defaultPermissionsForRole(roleKey))
+  const perms = defaultPermissionsForRole(roleKey)
+  const { error } = await supabase.rpc('reset_role_permissions', {
+    p_role_key: roleKey,
+    p_permissions: perms,
+  })
+  if (error) throw error
+
+  await logAudit({
+    action: 'UPDATE',
+    tableName: 'role_permissions',
+    recordId: roleKey,
+    newData: { reset: true, permissions: perms },
+  })
 }
 
 export interface RoleInput {
@@ -138,6 +143,24 @@ export function useRolePermissionMap() {
   return useQuery({
     queryKey: ['rbac', 'role-permissions'],
     queryFn: fetchRolePermissionRows,
+    staleTime: 5 * 60_000,
+    retry: false,
+  })
+}
+
+/**
+ * Role yang sudah dikonfigurasi eksplisit (punya baris `role_overrides`).
+ * Role tanpa penanda memakai default kode; role berpenanda tetapi tanpa izin
+ * berarti benar-benar nol izin, bukan "belum diatur".
+ */
+export function useRoleOverrideKeys() {
+  return useQuery({
+    queryKey: ['rbac', 'role-overrides'],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('role_overrides').select('role_key')
+      if (error) return []
+      return ((data ?? []) as { role_key: string }[]).map((r) => r.role_key)
+    },
     staleTime: 5 * 60_000,
     retry: false,
   })
@@ -215,9 +238,15 @@ export function permissionMapFromRows(rows: RolePermissionRow[] | undefined): Ma
   return map
 }
 
-/** Permission efektif satu role (override DB ?? default kode). */
-export function effectivePermissions(roleKey: string, rows: RolePermissionRow[] | undefined): Set<string> {
-  const overrides = rows?.filter((r) => r.role_key === roleKey)
-  if (overrides && overrides.length > 0) return new Set(overrides.map((r) => r.permission))
-  return new Set(DEFAULT_ROLES[roleKey] ?? [])
+/**
+ * Permission efektif satu role sebagai Set (dipakai tab Peran).
+ * Mendelegasikan ke `effectiveRolePermissions` agar gerbang UI (`useRbac`)
+ * dan matrix tidak pernah berbeda pendapat.
+ */
+export function effectivePermissions(
+  roleKey: string,
+  rows: RolePermissionRow[] | undefined,
+  overrideKeys?: string[],
+): Set<string> {
+  return new Set(effectiveRolePermissions(roleKey, rows, overrideKeys))
 }

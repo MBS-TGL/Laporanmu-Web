@@ -52,6 +52,7 @@ src/
 - `docs/UI-PATTERN.md` — **pola UI resmi halaman data** (dibaca wajib sebelum kerja UI, lihat aturan 13).
 - `docs/ARCHIVE.md` — kontrak arsip per tahun ajaran (wajib dibaca sebelum menambah tabel atau fitur berperiode).
 - `docs/VERIFY-MULTITENANT.md` — cara menguji isolasi entity, finalisasi, dan kunci tahun di staging.
+- `docs/VERIFY-RBAC.md` — rollout matriks izin (migrasi `0120`): urutan jalankan, verifikasi `supabase/tests/rbac_matrix.sql`, flag `rbac.enforce_db`, dan batasan yang diketahui. **Baca sebelum menyentuh `src/shared/rbac/`, tab Peran, atau policy RLS.**
 - `MEMORY.md` — log keputusan, gotcha, utang teknis. Baca dulu sebelum kerja besar.
 - `docs/HANDOFF-ADMIN.md` — brief lanjutan redesign tab admin: struktur 5 grup, empat kontrak yang tidak boleh rusak, status per tab, dan jebakan yang sudah memakan korban. **Baca dulu** sebelum menyentuh `src/features/admin/`.
 - `docs/HANDOFF-SIDEBAR.md` — brief lanjutan sidebar: sumber tunggal `navItems.tsx`, 36 item / 7 badge, lima kontrak yang tidak boleh rusak (`matchesLocation`, ikon unik per grup, key badge), yang sengaja tidak dibangun (mode sub-app, LMS, badge utang data), dan kandidat berikutnya dari PRD §12. **Baca dulu** sebelum menambah/mengubah menu.

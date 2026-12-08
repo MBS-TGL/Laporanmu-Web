@@ -156,7 +156,9 @@ export const NAV_GROUPS: NavGroup[] = [
   { key: 'system', label: 'Sistem', icon: ControlOutlined, items: SYSTEM_ITEMS },
 ]
 
-const STAFF_ROLES = ['developer', 'admin', 'manager', 'teacher']
+/** Role yang tidak pernah melihat menu. Role lain (termasuk role kustom)
+ *  ditentukan oleh matriks izin lewat `can(item.perm)`. */
+const HIDDEN_ROLES = ['pending']
 
 /**
  * Apakah `location` sedang berada di item menu `to`.
@@ -196,7 +198,7 @@ export function filterNavItems(
 ): NavItem[] {
   return items.filter((item) => {
     if (can && item.perm && !can(item.perm)) return false
-    if (role && !STAFF_ROLES.includes(role)) return false
+    if (role && HIDDEN_ROLES.includes(role)) return false
     if (item.flag && flags?.[item.flag] === false) return false
     return true
   })

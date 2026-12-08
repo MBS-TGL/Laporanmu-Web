@@ -189,3 +189,23 @@ export const DEFAULT_ROLES: Record<string, string[]> = {
 export function defaultPermissionsForRole(roleKey: string): string[] {
   return DEFAULT_ROLES[roleKey] ?? []
 }
+
+/**
+ * Permission efektif satu role. SUMBER TUNGGAL untuk `useRbac` (gerbang UI)
+ * dan tab Peran (matrix). Urutannya:
+ *   - role berpenanda di `role_overrides` = konfigurasi eksplisit, boleh NOL
+ *     izin (mencabut semua izin tidak boleh diam-diam kembali ke default);
+ *   - role punya baris `role_permissions` (tanpa penanda) = override lama;
+ *   - selain itu = default kode.
+ */
+export function effectiveRolePermissions(
+  role: string | null | undefined,
+  rows: { role_key: string; permission: string }[] | undefined,
+  overrideKeys?: string[],
+): string[] {
+  if (!role) return []
+  const overrides = (rows ?? []).filter((r) => r.role_key === role).map((r) => r.permission)
+  const configured = overrideKeys?.includes(role) ?? false
+  if (configured || overrides.length > 0) return overrides
+  return defaultPermissionsForRole(role)
+}
