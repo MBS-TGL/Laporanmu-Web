@@ -5,6 +5,7 @@ import {
   Card,
   Col,
   Empty,
+  Grid,
   InputNumber,
   Result,
   Row,
@@ -26,6 +27,7 @@ import { AppModal } from '../../shared/components/AppModal'
 import { ModalFooter } from '../../shared/components/ModalFooter'
 import { ModalNotice } from '../../shared/components/ModalNotice'
 import { WizardSteps } from '../../shared/components/WizardSteps'
+import { PromoteListMobile } from './components/PromoteListMobile'
 import { useAcademicYearsBrief } from '../classes/hooks'
 import {
   useClassesForPromotion,
@@ -49,12 +51,12 @@ function parseSuffix(name: string): string {
   return name.replace(/^\d+\s*/, '').trim().toUpperCase()
 }
 
-type TargetAction =
+export type TargetAction =
   | { type: 'class'; classId: string }
   | { type: 'graduate' }
   | { type: 'skip' }
 
-interface SourceRow {
+export interface SourceRow {
   key: string
   classId: string | null
   className: string
@@ -369,6 +371,7 @@ export function PromoteModal({ open, onClose }: PromoteModalProps) {
   ]
 
   const isExecuting = promoteMutation.isPending || graduateMutation.isPending
+  const screens = Grid.useBreakpoint()
 
   return (
     <AppModal
@@ -422,16 +425,25 @@ export function PromoteModal({ open, onClose }: PromoteModalProps) {
               </div>
             }
           >
-            <Table<SourceRow>
-              columns={columns}
-              dataSource={sourceRows}
-              scroll={{ x: 'max-content' }}
-              pagination={false}
-              loading={studentsQuery.isPending || classesQuery.isPending}
-              locale={{
-                emptyText: <Empty description="Tidak ada santri aktif yang perlu dinaikkan" />,
-              }}
-            />
+            {screens.md === false ? (
+              <PromoteListMobile
+                rows={sourceRows}
+                loading={studentsQuery.isPending || classesQuery.isPending}
+                targetSelectOptions={targetSelectOptions}
+                onTargetChange={setTargetForRow}
+              />
+            ) : (
+              <Table<SourceRow>
+                columns={columns}
+                dataSource={sourceRows}
+                scroll={{ x: 'max-content' }}
+                pagination={false}
+                loading={studentsQuery.isPending || classesQuery.isPending}
+                locale={{
+                  emptyText: <Empty description="Tidak ada santri aktif yang perlu dinaikkan" />,
+                }}
+              />
+            )}
 
             <div style={{ marginTop: 16, paddingTop: 16, borderTop: `1px solid ${token.colorBorderSecondary}` }}>
               <ModalFooter

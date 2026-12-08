@@ -1,5 +1,5 @@
 import { useMemo, useState, type Key, type ReactNode } from 'react'
-import { App, Button, Card, Dropdown, Input, Popconfirm, Select, Space, Table, Tag, Typography, type TableColumnsType } from 'antd'
+import { App, Button, Card, Dropdown, Grid, Input, Popconfirm, Select, Space, Table, Tag, Typography, type TableColumnsType } from 'antd'
 import { CheckCircleOutlined, ClearOutlined, DownloadOutlined, FileExcelOutlined, FileTextOutlined, QuestionCircleOutlined, SearchOutlined, SwapOutlined, TeamOutlined, UserDeleteOutlined } from '@ant-design/icons'
 import dayjs from 'dayjs'
 import { StatChip } from '../../../shared/components/StatChip'
@@ -9,6 +9,7 @@ import { usePermissions } from '../../../shared/hooks/useProfile'
 import { useTablePagination } from '../../../shared/hooks/useTablePagination'
 import { downloadPlacementsXlsx } from '../api'
 import { useClassesBrief, usePlacementCounts, usePlacements, usePlacementsExport } from '../hooks'
+import { PlacementsListMobile } from './PlacementsListMobile'
 import type { Placement } from '../types'
 
 const GENDER_LABEL: Record<string, string> = { L: 'Laki-laki', P: 'Perempuan' }
@@ -30,6 +31,7 @@ interface TabPlacementsProps {
 export function TabPlacements({ onAssign, onMoveOne, onEvict, onOpenTextPlace }: TabPlacementsProps) {
   const { message } = App.useApp()
   const { canWrite } = usePermissions()
+  const screens = Grid.useBreakpoint()
   const [search, setSearch] = useState('')
   // Pencarian di-debounce sebelum jadi query server (tabel ini server-paginated)
   const debouncedSearch = useDebounce(search, 300)
@@ -289,19 +291,39 @@ export function TabPlacements({ onAssign, onMoveOne, onEvict, onOpenTextPlace }:
           </div>
         )}
 
-        <Table<Placement>
-          rowKey="id"
-          columns={columns}
-          dataSource={query.data?.data ?? []}
-          loading={query.isPending}
-          rowSelection={{ selectedRowKeys: selectedKeys, onChange: setSelectedKeys }}
-          pagination={{ ...pg.pagination, total: query.data?.total ?? 0, onChange: (p, ps) => {
-            pg.setPage(p)
-            pg.setPageSize(ps)
-            setSelectedKeys([])
-          } }}
-          scroll={{ x: true }}
-        />
+        {screens.md === false ? (
+          <PlacementsListMobile
+            rows={query.data?.data ?? []}
+            loading={query.isPending}
+            canWrite={canWrite}
+            selectedKeys={selectedKeys}
+            onSelectChange={setSelectedKeys}
+            page={pg.page}
+            pageSize={pg.pageSize}
+            total={query.data?.total ?? 0}
+            onPageChange={(page, pageSize) => {
+              pg.setPage(page)
+              pg.setPageSize(pageSize)
+              setSelectedKeys([])
+            }}
+            onMoveOne={onMoveOne}
+            onEvict={onEvict}
+          />
+        ) : (
+          <Table<Placement>
+            rowKey="id"
+            columns={columns}
+            dataSource={query.data?.data ?? []}
+            loading={query.isPending}
+            rowSelection={{ selectedRowKeys: selectedKeys, onChange: setSelectedKeys }}
+            pagination={{ ...pg.pagination, total: query.data?.total ?? 0, onChange: (p, ps) => {
+              pg.setPage(p)
+              pg.setPageSize(ps)
+              setSelectedKeys([])
+            } }}
+            scroll={{ x: true }}
+          />
+        )}
       </Card>
     </div>
   )

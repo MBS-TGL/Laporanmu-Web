@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
-import { App, Button, Card, Empty, Popconfirm, Switch, Table, Tag, Tooltip, theme, type TableColumnsType } from 'antd'
+import { App, Button, Card, Empty, Grid, Popconfirm, Switch, Table, Tag, Tooltip, theme, type TableColumnsType } from 'antd'
 import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons'
 import { KaihItemModal } from './KaihItemModal'
+import { KaihItemsListMobile } from './KaihItemsListMobile'
 import { useCreateKaihItem, useDeleteKaihItem, useKaihItems, useUpdateKaihItem } from '../hooks'
 import { groupKaihItems, KAIH_HABITS } from '../kaih'
 import type { KaihHabitRow, KaihItem, KaihItemUpsert } from '../api'
@@ -15,6 +16,7 @@ interface KaihMasterTabProps {
 export function KaihMasterTab({ habits, canWrite }: KaihMasterTabProps) {
   const { message } = App.useApp()
   const { token } = theme.useToken()
+  const screens = Grid.useBreakpoint()
   const itemsQuery = useKaihItems()
   const createItem = useCreateKaihItem()
   const updateItem = useUpdateKaihItem()
@@ -58,6 +60,29 @@ export function KaihMasterTab({ habits, canWrite }: KaihMasterTabProps) {
     }
   }
 
+  const handleToggle = (item: KaihItem, active: boolean) => {
+    updateItem.mutate(
+      {
+        id: item.id,
+        value: {
+          habit_key: item.habit_key,
+          label: item.label,
+          points: Number(item.points),
+          sort_order: item.sort_order,
+          is_active: active,
+        },
+      },
+      { onError: (err: Error) => message.error(err.message || 'Gagal mengubah status') },
+    )
+  }
+
+  const handleDelete = (id: string) => {
+    deleteItem.mutate(id, {
+      onSuccess: () => message.success('Subkegiatan dihapus'),
+      onError: (err: Error) => message.error(err.message || 'Gagal menghapus'),
+    })
+  }
+
   const columns: TableColumnsType<KaihItem> = [
     {
       title: 'Subkegiatan',
@@ -99,21 +124,7 @@ export function KaihMasterTab({ habits, canWrite }: KaihMasterTabProps) {
           size="small"
           checked={v}
           disabled={!canWrite}
-          onChange={(checked) =>
-            updateItem.mutate(
-              {
-                id: r.id,
-                value: {
-                  habit_key: r.habit_key,
-                  label: r.label,
-                  points: Number(r.points),
-                  sort_order: r.sort_order,
-                  is_active: checked,
-                },
-              },
-              { onError: (err: Error) => message.error(err.message || 'Gagal mengubah status') },
-            )
-          }
+          onChange={(checked) => handleToggle(r, checked)}
         />
       ),
     },
@@ -142,12 +153,7 @@ export function KaihMasterTab({ habits, canWrite }: KaihMasterTabProps) {
               description="Data KAIH yang sudah diisi tidak ikut terhapus."
               okText="Hapus"
               cancelText="Batal"
-              onConfirm={() =>
-                deleteItem.mutate(r.id, {
-                  onSuccess: () => message.success('Subkegiatan dihapus'),
-                  onError: (err: Error) => message.error(err.message || 'Gagal menghapus'),
-                })
-              }
+              onConfirm={() => handleDelete(r.id)}
             >
               <Button type="text" size="small" danger icon={<DeleteOutlined />} />
             </Popconfirm>
@@ -181,6 +187,18 @@ export function KaihMasterTab({ habits, canWrite }: KaihMasterTabProps) {
         >
           {habitItems.length === 0 ? (
             <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Belum ada subkegiatan" />
+          ) : screens.md === false ? (
+            <KaihItemsListMobile
+              rows={habitItems}
+              loading={itemsQuery.isPending}
+              canWrite={canWrite}
+              onEdit={(item) => {
+                setEditing(item)
+                setOpen(true)
+              }}
+              onDelete={handleDelete}
+              onToggle={handleToggle}
+            />
           ) : (
             <Table<KaihItem>
               rowKey="id"

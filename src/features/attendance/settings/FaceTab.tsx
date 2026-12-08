@@ -6,6 +6,7 @@ import {
   Card,
   Empty,
   Form,
+  Grid,
   Input,
   InputNumber,
   Popconfirm,
@@ -30,6 +31,7 @@ import {
   useSaveBiometricRetention,
 } from './hooks'
 import type { BiometricConsent } from './api'
+import { ConsentsListMobile } from './ConsentsListMobile'
 
 /**
  * Guardrail biometrik. Mesin pengenalan wajah belum aktif; tab ini hanya
@@ -39,6 +41,7 @@ export function FaceTab({ active }: { active: boolean }) {
   const { message } = App.useApp()
   const { token } = theme.useToken()
   const { canWrite } = usePermissions()
+  const screens = Grid.useBreakpoint()
   const { entityId } = useEntityScope()
   const consentsQuery = useConsents(active)
   const templatesQuery = useFaceTemplates(active)
@@ -59,6 +62,19 @@ export function FaceTab({ active }: { active: boolean }) {
   const consents = useMemo(() => consentsQuery.data ?? [], [consentsQuery.data])
   const activeConsents = consents.filter((c) => !c.revoked_at)
   const templates = templatesQuery.data ?? []
+
+  // Satu handler cabut untuk tabel dan kartu.
+  const handleRevoke = (row: BiometricConsent) => {
+    revoke.mutate(row.id, {
+      onSuccess: (purged) =>
+        message.success(
+          purged > 0
+            ? `Persetujuan dicabut, ${purged} template wajah dihapus`
+            : 'Persetujuan dicabut',
+        ),
+      onError: (err: Error) => message.error(err.message || 'Gagal mencabut'),
+    })
+  }
 
   const columns: TableColumnsType<BiometricConsent> = [
     {
@@ -101,17 +117,7 @@ export function FaceTab({ active }: { active: boolean }) {
             description="Template wajah santri ini ikut dihapus permanen."
             okText="Cabut"
             cancelText="Batal"
-            onConfirm={() =>
-              revoke.mutate(r.id, {
-                onSuccess: (purged) =>
-                  message.success(
-                    purged > 0
-                      ? `Persetujuan dicabut, ${purged} template wajah dihapus`
-                      : 'Persetujuan dicabut',
-                  ),
-                onError: (err: Error) => message.error(err.message || 'Gagal mencabut'),
-              })
-            }
+            onConfirm={() => handleRevoke(r)}
           >
             <Button size="small" danger>
               Cabut
@@ -234,6 +240,12 @@ export function FaceTab({ active }: { active: boolean }) {
               Coba lagi
             </Button>
           </div>
+        ) : screens.md === false ? (
+          <ConsentsListMobile
+            rows={consents}
+            loading={consentsQuery.isPending}
+            onRevoke={handleRevoke}
+          />
         ) : (
           <Table<BiometricConsent>
             rowKey="id"

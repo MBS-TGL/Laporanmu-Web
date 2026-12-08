@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Alert, Button, Progress, Segmented, Select, Space, Table, Tag, Typography } from 'antd'
+import { Alert, Button, Grid, Progress, Segmented, Select, Space, Table, Tag, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import {
   CheckCircleOutlined,
@@ -17,12 +17,14 @@ import { useInstrumentResponses, useInstruments } from '../hooks'
 import { analyze } from '../analysis'
 import { INSTRUMENT_KIND_LABEL, type InstrumentResponse } from '../types'
 import { Sosiogram } from '../components/Sosiogram'
+import { ResultsListMobile } from '../components/ResultsListMobile'
 import { ExportModal } from '../../finance/components/ExportModal'
 import { useQuery } from '@tanstack/react-query'
 
 /** Tab Hasil: pilih angket → analisis (dimensi/MBTI/sosiometri) + daftar respons. */
 export function ResultsTab({ active }: { active: boolean }) {
   const instrumentsQuery = useInstruments()
+  const screens = Grid.useBreakpoint()
   const [pickedId, setPickedId] = useState<string | undefined>(undefined)
   const [hasPicked, setHasPicked] = useState(false)
   const responsesQuery = useInstrumentResponses(pickedId)
@@ -279,16 +281,28 @@ export function ResultsTab({ active }: { active: boolean }) {
               ]}
             />
           </Space>
-          <Table<InstrumentResponse>
-            rowKey="id"
-            size="middle"
-            loading={responsesQuery.isPending}
-            columns={columns}
-            dataSource={tableRows}
-            pagination={pg.pagination}
-            scroll={{ x: 'max-content' }}
-            locale={{ emptyText: 'Tidak ada respons pada filter ini.' }}
-          />
+          {screens.md === false ? (
+            <ResultsListMobile
+              rows={tableRows}
+              loading={responsesQuery.isPending}
+              hasFilters={statusFilter !== 'all'}
+              page={pg.page}
+              pageSize={pg.pageSize}
+              onPageChange={pg.setPage}
+              onOpenStudent={openStudent}
+            />
+          ) : (
+            <Table<InstrumentResponse>
+              rowKey="id"
+              size="middle"
+              loading={responsesQuery.isPending}
+              columns={columns}
+              dataSource={tableRows}
+              pagination={pg.pagination}
+              scroll={{ x: 'max-content' }}
+              locale={{ emptyText: 'Tidak ada respons pada filter ini.' }}
+            />
+          )}
         </>
       )}
 

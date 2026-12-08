@@ -1062,7 +1062,12 @@ export function PreviewPage() {
                       flexDirection: 'column',
                       // Scrim gelap: fokus ke kertas, halaman di belakang tidak mengganggu.
                       background: token.colorBgMask,
+                      // Safe-area: mode ini menutup BottomNav, jadi tepi bawah iPhone
+                      // (home indicator) harus ikut dihitung atau tombol terakhir
+                      // tertutup area sistem.
                       padding: 12,
+                      paddingTop: 'calc(12px + env(safe-area-inset-top))',
+                      paddingBottom: 'calc(12px + env(safe-area-inset-bottom))',
                     }
                   : {
                       display: 'flex',

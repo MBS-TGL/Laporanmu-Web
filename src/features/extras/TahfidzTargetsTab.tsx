@@ -1,11 +1,12 @@
-import { useMemo, useState } from 'react'
-import { Button, Card, Empty, InputNumber, Progress, Table, Tag, theme } from 'antd'
+import { useCallback, useMemo, useState } from 'react'
+import { Button, Card, Empty, Grid, InputNumber, Progress, Table, Tag, theme } from 'antd'
 import { SaveOutlined, StarOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import { useActiveYear } from '../../shared/hooks/useActiveYear'
 import { YearSelect } from '../../shared/components/YearSelect'
 import { StudentSelect } from '../../shared/components/StudentSelect'
 import { useTahfidzTargets, useSaveTahfidzTarget } from './hooks'
+import { TahfidzListMobile } from './components/TahfidzListMobile'
 import type { TahfidzTarget } from './api'
 
 /**
@@ -14,6 +15,7 @@ import type { TahfidzTarget } from './api'
  */
 export function TahfidzTargetsTab() {
   const { token } = theme.useToken()
+  const screens = Grid.useBreakpoint()
   const { year, years, setYear } = useActiveYear()
   const yearId = year?.id
   const targetsQuery = useTahfidzTargets(yearId)
@@ -23,6 +25,26 @@ export function TahfidzTargetsTab() {
   const [newTarget, setNewTarget] = useState<number>(30)
 
   const rows = targetsQuery.data ?? []
+
+  // Satu handler untuk tabel dan kartu: tandai juz berikutnya yang belum tuntas.
+  const markNextJuz = useCallback(
+    (row: TahfidzTarget) => {
+      const done = new Set(row.completed_juz ?? [])
+      const next = Array.from({ length: row.target_juz }, (_, i) => i + 1).find((j) => !done.has(j))
+      if (!next) return
+      done.add(next)
+      save.mutate({
+        id: row.id,
+        academic_year_id: row.academic_year_id,
+        student_id: row.student_id,
+        class_id: row.class_id,
+        target_juz: row.target_juz,
+        completed_juz: [...done].sort((a, b) => a - b),
+        note: row.note,
+      })
+    },
+    [save],
+  )
 
   const columns: ColumnsType<TahfidzTarget> = useMemo(
     () => [
@@ -80,24 +102,7 @@ export function TahfidzTargetsTab() {
             size="small"
             type="link"
             icon={<StarOutlined />}
-            onClick={() => {
-              const done = new Set(r.completed_juz ?? [])
-              // Tandai juz berikutnya yang belum tuntas.
-              const next = Array.from({ length: r.target_juz }, (_, i) => i + 1).find(
-                (j) => !done.has(j),
-              )
-              if (!next) return
-              done.add(next)
-              save.mutate({
-                id: r.id,
-                academic_year_id: r.academic_year_id,
-                student_id: r.student_id,
-                class_id: r.class_id,
-                target_juz: r.target_juz,
-                completed_juz: [...done].sort((a, b) => a - b),
-                note: r.note,
-              })
-            }}
+            onClick={() => markNextJuz(r)}
             disabled={save.isPending}
           >
             Tandai juz
@@ -105,7 +110,7 @@ export function TahfidzTargetsTab() {
         ),
       },
     ],
-    [save, token],
+    [markNextJuz, save.isPending, token],
   )
 
   return (
@@ -158,6 +163,13 @@ export function TahfidzTargetsTab() {
 
       {rows.length === 0 && !targetsQuery.isPending ? (
         <Empty description="Belum ada target tahfizh pada tahun ajaran ini" />
+      ) : screens.md === false ? (
+        <TahfidzListMobile
+          rows={rows}
+          loading={targetsQuery.isPending}
+          saving={save.isPending}
+          onMarkNext={markNextJuz}
+        />
       ) : (
         <Table<TahfidzTarget>
           rowKey="id"

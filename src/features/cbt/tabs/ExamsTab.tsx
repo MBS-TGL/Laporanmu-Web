@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { App, Alert, Button, Popconfirm, Space, Table, Tag, Tooltip } from 'antd'
+import { App, Alert, Button, Grid, Popconfirm, Space, Table, Tag, Tooltip } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import {
   DeleteOutlined,
@@ -20,6 +20,7 @@ import { useCbtExams, useCreateCbtExam, useDeleteCbtExam, useUpdateCbtExam } fro
 import type { CbtExam, ExamFormValues } from '../types'
 import { ExamModal } from '../components/ExamModal'
 import { ExamDrawer } from '../components/ExamDrawer'
+import { ExamsListMobile } from '../components/ExamsListMobile'
 import { useSubjectOptions } from '../useSubjectOptions'
 
 /** Tab Sesi Ujian: daftar ujian CBT, penerbitan token, dan pintu monitoring. */
@@ -27,6 +28,7 @@ export function ExamsTab({ active }: { active: boolean }) {
   const { message } = App.useApp()
   const { canWrite } = usePermissions()
   const { profile } = useProfile()
+  const screens = Grid.useBreakpoint()
   const csOptions = useSubjectOptions()
 
   const examsQuery = useCbtExams()
@@ -54,6 +56,17 @@ export function ExamsTab({ active }: { active: boolean }) {
       }
       setFormOpen(false)
       setEditing(null)
+    } catch (err) {
+      message.error((err as Error).message)
+    }
+  }
+
+  // Satu handler arsip untuk tabel dan kartu, supaya pesan dan perilakunya
+  // tidak bisa menyimpang antara dua tampilan.
+  const handleArchive = async (exam: CbtExam) => {
+    try {
+      await deleteExam.mutateAsync(exam.id)
+      message.success('Ujian diarsipkan')
     } catch (err) {
       message.error((err as Error).message)
     }
@@ -112,14 +125,7 @@ export function ExamsTab({ active }: { active: boolean }) {
             okText="Ya, Arsipkan"
             cancelText="Batal"
             okButtonProps={{ loading: deleteExam.isPending }}
-            onConfirm={async () => {
-              try {
-                await deleteExam.mutateAsync(e.id)
-                message.success('Ujian diarsipkan')
-              } catch (err) {
-                message.error((err as Error).message)
-              }
-            }}
+            onConfirm={() => handleArchive(e)}
           >
             <Button type="text" size="small" danger icon={<DeleteOutlined />} title="Arsipkan ujian" />
           </Popconfirm>
@@ -150,16 +156,34 @@ export function ExamsTab({ active }: { active: boolean }) {
         />
       )}
 
-      <Table<CbtExam>
-        rowKey="id"
-        size="middle"
-        loading={examsQuery.isPending}
-        columns={columns}
-        dataSource={rows}
-        pagination={pg.pagination}
-        scroll={{ x: 'max-content' }}
-        locale={{ emptyText: 'Belum ada sesi ujian. Buat ujian, lalu terbitkan token untuk santri.' }}
-      />
+      {screens.md === false ? (
+        <ExamsListMobile
+          rows={rows}
+          loading={examsQuery.isPending}
+          canWrite={canWrite}
+          labelOf={csOptions.labelOf}
+          page={pg.page}
+          pageSize={pg.pageSize}
+          onPageChange={pg.setPage}
+          onDetail={(exam) => setDetailId(exam.id)}
+          onEdit={(exam) => {
+            setEditing(exam)
+            setFormOpen(true)
+          }}
+          onDelete={handleArchive}
+        />
+      ) : (
+        <Table<CbtExam>
+          rowKey="id"
+          size="middle"
+          loading={examsQuery.isPending}
+          columns={columns}
+          dataSource={rows}
+          pagination={pg.pagination}
+          scroll={{ x: 'max-content' }}
+          locale={{ emptyText: 'Belum ada sesi ujian. Buat ujian, lalu terbitkan token untuk santri.' }}
+        />
+      )}
 
       <ExamModal
         open={formOpen}

@@ -1,4 +1,5 @@
-import { Tag, theme } from 'antd'
+import { CloseOutlined } from '@ant-design/icons'
+import { theme } from 'antd'
 import { motion } from 'motion/react'
 import { microTransition, pageShellItemVariants } from '../motion'
 
@@ -8,7 +9,13 @@ export interface FilterChip {
   onClear: () => void
 }
 
-/** Baris chip filter aktif yang bisa dihapus satu per satu — template dari StudentsPage */
+/**
+ * Baris chip filter aktif yang bisa dihapus satu per satu — template dari StudentsPage.
+ *
+ * Chip dirender sebagai `<button>` bertinggi 44px, bukan `Tag closable`: silang
+ * bawaan Tag hanya sekitar 14px dan itu satu-satunya cara melepas filter, jadi
+ * di ponsel ia jadi target sentuh yang gagal minimum 44px (R-03).
+ */
 export function FilterChips({
   chips,
   marginTop,
@@ -35,20 +42,30 @@ export function FilterChips({
       }}
     >
       {chips.map((chip) => (
-        <Tag
+        <button
           key={chip.key}
-          closable
-          onClose={chip.onClear}
+          type="button"
+          onClick={chip.onClear}
+          aria-label={`Hapus filter ${chip.label}`}
           style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            minHeight: 44,
+            padding: '0 12px',
             borderRadius: 999,
-            background: token.colorFillQuaternary,
             border: 'none',
-            paddingInline: 10,
+            background: token.colorFillQuaternary,
+            color: token.colorText,
+            fontSize: 13,
+            cursor: 'pointer',
           }}
         >
-          {chip.label}
-        </Tag>
+          <span>{chip.label}</span>
+          <CloseOutlined aria-hidden="true" style={{ fontSize: 11, opacity: 0.65 }} />
+        </button>
       ))}
     </motion.div>
   )
 }
+

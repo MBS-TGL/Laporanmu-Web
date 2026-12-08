@@ -4,6 +4,7 @@ import {
   Button,
   Card,
   Empty,
+  Grid,
   Popconfirm,
   Space,
   Table,
@@ -30,6 +31,7 @@ import {
   useUpdateDim,
 } from '../hooks'
 import { DimensionForm } from '../components/DimensionForm'
+import { DimensionsListMobile } from '../components/DimensionsListMobile'
 import type { CocurricularDim } from '../api'
 
 interface DimensionsTabProps {
@@ -41,6 +43,7 @@ interface DimensionsTabProps {
 export function DimensionsTab({ active }: DimensionsTabProps) {
   const { message } = App.useApp()
   const { canWrite, canDelete } = usePermissions()
+  const screens = Grid.useBreakpoint()
 
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<CocurricularDim | null>(null)
@@ -220,22 +223,33 @@ export function DimensionsTab({ active }: DimensionsTabProps) {
       </div>
 
       <Card>
-        <Table<CocurricularDim>
-          rowKey="id"
-          columns={columns}
-          dataSource={dims}
-          loading={dimsQuery.isPending}
-          pagination={false}
-          locale={{
-            emptyText: (
-              <Empty
-                image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description="Belum ada dimensi kokurikuler — tambahkan dimensi pertama"
-              />
-            ),
-          }}
-          scroll={{ x: true }}
-        />
+        {screens.md === false ? (
+          <DimensionsListMobile
+            rows={dims}
+            loading={dimsQuery.isPending}
+            canWrite={canWrite}
+            canDelete={canDelete}
+            onEdit={openEdit}
+            onDelete={handleDelete}
+          />
+        ) : (
+          <Table<CocurricularDim>
+            rowKey="id"
+            columns={columns}
+            dataSource={dims}
+            loading={dimsQuery.isPending}
+            pagination={false}
+            locale={{
+              emptyText: (
+                <Empty
+                  image={Empty.PRESENTED_IMAGE_SIMPLE}
+                  description="Belum ada dimensi kokurikuler — tambahkan dimensi pertama"
+                />
+              ),
+            }}
+            scroll={{ x: true }}
+          />
+        )}
       </Card>
 
       <DimensionForm

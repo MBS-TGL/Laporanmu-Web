@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
-import { App, Button, Card, Empty, Input, Select, Space, Table, Tag, Typography, type TableColumnsType } from 'antd'
+import { App, Button, Card, Empty, Grid, Input, Select, Space, Table, Tag, Typography, type TableColumnsType } from 'antd'
 import { SaveOutlined } from '@ant-design/icons'
 import { usePermissions } from '../../../shared/hooks/useProfile'
 import { useTablePagination } from '../../../shared/hooks/useTablePagination'
 import { useActiveAcademicYear, useCocurricularDims, useCocurricularScores, useSaveCocurricularScores } from '../hooks'
 import { useReportCardClasses, useReportCardStudents } from '../../report-cards/hooks'
+import { CocurricularListMobile } from '../components/CocurricularListMobile'
 import {
   COCURRICULAR_PREDICATES,
   type CocurricularPredicate,
@@ -17,6 +18,7 @@ type Semester = 'Odd' | 'Even'
 export function CocurricularTab({ active }: { active: boolean }) {
   const { message } = App.useApp()
   const { canWrite } = usePermissions()
+  const screens = Grid.useBreakpoint()
 
   const [classId, setClassId] = useState<string | undefined>()
   const [semester, setSemester] = useState<Semester>('Odd')
@@ -197,6 +199,19 @@ export function CocurricularTab({ active }: { active: boolean }) {
             </Button>
           </div>
         </Card>
+      ) : screens.md === false ? (
+        <CocurricularListMobile
+          students={students}
+          dims={dims}
+          loading={studentsQuery.isPending}
+          canWrite={canWrite}
+          active={active}
+          page={pg.page}
+          pageSize={pg.pageSize}
+          onPageChange={pg.setPage}
+          cellValue={cellValue}
+          setCell={setCell}
+        />
       ) : (
         <Table
           rowKey="id"

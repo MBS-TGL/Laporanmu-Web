@@ -105,6 +105,8 @@ interface NavItemButtonProps {
   onTogglePin?: () => void
   pinned?: boolean
   onClick: () => void
+  /** Baris setinggi 44px untuk drawer ponsel (target sentuh minimum). */
+  tall?: boolean
   /** Dipakai Tooltip/Popover antd — wajib diteruskan ke elemen DOM. */
   ref?: Ref<HTMLDivElement>
 }
@@ -120,6 +122,7 @@ function NavItemButton({
   onTogglePin,
   pinned = false,
   onClick,
+  tall = false,
   ref,
 }: NavItemButtonProps) {
   const { token } = theme.useToken()
@@ -165,7 +168,7 @@ function NavItemButton({
         style={{
           position: 'relative',
           width: '100%',
-          height: 38,
+          height: tall ? 44 : 38,
           paddingInline: iconOnly ? 0 : 12,
           justifyContent: iconOnly ? 'center' : 'flex-start',
           textAlign: 'left',
@@ -276,9 +279,11 @@ interface SidebarProps {
   onNavigate?: () => void
   /** Tampilkan pemilih lembaga di bawah brand (dipakai drawer mobile). */
   showEntity?: boolean
+  /** Baris 44px: dipakai drawer ponsel agar target sentuh memenuhi minimum. */
+  tallRows?: boolean
 }
 
-export function Sidebar({ collapsed = false, onNavigate, showEntity = false }: SidebarProps) {
+export function Sidebar({ collapsed = false, onNavigate, showEntity = false, tallRows = false }: SidebarProps) {
   const { token } = theme.useToken()
   const navigate = useNavigate()
   const location = useLocation()
@@ -370,6 +375,7 @@ export function Sidebar({ collapsed = false, onNavigate, showEntity = false }: S
         active={activeItem?.to === item.to}
         iconOnly={collapsed}
         inGroup={inGroup}
+        tall={tallRows}
         railId={railId}
         badgeCount={badgeFor(item)}
         pinned={pinned}
@@ -509,7 +515,7 @@ export function Sidebar({ collapsed = false, onNavigate, showEntity = false }: S
                   aria-expanded={showChildren}
                   style={{
                     width: '100%',
-                    height: 34,
+                    height: tallRows ? 44 : 34,
                     marginTop: 4,
                     paddingInline: 12,
                     justifyContent: 'space-between',

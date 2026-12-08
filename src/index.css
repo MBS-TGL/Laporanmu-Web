@@ -1491,6 +1491,19 @@ textarea {
   }
 }
 
+/* ── Topbar ponsel ─────────────────────────────────────────────────────────── */
+/*
+ * Tombol ikon Topbar naik ke 44x44 agar memenuhi target sentuh minimum (R-03).
+ * Di layar tersempit, lima tombol 44px + wordmark melebihi lebar 360px, jadi
+ * wordmark disembunyikan dan hanya logo yang tersisa. Nama produk tetap
+ * terbaca di drawer menu, jadi tidak ada informasi yang hilang.
+ */
+@media (max-width: 380px) {
+  .tb-wordmark {
+    display: none;
+  }
+}
+
 /* ── Panel referensi impor: baris hover ───────────────────────────────────── */
 .ref-row {
   border-radius: 6px;

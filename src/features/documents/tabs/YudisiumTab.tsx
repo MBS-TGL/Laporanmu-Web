@@ -8,6 +8,7 @@ import {
   Button,
   Card,
   Empty,
+  Grid,
   InputNumber,
   Segmented,
   Select,
@@ -32,6 +33,7 @@ import { usePermissions, useProfile } from '../../../shared/hooks/useProfile'
 import { useTablePagination } from '../../../shared/hooks/useTablePagination'
 import { yudisiumChecks, yudisiumPassed, type YudisiumRequirement } from '../raporUtil'
 import { DocPrintModal } from '../components/DocPrintModal'
+import { YudisiumListMobile } from '../components/YudisiumListMobile'
 
 interface StudentBrief {
   id: string
@@ -49,6 +51,7 @@ export function YudisiumTab() {
   const { message } = App.useApp()
   const { canWrite } = usePermissions()
   const { profile } = useProfile()
+  const screens = Grid.useBreakpoint()
   const activeYear = useActiveAcademicYear()
   const ayId = activeYear.data?.id
   const [classId, setClassId] = useState<string | undefined>(undefined)
@@ -203,6 +206,24 @@ export function YudisiumTab() {
           }
           styles={{ body: { padding: '8px 12px' } }}
         >
+          {screens.md === false ? (
+            <YudisiumListMobile
+              rows={rows}
+              loading={false}
+              canWrite={canWrite}
+              page={pg.page}
+              pageSize={pg.pageSize}
+              onPageChange={pg.setPage}
+              onDecide={decide}
+              onPrint={(row) =>
+                setPrintStudent({
+                  name: row.name,
+                  requirements: row.requirements,
+                  status: row.status,
+                })
+              }
+            />
+          ) : (
           <Table
             rowKey="key"
             size="small"
@@ -274,6 +295,7 @@ export function YudisiumTab() {
               },
             ]}
           />
+          )}
         </Card>
       )}
 

@@ -84,6 +84,18 @@ interface SearchOption {
 }
 
 // ─── Style const kecil (menggantikan kelas CSS) ──────────────────────────────
+/**
+ * Tombol ikon Topbar. 36px terlihat pas di bar 56px, tapi target sentuh tetap
+ * harus 44px — padding horizontal menambah area tekan tanpa mengubah ikon.
+ * Minimal 44px itu aturan, bukan preferensi (R-03).
+ */
+const iconButtonStyle: CSSProperties = {
+  width: 44,
+  height: 44,
+  color: '#64748b',
+  flexShrink: 0,
+}
+
 const searchResultRowStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
@@ -549,7 +561,7 @@ export function Topbar({
                 setSearchFocused(false)
               }}
               aria-label="Kembali"
-              style={{ width: 36, height: 36, color: '#64748b', flexShrink: 0 }}
+              style={iconButtonStyle}
             />
             <div ref={searchWrapRef} style={{ flex: 1, minWidth: 0 }}>
               <AutoComplete
@@ -622,7 +634,7 @@ export function Topbar({
                       icon={<MenuOutlined />}
                       onClick={onOpenDrawer}
                       aria-label="Buka menu"
-                      style={{ width: 36, height: 36 }}
+                      style={iconButtonStyle}
                     />
                   )}
                   <img
@@ -632,7 +644,11 @@ export function Topbar({
                     height={24}
                     style={{ borderRadius: 6 }}
                   />
-                  <Typography.Text strong style={{ fontSize: 14, letterSpacing: '-0.02em', color: '#1e293b' }}>
+                  <Typography.Text
+                    strong
+                    className="tb-wordmark"
+                    style={{ fontSize: 14, letterSpacing: '-0.02em', color: '#1e293b' }}
+                  >
                     Laporanmu
                   </Typography.Text>
                 </Space>
@@ -644,7 +660,7 @@ export function Topbar({
                     onClick={onToggleCollapse}
                     title={collapsed ? 'Perluas sidebar' : 'Ciutkan sidebar'}
                     aria-label={collapsed ? 'Perluas sidebar' : 'Ciutkan sidebar'}
-                    style={{ width: 36, height: 36, color: '#64748b', flexShrink: 0 }}
+                    style={iconButtonStyle}
                   />
                   <Button
                     type="text"
@@ -652,7 +668,7 @@ export function Topbar({
                     onClick={() => navigate(-1)}
                     title="Kembali"
                     aria-label="Kembali"
-                    style={{ width: 36, height: 36, color: '#64748b', flexShrink: 0 }}
+                    style={iconButtonStyle}
                   />
                   <div
                     ref={searchWrapRef}
@@ -748,7 +764,7 @@ export function Topbar({
                   icon={<SearchOutlined style={{ fontSize: 16 }} />}
                   onClick={() => setSearchFocused(true)}
                   aria-label="Cari halaman"
-                  style={{ width: 36, height: 36, color: '#64748b' }}
+                  style={iconButtonStyle}
                 />
               )}
 
@@ -762,14 +778,14 @@ export function Topbar({
                 onClick={() => setChatOpen(true)}
                 aria-label="Asisten AI"
                 style={{
-                  height: 36,
+                  height: 44,
                   borderRadius: 10,
                   fontSize: 12.5,
                   fontWeight: 600,
                   paddingInline: isMobile ? 0 : 12,
                   color: '#475569',
                   flexShrink: 0,
-                  width: isMobile ? 36 : undefined,
+                  width: isMobile ? 44 : undefined,
                 }}
               >
                 {!isMobile && <span>Asisten AI</span>}
@@ -797,7 +813,7 @@ export function Topbar({
                       />
                     }
                     aria-label="Notifikasi"
-                    style={{ width: 36, height: 36, color: '#64748b' }}
+                    style={iconButtonStyle}
                   />
                 </Badge>
               </Popover>
