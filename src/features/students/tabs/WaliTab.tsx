@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef } from 'react'
 import { App, Button, Card, Empty, Grid, Input, Space, Table, Tag, Tooltip, theme, type InputRef, type TableColumnsType } from 'antd'
 import {
   CopyOutlined,
@@ -21,6 +21,7 @@ import { ShortcutsModal } from '../../../shared/components/ShortcutsModal'
 import { useTabActions } from '../../../shared/components/ActionsSlot'
 import { useShortcuts, type ShortcutItem } from '../../../shared/hooks/useShortcuts'
 import { useDebounce } from '../../../shared/hooks/useDebounce'
+import { useUrlFilter } from '../../../shared/hooks/useUrlFilter'
 import { useTablePagination } from '../../../shared/hooks/useTablePagination'
 import { formatDisplayName } from '../../../shared/utils/displayName'
 import { useStudentDetail } from '../useStudentDetail'
@@ -94,7 +95,9 @@ export function WaliTab({ active }: { active: boolean }) {
   const { message } = App.useApp()
   const { token } = theme.useToken()
   const screens = Grid.useBreakpoint()
-  const [search, setSearch] = useState('')
+  // Prefiks `wali` agar tidak bertabrakan dengan filter `q` milik tab Santri
+  // Aktif — semua tab berbagi satu query string (UI-PATTERN §11).
+  const [search, setSearch] = useUrlFilter('waliSearch')
   const debouncedSearch = useDebounce(search, 350)
   const searchInputRef = useRef<InputRef>(null)
 

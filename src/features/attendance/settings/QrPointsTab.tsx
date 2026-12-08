@@ -17,7 +17,7 @@ import { DeleteOutlined, EditOutlined, PlusOutlined, QrcodeOutlined, ScanOutline
 import { StatChip } from '../../../shared/components/StatChip'
 import { useTabActions } from '../../../shared/components/ActionsSlot'
 import { usePermissions } from '../../../shared/hooks/useProfile'
-import { useUrlFilter } from './useUrlFilter'
+import { useUrlFilter } from '../../../shared/hooks/useUrlFilter'
 import { filterByName } from './filterByName'
 import { useCreateQrPoint, useDeleteQrPoint, useQrPoints, useUpdateQrPoint } from './hooks'
 import { QR_CATEGORY_LABEL, type QrPoint, type QrPointFormValues } from './types'

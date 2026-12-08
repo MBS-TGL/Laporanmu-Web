@@ -1,13 +1,14 @@
 import { useState, useMemo } from 'react'
-import { App, Button, Card, Empty, Input, Popconfirm, Space, Table, Tag, theme, type TableColumnsType } from 'antd'
+import { App, Button, Card, Empty, Grid, Input, Popconfirm, Space, Table, Tag, theme, type TableColumnsType } from 'antd'
 import { DeleteOutlined, EditOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons'
 import { usePermissions } from '../../../shared/hooks/useProfile'
 import { useTabActions } from '../../../shared/components/ActionsSlot'
-import { useUrlFilter } from './useUrlFilter'
+import { useUrlFilter } from '../../../shared/hooks/useUrlFilter'
 import { filterByName } from './filterByName'
 import { useCreateShift, useDeleteShift, useShifts, useUpdateShift } from './hooks'
 import type { AttendanceShift, AttendanceShiftFormValues } from './types'
 import { ShiftModal } from './ShiftModal'
+import { ShiftsListMobile } from './ShiftsListMobile'
 
 const fmt = (v: string | null) => (v ? v.slice(0, 5) : '—')
 
@@ -16,6 +17,7 @@ export function ShiftTab({ active }: { active: boolean }) {
   const { message } = App.useApp()
   const { token } = theme.useToken()
   const { canWrite } = usePermissions()
+  const screens = Grid.useBreakpoint()
 
   const shiftsQuery = useShifts()
   const createMutation = useCreateShift()
@@ -27,6 +29,14 @@ export function ShiftTab({ active }: { active: boolean }) {
   const [search, setSearch] = useUrlFilter('shiftSearch')
 
   const rows = useMemo(() => filterByName(shiftsQuery.data ?? [], search), [shiftsQuery.data, search])
+
+  // Satu handler hapus untuk tabel dan kartu.
+  const handleDelete = (id: string) => {
+    deleteMutation.mutate(id, {
+      onSuccess: () => message.success('Shift dihapus'),
+      onError: (err: Error) => message.error(err.message || 'Gagal menghapus'),
+    })
+  }
 
   const submit = (values: AttendanceShiftFormValues) => {
     const onError = (err: Error) => message.error(err.message || 'Gagal menyimpan shift')
@@ -75,12 +85,7 @@ export function ShiftTab({ active }: { active: boolean }) {
               title="Hapus shift ini?"
               okText="Hapus"
               cancelText="Batal"
-              onConfirm={() =>
-                deleteMutation.mutate(r.id, {
-                  onSuccess: () => message.success('Shift dihapus'),
-                  onError: (err: Error) => message.error(err.message || 'Gagal menghapus'),
-                })
-              }
+              onConfirm={() => handleDelete(r.id)}
             >
               <Button type="text" size="small" danger icon={<DeleteOutlined />} />
             </Popconfirm>
@@ -147,6 +152,18 @@ export function ShiftTab({ active }: { active: boolean }) {
             </span>
             <Button onClick={() => void shiftsQuery.refetch()}>Coba lagi</Button>
           </div>
+        ) : screens.md === false ? (
+          <ShiftsListMobile
+            rows={rows}
+            loading={shiftsQuery.isPending}
+            canWrite={canWrite}
+            isEmptySource={(shiftsQuery.data ?? []).length === 0}
+            onEdit={(shift) => {
+              setEditing(shift)
+              setOpen(true)
+            }}
+            onDelete={handleDelete}
+          />
         ) : (
           <Table<AttendanceShift>
             rowKey="id"

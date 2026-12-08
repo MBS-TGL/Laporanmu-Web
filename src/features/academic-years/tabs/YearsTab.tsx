@@ -46,6 +46,7 @@ import { useShortcuts, type ShortcutItem } from '../../../shared/hooks/useShortc
 import { useDebounce } from '../../../shared/hooks/useDebounce'
 import { usePermissions } from '../../../shared/hooks/useProfile'
 import { useTablePagination } from '../../../shared/hooks/useTablePagination'
+import { useUrlFilter } from '../../../shared/hooks/useUrlFilter'
 import { supabase } from '../../../lib/supabase'
 import {
   useAcademicYears,
@@ -80,7 +81,7 @@ export function YearsTab({ active }: { active: boolean }) {
   const screens = Grid.useBreakpoint()
   const isMobile = !screens.md
   const { canWrite, canDelete } = usePermissions()
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useUrlFilter('yearSearch')
   const debouncedSearch = useDebounce(search, 350)
   const [curriculum, setCurriculum] = useState<string | undefined>()
   const [onlyActive, setOnlyActive] = useState(false)
@@ -216,7 +217,7 @@ export function YearsTab({ active }: { active: boolean }) {
         },
       })
     return chips
-  }, [debouncedSearch, curriculum, onlyActive, onlyLocked, sortBy, resetPage])
+  }, [debouncedSearch, curriculum, onlyActive, onlyLocked, sortBy, resetPage, setSearch])
 
   const openCreate = () => {
     setEditing(null)

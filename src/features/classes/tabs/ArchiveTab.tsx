@@ -21,6 +21,7 @@ import { ArchiveCardList } from '../../../shared/components/ArchiveCardList'
 import { archivedSince } from '../../../shared/components/archiveCards'
 import { FilterChips, type FilterChip } from '../../../shared/components/FilterChips'
 import { useTablePagination } from '../../../shared/hooks/useTablePagination'
+import { useUrlFilter } from '../../../shared/hooks/useUrlFilter'
 import { useDebounce } from '../../../shared/hooks/useDebounce'
 import { usePermissions } from '../../../shared/hooks/useProfile'
 import { sortByFromTableChange } from '../../../shared/utils/tableSort'
@@ -49,7 +50,7 @@ export function ArchiveTab({ active }: ArchiveTabProps) {
   const screens = Grid.useBreakpoint()
   const isMobile = !screens.md
   const { canWrite } = usePermissions()
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useUrlFilter('archiveSearch')
   const debouncedSearch = useDebounce(search)
   const [sortBy, setSortBy] = useState<ArchiveSort>('date_desc')
   const [selectedIds, setSelectedIds] = useState<string[]>([])
@@ -102,7 +103,7 @@ export function ArchiveTab({ active }: ArchiveTabProps) {
         },
       },
     ]
-  }, [debouncedSearch, resetPage])
+  }, [debouncedSearch, resetPage, setSearch])
 
   const cards = rows.map((c) => ({
     id: c.id,

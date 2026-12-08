@@ -27,6 +27,7 @@ import { StatChip } from '../../shared/components/StatChip'
 import { useTabActions } from '../../shared/components/ActionsSlot'
 import { usePermissions } from '../../shared/hooks/useProfile'
 import { useTablePagination } from '../../shared/hooks/useTablePagination'
+import { useUrlFilter } from '../../shared/hooks/useUrlFilter'
 import { useAcademicYearsBrief } from '../classes/hooks'
 import { useClassSubjectsByYear } from '../classes/hooks'
 import { useTeachers } from './hooks'
@@ -77,9 +78,13 @@ export function LoadPage({ active }: { active: boolean }) {
   const [selectedYearId, setSelectedYearId] = useState<string | undefined>()
   const effectiveYearId = selectedYearId ?? activeYear?.id
 
-  const [viewMode, setViewMode] = useState<'teacher' | 'class'>('teacher')
-  const [search, setSearch] = useState('')
+  const [viewMode, setViewMode] = useUrlFilter('loadMode')
+  const [search, setSearch] = useUrlFilter('loadSearch')
   const [assignTeacher, setAssignTeacher] = useState<Teacher | null>(null)
+
+  // `loadMode` disimpan sebagai teks bebas di URL; normalisasi ke dua nilai sah.
+  const mode: 'teacher' | 'class' = viewMode === 'class' ? 'class' : 'teacher'
+  const setMode = (next: 'teacher' | 'class') => setViewMode(next)
 
   const csQuery = useClassSubjectsByYear(effectiveYearId)
   const classSubjects = useMemo(() => csQuery.data ?? [], [csQuery.data])
@@ -189,7 +194,7 @@ export function LoadPage({ active }: { active: boolean }) {
   }, [teacherRows, classRows])
 
   const handleExportCsv = () => {
-    if (viewMode === 'teacher') {
+    if (mode === 'teacher') {
       const header = ['Nama Guru', 'Mapel Utama', 'Total JP/Minggu', 'Jumlah Kelas', 'Daftar Kelas & Mapel']
       const data = filteredTeacherRows.map((r) => [
         r.teacherName,
@@ -412,8 +417,8 @@ export function LoadPage({ active }: { active: boolean }) {
           }}
         >
           <Segmented
-            value={viewMode}
-            onChange={(v) => setViewMode(v as 'teacher' | 'class')}
+            value={mode}
+            onChange={(v) => setMode(v as 'teacher' | 'class')}
             options={[
               { label: 'Beban Per Guru', value: 'teacher', icon: <TeamOutlined /> },
               { label: 'Cakupan Per Kelas', value: 'class', icon: <BookOutlined /> },
@@ -421,7 +426,7 @@ export function LoadPage({ active }: { active: boolean }) {
           />
           <Input
             placeholder={
-              viewMode === 'teacher'
+              mode === 'teacher'
                 ? 'Cari nama guru, mapel, atau kelas…'
                 : 'Cari nama kelas atau mapel…'
             }
@@ -435,22 +440,22 @@ export function LoadPage({ active }: { active: boolean }) {
 
         {isMobile ? (
           <LoadListMobile
-            mode={viewMode}
+            mode={mode}
             teacherRows={filteredTeacherRows}
             classRows={filteredClassRows}
             loading={teachersQuery.isPending || csQuery.isPending}
             canWrite={canWrite}
             pagination={
-              viewMode === 'teacher'
+              mode === 'teacher'
                 ? { page: pgTeacher.page, pageSize: pgTeacher.pageSize }
                 : { page: pgClass.page, pageSize: pgClass.pageSize }
             }
-            onPageChange={viewMode === 'teacher' ? pgTeacher.setPage : pgClass.setPage}
+            onPageChange={mode === 'teacher' ? pgTeacher.setPage : pgClass.setPage}
             onAssign={(teacherId) =>
               setAssignTeacher(allTeachers.find((t) => t.id === teacherId) ?? null)
             }
           />
-        ) : viewMode === 'teacher' ? (
+        ) : mode === 'teacher' ? (
           <Table<TeacherLoadRow>
             rowKey="teacherId"
             size="middle"
