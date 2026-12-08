@@ -32,3 +32,7 @@ dist-ssr
 
 # Supabase CLI link state
 supabase/.temp/
+
+# Kredensial notifikasi Telegram (jangan pernah di-commit)
+.commandcode/hooks/telegram-secrets.json
+.opencode/plugin/*.secrets.json

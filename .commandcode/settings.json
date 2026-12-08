@@ -9,5 +9,29 @@
     ],
     "deny": [],
     "defaultMode": "default"
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./.commandcode/hooks/telegram-notify.mjs",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./.commandcode/hooks/telegram-notify.mjs",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
   }
 }
