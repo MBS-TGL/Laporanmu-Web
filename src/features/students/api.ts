@@ -1,5 +1,6 @@
 import { supabase } from '../../lib/supabase'
 import { hardDelete, hardDeleteMany, softDelete } from '../../shared/api/crud'
+import { sanitizeScanCode } from '../../shared/utils/scanCode'
 import { isIncomplete, type CompletenessFields } from './completeness'
 import { matchesStudentList } from './filterStudents'
 import type {
@@ -430,6 +431,33 @@ export async function searchStudents(search: string): Promise<StudentBrief[]> {
   const { data, error } = await query
   if (error) throw error
   return (data ?? []) as StudentBrief[]
+}
+
+/**
+ * Cari SATU santri aktif dari kode hasil pindai kartu (kode registrasi atau
+ * NIS). Dipakai pemindai presensi: tabel santri bisa lebih dari 1000 baris,
+ * jadi mencocokkan di klien akan melewatkan sisanya.
+ */
+export async function fetchStudentByCode(code: string): Promise<{
+  id: string
+  name: string
+  registration_code: string
+  nis: string | null
+} | null> {
+  // Kode datang dari hasil pindai QR (teks bebas). Buang apa pun selain huruf,
+  // angka, dan tanda hubung: koma/tanda kurung akan merusak sintaks filter
+  // PostgREST `.or(...)`.
+  const value = sanitizeScanCode(code)
+  if (!value) return null
+  const { data, error } = await supabase
+    .from('students')
+    .select('id, name, registration_code, nis')
+    .eq('status', 'active')
+    .is('deleted_at', null)
+    .or(`registration_code.ilike.${value},nis.ilike.${value}`)
+    .limit(1)
+  if (error) throw error
+  return (data ?? [])[0] ?? null
 }
 
 // ------------------------------------------------------------

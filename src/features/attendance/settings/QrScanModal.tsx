@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { App, Input, Space, Tag, theme } from 'antd'
 import { CheckCircleFilled, CloseCircleFilled, ScanOutlined } from '@ant-design/icons'
 import { AppModal } from '../../../shared/components/AppModal'
 import { ModalFooter } from '../../../shared/components/ModalFooter'
 import { ScanCamera } from '../../../shared/scan/ScanCamera'
 import { scannerBeep, scannerBeepFail } from '../../../shared/scan/useQrScanner'
-import { useStudents } from '../../students/hooks'
+import { fetchStudentByCode } from '../../students/api'
 import { issueQrToken, scanAttendanceQr } from './api'
 
 interface QrScanModalProps {
@@ -56,8 +56,6 @@ function extractCode(raw: string): string {
 export function QrScanModal({ open, onClose }: QrScanModalProps) {
   const { message } = App.useApp()
   const { token: themeToken } = theme.useToken()
-  const studentsQuery = useStudents({ page: 1, pageSize: 1000, status: 'active' })
-  const students = useMemo(() => studentsQuery.data?.data ?? [], [studentsQuery.data])
 
   const [pointToken, setPointToken] = useState('')
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null)
@@ -88,18 +86,34 @@ export function QrScanModal({ open, onClose }: QrScanModalProps) {
       return
     }
     const code = extractCode(raw).toUpperCase()
-    const student = students.find(
-      (s) => (s.registration_code ?? '').toUpperCase() === code || (s.nis ?? '').toUpperCase() === code,
-    )
+    if (!code) return
+
+    // Kunci cooldown per kode kartu, bukan per id (id baru diketahui setelah
+    // lookup). Ini juga yang mencegah kartu yang sama menembak DB dua kali.
+    const now = Date.now()
+    const last = cooldown.current.get(code)
+    if (last && now - last < 1500) return
+    cooldown.current.set(code, now)
+
+    // Lookup server-side: daftar santri bisa >1000 baris, jadi mencocokkan di
+    // klien akan melewatkan santri di luar halaman pertama.
+    let student: { id: string; name: string } | null
+    try {
+      student = await fetchStudentByCode(code)
+    } catch (err) {
+      scannerBeepFail()
+      pushLog({
+        name: code || 'Tidak dikenal',
+        ok: false,
+        detail: err instanceof Error ? err.message : 'Gagal mencari santri',
+      })
+      return
+    }
     if (!student) {
       scannerBeepFail()
       pushLog({ name: code || 'Tidak dikenal', ok: false, detail: 'Kode santri tidak ditemukan' })
       return
     }
-    const now = Date.now()
-    const last = cooldown.current.get(student.id)
-    if (last && now - last < 1500) return
-    cooldown.current.set(student.id, now)
 
     setSaving(true)
     try {
