@@ -7,6 +7,7 @@ import {
   DatePicker,
   Dropdown,
   Empty,
+  Grid,
   Input,
   Progress,
   Segmented,
@@ -73,6 +74,7 @@ import {
   type TeacherGridDrafts,
 } from './grid'
 import { AttendanceGrid } from './components/AttendanceGrid'
+import { DailyListMobile, RecapListMobile } from './components/AttendanceListMobile'
 
 type Draft = { status: TeacherAttendanceStatus; note?: string }
 type Drafts = Record<string, Draft>
@@ -84,6 +86,8 @@ const STATUS_OPTIONS = TEACHER_STATUS_OPTIONS
 export function AttendancePage() {
   const { message, modal } = App.useApp()
   const { token } = theme.useToken()
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const { canWrite, canDelete } = usePermissions()
 
   const [mode, setMode] = useState<Mode>('grid')
@@ -982,6 +986,19 @@ export function AttendancePage() {
               />
             </div>
 
+            {isMobile ? (
+              <DailyListMobile
+                rows={rows}
+                loading={teachersQuery.isPending || attendanceQuery.isPending}
+                canWrite={canWrite}
+                page={pg.page}
+                pageSize={pg.pageSize}
+                onPageChange={pg.setPage}
+                hasFilters={Boolean(search.trim()) || statusFilter !== 'all'}
+                onStatusChange={handleStatusChange}
+                onNoteChange={handleNoteChange}
+              />
+            ) : (
             <Table
               rowKey="id"
               size="middle"
@@ -998,6 +1015,7 @@ export function AttendancePage() {
                 ),
               }}
             />
+            )}
           </Card>
         </>
       ) : mode === 'grid' ? (
@@ -1127,6 +1145,16 @@ export function AttendancePage() {
               />
             </div>
 
+            {isMobile ? (
+              <RecapListMobile
+                rows={recapRows}
+                loading={teachersQuery.isPending || rangeQuery.isPending}
+                page={pgRecap.page}
+                pageSize={pgRecap.pageSize}
+                onPageChange={pgRecap.setPage}
+                hasFilters={Boolean(search.trim())}
+              />
+            ) : (
             <Table
               rowKey={(r) => r.teacher.id}
               size="middle"
@@ -1143,6 +1171,7 @@ export function AttendancePage() {
                 ),
               }}
             />
+            )}
           </Card>
         </>
       )}
