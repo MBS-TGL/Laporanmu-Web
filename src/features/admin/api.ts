@@ -1,6 +1,7 @@
 import { FunctionsHttpError } from '@supabase/supabase-js'
 import { supabase } from '../../lib/supabase'
 import { chunk } from '../../shared/utils/array'
+import { ilikeTerm } from '../../shared/utils/postgrestFilter'
 import { findOrphanIds, type AutomationRun } from './automation'
 import type {
   AdminProfile,
@@ -80,9 +81,11 @@ export async function fetchAuditLogs(
   if (filters.userId) query = query.eq('user_id', filters.userId)
   if (filters.from) query = query.gte('created_at', `${filters.from}T00:00:00Z`)
   if (filters.to) query = query.lte('created_at', `${filters.to}T23:59:59Z`)
-  if (filters.search) {
-    const term = `%${filters.search}%`
-    query = query.or(`actor_name.ilike.${term},table_name.ilike.${term},action.ilike.${term}`)
+  const auditSearch = ilikeTerm(filters.search)
+  if (auditSearch) {
+    query = query.or(
+      `actor_name.ilike.${auditSearch},table_name.ilike.${auditSearch},action.ilike.${auditSearch}`,
+    )
   }
 
   const from = (filters.page - 1) * filters.pageSize
@@ -112,7 +115,7 @@ export async function fetchAuditLogsForExport(
 // Manajemen pengguna: link guru ↔ akun & reset password
 // ------------------------------------------------------------
 
-export interface TeacherLinkBrief {
+export interface EmployeeLinkBrief {
   id: string
   name: string
   nbm: string | null
@@ -122,19 +125,19 @@ export interface TeacherLinkBrief {
 }
 
 /** Semua guru aktif + status keterhubungan akunnya (untuk list & pilihan link). */
-export async function fetchTeachersForLinking(): Promise<TeacherLinkBrief[]> {
+export async function fetchEmployeesForLinking(): Promise<EmployeeLinkBrief[]> {
   const { data, error } = await supabase
-    .from('teachers')
+    .from('employees')
     .select('id, name, nbm, email, status, profile_id')
     .is('deleted_at', null)
     .order('name')
   if (error) throw error
-  return (data ?? []) as TeacherLinkBrief[]
+  return (data ?? []) as EmployeeLinkBrief[]
 }
 
-/** Hubungkan guru ke akun pengguna (teachers.profile_id). */
-export async function setTeacherProfileLink(teacherId: string, profileId: string | null): Promise<void> {
-  const { error } = await supabase.from('teachers').update({ profile_id: profileId }).eq('id', teacherId)
+/** Hubungkan guru ke akun pengguna (employees.profile_id). */
+export async function setEmployeeProfileLink(employeeId: string, profileId: string | null): Promise<void> {
+  const { error } = await supabase.from('employees').update({ profile_id: profileId }).eq('id', employeeId)
   if (error) throw error
 }
 
@@ -165,8 +168,8 @@ export interface CreateStaffUserInput {
   email: string
   name: string
   role: string
-  /** Bila diisi, guru ini langsung di-link ke akun baru (teachers.profile_id) */
-  teacherId?: string
+  /** Bila diisi, guru ini langsung di-link ke akun baru (employees.profile_id) */
+  employeeId?: string
   /** Hasilkan link set-password untuk dibagikan ke penerima (tanpa password kustom) */
   sendInvite?: boolean
   /** Password kustom (min 8 karakter) — bila diisi, akun langsung bisa login */
@@ -218,7 +221,7 @@ export interface TableDef {
 
 export const TABLE_CONFIG: TableDef[] = [
   { key: 'students', label: 'Santri', softDelete: true },
-  { key: 'teachers', label: 'Guru', softDelete: true },
+  { key: 'employees', label: 'Pegawai', softDelete: true },
   { key: 'classes', label: 'Kelas', softDelete: true },
   { key: 'dorms', label: 'Asrama', softDelete: true },
   { key: 'academic_years', label: 'Tahun Akademik', softDelete: true },
@@ -302,7 +305,7 @@ const AUDIT_TABLE_EXTRA_LABELS: Record<string, string> = {
   suspension_tasks: 'Tugas Skorsing',
   suspension_tokens: 'Token Skorsing',
   task_runs: 'Riwayat Otomasi',
-  teacher_attendance: 'Absensi Guru',
+  employee_attendance: 'Absensi Pegawai',
   time_slots: 'Jam Pelajaran',
   wa_settings: 'Pengaturan WA',
 }
@@ -517,7 +520,7 @@ export function extractStorageRef(url: string | null | undefined): { bucket: str
 
 /**
  * Pemindai file orphan: file di bucket yang tidak dirujuk kolom URL mana
- * pun (kini seluruh kolom URL aplikasi — profiles/students/teachers +
+ * pun (kini seluruh kolom URL aplikasi — profiles/students/employees +
  * lampiran pembinaan + logo sekolah, migrasi 0071).
  * Referensi diambil via RPC admin_storage_refs — base64 foto tidak
  * pernah keluar dari DB.

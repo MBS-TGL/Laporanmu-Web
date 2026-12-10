@@ -1,5 +1,6 @@
 import { supabase } from '../../lib/supabase'
 import { softDelete } from '../../shared/api/crud'
+import { ilikeTerm } from '../../shared/utils/postgrestFilter'
 import type { Admission, AdmissionFilters, AdmissionStage, ConversionInput } from './types'
 
 const SELECT = '*'
@@ -16,10 +17,12 @@ export async function fetchAdmissions(filters: AdmissionFilters = {}): Promise<A
     : query.is('deleted_at', null)
 
   if (filters.stage) query = query.eq('stage', filters.stage)
-  if (filters.search) {
-    const term = `%${filters.search}%`
+  // Nilai disanitasi: `.or()` memakai koma/tanda kurung sebagai sintaks, dan
+  // nama orang/semua data pendaftaran bebas teks sehingga koma sangat mungkin.
+  const searchTerm = ilikeTerm(filters.search)
+  if (searchTerm) {
     query = query.or(
-      `full_name.ilike.${term},registration_number.ilike.${term},parent_name.ilike.${term},origin_school.ilike.${term}`,
+      `full_name.ilike.${searchTerm},registration_number.ilike.${searchTerm},parent_name.ilike.${searchTerm},origin_school.ilike.${searchTerm}`,
     )
   }
 

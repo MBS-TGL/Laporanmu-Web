@@ -1,5 +1,6 @@
 import dayjs from 'dayjs'
 import { supabase } from '../../lib/supabase'
+import { ilikeTerm } from '../../shared/utils/postgrestFilter'
 import type {
   CounselingFilters,
   CounselingListResult,
@@ -30,10 +31,12 @@ function buildFilteredQuery(filters: CounselingFilters, withCount = false) {
   if (filters.status) query = query.eq('status', filters.status)
   if (filters.from) query = query.gte('date', filters.from)
   if (filters.to) query = query.lte('date', filters.to)
-  if (filters.search) {
-    const term = `%${filters.search}%`
+  // Nilai disanitasi: `.or()` memakai koma/tanda kurung sebagai sintaks, dan
+  // catatan konseling bebas teks sehingga sangat mungkin mengandung koma.
+  const searchTerm = ilikeTerm(filters.search)
+  if (searchTerm) {
     query = query.or(
-      `student_name.ilike.${term},counselor_name.ilike.${term},complaint.ilike.${term},diagnosis.ilike.${term},action_plan.ilike.${term}`,
+      `student_name.ilike.${searchTerm},counselor_name.ilike.${searchTerm},complaint.ilike.${searchTerm},diagnosis.ilike.${searchTerm},action_plan.ilike.${searchTerm}`,
     )
   }
   return query

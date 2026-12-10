@@ -1,4 +1,5 @@
 import { supabase } from '../../lib/supabase'
+import { ilikeTerm } from '../../shared/utils/postgrestFilter'
 import type {
   BehaviorReport,
   PointRule,
@@ -20,14 +21,16 @@ const REPORT_SELECT =
 // Search di or() adalah string raw PostgREST, jadi koma/kurung dibersihkan.
 function baseRuleQuery(filters: Partial<PointRuleFilters>) {
   const { search, category, kind } = filters
-  const term = search?.replace(/[,()\\]/g, ' ').trim()
+  // Sanitasi dipusatkan di `ilikeTerm` agar semua `.or()` di aplikasi memakai
+  // aturan yang sama (koma, tanda kurung, backslash, dan kutip ganda).
+  const term = ilikeTerm(search)
 
   let query = supabase
     .from('point_rules')
     .select('*', { count: 'exact' })
     .is('deleted_at', null)
 
-  if (term) query = query.or(`name.ilike.%${term}%,category.ilike.%${term}%`)
+  if (term) query = query.or(`name.ilike.${term},category.ilike.${term}`)
   if (category) query = query.eq('category', category)
   if (kind === 'negative') query = query.lt('points', 0)
   if (kind === 'positive') query = query.gt('points', 0)

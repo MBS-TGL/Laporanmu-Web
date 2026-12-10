@@ -1,6 +1,7 @@
 import { supabase } from '../../lib/supabase'
 import { hardDelete, hardDeleteMany, softDelete } from '../../shared/api/crud'
 import { sanitizeScanCode } from '../../shared/utils/scanCode'
+import { ilikeTerm } from '../../shared/utils/postgrestFilter'
 import { isIncomplete, type CompletenessFields } from './completeness'
 import { matchesStudentList } from './filterStudents'
 import type {
@@ -78,9 +79,13 @@ function applyStudentFilters(query: StudentQuery, filters: Partial<StudentFilter
   } = filters
 
   let q = query
-  if (search) {
-    const term = `%${search}%`
-    q = q.or(`name.ilike.${term},registration_code.ilike.${term},nisn.ilike.${term}`)
+  // Nilai WAJIB disanitasi: `.or()` memakai koma/tanda kurung sebagai sintaks,
+  // sehingga nama seperti "Ahmad, Siti" dulu membuat PostgREST menolak filter.
+  const searchTerm = ilikeTerm(search)
+  if (searchTerm) {
+    q = q.or(
+      `name.ilike.${searchTerm},registration_code.ilike.${searchTerm},nisn.ilike.${searchTerm}`,
+    )
   }
   if (classId) q = q.eq('class_id', classId)
   if (dormId) q = q.eq('dorm_id', dormId)
@@ -424,8 +429,9 @@ export async function searchStudents(search: string): Promise<StudentBrief[]> {
     .order('name')
     .limit(20)
 
-  if (search) {
-    query = query.or(`name.ilike.%${search}%,registration_code.ilike.%${search}%`)
+  const searchTerm = ilikeTerm(search)
+  if (searchTerm) {
+    query = query.or(`name.ilike.${searchTerm},registration_code.ilike.${searchTerm}`)
   }
 
   const { data, error } = await query
