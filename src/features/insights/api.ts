@@ -29,6 +29,39 @@ async function fetchAllPages<T>(
 
 /** Ambil angka-angka terkini dari berbagai modul (query ringan, field minim). */
 export async function fetchSnapshot(): Promise<InsightsSnapshot> {
+  // Jalur utama: satu RPC (migration 0129). Sebelumnya SELURUH santri aktif,
+  // seluruh rekening, dan seluruh peminjaman ditarik lalu diagregasi di browser.
+  const rpc = await supabase.rpc('insights_overview')
+  if (!rpc.error && rpc.data) {
+    const d = rpc.data as Partial<InsightsSnapshot>
+    // Urutan kelas disamakan dengan versi lama (localeCompare numeric-aware)
+    // karena SQL mengurutkan secara leksikografis, sehingga "10A" bisa
+    // mendahului "9A" bila dibiarkan.
+    const classSizes = [...(d.classSizes ?? [])].sort((a, b) =>
+      a.name.localeCompare(b.name, 'id', { numeric: true }),
+    )
+    return {
+      generatedAt: new Date().toISOString(),
+      studentTotal: d.studentTotal ?? 0,
+      studentNoClass: d.studentNoClass ?? 0,
+      studentRisk: d.studentRisk ?? 0,
+      studentNoNisn: d.studentNoNisn ?? 0,
+      studentNoPhone: d.studentNoPhone ?? 0,
+      classCount: d.classCount ?? 0,
+      classSizes,
+      dormOccupancy: d.dormOccupancy ?? [],
+      dormNegative: d.dormNegative ?? [],
+      riskBreakdown: d.riskBreakdown ?? [],
+      reportsDaily: d.reportsDaily ?? [],
+      reports7d: d.reports7d ?? 0,
+      tahfidz7d: d.tahfidz7d ?? 0,
+      savingsBalance: Number(d.savingsBalance ?? 0),
+      savingsAccounts: d.savingsAccounts ?? 0,
+      booksOverdue: d.booksOverdue ?? 0,
+      suspensionsActive: d.suspensionsActive ?? 0,
+    }
+  }
+
   const today = new Date()
   const weekAgo = new Date(today)
   weekAgo.setDate(weekAgo.getDate() - 6)

@@ -40,13 +40,50 @@ const STATUS_LABEL: Record<string, string> = {
   left: 'Keluar',
 }
 
-async function fetchActiveCount(table: 'students' | 'teachers' | 'classes' | 'dorms'): Promise<number> {
+interface DashboardCounts {
+  students: number
+  employees: number
+  classes: number
+  dorms: number
+}
+
+/** Hitungan satu tabel — hanya dipakai sebagai fallback bila RPC 0128 belum ada. */
+async function fetchActiveCount(table: 'students' | 'employees' | 'classes' | 'dorms'): Promise<number> {
   const { count, error } = await supabase
     .from(table)
     .select('*', { count: 'exact', head: true })
     .is('deleted_at', null)
   if (error) throw error
   return count ?? 0
+}
+
+/**
+ * Empat kartu ringkasan dalam SATU panggilan.
+ *
+ * Sebelumnya empat `count: 'exact', head: true` terpisah → empat round-trip
+ * jaringan yang semuanya harus selesai sebelum kartu tampil. Migration 0128
+ * menyediakan `dashboard_counts()`; fallback lama dipertahankan untuk
+ * lingkungan yang belum menjalankannya.
+ */
+async function fetchDashboardCounts(): Promise<DashboardCounts> {
+  const rpc = await supabase.rpc('dashboard_counts')
+  if (!rpc.error && rpc.data) {
+    const d = rpc.data as Partial<DashboardCounts>
+    return {
+      students: d.students ?? 0,
+      employees: d.employees ?? 0,
+      classes: d.classes ?? 0,
+      dorms: d.dorms ?? 0,
+    }
+  }
+
+  const [students, employees, classes, dorms] = await Promise.all([
+    fetchActiveCount('students'),
+    fetchActiveCount('employees'),
+    fetchActiveCount('classes'),
+    fetchActiveCount('dorms'),
+  ])
+  return { students, employees, classes, dorms }
 }
 
 async function fetchStatusCounts(): Promise<Record<string, number>> {
@@ -138,7 +175,7 @@ interface TodaySchedule {
   room: string | null
   classes?: { name: string } | null
   subjects?: { name: string } | null
-  teachers?: { name: string } | null
+  employees?: { name: string } | null
 }
 
 async function fetchTodaySchedules(): Promise<TodaySchedule[]> {
@@ -146,7 +183,7 @@ async function fetchTodaySchedules(): Promise<TodaySchedule[]> {
   const dow = dayjs().day() === 0 ? 7 : dayjs().day()
   const { data, error } = await supabase
     .from('schedules')
-    .select('id, start_time, end_time, room, classes(name), subjects(name), teachers(name)')
+    .select('id, start_time, end_time, room, classes(name), subjects(name), employees(name)')
     .eq('day_of_week', dow)
     .is('deleted_at', null)
     .order('start_time')
@@ -178,6 +215,20 @@ interface InventoryStats {
 }
 
 async function fetchInventoryStats(): Promise<InventoryStats> {
+  // Jalur utama: agregat di server (migration 0128). Sebelumnya SELURUH baris
+  // inventori ditarik lalu di-`filter`/`reduce` di browser.
+  const rpc = await supabase.rpc('inventory_stats')
+  if (!rpc.error && rpc.data) {
+    const d = rpc.data as Partial<InventoryStats>
+    return {
+      total: d.total ?? 0,
+      lowStock: d.lowStock ?? 0,
+      damaged: d.damaged ?? 0,
+      totalValue: d.totalValue ?? 0,
+    }
+  }
+
+  // Fallback: perilaku lama.
   const { data, error } = await supabase
     .from('inventory_items')
     .select('quantity, min_quantity, condition, price')
@@ -267,22 +318,11 @@ export function DashboardPage() {
   const navigate = useNavigate()
   const { open: openStudentDetail } = useStudentDetail()
 
-  const studentsQuery = useQuery({
-    queryKey: ['dashboard', 'students-count'],
-    queryFn: () => fetchActiveCount('students'),
+  const countsQuery = useQuery({
+    queryKey: ['dashboard', 'counts'],
+    queryFn: fetchDashboardCounts,
   })
-  const teachersQuery = useQuery({
-    queryKey: ['dashboard', 'teachers-count'],
-    queryFn: () => fetchActiveCount('teachers'),
-  })
-  const classesQuery = useQuery({
-    queryKey: ['dashboard', 'classes-count'],
-    queryFn: () => fetchActiveCount('classes'),
-  })
-  const dormsQuery = useQuery({
-    queryKey: ['dashboard', 'dorms-count'],
-    queryFn: () => fetchActiveCount('dorms'),
-  })
+  const counts = countsQuery.data
   const statusQuery = useQuery({
     queryKey: ['dashboard', 'status-counts'],
     queryFn: fetchStatusCounts,
@@ -350,8 +390,8 @@ export function DashboardPage() {
         <Col xs={12} sm={8} xl={4}>
           <StatCard
             title="Santri"
-            value={studentsQuery.data ?? 0}
-            loading={studentsQuery.isPending}
+            value={counts?.students ?? 0}
+            loading={countsQuery.isPending}
             icon={<TeamOutlined />}
             bg="#e0e7ff"
             color="#4f46e5"
@@ -361,19 +401,19 @@ export function DashboardPage() {
         <Col xs={12} sm={8} xl={4}>
           <StatCard
             title="Guru"
-            value={teachersQuery.data ?? 0}
-            loading={teachersQuery.isPending}
+            value={counts?.employees ?? 0}
+            loading={countsQuery.isPending}
             icon={<ReadOutlined />}
             bg="#d1fae5"
             color="#059669"
-            onClick={() => navigate('/teachers')}
+            onClick={() => navigate('/employees')}
           />
         </Col>
         <Col xs={12} sm={8} xl={4}>
           <StatCard
             title="Kelas"
-            value={classesQuery.data ?? 0}
-            loading={classesQuery.isPending}
+            value={counts?.classes ?? 0}
+            loading={countsQuery.isPending}
             icon={<BankOutlined />}
             bg="#fef3c7"
             color="#d97706"
@@ -383,8 +423,8 @@ export function DashboardPage() {
         <Col xs={12} sm={8} xl={4}>
           <StatCard
             title="Asrama"
-            value={dormsQuery.data ?? 0}
-            loading={dormsQuery.isPending}
+            value={counts?.dorms ?? 0}
+            loading={countsQuery.isPending}
             icon={<ApartmentOutlined />}
             bg="#e0f2fe"
             color="#0284c7"
@@ -551,7 +591,7 @@ export function DashboardPage() {
                     description={
                       <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                         {item.classes?.name ?? 'Tanpa kelas'}
-                        {item.teachers?.name ? ` · ${item.teachers.name}` : ''}
+                        {item.employees?.name ? ` · ${item.employees.name}` : ''}
                         {item.room ? ` · Ruang ${item.room}` : ''}
                       </Typography.Text>
                     }

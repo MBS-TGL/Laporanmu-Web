@@ -11,7 +11,7 @@ import type {
 } from './types'
 
 const SELECT_STR =
-  '*, homeroom_teacher:teachers!classes_homeroom_teacher_id_fkey(name), academic_year:academic_years(name), program:programs(name)'
+  '*, homeroom_employee:employees!classes_homeroom_employee_id_fkey(name), academic_year:academic_years(name), program:programs(name)'
 
 export async function fetchClasses(filters: ClassFilters): Promise<{ data: ClassRow[]; total: number }> {
   const { search, academicYearId, page, pageSize } = filters
@@ -78,6 +78,19 @@ export async function fetchClassesByIds(ids: string[]): Promise<ClassRow[]> {
  * status='active' agar konsisten dengan hitungan ClassDrawer.
  */
 export async function fetchClassGenderCounts(): Promise<Map<string, { total: number; male: number; female: number }>> {
+  const map = new Map<string, { total: number; male: number; female: number }>()
+
+  // Jalur utama: agregat di server (migration 0128). Hanya satu baris per kelas
+  // yang menyeberang jaringan, bukan satu baris per santri.
+  const rpc = await supabase.rpc('class_gender_counts')
+  if (!rpc.error && rpc.data) {
+    for (const row of rpc.data as { class_id: string; total: number; male: number; female: number }[]) {
+      map.set(row.class_id, { total: row.total, male: row.male, female: row.female })
+    }
+    return map
+  }
+
+  // Fallback: perilaku lama, tetap benar bila RPC belum ada di lingkungan ini.
   const { data, error } = await supabase
     .from('students')
     .select('class_id, gender')
@@ -85,7 +98,6 @@ export async function fetchClassGenderCounts(): Promise<Map<string, { total: num
     .is('deleted_at', null)
   if (error) throw error
 
-  const map = new Map<string, { total: number; male: number; female: number }>()
   for (const row of data ?? []) {
     if (!row.class_id) continue
     const entry = map.get(row.class_id) ?? { total: 0, male: 0, female: 0 }
@@ -118,7 +130,7 @@ export async function classNameExists(
 export async function setClassesHomeroomBulk(ids: string[], teacherId: string | null): Promise<void> {
   const { error } = await supabase
     .from('classes')
-    .update({ homeroom_teacher_id: teacherId })
+    .update({ homeroom_employee_id: teacherId })
     .in('id', ids)
   if (error) throw error
 }
@@ -131,7 +143,7 @@ export async function createClass(values: ClassFormValues): Promise<ClassRow> {
       grade: values.grade,
       major: values.major || null,
       academic_year_id: values.academic_year_id,
-      homeroom_teacher_id: values.homeroom_teacher_id || null,
+      homeroom_employee_id: values.homeroom_employee_id || null,
       program_id: values.program_id || null,
     })
     .select('*')
@@ -149,7 +161,7 @@ export async function updateClass(id: string, values: ClassFormValues): Promise<
       grade: values.grade,
       major: values.major || null,
       academic_year_id: values.academic_year_id,
-      homeroom_teacher_id: values.homeroom_teacher_id || null,
+      homeroom_employee_id: values.homeroom_employee_id || null,
       program_id: values.program_id || null,
     })
     .eq('id', id)
@@ -241,7 +253,7 @@ export type ClassImportPayload = {
   grade: string | null
   major: string | null
   academic_year_id: string | null
-  homeroom_teacher_id: string | null
+  homeroom_employee_id: string | null
 }
 
 /** Insert batch hasil impor (dipanggil per-chunk oleh ImportModal) */
@@ -254,7 +266,7 @@ export async function createClassesBulk(rows: ClassImportPayload[]): Promise<num
         grade: r.grade,
         major: r.major,
         academic_year_id: r.academic_year_id,
-        homeroom_teacher_id: r.homeroom_teacher_id,
+        homeroom_employee_id: r.homeroom_employee_id,
       })),
     )
     .select('id')
@@ -264,7 +276,7 @@ export async function createClassesBulk(rows: ClassImportPayload[]): Promise<num
 
 // ─── Class subjects (mata pelajaran per kelas, mantan classSubjectsApi.ts) ──
 const CS_SELECT =
-  '*, subjects(id, name, code, kkm, weekly_hours), teachers(id, name), classes(id, name, grade)'
+  '*, subjects(id, name, code, kkm, weekly_hours), employees(id, name), classes(id, name, grade)'
 
 export async function fetchClassSubjects(classId: string, academicYearId: string): Promise<ClassSubject[]> {
   const { data, error } = await supabase
@@ -285,7 +297,7 @@ export async function saveClassSubjects(classId: string, academicYearId: string,
     p_academic_year_id: academicYearId,
     p_rows: rows.map((r) => ({
       subject_id: r.subject_id,
-      teacher_id: r.teacher_id || '',
+      employee_id: r.employee_id || '',
       kkm_override: r.kkm_override,
     })),
   })
@@ -314,7 +326,7 @@ export async function saveTeacherAssignments(
   rows: { class_id: string; subject_id: string; assigned: boolean }[],
 ): Promise<void> {
   const { error } = await supabase.rpc('save_teacher_assignments', {
-    p_teacher_id: teacherId,
+    p_employee_id: teacherId,
     p_academic_year_id: academicYearId,
     p_rows: rows,
   })
