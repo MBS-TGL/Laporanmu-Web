@@ -20,6 +20,7 @@ import { StatChip } from '../../shared/components/StatChip'
 import { useClassesBrief } from '../students/hooks'
 import { useStudentDetail } from '../students/useStudentDetail'
 import { useStudentWarnings } from './hooks'
+import { MaintenanceDueCard } from './MaintenanceDueCard'
 import { countBySeverity, severityLabel, severityOf, sortWarnings } from './severity'
 
 const DAY_OPTIONS = [
@@ -84,6 +85,8 @@ export function WarningsPage() {
           loading={query.isPending}
         />
       </Space>
+
+      <MaintenanceDueCard />
 
       <Space wrap size={[10, 10]} style={{ marginBottom: 14 }}>
         <Select

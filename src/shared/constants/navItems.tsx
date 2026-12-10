@@ -136,7 +136,7 @@ const ACADEMIC_ITEMS: NavItem[] = [
 const FINANCE_ITEMS: NavItem[] = [
   { to: '/finance', label: 'Biaya & Tagihan', icon: AccountBookOutlined, desc: 'Komponen biaya, tagihan santri, dan riwayat pembayaran', flag: 'module.finance_spp', perm: 'finance:read', badge: 'spp_arrears' },
   { to: '/savings', label: 'Tabungan', icon: TransactionOutlined, desc: 'Rekening, setor-tarik, dan buku tabungan santri', flag: 'module.savings', perm: 'savings:read' },
-  { to: '/inventory', label: 'Inventaris', icon: GoldOutlined, desc: 'Aset dan barang beserta kondisi', flag: 'module.inventory', perm: 'inventory:read' },
+  { to: '/inventory', label: 'Inventaris', icon: GoldOutlined, desc: 'Aset dan barang beserta kondisi', flag: 'module.inventory', perm: 'inventory:read', badge: 'maintenance_due' },
   { to: '/library', label: 'Perpustakaan', icon: BookOutlined, desc: 'Katalog buku dan peminjaman santri', flag: 'module.library', perm: 'library:read', badge: 'library_overdue' },
 ]
 

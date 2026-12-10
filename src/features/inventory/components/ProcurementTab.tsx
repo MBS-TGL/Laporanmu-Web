@@ -23,6 +23,7 @@ import {
   DeleteOutlined,
   DownloadOutlined,
   InboxOutlined,
+  MinusCircleOutlined,
   PlusOutlined,
 } from '@ant-design/icons'
 import dayjs from 'dayjs'
@@ -58,11 +59,15 @@ const rupiah = (value: number) =>
 interface FormState {
   title: string
   description?: string
-  item_name: string
-  category?: string
-  quantity: number
-  unit_price: number
   rkas_item_id?: string
+  items: { item_name: string; category?: string; quantity: number; unit_price: number }[]
+}
+
+const itemSummary = (row: ProcurementRequest): string => {
+  const items = row.items ?? []
+  if (items.length === 0) return row.item_name
+  if (items.length === 1) return items[0].item_name
+  return `${items[0].item_name} +${items.length - 1} lainnya`
 }
 
 /** Pengadaan barang: usul, setujui, lalu terima menjadi barang inventaris. */
@@ -89,7 +94,10 @@ export function ProcurementTab() {
     const q = search.trim().toLowerCase()
     return (query.data ?? []).filter((row) => {
       if (statusFilter && row.status !== statusFilter) return false
-      return !q ? true : `${row.title} ${row.item_name} ${row.category ?? ''}`.toLowerCase().includes(q)
+      const haystack = `${row.title} ${row.item_name} ${row.category ?? ''} ${(row.items ?? [])
+        .map((item) => item.item_name)
+        .join(' ')}`
+      return !q ? true : haystack.toLowerCase().includes(q)
     })
   }, [query.data, search, statusFilter])
 
@@ -99,7 +107,7 @@ export function ProcurementTab() {
       ['Judul', 'Barang', 'Kategori', 'Jumlah', 'Harga satuan', 'Total', 'Status', 'Tanggal', 'RKAS'],
       rows.map((row) => [
         row.title,
-        row.item_name,
+        itemSummary(row),
         row.category ?? '',
         row.quantity,
         Number(row.unit_price),
@@ -122,11 +130,8 @@ export function ProcurementTab() {
       {
         title: values.title,
         description: values.description,
-        item_name: values.item_name,
-        category: values.category,
-        quantity: values.quantity,
-        unit_price: values.unit_price,
         rkas_item_id: values.rkas_item_id,
+        items: values.items,
       },
       {
         onSuccess: () => {
@@ -203,8 +208,14 @@ export function ProcurementTab() {
 
   const columns: TableColumnsType<ProcurementRequest> = [
     { title: 'Usulan', dataIndex: 'title', key: 'title' },
-    { title: 'Barang', dataIndex: 'item_name', key: 'item_name' },
-    { title: 'Qty', dataIndex: 'quantity', key: 'quantity', width: 70, align: 'right' },
+    { title: 'Barang', key: 'items', render: (_, row) => itemSummary(row) },
+    {
+      title: 'Qty',
+      dataIndex: 'quantity',
+      key: 'quantity',
+      width: 70,
+      align: 'right',
+    },
     {
       title: 'Total',
       dataIndex: 'total',
@@ -279,14 +290,13 @@ export function ProcurementTab() {
           renderRow={(row) => (
             <div style={{ display: 'grid', gap: 6, padding: '10px 0' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                <span style={{ fontWeight: 600 }}>{row.item_name}</span>
+                <span style={{ fontWeight: 600 }}>{itemSummary(row)}</span>
                 <Tag color={STATUS_COLOR[row.status]} style={{ marginInlineEnd: 0 }}>
                   {PROCUREMENT_STATUS_LABEL[row.status]}
                 </Tag>
               </div>
               <div style={{ fontSize: 12.5, color: token.colorTextSecondary }}>
-                {row.title} · {row.quantity}× {rupiah(Number(row.unit_price))} ={' '}
-                {rupiah(Number(row.total))}
+                {row.title} · {row.quantity}× · {rupiah(Number(row.total))}
               </div>
               {actions(row)}
             </div>
@@ -320,22 +330,10 @@ export function ProcurementTab() {
         <Form
           form={form}
           layout="vertical"
-          initialValues={{ quantity: 1, unit_price: 0 }}
+          initialValues={{ items: [{ quantity: 1, unit_price: 0 }] }}
         >
           <Form.Item name="title" label="Judul usulan" rules={[{ required: true, message: 'Isi judul' }]}>
             <Input maxLength={160} />
-          </Form.Item>
-          <Form.Item name="item_name" label="Nama barang" rules={[{ required: true, message: 'Isi nama barang' }]}>
-            <Input maxLength={160} />
-          </Form.Item>
-          <Form.Item name="category" label="Kategori">
-            <Input maxLength={60} />
-          </Form.Item>
-          <Form.Item name="quantity" label="Jumlah" rules={[{ required: true }]}>
-            <InputNumber min={1} style={{ width: '100%' }} />
-          </Form.Item>
-          <Form.Item name="unit_price" label="Harga satuan" rules={[{ required: true }]}>
-            <InputNumber min={0} style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item name="rkas_item_id" label="Mata anggaran RKAS">
             <Select
@@ -347,7 +345,77 @@ export function ProcurementTab() {
               loading={rkasQuery.isPending}
             />
           </Form.Item>
-          <Form.Item name="description" label="Keterangan">
+
+          <div style={{ fontWeight: 600, margin: '4px 0 8px' }}>Daftar Barang</div>
+          <Form.List
+            name="items"
+            rules={[
+              {
+                validator: async (_, items) => {
+                  if (!items || items.length === 0) {
+                    throw new Error('Tambahkan minimal satu barang')
+                  }
+                },
+              },
+            ]}
+          >
+            {(fields, { add, remove }, { errors }) => (
+              <>
+                {fields.map((field) => (
+                  <Card
+                    key={field.key}
+                    size="small"
+                    styles={{ body: { padding: 12 } }}
+                    style={{ marginBottom: 8 }}
+                  >
+                    <Form.Item
+                      name={[field.name, 'item_name']}
+                      rules={[{ required: true, message: 'Isi nama barang' }]}
+                      style={{ marginBottom: 8 }}
+                    >
+                      <Input placeholder="Nama barang" maxLength={160} />
+                    </Form.Item>
+                    <Space size={8} wrap>
+                      <Form.Item name={[field.name, 'category']} style={{ marginBottom: 8 }}>
+                        <Input placeholder="Kategori" maxLength={60} />
+                      </Form.Item>
+                      <Form.Item
+                        name={[field.name, 'quantity']}
+                        rules={[{ required: true, message: 'Qty' }]}
+                        style={{ marginBottom: 8 }}
+                      >
+                        <InputNumber min={1} placeholder="Qty" style={{ width: 90 }} />
+                      </Form.Item>
+                      <Form.Item
+                        name={[field.name, 'unit_price']}
+                        rules={[{ required: true, message: 'Harga' }]}
+                        style={{ marginBottom: 8 }}
+                      >
+                        <InputNumber min={0} placeholder="Harga satuan" style={{ width: 150 }} />
+                      </Form.Item>
+                      {fields.length > 1 && (
+                        <Button
+                          type="text"
+                          danger
+                          size="small"
+                          icon={<MinusCircleOutlined />}
+                          onClick={() => remove(field.name)}
+                        >
+                          Hapus
+                        </Button>
+                      )}
+                    </Space>
+                  </Card>
+                ))}
+                <Button type="dashed" block icon={<PlusOutlined />} onClick={() => add({ quantity: 1, unit_price: 0 })}>
+                  Tambah Barang
+                </Button>
+                <Form.ErrorList errors={errors} />
+              </>
+            )}
+          </Form.List>
+
+          <Form.Item name="description" label="Keterangan" style={{ marginTop: 12 }}>
             <Input.TextArea rows={3} maxLength={1000} />
           </Form.Item>
         </Form>

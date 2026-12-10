@@ -3175,3 +3175,10 @@ kini punya penjaga otomatis yang diuji dengan menyuntikkan kembali bug aslinya.
 - **Generate tagihan bulanan** ternyata sudah ada (`GenerateObligationsModal`); tidak diduplikasi.
 - **Verifikasi**: 25 tes finance lulus, `vite build` sukses. `tsc` penuh sempat tertahan error di `documents/*` milik sesi paralel (bukan perubahan ini).
 
+### 2026-12-08 — Pengingat perawatan + pengadaan multi-item (0151–0152)
+- **Pengingat perawatan**: `nav_badges()` (0152) menambah `maintenance_due` = jadwal `asset_maintenance` status `scheduled` dengan tanggal <= hari ini + 7. Badge dipasang di menu Inventaris; notifikasi topbar `asset-maintenance-due` dan kartu `MaintenanceDueCard` di Peringatan Dini.
+- **Badge bukan query klien**: sempat dihitung di `menu.ts`, tetapi tes kontrak menuntut key berasal dari `nav_badges()`. Solusi akhir: satu sumber di RPC, klien kembali tipis.
+- **Pengadaan multi-item (0151)**: tabel `procurement_items`, backfill dari kolom induk, `procurement_receive` membuat satu barang inventaris + mutasi per baris dan menjumlahkan total untuk RKAS. UI memakai `Form.List`.
+- **Rollback**: jika insert barang anak gagal, usulan di-soft-delete (bukan hard delete) — `softDelete.test.ts` menjaga aturan ini.
+- **Verifikasi**: `tsc` bersih, eslint bersih, **188 tes** lulus (inventory, warnings, shared, finance), `vite build` sukses. Skrip: `supabase/tests/verify_procurement_multi_badge.sql`.
+

@@ -249,7 +249,7 @@ export function useCreateProcurement() {
         source: 'MASTER',
         tableName: 'procurement_requests',
         recordId: values.title,
-        newData: { quantity: values.quantity },
+        newData: { item_count: values.items.length },
       })
     },
   })

@@ -63,6 +63,7 @@ const NAV_BADGE_KEYS = new Set([
   'counseling_urgent',
   'students_no_class',
   'attendance_missing',
+  'maintenance_due',
 ])
 
 describe('badge navigasi', () => {

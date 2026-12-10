@@ -170,7 +170,7 @@ export function useNotifications() {
 
     try {
       // Semua pemeriksaan berjalan paralel — saling independen
-      const [reportCardNotif, noClassRes, activeYearsRes, noTeacherRes, violationRes, noPhoneRes] =
+      const [reportCardNotif, noClassRes, activeYearsRes, noTeacherRes, violationRes, noPhoneRes, maintenanceDueRes] =
         await Promise.all([
           day <= 14
             ? checkMonthlyReportCards(prevMonth, prevYear, prevMonthStr)
@@ -200,6 +200,12 @@ export function useNotifications() {
             .from('students')
             .select('id', { count: 'exact', head: true })
             .is('phone', null)
+            .is('deleted_at', null),
+          supabase
+            .from('asset_maintenance')
+            .select('id', { count: 'exact', head: true })
+            .eq('status', 'scheduled')
+            .lte('scheduled_at', localDateOnly(new Date(year, month - 1, day + 7)))
             .is('deleted_at', null),
         ])
 
@@ -269,6 +275,17 @@ export function useNotifications() {
           body: `${noPhoneRes.count} santri tidak bisa menerima rapor via WhatsApp`,
           action: { label: 'Santri', route: '/students' },
           priority: 5,
+        })
+      }
+
+      if (maintenanceDueRes.count && maintenanceDueRes.count > 0) {
+        items.push({
+          id: 'asset-maintenance-due',
+          type: 'warning',
+          title: 'Perawatan aset jatuh tempo',
+          body: `${maintenanceDueRes.count} jadwal dalam 7 hari ke depan atau sudah lewat`,
+          action: { label: 'Perawatan', route: '/inventory?tab=maintenance' },
+          priority: 2,
         })
       }
 

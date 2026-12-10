@@ -4,10 +4,9 @@ import { supabase } from '../../lib/supabase'
  * Angka "butuh tindakan" per menu. Kunci mengikuti `NavItem.badge` di
  * `navItems.tsx`. RPC hanya mengembalikan kunci yang nilainya > 0.
  *
- * Sumber angka: RPC `nav_badges()` (0085, diperluas 0095). Sebagian besar
- * nilainya dibaca dari `task_center()` (0082) supaya sidebar dan Pusat Tugas
- * tidak pernah menampilkan angka berbeda. Jangan menambah query duplikat di
- * sini — tambahkan field di `task_center()` lalu petakan di `nav_badges()`.
+ * Sumber angka: RPC `nav_badges()` (0085, diperluas 0095/0097/0152).
+ * Sebagian besar nilainya dibaca dari `task_center()` (0082) supaya sidebar
+ * dan Pusat Tugas tidak pernah menampilkan angka berbeda.
  */
 export type NavBadges = Record<string, number>
 

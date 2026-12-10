@@ -110,6 +110,15 @@ export const PROCUREMENT_STATUS_LABEL: Record<ProcurementStatus, string> = {
   purchased: 'Diterima',
 }
 
+export interface ProcurementItem {
+  id: string
+  item_name: string
+  category: string | null
+  quantity: number
+  unit_price: number
+  total: number
+}
+
 export interface ProcurementRequest {
   id: string
   title: string
@@ -124,16 +133,21 @@ export interface ProcurementRequest {
   rkas_item_id: string | null
   rkas?: { label: string } | null
   requester?: { name: string } | null
+  items?: ProcurementItem[]
+}
+
+export interface ProcurementItemInput {
+  item_name: string
+  category?: string
+  quantity: number
+  unit_price: number
 }
 
 export interface ProcurementFormValues {
   title: string
   description?: string
-  item_name: string
-  category?: string
-  quantity: number
-  unit_price: number
   rkas_item_id?: string
+  items: ProcurementItemInput[]
 }
 
 // ─── Perawatan aset (0142) ─────────────────────────────────────────────────
