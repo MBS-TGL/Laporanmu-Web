@@ -142,6 +142,9 @@ kini punya penjaga otomatis yang diuji dengan menyuntikkan kembali bug aslinya.
 
 - **deleteTahfidz hard delete pada tabel ber-deleted_at.** 	ahfidz_records punya deleted_at dan semua pembacaan halaqah memfilter deleted_at is null, tetapi hapusnya permanen. Riwayat capaian santri hilang dan tidak ada halaman Arsip untuk tahfidz. Diganti softDelete(). Penjaga baru src/shared/softDelete.test.ts membangun peta tabel->kolom dari SELURUH migrasi lalu menolak .delete() pada tabel ber-deleted_at; dari 36 titik hard delete hanya satu yang melanggar.
 
+- **Kegagalan query tampil sebagai 'belum ada data' (7 titik).** UI-PATTERN §10 melarangnya, dan akibatnya bukan kosmetik: di YearsTab pengguna mengira belum ada tahun akademik lalu MENAMBAH periode duplikat; di YudisiumTab kelas yang datanya gagal terlihat kosong. Polanya data ?? [] (total 0), data?.days ?? {} (reduce 0), atau baris kosong. Ketujuh: StudentSubjectRecap, StudentAttendanceRecap, ClassDrawer, cbt/ResultsTab, gate/HistoryDrawer, academic-years/YearsTab, documents/YudisiumTab. Semua kini punya cabang isError + Alert + refetch. Penjaga: src/shared/fiveState.test.ts (memindai src/**/tabs/**).
+  - Dua koreksi penjaga sebelum dikirim: sinyal <Empty terlalu luas (menuduh prompt 'Pilih kelas…' di DocTabs), dan message.error BUKAN penanganan error query — lima berkas nyaris lolos karena itu.
+
 - **Pemeriksaan yang HASILNYA NEGATIF (dicatat agar tidak diulang).**
   - Tidak ada satu pun `security definer` tanpa `set search_path` di seluruh
     migrasi (vektor privilege escalation sudah tertutup).
@@ -3048,4 +3051,15 @@ kini punya penjaga otomatis yang diuji dengan menyuntikkan kembali bug aslinya.
 - **Prestasi tidak diduplikasi**: `student_achievements` sudah ada dan dipakai tab Rekap Prestasi.
 - **Verifikasi**: `tsc -b` bersih, eslint bersih, `vite build` sukses, **1066/1066** tes lulus.
 - **Migrasi yang harus dijalankan**: `0130`, `0131`, `0132` (berurutan).
+
+### 2026-12-08 â€” 8 role unit kerja (0133)
+- **Role**: `treasurer`, `librarian`, `gatekeeper`, `facilities`, `counselor`, `warden`, `admissions`, `coach`. Semua satu kata.
+- **Label**: Bendahara, Pustakawan, Satpam, Sarana & Prasarana, Guru BK, Musyrif Asrama, PPDB, Pembina Ekskul.
+- **Pola izin**: `operationalRole(writeModules, readModules)` di `permissions.ts` â€” tulis hanya modul tugasnya, sisanya `:read`, plus `STAFF_BASE` (dashboard/tasks/announcements/helpdesk read + helpdesk:create).
+- **Gotcha utama**: `is_staff()` dan `is_staff_writer()` dulu mencocokkan **nama role keras**. Role baru akan ditolak RLS meski punya izin. 0133 mengganti `is_staff()` menjadi "semua role non-pending" dan memperluas `is_staff_writer()` dengan 8 role baru. Pola ini wajib diingat untuk role berikutnya.
+- **Privasi**: `counseling:read` dan `health:read` dicabut dari guru (di 0120 untuk DB baru, di 0133 untuk DB yang sudah jalan). Catatan: policy SELECT tetap `is_staff()`, jadi pembatasan ini baru berlaku di UI/menu; membaca langsung lewat API masih mungkin sampai policy SELECT tabel BK/UKS dipersempit.
+- **Penjaga**: `migration.test.ts` membandingkan seed `0133` dengan `DEFAULT_ROLES` untuk 8 role (Set), memastikan semua ditandai `role_overrides`, punya nilai enum, dan guru tidak punya izin BK/UKS.
+- **Verifikasi**: `tsc` bersih, eslint bersih, `vite build` sukses, **1096/1096** tes lulus. Skrip: `supabase/tests/verify_operational_roles.sql`.
+- **Catatan rollout**: bila `rbac.enforce_db` masih `false`, `has_permission()` mengembalikan true untuk semua orang â€” artinya pembatasan role baru hanya berlaku di UI. Nyalakan flag setelah verifikasi.
+- **Yang sengaja tidak dibuat**: `cashier` (gabung bendahara), `principal`, `cbt_operator`, `halaqah_supervisor`, `auditor`. `coach` sudah mewakili Pembina Ekskul.
 
