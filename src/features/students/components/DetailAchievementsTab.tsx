@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, Grid, Spin, Table, Tag, theme, type TableColumnsType } from 'antd'
+import { App, Button, Grid, Spin, Table, Tag, theme, type TableColumnsType } from 'antd'
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import dayjs from 'dayjs'
 import { CardList, CardRow } from '../../../shared/components/CardList'
@@ -20,6 +20,7 @@ interface Props {
  */
 export function DetailAchievementsTab({ studentId, canWrite }: Props) {
   const { token } = theme.useToken()
+  const { message } = App.useApp()
   const screens = Grid.useBreakpoint()
   const isMobile = !screens.md
   const query = useAchievements(studentId)
@@ -188,7 +189,12 @@ export function DetailAchievementsTab({ studentId, canWrite }: Props) {
                   semester: null,
                 },
               },
-              { onSuccess: () => setOpen(false) },
+              {
+                onSuccess: () => setOpen(false),
+                // Tahun terkunci membekukan `student_achievements`; kegagalan
+                // harus terlihat, bukan meninggalkan modal tanpa penjelasan.
+                onError: (err: Error) => message.error(err.message || 'Gagal menyimpan prestasi'),
+              },
             )
           }
         />

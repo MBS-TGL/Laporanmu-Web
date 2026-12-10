@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import {
+  App,
   Button,
   Card,
   Empty,
@@ -41,6 +42,7 @@ const TYPE_OPTIONS = [
 /** Rekap prestasi lintas santri/kelas/tahun. Tab di `/students?tab=prestasi`. */
 export function AchievementTab({ active }: { active: boolean }) {
   const { token } = theme.useToken()
+  const { message } = App.useApp()
   const screens = Grid.useBreakpoint()
   const { canWrite } = usePermissions()
 
@@ -360,7 +362,12 @@ export function AchievementTab({ active }: { active: boolean }) {
                   semester: semester ?? null,
                 },
               },
-              { onSuccess: () => setFormOpen(false) },
+              {
+                onSuccess: () => setFormOpen(false),
+                // Sejak tahun ajaran dikunci ikut membekukan `student_achievements`,
+                // simpan bisa ditolak. Tanpa pesan, pengguna mengira tersimpan.
+                onError: (err: Error) => message.error(err.message || 'Gagal menyimpan prestasi'),
+              },
             )
           }}
         />

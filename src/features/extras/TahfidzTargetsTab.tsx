@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { Button, Card, Empty, Grid, InputNumber, Progress, Table, Tag, theme } from 'antd'
+import { App, Button, Card, Empty, Grid, InputNumber, Progress, Table, Tag, theme } from 'antd'
 import { SaveOutlined, StarOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import { useActiveYear } from '../../shared/hooks/useActiveYear'
@@ -15,6 +15,7 @@ import type { TahfidzTarget } from './api'
  */
 export function TahfidzTargetsTab() {
   const { token } = theme.useToken()
+  const { message } = App.useApp()
   const screens = Grid.useBreakpoint()
   const { year, years, setYear } = useActiveYear()
   const yearId = year?.id
@@ -33,17 +34,22 @@ export function TahfidzTargetsTab() {
       const next = Array.from({ length: row.target_juz }, (_, i) => i + 1).find((j) => !done.has(j))
       if (!next) return
       done.add(next)
-      save.mutate({
-        id: row.id,
-        academic_year_id: row.academic_year_id,
-        student_id: row.student_id,
-        class_id: row.class_id,
-        target_juz: row.target_juz,
-        completed_juz: [...done].sort((a, b) => a - b),
-        note: row.note,
-      })
+      save.mutate(
+        {
+          id: row.id,
+          academic_year_id: row.academic_year_id,
+          student_id: row.student_id,
+          class_id: row.class_id,
+          target_juz: row.target_juz,
+          completed_juz: [...done].sort((a, b) => a - b),
+          note: row.note,
+        },
+        // Tahun terkunci membekukan `tahfidz_targets`. Tanpa pesan, centang
+        // juz terlihat seperti tersimpan padahal ditolak server.
+        { onError: (err: Error) => message.error(err.message || 'Gagal menyimpan capaian juz') },
+      )
     },
-    [save],
+    [save, message],
   )
 
   const columns: ColumnsType<TahfidzTarget> = useMemo(
@@ -153,7 +159,10 @@ export function TahfidzTargetsTab() {
                 completed_juz: [],
                 note: null,
               },
-              { onSuccess: () => setNewStudent(undefined) },
+              {
+                onSuccess: () => setNewStudent(undefined),
+                onError: (err: Error) => message.error(err.message || 'Gagal menyimpan target tahfidz'),
+              },
             )
           }}
         >
