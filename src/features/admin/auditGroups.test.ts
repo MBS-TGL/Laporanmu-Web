@@ -56,7 +56,7 @@ describe('groupAuditLogs', () => {
   it('tidak menggabungkan bila tabelnya berbeda', () => {
     const groups = groupAuditLogs([
       log({ id: '1', table_name: 'students' }),
-      log({ id: '2', table_name: 'teachers' }),
+      log({ id: '2', table_name: 'employees' }),
     ])
     expect(groups).toHaveLength(2)
   })

@@ -438,7 +438,7 @@ export function StorageTab({ active }: { active: boolean }) {
             <div style={{ padding: '12px 16px', fontSize: 12.5, color: token.colorTextSecondary }}>
               Memindai tiap bucket (maks 3 level) dan mencocokkannya dengan URL yang dirujuk
               <code style={{ margin: '0 4px' }}>profiles.avatar_url</code>,
-              <code style={{ margin: '0 4px' }}>students/teachers.photo_url</code>, lampiran tugas pembinaan, dan logo
+              <code style={{ margin: '0 4px' }}>students/employees.photo_url</code>, lampiran tugas pembinaan, dan logo
               sekolah. File di folder <code>_trash</code> diabaikan.
             </div>
             {isMobile ? (

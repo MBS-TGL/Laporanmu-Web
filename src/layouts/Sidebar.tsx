@@ -317,7 +317,7 @@ export function Sidebar({ collapsed = false, onNavigate, showEntity = false, tal
   // Item paling spesifik yang cocok dengan path saat ini (/rapor/arsip > /rapor)
   const activeItem = useMemo(() => {
     const matches = allItems.filter((item) => matchesLocation(item.to, location.pathname, location.search))
-    // Item bertab (mis. /teachers?tab=workload) menang atas item path polos.
+    // Item bertab (mis. /employees?tab=workload) menang atas item path polos.
     return matches.sort((a, b) => {
       const tabRank = Number(b.to.includes('?')) - Number(a.to.includes('?'))
       return tabRank || b.to.length - a.to.length

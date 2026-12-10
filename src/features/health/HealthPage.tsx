@@ -28,6 +28,7 @@ import {
   EyeOutlined,
   FileAddOutlined,
   FileExcelOutlined,
+  HistoryOutlined,
   FileTextOutlined,
   ImportOutlined,
   MedicineBoxOutlined,
@@ -39,6 +40,7 @@ import {
 } from '@ant-design/icons'
 import dayjs from 'dayjs'
 import { PageHeader } from '../../shared/components/PageHeader'
+import { TabBar } from '../../shared/components/TabBar'
 import { StatChip } from '../../shared/components/StatChip'
 import { StatusTag } from '../../shared/components/StatusTag'
 import { usePermissions } from '../../shared/hooks/useProfile'
@@ -49,7 +51,6 @@ import { HEALTH_CODEC, HEALTH_VIEW_PARAMS } from './healthView'
 import { useStudentDetail } from '../students/useStudentDetail'
 import { supabase } from '../../lib/supabase'
 import {
-  useAdjustMedicineStock,
   useDeleteHealthLogsBulk,
   useCreateHealthLog,
   useCreateMedicine,
@@ -57,6 +58,7 @@ import {
   useDeleteMedicine,
   useHealthLogs,
   useMedicines,
+  useCreateMedicineMovement,
   useUpdateHealthLogStatus,
   useUpdateMedicine,
 } from './hooks'
@@ -72,8 +74,19 @@ import { ExportModal } from './components/ExportModal'
 import { ImportModal } from './components/ImportModal'
 import { MedicineModal } from './components/MedicineModal'
 import { RestockModal } from './components/RestockModal'
+import { MedicineHistoryModal } from './components/MedicineHistoryModal'
 
 type TabKey = 'rekam' | 'observasi' | 'stok'
+
+/**
+ * Dua tingkat: layanan kesehatan vs logistik obat. "Stok Obat" adalah
+ * inventaris, bukan rekam layanan, jadi tidak sejajar dengan Rekam/Observasi
+ * (docs/UI-PATTERN.md §1a). Key `?tab=` tetap key sub.
+ */
+const HEALTH_GROUPS: { key: string; label: string; subs: TabKey[] }[] = [
+  { key: 'service', label: 'Layanan', subs: ['rekam', 'observasi'] },
+  { key: 'medicine', label: 'Obat', subs: ['stok'] },
+]
 
 export function HealthPage() {
   const { message } = App.useApp()
@@ -93,6 +106,8 @@ export function HealthPage() {
   const statusFilter = healthView.status
   const classFilter = healthView.className || 'all'
   const tab = healthView.tab
+  const activeGroup =
+    HEALTH_GROUPS.find((group) => group.subs.includes(tab)) ?? HEALTH_GROUPS[0]
   // Tab dan filter ditulis bersama: setSearchParams menangkap searchParams dari
   // render saat handler dibuat, jadi dua panggilan berurutan saling menimpa.
   const setTab = (next: TabKey) => setHealthView({ tab: next })
@@ -105,6 +120,7 @@ export function HealthPage() {
   const [medicineOpen, setMedicineOpen] = useState(false)
   const [editingMedicine, setEditingMedicine] = useState<HealthMedicine | null>(null)
   const [restockMedicine, setRestockMedicine] = useState<HealthMedicine | null>(null)
+  const [historyMedicine, setHistoryMedicine] = useState<HealthMedicine | null>(null)
   const [logImportOpen, setLogImportOpen] = useState(false)
   const [medImportOpen, setMedImportOpen] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
@@ -127,7 +143,7 @@ export function HealthPage() {
   const createMedicineMutation = useCreateMedicine()
   const updateMedicineMutation = useUpdateMedicine()
   const deleteMedicineMutation = useDeleteMedicine()
-  const adjustStockMutation = useAdjustMedicineStock()
+  const movementMutation = useCreateMedicineMovement()
 
   const today = useMemo(() => dayjs().format('YYYY-MM-DD'), [])
   const filters = useMemo(
@@ -313,24 +329,24 @@ export function HealthPage() {
   const handleRestock = (amount: number, note: string) => {
     if (!restockMedicine) return
     const target = restockMedicine
-    adjustStockMutation.mutate(
-      { id: target.id, stock: target.stock + amount },
-      {
-        onSuccess: () => {
-          message.success(`Stok ${target.name} +${amount} ${target.unit}`)
-          setRestockMedicine(null)
-          void logAudit({
-            action: 'UPDATE',
-            source: 'OPERATIONAL',
-            tableName: 'health_medicines',
-            recordId: target.id,
-            oldData: { stock: target.stock },
-            newData: { stock: target.stock + amount, restock: amount, note: note || null },
-          })
+    void supabase.auth.getUser().then(({ data: userData }) => {
+      movementMutation.mutate(
+        {
+          medicineId: target.id,
+          kind: 'in',
+          quantity: amount,
+          note: note || null,
+          actorId: userData.user?.id ?? null,
         },
-        onError: (err: Error) => message.error(err.message || 'Gagal menambah stok'),
-      },
-    )
+        {
+          onSuccess: () => {
+            message.success(`Stok ${target.name} +${amount} ${target.unit}`)
+            setRestockMedicine(null)
+          },
+          onError: (err: Error) => message.error(err.message || 'Gagal menambah stok'),
+        },
+      )
+    })
   }
 
   // ---------------- kolom tabel ----------------
@@ -467,10 +483,18 @@ export function HealthPage() {
     {
       title: 'Aksi',
       key: 'actions',
-      width: 120,
+      width: 150,
       render: (_, m) =>
         canWrite || canDelete ? (
           <Space size="small">
+            <Tooltip title="Riwayat Stok">
+              <Button
+                size="small"
+                type="text"
+                icon={<HistoryOutlined />}
+                onClick={() => setHistoryMedicine(m)}
+              />
+            </Tooltip>
             {canWrite && (
               <Tooltip title="Tambah Stok">
                 <Button
@@ -649,9 +673,39 @@ export function HealthPage() {
         }}
       />
 
+      <TabBar
+        variant="underline"
+        idPrefix="health"
+        label="Bagian kesehatan"
+        items={HEALTH_GROUPS.map((group) => ({
+          key: group.key,
+          label: group.label,
+        }))}
+        value={activeGroup.key}
+        onChange={(groupKey) => {
+          const target = HEALTH_GROUPS.find((group) => group.key === groupKey)
+          if (target) setTab(target.subs[0])
+        }}
+      />
+      {activeGroup.subs.length > 1 && (
+        <TabBar
+          variant="pill"
+          idPrefix={`health-${activeGroup.key}`}
+          label={`Bagian ${activeGroup.label}`}
+          items={[
+            { key: 'rekam', label: 'Rekam Medis' },
+            { key: 'observasi', label: 'Observasi' },
+          ].filter((item) => activeGroup.subs.includes(item.key as TabKey))}
+          value={tab}
+          onChange={(key) => setTab(key as TabKey)}
+        />
+      )}
       <Tabs
         activeKey={tab}
         onChange={(k) => setTab(k as TabKey)}
+        // Bar tab AntD disembunyikan: navigasi dua tingkat dirender TabBar di
+        // atas, supaya tidak ada dua baris underline yang tampak sederajat.
+        renderTabBar={() => <></>}
         items={[
           {
             key: 'rekam',
@@ -1102,9 +1156,14 @@ export function HealthPage() {
       <RestockModal
         open={restockMedicine !== null}
         medicine={restockMedicine}
-        submitting={adjustStockMutation.isPending}
+        submitting={movementMutation.isPending}
         onCancel={() => setRestockMedicine(null)}
         onSubmit={handleRestock}
+      />
+
+      <MedicineHistoryModal
+        medicine={historyMedicine}
+        onClose={() => setHistoryMedicine(null)}
       />
 
       <DetailDrawer

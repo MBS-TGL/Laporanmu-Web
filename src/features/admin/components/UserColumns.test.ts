@@ -33,7 +33,7 @@ function makeCtx(): UserColumnsCtx {
     setDetailProfile: () => {},
     lastLogins: {},
     roleMetas: [],
-    teacherByProfileId: new Map(),
+    employeeByProfileId: new Map(),
     disp: (email: string) => email,
     saving: false,
     onSave: () => {},

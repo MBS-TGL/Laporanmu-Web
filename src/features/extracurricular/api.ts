@@ -12,7 +12,7 @@ import type {
 export async function fetchActivity(): Promise<Activity[]> {
   const { data, error } = await supabase
     .from('extracurriculars')
-    .select('*, teachers(id, name), members:extracurricular_members(count)')
+    .select('*, employees(id, name), members:extracurricular_members(count)')
     .is('deleted_at', null)
     // Hitung hanya anggota aktif — tanpa filter ini anggota yang sudah
     // dikeluarkan (soft delete) tetap terhitung di count embed (PostgREST
@@ -28,7 +28,7 @@ export async function createActivity(values: ActivityFormValues): Promise<Activi
     .from('extracurriculars')
     .insert({
       name: values.name.trim(),
-      coach_id: values.coach_id || null,
+      coach_employee_id: values.coach_employee_id || null,
       schedule: values.schedule?.trim() || null,
       place: values.place?.trim() || null,
       description: values.description?.trim() || null,
@@ -44,7 +44,7 @@ export async function updateActivity(id: string, values: ActivityFormValues): Pr
     .from('extracurriculars')
     .update({
       name: values.name.trim(),
-      coach_id: values.coach_id || null,
+      coach_employee_id: values.coach_employee_id || null,
       schedule: values.schedule?.trim() || null,
       place: values.place?.trim() || null,
       description: values.description?.trim() || null,
@@ -79,7 +79,7 @@ export async function bulkCreateActivity(values: ActivityFormValues[]): Promise<
     const { error } = await supabase.from('extracurriculars').insert(
       chunk.map((v) => ({
         name: v.name.trim(),
-        coach_id: v.coach_id || null,
+        coach_employee_id: v.coach_employee_id || null,
         schedule: v.schedule?.trim() || null,
         place: v.place?.trim() || null,
         description: v.description?.trim() || null,

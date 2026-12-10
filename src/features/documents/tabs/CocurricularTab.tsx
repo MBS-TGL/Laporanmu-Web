@@ -1,20 +1,50 @@
 import { useMemo, useState } from 'react'
-import { App, Button, Card, Empty, Grid, Input, Select, Space, Table, Tag, Typography, type TableColumnsType } from 'antd'
+import dayjs from 'dayjs'
+import {
+  App,
+  Button,
+  Card,
+  DatePicker,
+  Empty,
+  Grid,
+  Input,
+  Select,
+  Space,
+  Table,
+  Tag,
+  Typography,
+  type TableColumnsType,
+} from 'antd'
 import { SaveOutlined } from '@ant-design/icons'
 import { usePermissions } from '../../../shared/hooks/useProfile'
 import { useTablePagination } from '../../../shared/hooks/useTablePagination'
-import { useActiveAcademicYear, useCocurricularDims, useCocurricularScores, useSaveCocurricularScores } from '../hooks'
+import { useAppSetting } from '../../../shared/hooks/useAppSettings'
+import {
+  useActiveAcademicYear,
+  useCocurricularDims,
+  useCocurricularMeetingScores,
+  useCocurricularScores,
+  useSaveCocurricularMeetingScores,
+  useSaveCocurricularScores,
+} from '../hooks'
 import { useReportCardClasses, useReportCardStudents } from '../../report-cards/hooks'
 import { CocurricularListMobile } from '../components/CocurricularListMobile'
 import {
   COCURRICULAR_PREDICATES,
+  type CocurricularMeetingInput,
   type CocurricularPredicate,
   type CocurricularScoreInput,
 } from '../api'
 
 type Semester = 'Odd' | 'Even'
 
-/** Grid santri x dimensi untuk memasukkan predikat kokurikuler. */
+interface StudentRow {
+  id: string
+  name: string
+  registration_code?: string
+}
+
+/** Input kokurikuler: satu dimensi per tampilan, bukan grid 8 kolom. */
 export function CocurricularTab({ active }: { active: boolean }) {
   const { message } = App.useApp()
   const { canWrite } = usePermissions()
@@ -22,20 +52,36 @@ export function CocurricularTab({ active }: { active: boolean }) {
 
   const [classId, setClassId] = useState<string | undefined>()
   const [semester, setSemester] = useState<Semester>('Odd')
+  const [dimId, setDimId] = useState<string | undefined>()
+  const [meetingDate, setMeetingDate] = useState(() => dayjs().format('YYYY-MM-DD'))
   /** Kunci `${studentId}:${dimId}` → predikat & deskripsi lokal */
   const [drafts, setDrafts] = useState<Map<string, { predicate: CocurricularPredicate; description: string }>>(new Map())
 
   const activeYear = useActiveAcademicYear()
   const ayId = activeYear.data?.id
 
+  const modeSetting = useAppSetting<{ mode?: string }>('cocurricular.mode', { mode: 'semester' })
+  const mode = modeSetting.mode === 'meeting' ? 'meeting' : 'semester'
+
   const classesQuery = useReportCardClasses()
   const studentsQuery = useReportCardStudents(classId)
   const dimsQuery = useCocurricularDims()
-  const scoresQuery = useCocurricularScores(classId, ayId, semester)
-  const saveMutation = useSaveCocurricularScores()
+  const semesterScoresQuery = useCocurricularScores(classId, ayId, semester, mode === 'semester')
+  const meetingScoresQuery = useCocurricularMeetingScores(
+    classId,
+    ayId,
+    semester,
+    meetingDate,
+    mode === 'meeting',
+  )
+  const saveSemesterMutation = useSaveCocurricularScores()
+  const saveMeetingMutation = useSaveCocurricularMeetingScores()
+  const scoresQuery = mode === 'meeting' ? meetingScoresQuery : semesterScoresQuery
+  const saving = mode === 'meeting' ? saveMeetingMutation.isPending : saveSemesterMutation.isPending
 
   const dims = useMemo(() => dimsQuery.data ?? [], [dimsQuery.data])
   const students = useMemo(() => studentsQuery.data ?? [], [studentsQuery.data])
+  const selectedDim = dims.find((dim) => dim.id === dimId) ?? dims[0]
 
   const savedByCell = useMemo(() => {
     const map = new Map<string, { predicate: CocurricularPredicate; description: string | null }>()
@@ -45,17 +91,17 @@ export function CocurricularTab({ active }: { active: boolean }) {
     return map
   }, [scoresQuery.data])
 
-  const cellValue = (studentId: string, dimId: string) => {
-    const draft = drafts.get(`${studentId}:${dimId}`)
+  const cellValue = (studentId: string, dimensionId: string) => {
+    const draft = drafts.get(`${studentId}:${dimensionId}`)
     if (draft) return draft
-    const saved = savedByCell.get(`${studentId}:${dimId}`)
+    const saved = savedByCell.get(`${studentId}:${dimensionId}`)
     if (saved) return { predicate: saved.predicate, description: saved.description ?? '' }
     return null
   }
 
-  const setCell = (studentId: string, dimId: string, patch: Partial<{ predicate: CocurricularPredicate; description: string }>) => {
-    const key = `${studentId}:${dimId}`
-    const current = cellValue(studentId, dimId) ?? { predicate: 'Baik' as CocurricularPredicate, description: '' }
+  const setCell = (studentId: string, dimensionId: string, patch: Partial<{ predicate: CocurricularPredicate; description: string }>) => {
+    const key = `${studentId}:${dimensionId}`
+    const current = cellValue(studentId, dimensionId) ?? { predicate: 'Baik' as CocurricularPredicate, description: '' }
     setDrafts((prev) => new Map(prev).set(key, { ...current, ...patch }))
   }
 
@@ -66,19 +112,35 @@ export function CocurricularTab({ active }: { active: boolean }) {
       message.warning('Tahun ajaran aktif belum ditentukan')
       return
     }
-    const rows: CocurricularScoreInput[] = []
-    for (const [key, value] of drafts) {
-      const [studentId, dimId] = key.split(':')
-      rows.push({
+    const base = [...drafts.entries()].map(([key, value]) => {
+      const [studentId, keyDimId] = key.split(':')
+      return {
         student_id: studentId,
-        dim_id: dimId,
+        dim_id: keyDimId,
         academic_year_id: ayId,
         semester,
         predicate: value.predicate,
         description: value.description.trim() || null,
+      }
+    })
+
+    if (mode === 'meeting') {
+      const rows: CocurricularMeetingInput[] = base.map((row) => ({
+        ...row,
+        meeting_date: meetingDate,
+      }))
+      saveMeetingMutation.mutate(rows, {
+        onSuccess: () => {
+          message.success(`${rows.length} nilai pertemuan tersimpan`)
+          setDrafts(new Map())
+        },
+        onError: (err: Error) => message.error(err.message || 'Gagal menyimpan nilai pertemuan'),
       })
+      return
     }
-    saveMutation.mutate(rows, {
+
+    const rows: CocurricularScoreInput[] = base
+    saveSemesterMutation.mutate(rows, {
       onSuccess: () => {
         message.success(`${rows.length} nilai kokurikuler tersimpan`)
         setDrafts(new Map())
@@ -87,53 +149,58 @@ export function CocurricularTab({ active }: { active: boolean }) {
     })
   }
 
-  const columns: TableColumnsType<{ id: string; name: string; registration_code?: string }> = [
+  const pg = useTablePagination(students.length, { label: 'santri', defaultPageSize: 15 })
+
+  const columns: TableColumnsType<StudentRow> = [
     {
       title: 'Santri',
       key: 'name',
-      fixed: 'left',
-      width: 200,
-      render: (_, s) => (
+      width: 280,
+      render: (_, student) => (
         <div>
-          <div style={{ fontWeight: 600 }}>{s.name}</div>
-          {s.registration_code && (
-            <div style={{ fontSize: 11.5, color: '#888' }}>{s.registration_code}</div>
+          <div style={{ fontWeight: 600 }}>{student.name}</div>
+          {student.registration_code && (
+            <div style={{ fontSize: 11.5, color: '#888' }}>{student.registration_code}</div>
           )}
         </div>
       ),
     },
-    ...dims.map((dim) => ({
-      title: dim.name,
-      key: dim.id,
+    {
+      title: 'Predikat',
+      key: 'predicate',
       width: 190,
-      render: (_: unknown, s: { id: string; name: string }) => {
-        const value = cellValue(s.id, dim.id)
+      render: (_, student) => {
+        const value = selectedDim ? cellValue(student.id, selectedDim.id) : null
         return (
-          <div style={{ display: 'grid', gap: 4 }}>
-            <Select
-              size="small"
-              placeholder="Pilih predikat"
-              value={value?.predicate}
-              options={COCURRICULAR_PREDICATES.map((p) => ({ value: p, label: p }))}
-              disabled={!canWrite || !active}
-              onChange={(p) => setCell(s.id, dim.id, { predicate: p })}
-              aria-label={`Predikat ${dim.name} untuk ${s.name}`}
-            />
-            <Input
-              size="small"
-              placeholder="Deskripsi (opsional)"
-              value={value?.description ?? ''}
-              disabled={!canWrite || !active}
-              onChange={(e) => setCell(s.id, dim.id, { description: e.target.value })}
-              aria-label={`Deskripsi ${dim.name} untuk ${s.name}`}
-            />
-          </div>
+          <Select
+            style={{ width: '100%' }}
+            placeholder="Pilih predikat"
+            value={value?.predicate}
+            options={COCURRICULAR_PREDICATES.map((p) => ({ value: p, label: p }))}
+            disabled={!canWrite || !active || !selectedDim}
+            onChange={(p) => selectedDim && setCell(student.id, selectedDim.id, { predicate: p })}
+            aria-label={selectedDim ? `Predikat ${selectedDim.name} untuk ${student.name}` : undefined}
+          />
         )
       },
-    })),
+    },
+    {
+      title: 'Deskripsi (opsional)',
+      key: 'description',
+      render: (_, student) => {
+        const value = selectedDim ? cellValue(student.id, selectedDim.id) : null
+        return (
+          <Input
+            placeholder="Catatan singkat untuk rapor"
+            value={value?.description ?? ''}
+            disabled={!canWrite || !active || !selectedDim}
+            onChange={(event) => selectedDim && setCell(student.id, selectedDim.id, { description: event.target.value })}
+            aria-label={selectedDim ? `Deskripsi ${selectedDim.name} untuk ${student.name}` : undefined}
+          />
+        )
+      },
+    },
   ]
-
-  const pg = useTablePagination(students.length, { label: 'santri', defaultPageSize: 15 })
 
   if (activeYear.isPending) {
     return <Typography.Text type="secondary">Memuat tahun ajaran…</Typography.Text>
@@ -142,8 +209,11 @@ export function CocurricularTab({ active }: { active: boolean }) {
     return <Empty description="Belum ada tahun ajaran aktif. Aktifkan satu di menu Tahun Akademik." />
   }
   if (dims.length === 0) {
-    return <Empty description="Belum ada dimensi kokurikuler. Tambahkan di tab Dimensi Kokurikuler." />
+    return <Empty description="Belum ada dimensi kokurikuler. Atur di tab Profil Lulusan." />
   }
+
+  const showDimensionPicker = screens.md !== false
+  const pageStudents = students.slice((pg.page - 1) * pg.pageSize, pg.page * pg.pageSize)
 
   return (
     <div style={{ display: 'grid', gap: 14 }}>
@@ -153,7 +223,7 @@ export function CocurricularTab({ active }: { active: boolean }) {
             showSearch
             optionFilterProp="label"
             placeholder="Pilih kelas"
-            style={{ minWidth: 180 }}
+            style={{ minWidth: 190 }}
             value={classId}
             options={(classesQuery.data ?? []).map((c) => ({ value: c.id, label: c.name }))}
             onChange={(v) => {
@@ -163,7 +233,7 @@ export function CocurricularTab({ active }: { active: boolean }) {
             aria-label="Pilih kelas"
           />
           <Select
-            style={{ width: 120 }}
+            style={{ width: 170 }}
             value={semester}
             options={[{ value: 'Odd', label: 'Semester Ganjil' }, { value: 'Even', label: 'Semester Genap' }]}
             onChange={(v) => {
@@ -172,19 +242,46 @@ export function CocurricularTab({ active }: { active: boolean }) {
             }}
             aria-label="Pilih semester"
           />
+          {mode === 'meeting' && (
+            <DatePicker
+              allowClear={false}
+              placeholder="Tanggal pertemuan"
+              value={dayjs(meetingDate)}
+              onChange={(date) => {
+                if (!date) return
+                setMeetingDate(date.format('YYYY-MM-DD'))
+                setDrafts(new Map())
+              }}
+            />
+          )}
+          {showDimensionPicker && (
+            <Select
+              showSearch
+              optionFilterProp="label"
+              style={{ minWidth: 260, maxWidth: 340 }}
+              value={selectedDim?.id}
+              options={dims.map((dim) => ({ value: dim.id, label: dim.name }))}
+              onChange={setDimId}
+              aria-label="Pilih dimensi"
+            />
+          )}
           <Tag color={dirtyCount > 0 ? 'orange' : 'default'}>{dirtyCount} perubahan belum disimpan</Tag>
           <Button
             type="primary"
             icon={<SaveOutlined />}
             onClick={handleSave}
             disabled={!canWrite || dirtyCount === 0}
-            loading={saveMutation.isPending}
+            loading={saving}
           >
             Simpan
           </Button>
         </Space>
         <Typography.Text type="secondary" style={{ display: 'block', marginTop: 8, fontSize: 12 }}>
-          Pilih kelas lalu isi predikat tiap dimensi. Nilai tersimpan per semester dan tahun ajaran aktif.
+          {mode === 'meeting'
+            ? 'Pilih tanggal pertemuan, lalu isi predikat dan deskripsi tiap santri. Nilai disimpan per tanggal.'
+            : showDimensionPicker
+              ? 'Pilih dimensi, lalu isi predikat dan deskripsi tiap santri. Nilai tersimpan per semester dan tahun ajaran aktif.'
+              : 'Isi predikat dan deskripsi tiap dimensi. Nilai tersimpan per semester dan tahun ajaran aktif.'}
         </Typography.Text>
       </Card>
 
@@ -199,9 +296,10 @@ export function CocurricularTab({ active }: { active: boolean }) {
             </Button>
           </div>
         </Card>
-      ) : screens.md === false ? (
+      ) : !showDimensionPicker ? (
         <CocurricularListMobile
-          students={students}
+          students={pageStudents}
+          total={students.length}
           dims={dims}
           loading={studentsQuery.isPending}
           canWrite={canWrite}
@@ -220,7 +318,6 @@ export function CocurricularTab({ active }: { active: boolean }) {
           dataSource={students}
           loading={studentsQuery.isPending}
           pagination={pg.pagination}
-          scroll={{ x: 'max-content' }}
           locale={{
             emptyText: <Empty description="Tidak ada santri aktif di kelas ini" />,
           }}

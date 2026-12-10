@@ -50,11 +50,11 @@ export interface ClassSubjectInfo {
   id: string
   class_id: string
   subject_id: string
-  teacher_id: string | null
+  employee_id: string | null
   kkm_override: number | null
   classes: { id: string; name: string; grade: string | null } | null
   subjects: { id: string; name: string; code: string | null; kkm: number | null; weekly_hours: number } | null
-  teachers: { id: string; name: string } | null
+  employees: { id: string; name: string } | null
 }
 
 export interface AssessmentStudent {

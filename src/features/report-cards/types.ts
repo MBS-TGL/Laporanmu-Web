@@ -164,8 +164,8 @@ export interface ReportCardClass {
   id: string
   name: string
   grade: string | null
-  homeroom_teacher_id: string | null
-  homeroom_teacher?: { name: string } | null
+  homeroom_employee_id: string | null
+  homeroom_employee?: { name: string } | null
   academic_year_id: string | null
 }
 
@@ -201,6 +201,10 @@ export interface SchoolSettings {
   report_labels?: Partial<ReportLabels> | null
   report_template?: Record<string, unknown> | null
   app_domain?: string | null
+  /** Kota/kabupaten untuk baris tanda tangan dokumen cetak (migrasi 0123). */
+  school_town?: string | null
+  /** Logo lembaga di kanan kop kartu (migrasi 0123). Null = kosong. */
+  agency_logo_url?: string | null
 }
 
 // Baris raport yang sedang diedit di tabel input (gabungan skor + extras)

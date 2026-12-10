@@ -84,7 +84,7 @@ export interface DormImportContext {
   /** Nama kamar existing (lowercase) untuk deteksi duplikat */
   existingNames: string[]
   /** Daftar musyrif untuk resolve nama → id */
-  teachers: { id: string; name: string }[]
+  employees: { id: string; name: string }[]
 }
 
 export interface DormParseResult {

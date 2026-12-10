@@ -5,7 +5,7 @@ import dayjs, { type Dayjs } from 'dayjs'
 import { AppModal } from '../../../shared/components/AppModal'
 import { StudentSelect } from '../../../shared/components/StudentSelect'
 import { ayatCountOf, surahByNumber, surahOptions } from '../../../shared/constants/quran'
-import { useTeachersBrief, useTahfidzByStudent } from '../hooks'
+import { useEmployeesBrief, useTahfidzByStudent } from '../hooks'
 import type { TahfidzKind, TahfidzQuality, TahfidzRecord, TahfidzFormValues } from '../types'
 import { QUALITY_META } from '../types'
 
@@ -16,7 +16,7 @@ interface TahfidzFormShape {
   from_ayat?: number
   to_ayat?: number
   quality?: TahfidzQuality
-  teacher_id?: string
+  employee_id?: string
   note?: string
   recorded_at: Dayjs
 }
@@ -43,7 +43,7 @@ export function TahfidzForm({
   onSubmit,
 }: TahfidzFormProps) {
   const [form] = Form.useForm<TahfidzFormShape>()
-  const teachersQuery = useTeachersBrief()
+  const teachersQuery = useEmployeesBrief()
   const watchedStudentId = Form.useWatch('student_id', form)
   const watchedSurah = Form.useWatch('surah_number', form)
   // Batas ayat mengikuti surah terpilih; sebelum memilih, pakai batas tertinggi
@@ -84,7 +84,7 @@ export function TahfidzForm({
         from_ayat: record.from_ayat ?? undefined,
         to_ayat: record.to_ayat ?? undefined,
         quality: record.quality ?? undefined,
-        teacher_id: record.teacher_id ?? undefined,
+        employee_id: record.employee_id ?? undefined,
         note: record.note ?? undefined,
         recorded_at: dayjs(record.recorded_at),
       })
@@ -93,7 +93,7 @@ export function TahfidzForm({
       form.setFieldsValue({
         kind: 'ziyadah',
         recorded_at: dayjs(),
-        teacher_id: defaultTeacherId ?? undefined,
+        employee_id: defaultTeacherId ?? undefined,
       })
     }
   }, [open, record, form, defaultTeacherId])
@@ -110,7 +110,7 @@ export function TahfidzForm({
       from_ayat: values.from_ayat,
       to_ayat: values.to_ayat,
       quality: values.quality,
-      teacher_id: values.teacher_id,
+      employee_id: values.employee_id,
       note: values.note,
       recorded_at: values.recorded_at.format('YYYY-MM-DD'),
     })
@@ -212,7 +212,7 @@ export function TahfidzForm({
               }))}
             />
           </Form.Item>
-          <Form.Item name="teacher_id" label="Musyrif / Penguji">
+          <Form.Item name="employee_id" label="Musyrif / Penguji">
             <Select
               showSearch
               optionFilterProp="label"

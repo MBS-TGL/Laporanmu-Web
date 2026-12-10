@@ -88,8 +88,8 @@ export function ActivitiesListMobile({
           }
           subtitle={activity.description ?? undefined}
           badge={
-            activity.teachers?.name ? (
-              <Tag style={{ marginInlineEnd: 0 }}>{activity.teachers.name}</Tag>
+            activity.employees?.name ? (
+              <Tag style={{ marginInlineEnd: 0 }}>{activity.employees.name}</Tag>
             ) : (
               <Tag color="warning" style={{ marginInlineEnd: 0 }}>
                 Tanpa pembina

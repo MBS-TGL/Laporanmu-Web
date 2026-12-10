@@ -73,7 +73,7 @@ export function AssignmentsTab({
     return assignments.filter((row) => {
       if (positionFilter && row.position_id !== positionFilter) return false
       if (!q) return true
-      return `${row.teachers?.name ?? ''} ${row.staff_positions?.label ?? ''} ${row.decree_no ?? ''}`
+      return `${row.employees?.name ?? ''} ${row.staff_positions?.label ?? ''} ${row.decree_no ?? ''}`
         .toLowerCase()
         .includes(q)
     })
@@ -100,7 +100,7 @@ export function AssignmentsTab({
     {
       title: 'Pemegang',
       key: 'teacher',
-      render: (_, row) => row.teachers?.name ?? '-',
+      render: (_, row) => row.employees?.name ?? '-',
     },
     {
       title: 'Tahun Ajaran',
@@ -144,7 +144,7 @@ export function AssignmentsTab({
                   type="text"
                   size="small"
                   icon={<EditOutlined />}
-                  aria-label={`Ubah penugasan ${row.teachers?.name ?? ''}`}
+                  aria-label={`Ubah penugasan ${row.employees?.name ?? ''}`}
                   onClick={() => onEdit(row)}
                 />
               </Tooltip>
@@ -163,7 +163,7 @@ export function AssignmentsTab({
                   size="small"
                   danger
                   icon={<DeleteOutlined />}
-                  aria-label={`Hapus penugasan ${row.teachers?.name ?? ''}`}
+                  aria-label={`Hapus penugasan ${row.employees?.name ?? ''}`}
                 />
               </Popconfirm>
             )}
@@ -248,7 +248,7 @@ export function AssignmentsTab({
             renderRow={(row) => (
               <CardRow
                 title={row.staff_positions?.label ?? '-'}
-                subtitle={row.teachers?.name ?? '-'}
+                subtitle={row.employees?.name ?? '-'}
                 badge={
                   row.is_primary ? (
                     <Tag color="blue" style={{ borderRadius: 6 }}>
@@ -273,7 +273,7 @@ export function AssignmentsTab({
                         <Button
                           type="text"
                           icon={<EditOutlined />}
-                          aria-label={`Ubah penugasan ${row.teachers?.name ?? ''}`}
+                          aria-label={`Ubah penugasan ${row.employees?.name ?? ''}`}
                           onClick={() => onEdit(row)}
                           style={{ minWidth: 44, height: 44 }}
                         />
@@ -291,7 +291,7 @@ export function AssignmentsTab({
                             type="text"
                             danger
                             icon={<DeleteOutlined />}
-                            aria-label={`Hapus penugasan ${row.teachers?.name ?? ''}`}
+                            aria-label={`Hapus penugasan ${row.employees?.name ?? ''}`}
                             style={{ minWidth: 44, height: 44 }}
                           />
                         </Popconfirm>

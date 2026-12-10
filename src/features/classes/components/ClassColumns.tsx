@@ -71,7 +71,7 @@ export function useClassColumns({
               >
                 {row.name}
               </Button>
-              {!row.homeroom_teacher_id && (
+              {!row.homeroom_employee_id && (
                 <Tooltip title="Tanpa wali kelas">
                   <WarningOutlined style={{ color: token.colorWarning }} />
                 </Tooltip>
@@ -104,7 +104,7 @@ export function useClassColumns({
         title: 'Wali Kelas',
         key: 'homeroom',
         responsive: ['md'],
-        render: (_, row) => row.homeroom_teacher?.name || <Tag color="warning">Belum ada</Tag>,
+        render: (_, row) => row.homeroom_employee?.name || <Tag color="warning">Belum ada</Tag>,
       },
       {
         title: 'Jumlah Santri',

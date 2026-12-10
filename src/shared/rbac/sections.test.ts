@@ -21,12 +21,12 @@ describe('moduleOfPath', () => {
   it('setiap modul di peta benar-benar ada di MODULE_REGISTRY', () => {
     const known = new Set(MODULE_REGISTRY.map((m) => m.key))
     const routes = [
-      '/students', '/teachers', '/classes', '/academic-years', '/organization',
-      '/subjects', '/inventory', '/schedules', '/halaqah', '/extracurricular',
+      '/students', '/employees', '/classes', '/academic-years', '/organization',
+      '/subjects', '/inventory', '/schedules', '/curriculum', '/halaqah', '/extracurricular',
       '/library', '/savings', '/dorms', '/gate', '/admissions', '/report-cards',
       '/grades', '/cbt', '/finance', '/instruments', '/worship', '/documents',
       '/forms', '/school', '/attendance', '/health', '/counseling', '/office',
-      '/leave-permit', '/announcements', '/admin', '/dashboard', '/tasks',
+      '/leave-permit', '/announcements', '/helpdesk', '/admin', '/dashboard', '/tasks',
       '/reports', '/warnings', '/discipline',
     ]
     for (const route of routes) {

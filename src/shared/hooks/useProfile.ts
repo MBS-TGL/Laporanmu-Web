@@ -4,7 +4,20 @@ import { supabase } from '../../lib/supabase'
 import { useRbac } from '../rbac/useRbac'
 import { moduleOfPath } from '../rbac/sections'
 
-export type ProfileRole = 'developer' | 'admin' | 'manager' | 'teacher' | 'pending'
+export type ProfileRole =
+  | 'developer'
+  | 'admin'
+  | 'manager'
+  | 'teacher'
+  | 'treasurer'
+  | 'librarian'
+  | 'gatekeeper'
+  | 'facilities'
+  | 'counselor'
+  | 'warden'
+  | 'admissions'
+  | 'coach'
+  | 'pending'
 
 export interface Profile {
   id: string
@@ -16,7 +29,20 @@ export interface Profile {
   spmb_role?: string | null
 }
 
-const ALLOWED_ROLES: ProfileRole[] = ['developer', 'admin', 'manager', 'teacher']
+const ALLOWED_ROLES: ProfileRole[] = [
+  'developer',
+  'admin',
+  'manager',
+  'teacher',
+  'treasurer',
+  'librarian',
+  'gatekeeper',
+  'facilities',
+  'counselor',
+  'warden',
+  'admissions',
+  'coach',
+]
 
 export function isRoleAllowed(role: string | null | undefined): boolean {
   if (!role) return false

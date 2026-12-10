@@ -150,6 +150,8 @@ export const IDENTITY_FIELDS = [
   'report_color_primary',
   'report_color_secondary',
   'app_domain',
+  'school_town',
+  'agency_logo_url',
 ] as const
 
 export type IdentityField = (typeof IDENTITY_FIELDS)[number]
@@ -171,6 +173,8 @@ export const IDENTITY_LABELS: Record<IdentityField, string> = {
   report_color_primary: 'Warna utama rapor',
   report_color_secondary: 'Warna sekunder rapor',
   app_domain: 'Domain verifikasi',
+  school_town: 'Kota/kabupaten (tanda tangan)',
+  agency_logo_url: 'URL logo lembaga (kanan kop)',
 }
 
 export function fieldAppliesTo(field: LabelFieldMeta, type: V1ReportType | 'global'): boolean {

@@ -184,7 +184,7 @@ export function LegerPage() {
       const kkm = cs.kkm_override ?? cs.subjects?.kkm ?? 50
       return {
         title: (
-          <Tooltip title={`KKM: ${kkm}${cs.teachers?.name ? ` · Guru: ${cs.teachers.name}` : ''}`}>
+          <Tooltip title={`KKM: ${kkm}${cs.employees?.name ? ` · Guru: ${cs.employees.name}` : ''}`}>
             <div>
               <div style={{ fontWeight: 600 }}>{cs.subjects?.code ?? cs.subjects?.name}</div>
               <div style={{ fontSize: 10, color: token.colorTextTertiary }}>KKM {kkm}</div>

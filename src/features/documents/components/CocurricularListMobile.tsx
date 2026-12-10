@@ -14,6 +14,8 @@ export interface CocurricularDimBrief {
 
 interface CocurricularListMobileProps {
   students: CocurricularStudent[]
+  /** Total santri sebelum dipotong per halaman (untuk pagination). */
+  total: number
   dims: CocurricularDimBrief[]
   loading: boolean
   canWrite: boolean
@@ -42,6 +44,7 @@ interface CocurricularListMobileProps {
  */
 export function CocurricularListMobile({
   students,
+  total,
   dims,
   loading,
   canWrite,
@@ -122,12 +125,12 @@ export function CocurricularListMobile({
         ))}
       </div>
 
-      {students.length > pageSize && (
+      {total > pageSize && (
         <Pagination
           simple
           current={page}
           pageSize={pageSize}
-          total={students.length}
+          total={total}
           onChange={onPageChange}
           style={{ display: 'flex', justifyContent: 'center', marginTop: 14 }}
         />

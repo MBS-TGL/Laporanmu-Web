@@ -115,7 +115,7 @@ export function ConflictDrawer({
                     {
                       title: 'Pengajar',
                       key: 'teacher',
-                      render: (_, row) => row.teachers?.name ?? '-',
+                      render: (_, row) => row.employees?.name ?? '-',
                     },
                     {
                       title: 'Ruang',

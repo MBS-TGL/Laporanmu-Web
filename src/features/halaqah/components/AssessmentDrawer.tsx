@@ -219,7 +219,7 @@ export function AssessmentDrawer({
       semester,
       group_id: groupId ?? student.group_id ?? null,
       class_id: classId,
-      teacher_id: teacherId,
+      employee_id: teacherId,
       ...header,
       items,
     })

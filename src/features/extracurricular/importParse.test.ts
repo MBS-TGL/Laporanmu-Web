@@ -13,7 +13,7 @@ const TEACHERS = [
   { id: 't2', name: 'Siti Aminah' },
 ]
 
-const ctx = { existingNames: ['hizbul wathan'], teachers: TEACHERS }
+const ctx = { existingNames: ['hizbul wathan'], employees: TEACHERS }
 
 /** Pemetaan seperti langkah Mapping: deteksi otomatis dari header tabel. */
 const map = (table: string[][]): Mapping => autoMatch(table[0] ?? [])

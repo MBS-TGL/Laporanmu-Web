@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { getClassRowMessage, getClassRowStatus, parseClassTable } from './importParse'
 
-const teachers = [
+const employees = [
   { id: 't-1', name: 'Ust. Ahmad' },
   { id: 't-2', name: 'Ustzh. Siti' },
 ]
@@ -16,7 +16,7 @@ describe('parseClassTable', () => {
   it('memetakan kolom dan me-resolve wali serta tahun ajaran', () => {
     const rows = parseClassTable(
       [HEADERS, ['7A', '7', 'Reguler', 'Ust. Ahmad', '2026/2027']],
-      { teachers, years, existingKeys: new Set() },
+      { employees, years, existingKeys: new Set() },
     )
     expect(rows).toHaveLength(1)
     expect(rows[0]).toMatchObject({
@@ -34,7 +34,7 @@ describe('parseClassTable', () => {
   it('menerima alias header dan melewati baris kosong', () => {
     const rows = parseClassTable(
       [['Nama', 'Tingkat', 'Wali', 'Tahun'], ['8B', '8', 'Ustzh. Siti', '2025/2026'], ['', '', '', '']],
-      { teachers, years, existingKeys: new Set() },
+      { employees, years, existingKeys: new Set() },
     )
     expect(rows).toHaveLength(1)
     expect(rows[0].academicYearId).toBe('y-2')
@@ -44,7 +44,7 @@ describe('parseClassTable', () => {
   it('mengosongkan id yang tidak dikenal tetapi baris tetap siap dengan pesan', () => {
     const rows = parseClassTable(
       [HEADERS, ['9C', '9', 'Reguler', 'Guru Baru', '2099/2100']],
-      { teachers, years, existingKeys: new Set() },
+      { employees, years, existingKeys: new Set() },
     )
     expect(rows[0].academicYearId).toBeNull()
     expect(rows[0].homeroomTeacherId).toBeNull()
@@ -55,7 +55,7 @@ describe('parseClassTable', () => {
 
   it('menandai nama kosong sebagai error', () => {
     const rows = parseClassTable([HEADERS, ['', '7', 'Reguler', '', '']], {
-      teachers,
+      employees,
       years,
       existingKeys: new Set(),
     })
@@ -66,7 +66,7 @@ describe('parseClassTable', () => {
   it('menandai duplikat di dalam file', () => {
     const rows = parseClassTable(
       [HEADERS, ['7A', '7', '', '', '2026/2027'], ['7a', '7', '', '', '2026/2027']],
-      { teachers, years, existingKeys: new Set() },
+      { employees, years, existingKeys: new Set() },
     )
     expect(rows[0].duplicate).toBe(false)
     expect(rows[1].duplicate).toBe(true)
@@ -75,7 +75,7 @@ describe('parseClassTable', () => {
 
   it('menandai duplikat terhadap database dengan tahun yang sama', () => {
     const rows = parseClassTable([HEADERS, ['7A', '7', '', '', '2026/2027']], {
-      teachers,
+      employees,
       years,
       existingKeys: new Set(['7a|y-1']),
     })
@@ -85,7 +85,7 @@ describe('parseClassTable', () => {
   it('melempar error bila kolom nama tidak ada', () => {
     expect(() =>
       parseClassTable([['Tingkat', 'Jurusan'], ['7', 'Reguler']], {
-        teachers,
+        employees,
         years,
         existingKeys: new Set(),
       }),
@@ -93,6 +93,6 @@ describe('parseClassTable', () => {
   })
 
   it('mengembalikan array kosong untuk tabel kosong', () => {
-    expect(parseClassTable([], { teachers, years, existingKeys: new Set() })).toEqual([])
+    expect(parseClassTable([], { employees, years, existingKeys: new Set() })).toEqual([])
   })
 })

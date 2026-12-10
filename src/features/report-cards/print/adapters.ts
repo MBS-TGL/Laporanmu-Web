@@ -1,4 +1,5 @@
 import { ORAL_LEGACY_KEY_MAP } from '../constants'
+import { shortClassName } from '../../../shared/utils/className'
 import type {
   MonthlyReport,
   ReportCardStudent,
@@ -55,6 +56,10 @@ export interface PrintSettings {
   report_labels: Partial<ReportLabels>
   report_template: Record<string, unknown> | null
   app_domain: string
+  /** Kota/kabupaten untuk baris tanda tangan dokumen cetak (migrasi 0123). */
+  school_town: string
+  /** Logo lembaga di kanan kop. Kosong = area kanan dibiarkan kosong. */
+  agency_logo_url: string
 }
 
 type SchoolSettingsExtra = SchoolSettings & {
@@ -74,6 +79,8 @@ type SchoolSettingsExtra = SchoolSettings & {
   report_labels?: Partial<ReportLabels> | null
   report_template?: Record<string, unknown> | null
   app_domain?: string | null
+  school_town?: string | null
+  agency_logo_url?: string | null
 }
 
 export interface PrintPayload {
@@ -179,18 +186,11 @@ export function toPrintSettings(settings: SchoolSettings | null): PrintSettings 
     report_labels: source.report_labels ?? {},
     report_template: source.report_template ?? null,
     app_domain: source.app_domain ?? 'laporanmu.my.id',
+    // Kosong, bukan tebakan: kartu mencetak garis kosong untuk kota yang belum
+    // diisi, dan tidak menampilkan logo lembaga yang belum diunggah (R-23).
+    school_town: source.school_town?.trim() ?? '',
+    agency_logo_url: source.agency_logo_url?.trim() ?? '',
   }
-}
-
-function shortClassName(name: string): string {
-  const clean = name.trim()
-  const roman = clean.match(/^(XII|XI|IX|VIII|VII|VI|IV|III|II|I|X|V)\s*([A-Za-z])?/i)
-  if (roman) return `${roman[1].toUpperCase()}${roman[2] ? roman[2].toUpperCase() : ''}`
-  const numbered = clean.match(/^(\d+)\s*([A-Za-z])/)
-  if (numbered) return `${numbered[1]}${numbered[2].toUpperCase()}`
-  const digits = clean.match(/^(\d+)/)
-  if (digits) return digits[1]
-  return clean.replace(/[\s/]/g, '').slice(0, 5).toUpperCase()
 }
 
 export function buildReportNumber(args: {

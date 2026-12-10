@@ -4,6 +4,7 @@ import {
   applyTxn,
   createAccount,
   fetchAccounts,
+  fetchAllTxns,
   fetchTxns,
   setAccountStatus,
 } from './api'
@@ -14,6 +15,14 @@ export function useSavingsAccounts() {
   return useQuery({
     queryKey: ['savings', 'accounts'],
     queryFn: fetchAccounts,
+  })
+}
+
+/** Transaksi lintas rekening (tab "Transaksi"). */
+export function useAllSavingsTxns() {
+  return useQuery({
+    queryKey: ['savings', 'txns', 'all'],
+    queryFn: () => fetchAllTxns(),
   })
 }
 

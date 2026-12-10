@@ -136,7 +136,7 @@ export function TasksPage() {
   return (
     <div>
       <PageHeader
-        title="Pusat Tugas"
+        title="Tugas Saya"
         subtitle="Tindakan hari ini dari data sekolah"
         extra={
           <Button

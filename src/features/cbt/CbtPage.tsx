@@ -6,10 +6,14 @@ import { TabActionsContext } from '../../shared/components/ActionsSlot'
 import { useUrlTab } from '../../shared/hooks/useUrlTab'
 import { BankTab } from './tabs/BankTab'
 import { ExamsTab } from './tabs/ExamsTab'
+import { ResultsTab } from './components/ResultsTab'
+import { ExamScheduleTab } from './components/ExamScheduleTab'
 
 const TAB_META: Record<string, { subtitle: string }> = {
+  schedule: { subtitle: 'Jadwal ujian: kelas, mapel, ruang, dan pengawas' },
   bank: { subtitle: 'Bank soal per kelas dan mata pelajaran' },
   exams: { subtitle: 'Sesi ujian, pemantauan, dan rekap nilai' },
+  results: { subtitle: 'Rekap hasil lintas ujian: peserta, nilai, dan antrean koreksi' },
 }
 
 /**
@@ -35,8 +39,10 @@ export function CbtPage() {
             activeKey={tab}
             onChange={setTab}
             items={[
+              { key: 'schedule', label: 'Jadwal Ujian', children: <ExamScheduleTab /> },
               { key: 'bank', label: 'Bank Soal', children: <BankTab active={tab === 'bank'} /> },
               { key: 'exams', label: 'Sesi Ujian', children: <ExamsTab active={tab === 'exams'} /> },
+              { key: 'results', label: 'Hasil', children: <ResultsTab /> },
             ]}
           />
         </ShellItem>

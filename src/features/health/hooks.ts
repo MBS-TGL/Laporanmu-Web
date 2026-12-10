@@ -1,13 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { logAudit } from '../../shared/utils/auditLogger'
 import {
   bulkInsertHealthLogs,
   bulkUpsertMedicines,
   createHealthLog,
   createMedicine,
+  createMedicineMovement,
   deleteHealthLog,
   deleteHealthLogsBulk,
   deleteMedicine,
   fetchHealthLogs,
+  fetchMedicineMovements,
   fetchMedicines,
   fetchStudentRoster,
   updateHealthLogStatus,
@@ -19,7 +22,12 @@ import {
   type MedicineUpsertPayload,
   type NewHealthLogRow,
 } from './api'
-import type { HealthFormValues, HealthMedicineFormValues, HealthStatus } from './types'
+import type {
+  HealthFormValues,
+  HealthMedicineFormValues,
+  HealthStatus,
+  MedicineMovement,
+} from './types'
 
 export function useMedicines() {
   return useQuery({
@@ -72,6 +80,37 @@ export function useDeleteMedicine() {
     mutationFn: (id: string) => deleteMedicine(id),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['health'] })
+    },
+  })
+}
+
+export function useMedicineMovements(medicineId: string | null) {
+  return useQuery({
+    queryKey: ['health', 'medicine-movements', medicineId],
+    queryFn: () => fetchMedicineMovements(medicineId as string),
+    enabled: !!medicineId,
+  })
+}
+
+export function useCreateMedicineMovement() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (input: {
+      medicineId: string
+      kind: MedicineMovement['kind']
+      quantity: number
+      note?: string | null
+      actorId: string | null
+    }) => createMedicineMovement(input),
+    onSuccess: (_void, input) => {
+      void qc.invalidateQueries({ queryKey: ['health'] })
+      void logAudit({
+        action: 'INSERT',
+        source: 'OPERATIONAL',
+        tableName: 'health_medicine_movements',
+        recordId: input.medicineId,
+        newData: { kind: input.kind, quantity: input.quantity },
+      })
     },
   })
 }

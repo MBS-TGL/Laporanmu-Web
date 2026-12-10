@@ -387,7 +387,7 @@ export function InputPage() {
 
   const className = cs?.classes?.name ?? '…'
   const subjectName = cs?.subjects?.name ?? '…'
-  const teacherName = cs?.teachers?.name ?? 'Belum ada guru'
+  const teacherName = cs?.employees?.name ?? 'Belum ada guru'
 
   return (
     <div>

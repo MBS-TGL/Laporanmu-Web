@@ -77,7 +77,10 @@ export function ObligationsTab({ active }: { active: boolean }) {
       )
     }
     if (statusFilter !== 'semua') {
-      list = list.filter((o) => obligationStatus({ amount: o.amount, paid: o.paid ?? 0 }) === statusFilter)
+      list = list.filter((o) => {
+        const status = obligationStatus({ amount: o.amount, paid: o.paid ?? 0 })
+        return statusFilter === 'tunggakan' ? status !== 'lunas' : status === statusFilter
+      })
     }
     return list
   }, [obligations, view.search, statusFilter])
@@ -293,9 +296,10 @@ export function ObligationsTab({ active }: { active: boolean }) {
         />
         <Segmented
           value={statusFilter}
-          onChange={(v) => setView({ status: v as Status | 'semua', page: 1 })}
+          onChange={(v) => setView({ status: v as Status | 'semua' | 'tunggakan', page: 1 })}
           options={[
             { value: 'semua', label: 'Semua' },
+            { value: 'tunggakan', label: 'Tunggakan' },
             { value: 'belum', label: SPP_STATUS_META.belum.label },
             { value: 'kurang', label: SPP_STATUS_META.kurang.label },
             { value: 'lunas', label: SPP_STATUS_META.lunas.label },

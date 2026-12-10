@@ -9,7 +9,7 @@ const base = (overrides: Partial<HalaqahAssessment> = {}): HalaqahAssessment => 
   group_id: 'g1',
   class_id: 'c1',
   student_id: 's1',
-  teacher_id: 't1',
+  employee_id: 't1',
   tajwid_total: 5,
   tajwid_correct: 3,
   tajwid_material: 'makharijul huruf sampai sifat huruf',

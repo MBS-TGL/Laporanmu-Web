@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { OBLIGATIONS_CODEC, OBLIGATIONS_VIEW_PARAMS } from './obligationsView'
-import { ARREARS_VIEW_PARAMS } from './arrearsView'
 
 function parse(query: string) {
   return OBLIGATIONS_CODEC.parse(new URLSearchParams(query))
@@ -19,6 +18,10 @@ describe('OBLIGATIONS_CODEC', () => {
     })
   })
 
+  it('menerima filter tunggakan', () => {
+    expect(parse('sstatus=tunggakan').status).toBe('tunggakan')
+  })
+
   it('status tak dikenal jatuh ke semua', () => {
     expect(parse('sstatus=warisan').status).toBe('semua')
   })
@@ -31,15 +34,5 @@ describe('OBLIGATIONS_CODEC', () => {
     for (const key of next.keys()) {
       expect(OBLIGATIONS_VIEW_PARAMS).toContain(key)
     }
-  })
-
-  it('tidak bertabrakan dengan filter tab Tunggakan di route yang sama', () => {
-    // Kedua tab berbagi route /finance. Kalau kuncinya sama, membuka tab
-    // Tagihan akan memakai filter Tunggakan (dan sebaliknya).
-    const shared = new Set<string>()
-    for (const key of OBLIGATIONS_VIEW_PARAMS) {
-      if ((ARREARS_VIEW_PARAMS as readonly string[]).includes(key)) shared.add(key)
-    }
-    expect([...shared]).toEqual([])
   })
 })

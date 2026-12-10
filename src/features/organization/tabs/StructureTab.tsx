@@ -256,7 +256,7 @@ export function StructureTab({
               // "Pemegang · +1 pemegang".
               const lead = primary ?? others[0]
               const rest = holders.filter((h) => h.id !== lead?.id)
-              const name = lead?.teachers?.name
+              const name = lead?.employees?.name
               const meta = lead
                 ? [
                     lead.decree_no ? `SK ${lead.decree_no}` : null,
@@ -419,7 +419,7 @@ export function StructureTab({
                               textOverflow: 'ellipsis',
                               whiteSpace: 'nowrap',
                             }}
-                            title={rest.length > 0 ? rest.map((h) => h.teachers?.name ?? '-').join(', ') : undefined}
+                            title={rest.length > 0 ? rest.map((h) => h.employees?.name ?? '-').join(', ') : undefined}
                           >
                             {/* Status eksplisit: "belum utama" adalah keadaan
                                 nyata yang menentukan apakah nama ini dipakai di

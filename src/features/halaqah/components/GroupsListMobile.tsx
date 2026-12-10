@@ -76,7 +76,7 @@ export function GroupsListMobile({
               ) : undefined
             }
             fields={[
-              { label: 'Musyrif', value: group.teachers?.name ?? '—' },
+              { label: 'Musyrif', value: group.employees?.name ?? '—' },
               { label: 'Tempat', value: group.place ?? '—' },
               { label: 'Anggota', value: group.capacity > 0 ? `${count} / ${group.capacity}` : String(count) },
               ...(roles ? [{ label: 'Komposisi', value: roles }] : []),

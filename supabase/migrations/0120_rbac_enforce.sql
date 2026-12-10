@@ -220,6 +220,7 @@ select 'manager', p from unnest(array[
   'admissions:read','admissions:create','admissions:update','admissions:delete',
   'discipline:read','discipline:create','discipline:update','discipline:delete',
   'grades:read','grades:create','grades:update','grades:delete',
+  'curriculum:read','curriculum:create','curriculum:update','curriculum:delete',
   'cbt:read','cbt:create','cbt:update','cbt:delete',
   'evaluation:read','evaluation:create','evaluation:update','evaluation:delete',
   'schedules:read','schedules:create','schedules:update','schedules:delete',
@@ -236,12 +237,14 @@ select 'manager', p from unnest(array[
   'savings:read','savings:create','savings:update','savings:delete',
   'inventory:read','inventory:create','inventory:update','inventory:delete',
   'students:read','students:create','students:update','students:delete',
-  'teachers:read','teachers:create','teachers:update','teachers:delete',
+  'employees:read','employees:create','employees:update','employees:delete',
+  'payroll:read','payroll:create','payroll:update','payroll:delete',
   'classes:read','classes:create','classes:update','classes:delete',
   'subjects:read','subjects:create','subjects:update','subjects:delete',
   'academic_years:read','academic_years:create','academic_years:update','academic_years:delete',
   'organization:read','organization:create','organization:update','organization:delete',
   'announcements:read','announcements:create','announcements:update','announcements:delete',
+  'helpdesk:read','helpdesk:create','helpdesk:update','helpdesk:delete',
   'school:read','school:create','school:update','school:delete',
   'media:read','media:upload'
 ]::text[]) p
@@ -257,11 +260,11 @@ select 'teacher', p from unnest(array[
   'report_cards:read','report_cards:create','report_cards:update','report_cards:delete',
   'forms:read','forms:print',
   'dashboard:read','tasks:read','reports:read','warning:read',
-  'students:read','classes:read','schedules:read','subjects:read','teaching_load:read',
-  'dorms:read','health:read','counseling:read','office:read','admissions:read',
+  'students:read','classes:read','schedules:read','curriculum:read','subjects:read','teaching_load:read',
+  'dorms:read','office:read','admissions:read',
   'discipline:read','leave_permit:read','gate:read','library:read','ekskul:read',
   'finance:read','savings:read','inventory:read','academic_years:read',
-  'organization:read','announcements:read','evaluation:read','worship:read','documents:read'
+  'organization:read','announcements:read','helpdesk:read','helpdesk:create','evaluation:read','worship:read','documents:read'
 ]::text[]) p
 on conflict (role_key, permission) do nothing;
 
@@ -386,7 +389,7 @@ begin
     select t.tbl, t.module from (values
       ('students', 'students'),
       ('student_guardians', 'students'),
-      ('teachers', 'teachers'),
+      ('employees', 'employees'),
       ('classes', 'classes'),
       ('class_subjects', 'classes'),
       ('grade_configs', 'classes'),
@@ -398,7 +401,7 @@ begin
       ('curriculum_tps', 'subjects'),
       ('student_attendance', 'attendance'),
       ('subject_attendance', 'attendance'),
-      ('teacher_attendance', 'attendance'),
+      ('employee_attendance', 'attendance'),
       ('attendance_machines', 'attendance'),
       ('machine_attendance_logs', 'attendance'),
       ('assessments', 'grades'),

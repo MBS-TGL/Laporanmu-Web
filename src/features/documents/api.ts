@@ -228,8 +228,35 @@ export async function moveCurriculumTp(id: string, dir: 'up' | 'down'): Promise<
 
 export interface CocurricularDim {
   id: string
+  code: string
   name: string
+  description: string
+  is_active: boolean
   sort_order: number
+  deleted_at?: string | null
+}
+
+export interface SubDim {
+  id: string
+  dimension_code: string
+  name: string
+  description: string
+  is_active: boolean
+  is_locked: boolean
+  sort_order: number
+  deleted_at?: string | null
+}
+
+export interface DimensionUpdate {
+  code: string
+  name: string
+  description: string
+  is_active: boolean
+}
+
+export interface DimensionSaveResult {
+  updated: string[]
+  failed: { code: string; name: string; message: string }[]
 }
 
 export async function fetchCocurricularDims(): Promise<CocurricularDim[]> {
@@ -237,52 +264,173 @@ export async function fetchCocurricularDims(): Promise<CocurricularDim[]> {
     .from('cocurricular_dims')
     .select('*')
     .is('deleted_at', null)
-    .order('sort_order')
     .order('name')
   if (error) throw error
   return (data ?? []) as CocurricularDim[]
 }
 
-export async function createCocurricularDim(name: string, sortOrder: number): Promise<void> {
+/**
+ * Simpan batch hanya untuk baris yang berubah. Tiap baris di-update terpisah
+ * supaya satu kegagalan tidak membatalkan baris lain; pemanggil menerima
+ * daftar sukses dan gagal untuk mempertahankan dirty state baris yang gagal.
+ */
+export async function saveCocurricularDims(
+  rows: DimensionUpdate[],
+): Promise<DimensionSaveResult> {
+  const result: DimensionSaveResult = { updated: [], failed: [] }
+  for (const row of rows) {
+    const { error } = await supabase
+      .from('cocurricular_dims')
+      .update({
+        name: row.name,
+        description: row.description,
+        is_active: row.is_active,
+      })
+      .eq('code', row.code)
+    if (error) {
+      result.failed.push({ code: row.code, name: row.name, message: error.message })
+    } else {
+      result.updated.push(row.code)
+    }
+  }
+  if (result.updated.length > 0) {
+    void logAudit({
+      action: 'UPDATE',
+      source: 'MASTER',
+      tableName: 'cocurricular_dims',
+      newData: { codes: result.updated },
+    })
+  }
+  return result
+}
+
+export async function fetchSubDims(dimensionCode: string): Promise<SubDim[]> {
   const { data, error } = await supabase
-    .from('cocurricular_dims')
-    .insert({ name: name.trim(), sort_order: sortOrder })
+    .from('cocurricular_sub_dims')
+    .select('*')
+    .eq('dimension_code', dimensionCode)
+    .is('deleted_at', null)
+    .order('sort_order')
+    .order('created_at')
+  if (error) throw error
+  return (data ?? []) as SubDim[]
+}
+
+export async function createSubDim(values: {
+  dimension_code: string
+  name: string
+  description: string
+}): Promise<void> {
+  const { data: last, error: lastErr } = await supabase
+    .from('cocurricular_sub_dims')
+    .select('sort_order')
+    .eq('dimension_code', values.dimension_code)
+    .is('deleted_at', null)
+    .order('sort_order', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+  if (lastErr) throw lastErr
+  const sortOrder = ((last as { sort_order: number } | null)?.sort_order ?? -1) + 1
+  const { data, error } = await supabase
+    .from('cocurricular_sub_dims')
+    .insert({
+      dimension_code: values.dimension_code,
+      name: values.name,
+      description: values.description,
+      sort_order: sortOrder,
+    })
     .select('id')
     .single()
   if (error) throw error
   void logAudit({
     action: 'INSERT',
     source: 'MASTER',
-    tableName: 'cocurricular_dims',
+    tableName: 'cocurricular_sub_dims',
     recordId: (data as { id: string }).id,
-    newData: { name: name.trim() },
+    newData: { dimension_code: values.dimension_code, name: values.name },
   })
 }
 
-export async function updateCocurricularDim(
+export async function updateSubDim(
   id: string,
-  values: { name: string; sort_order: number },
+  values: { name: string; description: string; is_active: boolean },
 ): Promise<void> {
-  const payload = { name: values.name.trim(), sort_order: values.sort_order }
-  const { error } = await supabase.from('cocurricular_dims').update(payload).eq('id', id)
+  const { error } = await supabase
+    .from('cocurricular_sub_dims')
+    .update(values)
+    .eq('id', id)
   if (error) throw error
   void logAudit({
     action: 'UPDATE',
     source: 'MASTER',
-    tableName: 'cocurricular_dims',
+    tableName: 'cocurricular_sub_dims',
     recordId: id,
-    newData: payload,
+    newData: values,
   })
 }
 
-export async function deleteCocurricularDim(id: string): Promise<void> {
-  await softDelete('cocurricular_dims', id)
+export async function deleteSubDim(id: string): Promise<void> {
+  await softDelete('cocurricular_sub_dims', id)
   void logAudit({
     action: 'DELETE',
     source: 'MASTER',
-    tableName: 'cocurricular_dims',
+    tableName: 'cocurricular_sub_dims',
     recordId: id,
   })
+}
+
+/** Geser posisi sub dimensi lalu rapikan sort_order menjadi 0..n-1. */
+export async function moveSubDim(id: string, dir: 'up' | 'down'): Promise<void> {
+  const { data: row, error } = await supabase
+    .from('cocurricular_sub_dims')
+    .select('id, dimension_code')
+    .eq('id', id)
+    .maybeSingle()
+  if (error) throw error
+  if (!row) throw new Error('Sub dimensi tidak ditemukan')
+
+  const { data: siblings, error: sibErr } = await supabase
+    .from('cocurricular_sub_dims')
+    .select('id, sort_order')
+    .eq('dimension_code', (row as { dimension_code: string }).dimension_code)
+    .is('deleted_at', null)
+    .order('sort_order')
+    .order('created_at')
+  if (sibErr) throw sibErr
+
+  const list = (siblings ?? []) as Array<{ id: string; sort_order: number }>
+  const idx = list.findIndex((item) => item.id === id)
+  const target = dir === 'up' ? idx - 1 : idx + 1
+  if (idx < 0 || target < 0 || target >= list.length) return
+
+  const next = [...list]
+  ;[next[idx], next[target]] = [next[target], next[idx]]
+  for (let i = 0; i < next.length; i++) {
+    if (next[i].sort_order === i) continue
+    const { error: updErr } = await supabase
+      .from('cocurricular_sub_dims')
+      .update({ sort_order: i })
+      .eq('id', next[i].id)
+    if (updErr) throw updErr
+  }
+}
+
+// ─── Profil lulusan aktif (dipakai modul penilaian kokurikuler) ─────────────
+
+export interface DimensionWithSubs extends CocurricularDim {
+  cocurricular_sub_dims: SubDim[]
+}
+
+export async function fetchProfileDimensions(): Promise<DimensionWithSubs[]> {
+  const { data, error } = await supabase
+    .from('cocurricular_dims')
+    .select(
+      'id, code, name, description, is_active, sort_order, deleted_at, cocurricular_sub_dims(id, dimension_code, name, description, is_active, is_locked, sort_order, deleted_at)',
+    )
+    .is('deleted_at', null)
+    .order('name')
+  if (error) throw error
+  return (data ?? []) as unknown as DimensionWithSubs[]
 }
 
 export interface CocurricularScoreRow {
@@ -342,6 +490,48 @@ export async function saveCocurricularScores(rows: CocurricularScoreInput[]): Pr
     source: 'MASTER',
     tableName: 'cocurricular_scores',
     newData: { count: rows.length },
+  })
+}
+
+// ─── Nilai kokurikuler per pertemuan ────────────────────────────────────────
+
+export interface CocurricularMeetingInput extends CocurricularScoreInput {
+  meeting_date: string
+}
+
+export async function fetchCocurricularMeetingScores(
+  classId: string,
+  academicYearId: string,
+  semester: 'Odd' | 'Even',
+  meetingDate: string,
+): Promise<CocurricularScoreRow[]> {
+  const { data, error } = await supabase
+    .from('cocurricular_meeting_scores')
+    .select('*, students!inner(class_id)')
+    .eq('students.class_id', classId)
+    .eq('academic_year_id', academicYearId)
+    .eq('semester', semester)
+    .eq('meeting_date', meetingDate)
+  if (error) throw error
+  return (data ?? []) as unknown as CocurricularScoreRow[]
+}
+
+/** Simpan nilai satu pertemuan; unique per santri x dimensi x tanggal. */
+export async function saveCocurricularMeetingScores(
+  rows: CocurricularMeetingInput[],
+): Promise<void> {
+  if (rows.length === 0) return
+  const { error } = await supabase
+    .from('cocurricular_meeting_scores')
+    .upsert(rows, {
+      onConflict: 'student_id,dim_id,academic_year_id,semester,meeting_date',
+    })
+  if (error) throw error
+  await logAudit({
+    action: 'UPDATE',
+    source: 'MASTER',
+    tableName: 'cocurricular_meeting_scores',
+    newData: { count: rows.length, meeting_date: rows[0]?.meeting_date },
   })
 }
 

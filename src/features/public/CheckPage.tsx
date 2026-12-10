@@ -37,6 +37,7 @@ import { supabase } from '../../lib/supabase'
 import { formatDisplayName } from '../../shared/utils/displayName'
 import { SppPanel } from '../portal/components/SppPanel'
 import { AuthLayout, FONT_FAMILY } from '../../shared/components/AuthLayout'
+import { PortalExtras } from './PortalExtras'
 
 interface CheckStudentResult {
   student: {
@@ -138,7 +139,9 @@ function readAttempts(): { count: number; until: number } {
 function writeAttempts(value: { count: number; until: number }) {
   try {
     sessionStorage.setItem(ATTEMPTS_KEY, JSON.stringify(value))
-  } catch {}
+  } catch {
+    // sessionStorage bisa diblokir (mode privat) — percobaan tetap jalan.
+  }
 }
 
 function loadSavedSession(): { code: string; pin: string } | null {
@@ -359,6 +362,7 @@ export function CheckPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<CheckStudentResult | null>(null)
+  const [credentials, setCredentials] = useState<{ code: string; pin: string } | null>(null)
   const [restoring, setRestoring] = useState<boolean>(() => {
     const saved = loadSavedSession()
     // Link dengan ?code= untuk santri lain tidak boleh tertimpa sesi lama.
@@ -424,6 +428,7 @@ export function CheckPage() {
     sessionStorage.setItem(SESSION_KEY, JSON.stringify({ code, pin }))
     if (!silent) form.setFieldValue('pin', '')
     setResult(res)
+    setCredentials({ code, pin })
     setFetchedAt(new Date())
     return true
   }
@@ -449,6 +454,7 @@ export function CheckPage() {
   const handleLogout = () => {
     sessionStorage.removeItem(SESSION_KEY)
     setResult(null)
+    setCredentials(null)
     setError(null)
     setFetchedAt(null)
     setBehaviorFilter('all')
@@ -699,6 +705,8 @@ export function CheckPage() {
               ))}
             </div>
           </Card>
+
+          {credentials && <PortalExtras code={credentials.code} pin={credentials.pin} />}
 
           {result.suspensions.some((s) => s.status === 'active') && (
             <Alert

@@ -14,7 +14,7 @@ export interface HalaqahGroup {
   deleted_at: string | null
   created_at?: string
   updated_at?: string
-  teachers?: { id: string; name: string } | null
+  employees?: { id: string; name: string } | null
   /**
    * Embed baris `halaqah_members` (peran + deleted_at) supaya jumlah anggota
    * dan pengurus dihitung di klien. Menggantikan agregat `count` yang tidak
@@ -111,7 +111,7 @@ export const QUALITY_META: Record<TahfidzQuality, { label: string; color: string
 export interface TahfidzRecord {
   id: string
   student_id: string
-  teacher_id: string | null
+  employee_id: string | null
   kind: TahfidzKind
   surah: string
   /** Nomor surah (1..114) — kunci katalog `quran_surahs`. Null untuk baris lama. */
@@ -125,7 +125,7 @@ export interface TahfidzRecord {
   created_at?: string
   updated_at?: string
   /** Paraf Buku Prestasi: guru yang memverifikasi, null = belum diparaf. */
-  verified_by?: string | null
+  verified_by_employee?: string | null
   verified_at?: string | null
   verifier?: { id: string; name: string } | null
   student?: { id: string; name: string; registration_code: string } | null
@@ -155,7 +155,7 @@ export interface TahfidzFormValues {
   from_ayat?: number
   to_ayat?: number
   quality?: TahfidzQuality
-  teacher_id?: string
+  employee_id?: string
   note?: string
   recorded_at: string
 }
@@ -193,7 +193,7 @@ export interface HalaqahAssessment {
   group_id: string | null
   class_id: string | null
   student_id: string
-  teacher_id: string | null
+  employee_id: string | null
   tajwid_total: number | null
   tajwid_correct: number | null
   tajwid_material: string | null
@@ -242,7 +242,7 @@ export interface HalaqahAssessmentDraft {
   semester: 1 | 2
   group_id: string | null
   class_id: string | null
-  teacher_id: string | null
+  employee_id: string | null
   tajwid_total: number | null
   tajwid_correct: number | null
   tajwid_material: string | null

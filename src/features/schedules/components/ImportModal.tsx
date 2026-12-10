@@ -36,7 +36,7 @@ import {
   useBulkCreateSchedules,
   useClassesBrief,
   useSubjectsBrief,
-  useTeachersBrief,
+  useEmployeesBrief,
 } from '../hooks'
 import {
   downloadScheduleTemplateXlsx,
@@ -105,7 +105,7 @@ interface ParsedScheduleRow {
   // Resolved IDs
   class_id?: string
   subject_id?: string
-  teacher_id?: string
+  employee_id?: string
   error?: string
   conflictWarning?: string
 }
@@ -126,7 +126,7 @@ export function ImportModal({ open, existing, onClose }: ImportModalProps) {
 
   const classesQ = useClassesBrief()
   const subjectsQ = useSubjectsBrief()
-  const teachersQ = useTeachersBrief()
+  const teachersQ = useEmployeesBrief()
   const bulkCreateMutation = useBulkCreateSchedules()
 
   const classOpts = useMemo(() => (classesQ.data ?? []) as Option[], [classesQ.data])
@@ -288,7 +288,7 @@ export function ImportModal({ open, existing, onClose }: ImportModalProps) {
         notes,
         class_id: matchedC?.id,
         subject_id: matchedS?.id,
-        teacher_id: matchedT?.id,
+        employee_id: matchedT?.id,
         error,
         conflictWarning,
       }
@@ -322,7 +322,7 @@ export function ImportModal({ open, existing, onClose }: ImportModalProps) {
     const payload: ScheduleFormValues[] = validRows.map((r) => ({
       class_id: r.class_id!,
       subject_id: r.subject_id,
-      teacher_id: r.teacher_id,
+      employee_id: r.employee_id,
       day_of_week: r.day!,
       start_time: r.start_time!,
       end_time: r.end_time!,

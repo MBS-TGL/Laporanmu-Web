@@ -12,8 +12,8 @@ export interface SubstitutionLog {
   id: string
   schedule_id: string
   date: string
-  original_teacher_id: string | null
-  substitute_teacher_id: string
+  original_employee_id: string | null
+  substitute_employee_id: string
   note: string | null
   substitute_teacher?: { id: string; name: string } | null
   original_teacher?: { id: string; name: string } | null
@@ -23,7 +23,7 @@ export interface Schedule {
   id: string
   class_id: string
   subject_id: string | null
-  teacher_id: string | null
+  employee_id: string | null
   time_slot_id?: string | null
   /** 1=Senin … 7=Minggu */
   day_of_week: number
@@ -37,14 +37,14 @@ export interface Schedule {
   updated_at?: string
   classes?: { id: string; name: string; grade?: string | null } | null
   subjects?: { id: string; name: string } | null
-  teachers?: { id: string; name: string } | null
+  employees?: { id: string; name: string } | null
   time_slots?: { id: string; name: string; start_time: string; end_time: string } | null
 }
 
 export interface ScheduleFormValues {
   class_id: string
   subject_id?: string
-  teacher_id?: string
+  employee_id?: string
   time_slot_id?: string
   day_of_week: number
   start_time: string // 'HH:mm'
@@ -59,7 +59,7 @@ export interface ScheduleCandidate {
   start_time: string
   end_time: string
   class_id: string
-  teacher_id?: string
+  employee_id?: string
   room?: string
   excludeId?: string
 }

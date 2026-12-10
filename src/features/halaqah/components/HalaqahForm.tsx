@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { Form, Input, InputNumber, Select } from 'antd'
 import { DeploymentUnitOutlined } from '@ant-design/icons'
 import { AppModal } from '../../../shared/components/AppModal'
-import { useTeachersBrief } from '../hooks'
+import { useEmployeesBrief } from '../hooks'
 import type { HalaqahFormValues, HalaqahGroup } from '../types'
 
 interface HalaqahFormProps {
@@ -15,7 +15,7 @@ interface HalaqahFormProps {
 
 export function HalaqahForm({ open, group, submitting, onCancel, onSubmit }: HalaqahFormProps) {
   const [form] = Form.useForm<HalaqahFormValues>()
-  const teachersQuery = useTeachersBrief()
+  const teachersQuery = useEmployeesBrief()
 
   useEffect(() => {
     if (!open) return

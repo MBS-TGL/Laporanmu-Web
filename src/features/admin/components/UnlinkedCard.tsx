@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Alert, Avatar, Button, Empty, Input, Skeleton, Space, Tooltip, theme } from 'antd'
 import { CheckCircleOutlined, DisconnectOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons'
 import { Badge, Panel } from '../ui'
-import type { TeacherLinkBrief } from '../api'
+import type { EmployeeLinkBrief } from '../api'
 
 /** Berapa guru yang tampil sebelum "Lihat semua" — panel samping tak boleh
  *  memanjang tanpa batas saat guru yang belum tertaut banyak. */
@@ -11,19 +11,19 @@ const PREVIEW_COUNT = 8
 // Panel "Guru Belum Punya Akun Terhubung" — antrian kerja utama halaman
 // Pengguna, diletakkan sebagai kartu samping tabel akun.
 export function UnlinkedCard({
-  teachers,
+  employees,
   loading,
   isError,
   onRetry,
   canManage,
   onLink,
 }: {
-  teachers: TeacherLinkBrief[]
+  employees: EmployeeLinkBrief[]
   loading: boolean
   isError: boolean
   onRetry: () => void
   canManage: boolean
-  onLink: (teacher: TeacherLinkBrief) => void
+  onLink: (employee: EmployeeLinkBrief) => void
 }) {
   const { token } = theme.useToken()
   const [query, setQuery] = useState('')
@@ -31,9 +31,9 @@ export function UnlinkedCard({
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    if (!q) return teachers
-    return teachers.filter((t) => `${t.name} ${t.nbm ?? ''}`.toLowerCase().includes(q))
-  }, [teachers, query])
+    if (!q) return employees
+    return employees.filter((t) => `${t.name} ${t.nbm ?? ''}`.toLowerCase().includes(q))
+  }, [employees, query])
 
   // Pencarian selalu menampilkan semua hasil; tanpa pencarian dibatasi pratinjau.
   const shown = expanded || query ? filtered : filtered.slice(0, PREVIEW_COUNT)
@@ -48,15 +48,15 @@ export function UnlinkedCard({
         </span>
       }
       extra={
-        teachers.length > 0 ? (
-          <Badge tone={teachers.length > 0 ? 'warning' : 'success'} mono>
-            {teachers.length}
+        employees.length > 0 ? (
+          <Badge tone={employees.length > 0 ? 'warning' : 'success'} mono>
+            {employees.length}
           </Badge>
         ) : undefined
       }
       flush
     >
-      {teachers.length > PREVIEW_COUNT && (
+      {employees.length > PREVIEW_COUNT && (
         <div style={{ padding: '10px 14px', borderBottom: `1px solid ${token.colorBorderSecondary}` }}>
           <Input
             size="small"
@@ -88,7 +88,7 @@ export function UnlinkedCard({
           <Skeleton avatar active paragraph={{ rows: 1 }} />
           <Skeleton avatar active paragraph={{ rows: 1 }} />
         </div>
-      ) : teachers.length === 0 ? (
+      ) : employees.length === 0 ? (
         <div style={{ padding: '28px 14px', textAlign: 'center' }}>
           <Empty
             image={Empty.PRESENTED_IMAGE_SIMPLE}
@@ -147,7 +147,7 @@ export function UnlinkedCard({
         </div>
       )}
 
-      {teachers.length > 0 && !isError && !loading && (
+      {employees.length > 0 && !isError && !loading && (
         <div
           style={{
             display: 'flex',

@@ -43,7 +43,7 @@ function assignment(over: Partial<PositionAssignment> = {}): PositionAssignment 
   return {
     id: 'a1',
     position_id: 'p1',
-    teacher_id: 't1',
+    employee_id: 't1',
     academic_year_id: 'y1',
     entity_id: null,
     started_at: '2026-01-01',
@@ -52,7 +52,7 @@ function assignment(over: Partial<PositionAssignment> = {}): PositionAssignment 
     decree_no: null,
     note: null,
     deleted_at: null,
-    teachers: { id: 't1', name: 'Khoirul Anwar', photo_url: null },
+    employees: { id: 't1', name: 'Khoirul Anwar', photo_url: null },
     ...over,
   }
 }

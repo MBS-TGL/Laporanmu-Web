@@ -10,12 +10,12 @@ import { StatusTag } from '../../../shared/components/StatusTag'
 import { useAuditLogs } from '../hooks'
 import { ROLE_META } from '../usersMeta'
 import type { AdminProfile } from '../types'
-import type { TeacherLinkBrief } from '../api'
+import type { EmployeeLinkBrief } from '../api'
 
 interface UserDrawerProps {
   profile: AdminProfile | null
   /** Guru yang terhubung ke akun ini (null = belum ada) */
-  linkedTeacher: TeacherLinkBrief | null
+  linkedTeacher: EmployeeLinkBrief | null
   canManage: boolean
   onClose: () => void
   onEdit: (profile: AdminProfile) => void

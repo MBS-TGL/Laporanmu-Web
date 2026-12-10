@@ -31,6 +31,7 @@ import {
 } from '@ant-design/icons'
 import dayjs from 'dayjs'
 import { PageHeader } from '../../shared/components/PageHeader'
+import { TabBar } from '../../shared/components/TabBar'
 import { AppModal } from '../../shared/components/AppModal'
 import { ShortcutsModal } from '../../shared/components/ShortcutsModal'
 import { StatChip } from '../../shared/components/StatChip'
@@ -38,6 +39,7 @@ import { StudentSelect } from '../../shared/components/StudentSelect'
 import { useDebounce } from '../../shared/hooks/useDebounce'
 import { useShortcuts, type ShortcutItem } from '../../shared/hooks/useShortcuts'
 import { usePermissions } from '../../shared/hooks/useProfile'
+import { useUrlTab } from '../../shared/hooks/useUrlTab'
 import { useTablePagination } from '../../shared/hooks/useTablePagination'
 import { useUrlView, useSearchField } from '../../shared/view/useUrlView'
 import { SAVINGS_CODEC, SAVINGS_VIEW_PARAMS } from './savingsView'
@@ -51,11 +53,14 @@ import {
 } from './hooks'
 import { TxnModal } from './components/TxnModal'
 import { AccountDrawer } from './components/AccountDrawer'
+import { TransactionsTab } from './components/TransactionsTab'
 import type { SavingsAccount, SavingsTxnKind } from './types'
 import { useStudentDetail } from '../students/useStudentDetail'
 
 export function SavingsPage() {
   const { message } = App.useApp()
+  // Dua tab: rekening (kerja harian) vs transaksi lintas rekening.
+  const { tab, setTab } = useUrlTab('accounts', { keys: ['accounts', 'transactions'] })
   const { token } = theme.useToken()
   const { open: openStudentDetail } = useStudentDetail()
   const screens = Grid.useBreakpoint()
@@ -348,7 +353,7 @@ export function SavingsPage() {
             <Tooltip title="Palet shortcut (?)">
               <Button icon={<QuestionCircleOutlined />} onClick={shortcuts.open} />
             </Tooltip>
-            {canWrite && (
+            {canWrite && tab === 'accounts' && (
               <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpenAccountOpen(true)}>
                 Buka Rekening
               </Button>
@@ -357,6 +362,22 @@ export function SavingsPage() {
         }
       />
 
+      <TabBar
+        variant="underline"
+        idPrefix="savings"
+        label="Bagian tabungan"
+        items={[
+          { key: 'accounts', label: 'Rekening' },
+          { key: 'transactions', label: 'Transaksi' },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
+
+      {tab === 'transactions' ? (
+        <TransactionsTab />
+      ) : (
+        <>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
         <StatChip
           icon={<WalletOutlined />}
@@ -479,6 +500,8 @@ export function SavingsPage() {
         />
         )}
       </Card>
+        </>
+      )}
 
       {/* Buka rekening baru */}
       <AppModal

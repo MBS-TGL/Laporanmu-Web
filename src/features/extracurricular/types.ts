@@ -1,14 +1,14 @@
 export interface Activity {
   id: string
   name: string
-  coach_id: string | null
+  coach_employee_id: string | null
   schedule: string | null
   place: string | null
   description: string | null
   deleted_at: string | null
   created_at?: string
   updated_at?: string
-  teachers?: { id: string; name: string } | null
+  employees?: { id: string; name: string } | null
   /** hasil embed count PostgREST: [{ count: n }] */
   members?: { count: number }[]
 }
@@ -43,7 +43,7 @@ import type { AttendanceStatus } from '../attendance/types'
 
 export interface ActivityFormValues {
   name: string
-  coach_id?: string
+  coach_employee_id?: string
   schedule?: string
   place?: string
   description?: string

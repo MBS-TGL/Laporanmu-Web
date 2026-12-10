@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { logAudit } from '../../shared/utils/auditLogger'
 import { useClassesBrief } from '../students/hooks'
-import { useTeachersBrief } from '../teachers/hooks'
+import { useEmployeesBrief } from '../employees/hooks'
 import { useSubjectsBrief } from '../subjects/hooks'
 import {
   bulkCreateSchedules,
@@ -9,6 +9,7 @@ import {
   createSubstitutionLog,
   deleteSubstitutionLog,
   fetchSchedules,
+  fetchSubstitutionHistory,
   fetchSubstitutionLogs,
   fetchTimeSlots,
   softDeleteSchedule,
@@ -22,7 +23,7 @@ import type {
   DetectedConflictGroup,
 } from './types'
 
-export { useClassesBrief, useTeachersBrief, useSubjectsBrief }
+export { useClassesBrief, useEmployeesBrief, useSubjectsBrief }
 
 export function useTimeSlots(academicYearId?: string) {
   return useQuery({
@@ -39,14 +40,23 @@ export function useSubstitutionLogs(date: string) {
   })
 }
 
+/** Riwayat penggantian jadwal dalam rentang tanggal. */
+export function useSubstitutionHistory(from: string, to: string) {
+  return useQuery({
+    queryKey: ['substitution-logs', 'range', from, to],
+    queryFn: () => fetchSubstitutionHistory(from, to),
+    enabled: Boolean(from && to),
+  })
+}
+
 export function useCreateSubstitution() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (payload: {
       schedule_id: string
       date: string
-      original_teacher_id?: string | null
-      substitute_teacher_id: string
+      original_employee_id?: string | null
+      substitute_employee_id: string
       note?: string
     }) => createSubstitutionLog(payload),
     onSuccess: (data) => {
@@ -182,13 +192,13 @@ export function findConflicts(
     })
     .filter((s) => {
       if (s.class_id === candidate.class_id) return true
-      if (candidate.teacher_id && s.teacher_id && s.teacher_id === candidate.teacher_id) return true
+      if (candidate.employee_id && s.employee_id && s.employee_id === candidate.employee_id) return true
       if (candRoom && s.room && s.room.trim().toLowerCase() === candRoom) return true
       return false
     })
     .map((s) => {
       let reason: 'class' | 'teacher' | 'room' = 'class'
-      if (candidate.teacher_id && s.teacher_id && s.teacher_id === candidate.teacher_id) {
+      if (candidate.employee_id && s.employee_id && s.employee_id === candidate.employee_id) {
         reason = 'teacher'
       } else if (candRoom && s.room && s.room.trim().toLowerCase() === candRoom) {
         reason = 'room'
@@ -245,8 +255,8 @@ export function analyzeAllConflicts(schedules: Schedule[]): {
         if (!isTimeOverlap(aStart, aEnd, bStart, bEnd)) continue
 
         // 1. Bentrok Guru
-        if (a.teacher_id && b.teacher_id && a.teacher_id === b.teacher_id) {
-          const teacherName = a.teachers?.name ?? 'Guru yang sama'
+        if (a.employee_id && b.employee_id && a.employee_id === b.employee_id) {
+          const teacherName = a.employees?.name ?? 'Guru yang sama'
           const timeA = `${a.start_time.slice(0, 5)}–${a.end_time.slice(0, 5)}`
           const timeB = `${b.start_time.slice(0, 5)}–${b.end_time.slice(0, 5)}`
           const classA = a.classes?.name ?? 'Kelas lain'

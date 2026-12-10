@@ -7,7 +7,7 @@ import './auth.css'
 export const FONT_FAMILY =
   "'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
 
-export const authTheme: ThemeConfig = {
+const authTheme: ThemeConfig = {
   token: {
     colorPrimary: '#4f46e5',
     colorSuccess: '#16a34a',

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { monthRange, obligationStatus, outstandingOf, periodLabel, summarizeObligations } from './sppUtil'
+import {
+  monthRange,
+  obligationStatus,
+  outstandingOf,
+  overpaidObligations,
+  periodLabel,
+  summarizeObligations,
+} from './sppUtil'
 
 describe('periodLabel', () => {
   it('menerjemahkan periode bulanan & kosong', () => {
@@ -51,5 +58,23 @@ describe('summarizeObligations', () => {
     expect(s.total).toBe(600)
     expect(s.paid).toBe(150)
     expect(s.outstanding).toBe(450)
+  })
+})
+
+describe('overpaidObligations', () => {
+  it('menjumlahkan pembayaran per kewajiban dan hanya mengembalikan kelebihan', () => {
+    const rows = overpaidObligations([
+      { obligation_id: 'a', amount: 500, obligation: { amount: 1000, student: { name: 'A' }, component: { name: 'SPP' } } },
+      { obligation_id: 'a', amount: 700, obligation: { amount: 1000, student: { name: 'A' }, component: { name: 'SPP' } } },
+      { obligation_id: 'b', amount: 500, obligation: { amount: 500, student: { name: 'B' }, component: { name: 'SPP' } } },
+    ])
+    expect(rows).toHaveLength(1)
+    expect(rows[0].id).toBe('a')
+    expect(rows[0].paid).toBe(1200)
+    expect(rows[0].paid - rows[0].amount).toBe(200)
+  })
+
+  it('mengabaikan pembayaran tanpa embed kewajiban', () => {
+    expect(overpaidObligations([{ obligation_id: 'x', amount: 100 }])).toEqual([])
   })
 })

@@ -114,12 +114,12 @@ export function ScheduleListMobile({
                 value: subName ? (
                   <span>
                     <span style={{ textDecoration: 'line-through', opacity: 0.6 }}>
-                      {row.teachers?.name ?? '-'}
+                      {row.employees?.name ?? '-'}
                     </span>{' '}
                     · diganti {subName}
                   </span>
                 ) : (
-                  row.teachers?.name ?? '-'
+                  row.employees?.name ?? '-'
                 ),
               },
               ...(row.room ? [{ label: 'Ruang', value: row.room }] : []),

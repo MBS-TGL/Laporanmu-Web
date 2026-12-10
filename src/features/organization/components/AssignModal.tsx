@@ -3,7 +3,7 @@ import { Checkbox, DatePicker, Form, Input, Select } from 'antd'
 import { IdcardOutlined } from '@ant-design/icons'
 import dayjs, { type Dayjs } from 'dayjs'
 import { AppModal } from '../../../shared/components/AppModal'
-import { useTeachersBrief } from '../../teachers/hooks'
+import { useEmployeesBrief } from '../../employees/hooks'
 import { useAcademicYearOptions } from '../../../shared/hooks/useActiveYear'
 import { academicYearStart, isInAcademicYear } from '../academicYear'
 import type { AssignmentFormValues, PositionAssignment, StaffPosition } from '../types'
@@ -44,7 +44,7 @@ export function AssignModal({
   onSubmit,
 }: AssignModalProps) {
   const [form] = Form.useForm<FormShape>()
-  const teachersQuery = useTeachersBrief()
+  const teachersQuery = useEmployeesBrief()
   const yearsQuery = useAcademicYearOptions()
   const teacherOptions = useMemo(
     () => (teachersQuery.data ?? []).map((t) => ({ value: t.id, label: t.name })),
@@ -82,7 +82,7 @@ export function AssignModal({
   const initialValues: Partial<FormShape> = assignment
     ? {
         position_id: assignment.position_id,
-        teacher_id: assignment.teacher_id,
+        employee_id: assignment.employee_id,
         academic_year_id: assignment.academic_year_id,
         is_primary: assignment.is_primary,
         decree_no: assignment.decree_no ?? undefined,
@@ -162,7 +162,7 @@ export function AssignModal({
         </Form.Item>
 
         <Form.Item
-          name="teacher_id"
+          name="employee_id"
           label="Pemegang Jabatan"
           rules={[{ required: true, message: 'Pilih guru' }]}
         >

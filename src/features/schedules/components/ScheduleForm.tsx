@@ -3,7 +3,7 @@ import { Alert, AutoComplete, Form, Input, Select, TimePicker } from 'antd'
 import { CalendarOutlined, WarningOutlined } from '@ant-design/icons'
 import dayjs, { type Dayjs } from 'dayjs'
 import { AppModal } from '../../../shared/components/AppModal'
-import { findConflicts, useClassesBrief, useSubjectsBrief, useTeachersBrief, useTimeSlots } from '../hooks'
+import { findConflicts, useClassesBrief, useSubjectsBrief, useEmployeesBrief, useTimeSlots } from '../hooks'
 import { useRooms } from '../../academic-years/hooks'
 import type { Schedule, ScheduleFormValues } from '../types'
 
@@ -21,7 +21,7 @@ const DAY_OPTIONS = [
 interface ScheduleFormState {
   class_id: string
   subject_id?: string
-  teacher_id?: string
+  employee_id?: string
   time_slot_id?: string
   day_of_week: number
   start_time: Dayjs
@@ -50,7 +50,7 @@ export function ScheduleForm({
   const [form] = Form.useForm<ScheduleFormState>()
   const classesQuery = useClassesBrief()
   const subjectsQuery = useSubjectsBrief()
-  const teachersQuery = useTeachersBrief()
+  const teachersQuery = useEmployeesBrief()
   const timeSlotsQuery = useTimeSlots()
   const roomsQuery = useRooms()
   const roomOptions = useMemo(
@@ -69,7 +69,7 @@ export function ScheduleForm({
       form.setFieldsValue({
         class_id: schedule.class_id,
         subject_id: schedule.subject_id ?? undefined,
-        teacher_id: schedule.teacher_id ?? undefined,
+        employee_id: schedule.employee_id ?? undefined,
         time_slot_id: schedule.time_slot_id ?? undefined,
         day_of_week: schedule.day_of_week,
         start_time: dayjs(schedule.start_time, 'HH:mm:ss'),
@@ -94,7 +94,7 @@ export function ScheduleForm({
       start_time: startStr,
       end_time: endStr,
       class_id: watchedValues.class_id,
-      teacher_id: watchedValues.teacher_id,
+      employee_id: watchedValues.employee_id,
       room: watchedValues.room,
       excludeId: schedule?.id,
     })
@@ -115,7 +115,7 @@ export function ScheduleForm({
     onSubmit({
       class_id: values.class_id,
       subject_id: values.subject_id,
-      teacher_id: values.teacher_id,
+      employee_id: values.employee_id,
       time_slot_id: values.time_slot_id,
       day_of_week: values.day_of_week,
       start_time: values.start_time.format('HH:mm'),
@@ -162,7 +162,7 @@ export function ScheduleForm({
                 {liveConflicts.slice(0, 3).map(({ schedule: s, reason }) => {
                   let label: string
                   if (reason === 'teacher') {
-                    label = `Guru (${s.teachers?.name ?? 'terpilih'}) sudah terjadwal di ${s.classes?.name ?? 'kelas lain'} (${s.start_time.slice(0, 5)}–${s.end_time.slice(0, 5)})`
+                    label = `Guru (${s.employees?.name ?? 'terpilih'}) sudah terjadwal di ${s.classes?.name ?? 'kelas lain'} (${s.start_time.slice(0, 5)}–${s.end_time.slice(0, 5)})`
                   } else if (reason === 'room') {
                     label = `Ruang '${s.room}' sudah dipakai ${s.classes?.name ?? 'kelas lain'} (${s.start_time.slice(0, 5)}–${s.end_time.slice(0, 5)})`
                   } else {
@@ -190,7 +190,7 @@ export function ScheduleForm({
             />
           </Form.Item>
 
-          <Form.Item name="teacher_id" label="Pengajar">
+          <Form.Item name="employee_id" label="Pengajar">
             <Select
               showSearch
               optionFilterProp="label"

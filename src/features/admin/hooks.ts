@@ -10,7 +10,7 @@ import {
   fetchLargestFiles,
   fetchLastLogins,
   fetchOrphanFiles,
-  fetchTeachersForLinking,
+  fetchEmployeesForLinking,
   fetchProfiles,
   fetchTableStats,
   importAutomationRuns,
@@ -18,7 +18,7 @@ import {
   previewRotateAuditLogs,
   runDetachRefs,
   sendPasswordResetEmail,
-  setTeacherProfileLink,
+  setEmployeeProfileLink,
   updateProfile,
   updateProfilesRole,
   type AuditFilters,
@@ -58,10 +58,10 @@ export function useUpdateProfilesRole() {
 // ------------------------------------------------------------
 // Link guru ↔ akun & reset password
 // ------------------------------------------------------------
-export function useTeachersForLinking() {
+export function useEmployeesForLinking() {
   return useQuery({
     queryKey: ['admin', 'teachers-for-linking'],
-    queryFn: fetchTeachersForLinking,
+    queryFn: fetchEmployeesForLinking,
     staleTime: 60_000,
   })
 }
@@ -69,12 +69,12 @@ export function useTeachersForLinking() {
 export function useSetTeacherLink() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ teacherId, profileId }: { teacherId: string; profileId: string | null }) =>
-      setTeacherProfileLink(teacherId, profileId),
+    mutationFn: ({ employeeId, profileId }: { employeeId: string; profileId: string | null }) =>
+      setEmployeeProfileLink(employeeId, profileId),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['admin', 'teachers-for-linking'] })
       void qc.invalidateQueries({ queryKey: ['admin', 'integrity'] })
-      void qc.invalidateQueries({ queryKey: ['teachers'] })
+      void qc.invalidateQueries({ queryKey: ['employees'] })
     },
   })
 }

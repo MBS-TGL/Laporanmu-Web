@@ -78,10 +78,10 @@ function slugify(value: string): string {
 }
 
 const ASSIGNMENT_SELECT = `
-  id, position_id, teacher_id, academic_year_id, entity_id,
+  id, position_id, employee_id, academic_year_id, entity_id,
   started_at, ended_at, is_primary, decree_no, note, deleted_at, created_at,
   staff_positions ( key, label, group_key ),
-  teachers ( id, name, photo_url ),
+  employees ( id, name, photo_url ),
   academic_years ( id, name )
 `
 
@@ -105,7 +105,7 @@ export async function createAssignment(
     .from('position_assignments')
     .insert({
       position_id: values.position_id,
-      teacher_id: values.teacher_id,
+      employee_id: values.employee_id,
       academic_year_id: values.academic_year_id,
       started_at: values.started_at,
       ended_at: values.ended_at || null,
@@ -127,7 +127,7 @@ export async function updateAssignment(
     .from('position_assignments')
     .update({
       position_id: values.position_id,
-      teacher_id: values.teacher_id,
+      employee_id: values.employee_id,
       academic_year_id: values.academic_year_id,
       started_at: values.started_at,
       ended_at: values.ended_at || null,

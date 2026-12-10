@@ -1,12 +1,12 @@
 import { Checkbox, type TableProps } from 'antd'
 import type { AdminProfile } from '../types'
-import type { TeacherLinkBrief } from '../api'
+import type { EmployeeLinkBrief } from '../api'
 
 interface UseUserActionsArgs {
   canManage: boolean
   myId: string | undefined
   profiles: AdminProfile[]
-  teachersByProfile: Map<string, TeacherLinkBrief>
+  employeesByProfile: Map<string, EmployeeLinkBrief>
   selectedIds: string[]
   setSelectedIds: (updater: (ids: string[]) => string[]) => void
   setBulkRoleOpen: (open: boolean) => void
@@ -17,7 +17,7 @@ interface UseUserActionsArgs {
   setEditingId: (id: string | null) => void
   updateProfile: (input: { id: string; updates: { name?: string; role?: string } }) => Promise<void>
   bulkUpdateRoles: (input: { ids: string[]; role: string }) => Promise<string[]>
-  unlinkTeacher: (input: { teacherId: string; profileId: null }) => Promise<void>
+  unlinkEmployee: (input: { employeeId: string; profileId: null }) => Promise<void>
   sendResetPassword: (email: string) => Promise<void>
   notify: {
     success: (msg: string) => void
@@ -51,7 +51,7 @@ export function useUserActions({
   canManage,
   myId,
   profiles,
-  teachersByProfile,
+  employeesByProfile,
   selectedIds,
   setSelectedIds,
   setBulkRoleOpen,
@@ -62,7 +62,7 @@ export function useUserActions({
   setEditingId,
   updateProfile,
   bulkUpdateRoles,
-  unlinkTeacher,
+  unlinkEmployee,
   sendResetPassword,
   notify,
   confirm,
@@ -108,22 +108,22 @@ export function useUserActions({
   }
 
   const unlink = (profile: AdminProfile) => {
-    const teacher = teachersByProfile.get(profile.id)
-    if (!teacher) return
+    const employee = employeesByProfile.get(profile.id)
+    if (!employee) return
     confirm({
-      title: `Lepas link ${teacher.name}?`,
+      title: `Lepas link ${employee.name}?`,
       content: 'Akun tetap ada, hanya keterhubungan dengan data guru yang dilepas.',
       okText: 'Lepas',
       danger: true,
       onOk: async () => {
-        await unlinkTeacher({ teacherId: teacher.id, profileId: null })
+        await unlinkEmployee({ employeeId: employee.id, profileId: null })
         notify.success('Link guru dilepas')
         audit({
           action: 'UPDATE',
           source: 'SECURITY',
-          tableName: 'teachers',
-          recordId: teacher.id,
-          oldData: { profile_id: profile.id, name: teacher.name },
+          tableName: 'employees',
+          recordId: employee.id,
+          oldData: { profile_id: profile.id, name: employee.name },
           newData: { profile_id: null },
         })
       },

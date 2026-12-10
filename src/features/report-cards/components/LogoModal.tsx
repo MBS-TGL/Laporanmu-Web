@@ -14,11 +14,20 @@ interface LogoModalProps {
   slot: LogoSlot
   value: LogoConfig
   onSave: (next: LogoConfig) => void
+  /**
+   * Sembunyikan mode "Preset lokal".
+   *
+   * `LOGO_PRESETS` berisi logo SEKOLAH (MBS/SMP/SMA). Saat modal ini dipakai
+   * untuk logo LEMBAGA (Dikdasmen/Tut Wuri) di kop kartu, menampilkan preset
+   * itu justru membuat logo lembaga terisi logo sekolah — kiri dan kanan
+   * menjadi sama. Untuk slot itu hanya unggah/URL dan sembunyikan yang masuk akal.
+   */
+  hidePresets?: boolean
 }
 
-export function LogoModal({ open, onClose, slot, value, onSave }: LogoModalProps) {
+export function LogoModal({ open, onClose, slot, value, onSave, hidePresets = false }: LogoModalProps) {
   const { message } = App.useApp()
-  const [mode, setMode] = useState<LogoConfig['mode']>(value.mode)
+  const [mode, setMode] = useState<LogoConfig['mode']>(value.mode === 'local' && hidePresets ? 'url' : value.mode)
   const [preset, setPreset] = useState(value.mode === 'local' ? (value.value ?? '') : '')
   const [currentUrl, setCurrentUrl] = useState(
     value.mode === 'url' ? (value.value ?? '') : '',
@@ -31,6 +40,8 @@ export function LogoModal({ open, onClose, slot, value, onSave }: LogoModalProps
     : mode === 'url'
       ? currentUrl
       : (preset || (slot === 'unit' ? '/logos/logo-smp.png' : '/logos/logo-mbs.png'))
+
+  const availableModes: LogoConfig['mode'][] = hidePresets ? ['url', 'hidden'] : ['local', 'url', 'hidden']
 
   const handleUpload = async () => {
     if (!file) return
@@ -76,7 +87,7 @@ export function LogoModal({ open, onClose, slot, value, onSave }: LogoModalProps
           <Text type="secondary" style={{ fontSize: 12 }}>Mode</Text>
           <div style={{ marginTop: 6 }}>
             <Button.Group>
-              {(['local', 'url', 'hidden'] as const).map((item) => (
+              {availableModes.map((item) => (
                 <Button
                   key={item}
                   type={mode === item ? 'primary' : 'default'}

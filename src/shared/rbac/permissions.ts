@@ -68,6 +68,7 @@ export const MODULE_REGISTRY: RbacModuleMeta[] = [
   { key: 'discipline', label: 'Poin & Disiplin', actions: CRUD },
   // Akademik
   { key: 'grades', label: 'Penilaian', actions: CRUD },
+  { key: 'curriculum', label: 'Kurikulum', actions: CRUD },
   { key: 'cbt', label: 'CBT', actions: CRUD },
   { key: 'evaluation', label: 'Evaluasi', actions: CRUD },
   { key: 'schedules', label: 'Jadwal & Kalender', actions: CRUD },
@@ -94,13 +95,15 @@ export const MODULE_REGISTRY: RbacModuleMeta[] = [
   { key: 'inventory', label: 'Inventaris', actions: CRUD },
   // Master Data
   { key: 'students', label: 'Santri', actions: CRUD },
-  { key: 'teachers', label: 'Guru', actions: CRUD },
+  { key: 'employees', label: 'Pegawai', actions: CRUD },
+  { key: 'payroll', label: 'Payroll', actions: CRUD },
   { key: 'classes', label: 'Kelas', actions: CRUD },
   { key: 'subjects', label: 'Mata Pelajaran', actions: CRUD },
   { key: 'academic_years', label: 'Tahun Akademik', actions: CRUD },
   { key: 'organization', label: 'Organisasi', actions: CRUD },
   // Sistem umum
   { key: 'announcements', label: 'Pengumuman', actions: CRUD },
+  { key: 'helpdesk', label: 'Helpdesk', actions: CRUD },
   { key: 'school', label: 'Profil Sekolah', actions: CRUD },
   // Admin & developer tools (aksi = sub-halaman admin)
   {
@@ -159,16 +162,38 @@ function operationalPermissions(): string[] {
  * modul lain hanya lihat. Sinkron dengan matrix di MEMORY.md.
  */
 const TEACHING_MODULES = ['attendance', 'grades', 'cbt', 'tahfidz', 'halaqah', 'report_cards', 'forms']
-const READ_ONLY_MODULES = ['dashboard', 'tasks', 'reports', 'warning', 'students', 'classes', 'schedules', 'subjects', 'teaching_load', 'dorms', 'health', 'counseling', 'office', 'admissions', 'discipline', 'leave_permit', 'gate', 'library', 'ekskul', 'finance', 'savings', 'inventory', 'academic_years', 'organization', 'announcements', 'evaluation', 'worship', 'documents']
+const READ_ONLY_MODULES = ['dashboard', 'tasks', 'reports', 'warning', 'students', 'classes', 'schedules', 'curriculum', 'subjects', 'teaching_load', 'dorms', 'office', 'admissions', 'discipline', 'leave_permit', 'gate', 'library', 'ekskul', 'finance', 'savings', 'inventory', 'academic_years', 'organization', 'announcements', 'helpdesk', 'evaluation', 'worship', 'documents']
+
+function modulePermissions(key: string): string[] {
+  const mod = MODULE_REGISTRY.find((m) => m.key === key)
+  return mod ? mod.actions.map((a) => `${key}:${a.key}`) : []
+}
 
 function teacherPermissions(): string[] {
   const perms: string[] = []
-  for (const key of TEACHING_MODULES) {
-    const mod = MODULE_REGISTRY.find((m) => m.key === key)
-    if (mod) perms.push(...mod.actions.map((a) => `${key}:${a.key}`))
-  }
+  for (const key of TEACHING_MODULES) perms.push(...modulePermissions(key))
   for (const key of READ_ONLY_MODULES) perms.push(`${key}:read`)
-  return perms
+  // Guru boleh membuat tiket dan membalas di helpdesk.
+  perms.push('helpdesk:create')
+  return [...new Set(perms)]
+}
+
+/** Izin dasar semua staf operasional: melihat ringkasan dan membuat tiket. */
+const STAFF_BASE = ['dashboard:read', 'tasks:read', 'announcements:read', 'helpdesk:read', 'helpdesk:create']
+
+/**
+ * Role unit kerja (0133). Tiap role menulis modul yang memang tugasnya,
+ * sisanya hanya lihat. Bila SQL `0133` diubah, `migration.test.ts` menolak
+ * karena seed DB harus sama persis dengan daftar ini.
+ */
+function operationalRole(writeModules: string[], readModules: string[]): string[] {
+  return [
+    ...new Set([
+      ...STAFF_BASE,
+      ...writeModules.flatMap(modulePermissions),
+      ...readModules.map((key) => `${key}:read`),
+    ]),
+  ]
 }
 
 /**
@@ -182,6 +207,15 @@ export const DEFAULT_ROLES: Record<string, string[]> = {
   admin: ALL_PERMISSIONS,
   manager: [...operationalPermissions(), 'media:read', 'media:upload'],
   teacher: teacherPermissions(),
+  // Peran unit kerja — modul tulis dipersempit, sisanya hanya lihat.
+  treasurer: operationalRole(['finance', 'savings', 'payroll'], ['students', 'classes', 'academic_years', 'reports', 'inventory', 'warning', 'documents', 'employees']),
+  librarian: operationalRole(['library'], ['students', 'classes', 'academic_years', 'reports']),
+  gatekeeper: operationalRole(['gate'], ['leave_permit', 'students', 'classes', 'attendance', 'warning', 'reports']),
+  facilities: operationalRole(['inventory'], ['finance', 'reports']),
+  counselor: operationalRole(['counseling'], ['discipline', 'health', 'attendance', 'students', 'classes', 'reports', 'warning']),
+  warden: operationalRole(['dorms', 'attendance'], ['discipline', 'leave_permit', 'health', 'halaqah', 'students', 'classes', 'reports']),
+  admissions: operationalRole(['admissions'], ['students', 'classes', 'academic_years', 'reports', 'documents']),
+  coach: operationalRole(['ekskul'], ['attendance', 'students', 'classes', 'reports']),
   pending: [],
 }
 

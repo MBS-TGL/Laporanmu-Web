@@ -13,8 +13,8 @@ import {
 } from './types'
 
 const CS_SELECT =
-  'id, class_id, subject_id, teacher_id, kkm_override, ' +
-  'classes(id, name, grade), subjects(id, name, code, kkm, weekly_hours), teachers(id, name)'
+  'id, class_id, subject_id, employee_id, kkm_override, ' +
+  'classes(id, name, grade), subjects(id, name, code, kkm, weekly_hours), employees(id, name)'
 
 // ── Konfigurasi bobot ───────────────────────────────────────
 

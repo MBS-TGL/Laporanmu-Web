@@ -66,6 +66,7 @@ import { ImportModal } from './components/ImportModal'
 import { ExportModal } from './components/ExportModal'
 import { SubstitutionModal } from './components/SubstitutionModal'
 import { ConflictDrawer } from './components/ConflictDrawer'
+import { SubstitutionHistoryTab } from './components/SubstitutionHistoryTab'
 import { CalendarTab } from './tabs/CalendarTab'
 import { printScheduleSheet, type PrintMeta } from './components/schedulePrint'
 import type { Schedule, ScheduleFormValues } from './types'
@@ -175,7 +176,7 @@ export function SchedulesPage() {
       if (onlyConflicts && !conflictScheduleIds.has(s.id)) return false
       if (
         q &&
-        !`${s.classes?.name ?? ''} ${s.subjects?.name ?? ''} ${s.teachers?.name ?? ''} ${s.room ?? ''}`
+        !`${s.classes?.name ?? ''} ${s.subjects?.name ?? ''} ${s.employees?.name ?? ''} ${s.room ?? ''}`
           .toLowerCase()
           .includes(q)
       )
@@ -221,7 +222,7 @@ export function SchedulesPage() {
       start_time: values.start_time,
       end_time: values.end_time,
       class_id: values.class_id,
-      teacher_id: values.teacher_id,
+      employee_id: values.employee_id,
       room: values.room,
       excludeId: editing?.id,
     })
@@ -267,7 +268,7 @@ export function SchedulesPage() {
               {reason === 'class'
                 ? className
                 : reason === 'teacher'
-                  ? schedule.teachers?.name ?? 'yang sama'
+                  ? schedule.employees?.name ?? 'yang sama'
                   : schedule.room ?? 'yang sama'}{' '}
               sudah ada jadwal {schedule.subjects?.name ?? 'lain'} di{' '}
               {schedule.classes?.name ?? '-'} ({DAY_LABELS[schedule.day_of_week]}{' '}
@@ -308,7 +309,7 @@ export function SchedulesPage() {
       total: levelSchedules.length,
       today: levelSchedules.filter((s) => s.day_of_week === todayDay).length,
       classes: new Set(levelSchedules.map((s) => s.class_id)).size,
-      teachers: new Set(levelSchedules.map((s) => s.teacher_id).filter(Boolean)).size,
+      employees: new Set(levelSchedules.map((s) => s.employee_id).filter(Boolean)).size,
       conflicts: levelSchedules.filter((s) => conflictScheduleIds.has(s.id)).length,
     }),
     [levelSchedules, todayDay, conflictScheduleIds],
@@ -395,7 +396,7 @@ export function SchedulesPage() {
           return (
             <div>
               <span style={{ textDecoration: 'line-through', color: '#999', fontSize: 12 }}>
-                {row.teachers?.name ?? '-'}
+                {row.employees?.name ?? '-'}
               </span>
               <div>
                 <Tag color="purple">Diganti: {subName}</Tag>
@@ -403,7 +404,7 @@ export function SchedulesPage() {
             </div>
           )
         }
-        return row.teachers?.name ?? '-'
+        return row.employees?.name ?? '-'
       },
       responsive: ['md'],
     },
@@ -478,7 +479,7 @@ export function SchedulesPage() {
             title="Jadwal & Kalender"
             subtitle="Jadwal pelajaran, kalender akademik, dan agenda pondok"
             extra={
-          activeTab !== 'calendar' && (
+          activeTab !== 'calendar' && activeTab !== 'substitutions' && (
             <Space wrap>
               <Tooltip title="Muat ulang (R)">
                 <Button icon={<SyncOutlined spin={isRefreshing} />} onClick={() => void schedulesQuery.refetch()} />
@@ -550,6 +551,15 @@ export function SchedulesPage() {
               </span>
             ),
           },
+          {
+            key: 'substitutions',
+            label: (
+              <span>
+                <SwapOutlined style={{ marginRight: 6 }} />
+                Riwayat Substitusi
+              </span>
+            ),
+          },
         ]}
           style={{ marginBottom: 16 }}
         />
@@ -557,6 +567,8 @@ export function SchedulesPage() {
         <ShellItem>
           {activeTab === 'calendar' ? (
             <CalendarTab />
+          ) : activeTab === 'substitutions' ? (
+            <SubstitutionHistoryTab />
           ) : (
         <>
           {conflictScheduleIds.size > 0 && (
@@ -634,7 +646,7 @@ export function SchedulesPage() {
             <StatChip
               icon={<CalendarOutlined />}
               label="Pengajar Terplotting"
-              value={stats.teachers}
+              value={stats.employees}
               color="emerald"
               loading={schedulesQuery.isPending}
             />

@@ -9,7 +9,7 @@ export interface ClassSubjectCard {
   subject_code: string | null
   subject_kkm: number | null
   weekly_hours: number
-  teacher_id: string | null
+  employee_id: string | null
   kkm_override: number | null
   isNew?: boolean
 }
@@ -69,7 +69,7 @@ export function ClassSubjectListMobile({
             {
               label: 'Guru',
               value:
-                teacherOptions.find((t) => t.value === row.teacher_id)?.label ?? 'Belum ditentukan',
+                teacherOptions.find((t) => t.value === row.employee_id)?.label ?? 'Belum ditentukan',
             },
           ]}
           actions={
@@ -84,7 +84,7 @@ export function ClassSubjectListMobile({
                   style={{ minWidth: 160, flex: '1 1 160px' }}
                   options={teacherOptions}
                   loading={teachersLoading}
-                  value={row.teacher_id ?? undefined}
+                  value={row.employee_id ?? undefined}
                   onChange={(v) => onTeacherChange(row.subject_id, v ?? null)}
                   aria-label={`Guru pengampu ${row.subject_name}`}
                 />

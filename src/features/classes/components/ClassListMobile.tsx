@@ -126,7 +126,7 @@ export function ClassListMobile({
                 {row.grade && (
                   <span style={{ fontSize: 12, color: token.colorTextTertiary }}>{row.grade}</span>
                 )}
-                {!row.homeroom_teacher_id && (
+                {!row.homeroom_employee_id && (
                   <Tooltip title="Tanpa wali kelas">
                     <WarningOutlined
                       aria-label="Tanpa wali kelas"
@@ -139,7 +139,7 @@ export function ClassListMobile({
                 <div style={{ fontSize: 12, color: token.colorTextTertiary }}>{row.major}</div>
               )}
               <div style={{ marginTop: 3, fontSize: 12, color: token.colorTextSecondary }}>
-                Wali: {row.homeroom_teacher?.name ?? 'Belum ada'}
+                Wali: {row.homeroom_employee?.name ?? 'Belum ada'}
               </div>
               <div style={{ fontSize: 12, color: token.colorTextSecondary }}>
                 <strong style={{ fontVariantNumeric: 'tabular-nums' }}>{g?.total ?? 0}</strong> santri

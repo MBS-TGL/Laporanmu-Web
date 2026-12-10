@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Tabs, type InputRef, type TableProps } from 'antd'
+import { type InputRef, type TableProps } from 'antd'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { SearchOutlined } from '@ant-design/icons'
 import { PageHeader } from '../../shared/components/PageHeader'
+import { TabBar } from '../../shared/components/TabBar'
 import { ShellItem, ShellStagger } from '../../shared/components/ShellMotion'
 import { TabActionsContext } from '../../shared/components/ActionsSlot'
 import { useShortcuts } from '../../shared/hooks/useShortcuts'
@@ -25,6 +26,7 @@ import { useStudentPageState } from './components/useStudentPageState'
 import { useStudentActions } from './components/useStudentActions'
 import { ActiveTab } from './tabs/ActiveTab'
 import { AchievementTab } from './tabs/AchievementTab'
+import { ScholarshipTab } from './tabs/ScholarshipTab'
 import { studentShortcuts } from './tabs/StudentShortcuts'
 import { WaliTab } from './tabs/WaliTab'
 import { ArchivePage } from './ArchivePage'
@@ -37,13 +39,22 @@ import type { Gender, MissingField, PointMode, Student, WafaMode } from './types
 const STUDENT_TAB_ITEMS = [
   { key: 'active', label: 'Santri Aktif' },
   { key: 'achievement', label: 'Rekap Prestasi' },
+  { key: 'scholarship', label: 'Beasiswa' },
   { key: 'archive', label: 'Arsip' },
   { key: 'alumni', label: 'Alumni' },
   { key: 'tracer', label: 'Tracer' },
   { key: 'guardian', label: 'Hub Wali' },
 ]
 
-/** Judul & subtitle per tab — dirender shell di ATAS tab bar (pola AttendancePage). */
+/**
+ * Dua tingkat: data yang dibaca harian vs riwayat. Enam tab sejajar membuat
+ * "Hub Wali" dan "Tracer" terasa sederajat dengan "Santri Aktif"
+ * (docs/UI-PATTERN.md §1a). Key `?tab=` tetap key sub.
+ */
+const STUDENT_GROUPS: { key: string; label: string; subs: string[] }[] = [
+  { key: 'data', label: 'Data', subs: ['active', 'achievement', 'scholarship', 'guardian'] },
+  { key: 'history', label: 'Riwayat', subs: ['archive', 'alumni', 'tracer'] },
+]
 const STUDENT_TAB_META: Record<string, { title: string; subtitle: (total?: number) => string }> = {
   active: {
     title: 'Santri',
@@ -52,6 +63,10 @@ const STUDENT_TAB_META: Record<string, { title: string; subtitle: (total?: numbe
   achievement: {
     title: 'Rekap Prestasi',
     subtitle: () => 'Lomba, beasiswa, dan penghargaan lintas santri',
+  },
+  scholarship: {
+    title: 'Beasiswa',
+    subtitle: () => 'Sumber, nominal, dan masa berlaku beasiswa santri',
   },
   archive: {
     title: 'Arsip Santri',
@@ -80,6 +95,18 @@ export function StudentsPage() {
   const { role } = useProfile()
   // RLS student_guardians: hanya developer/admin/manager yang bisa baca
   const canViewWali = Boolean(role && ['developer', 'admin', 'manager'].includes(role))
+  // Tab yang boleh dilihat role ini. Grup tanpa sub yang berhak disembunyikan.
+  const visibleTabItems = STUDENT_TAB_ITEMS.filter((t) => t.key !== 'guardian' || canViewWali)
+  const studentGroups = STUDENT_GROUPS.map((group) => ({
+    ...group,
+    subs: group.subs.filter((key) => visibleTabItems.some((item) => item.key === key)),
+  })).filter((group) => group.subs.length > 0)
+  const studentGroup =
+    studentGroups.find((group) => group.subs.includes(tab)) ?? studentGroups[0]
+  // Sub yang pernah dibuka tetap ter-mount agar query dan state lokal (filter,
+  // pencarian) tidak diulang tiap berpindah tab — pola AdminPage.
+  const [visitedTabs, setVisitedTabs] = useState<string[]>([tab])
+  if (!visitedTabs.includes(tab)) setVisitedTabs([...visitedTabs, tab])
   const [promoteOpen, setPromoteOpen] = useState(false)
   const meta = STUDENT_TAB_META[tab] ?? STUDENT_TAB_META.active
   // Host aksi di ujung kanan tab bar — diisi tiap tab via useTabActions (ActionsSlot)
@@ -312,13 +339,51 @@ export function StudentsPage() {
           />
         </ShellItem>
         <ShellItem>
-          <Tabs
-            activeKey={tab}
-            onChange={setTab}
-            items={STUDENT_TAB_ITEMS.filter((t) => t.key !== 'guardian' || canViewWali).map((t) => ({
-              ...t,
-              children:
-                t.key === 'active' ? (
+          <TabBar
+            variant="underline"
+            idPrefix="students"
+            label="Bagian data santri"
+            items={studentGroups.map((group) => ({
+              key: group.key,
+              label: group.label,
+              panelId: `students-panel-${group.subs[0]}`,
+            }))}
+            value={studentGroup.key}
+            onChange={(groupKey) => {
+              const target = studentGroups.find((group) => group.key === groupKey)
+              if (target) setTab(target.subs[0])
+            }}
+          />
+          {studentGroup.subs.length > 1 && (
+            <TabBar
+              variant="pill"
+              idPrefix={`students-${studentGroup.key}`}
+              label={`Bagian ${studentGroup.label}`}
+              items={studentGroup.subs.map((key) => ({
+                key,
+                label: STUDENT_TAB_ITEMS.find((item) => item.key === key)?.label ?? key,
+                panelId: `students-panel-${key}`,
+              }))}
+              value={tab}
+              onChange={setTab}
+            />
+          )}
+          {studentGroup.subs
+            .filter((key) => key === tab || visitedTabs.includes(key))
+            .map((key) => (
+              <div
+                key={key}
+                role="tabpanel"
+                id={`students-panel-${key}`}
+                aria-labelledby={
+                  studentGroup.subs.length > 1
+                    ? `students-${studentGroup.key}-tab-${key}`
+                    : `students-tab-${studentGroup.key}`
+                }
+                hidden={key !== tab}
+                tabIndex={0}
+              >
+                {key === 'active' ? (
                   <ActiveTab
                     active={active}
                     studentsQuery={studentsQuery}
@@ -354,19 +419,21 @@ export function StudentsPage() {
                     selection={{ selectedIds, setSelectedIds, selectedStudents, selectedIdSet, alreadyPinned, toggleSelectAll, allFilteredSelected }}
                     actions={{ togglePrivacy: actions.togglePrivacy, toggleGender, togglePointMode, toggleMissing, toggleWafa, handleWorstClass, handleWorstCompleteness, handleRefresh: actions.handleRefresh, handleTableChange, openCreate: actions.openCreate, openImport: actions.openImport, openExport: actions.openExport, bulkArchive: actions.bulkArchive, bulkGeneratePins: actions.bulkGeneratePins, cardActions: { onDetail: openDetail, onCard: (s: Student) => setCardStudents([s]), onEdit: actions.openEdit, onDelete: actions.handleDelete } }}
                   />
-                ) : t.key === 'archive' ? (
+                ) : key === 'archive' ? (
                   <ArchivePage active={tab === 'archive'} />
-                ) : t.key === 'achievement' ? (
+                ) : key === 'achievement' ? (
                   <AchievementTab active={tab === 'achievement'} />
-                ) : t.key === 'tracer' ? (
+                ) : key === 'scholarship' ? (
+                  <ScholarshipTab />
+                ) : key === 'tracer' ? (
                   <TracerPage active={tab === 'tracer'} />
-                ) : t.key === 'guardian' ? (
+                ) : key === 'guardian' ? (
                   <WaliTab active={tab === 'guardian'} />
                 ) : (
                   <AlumniPage active={tab === 'alumni'} />
-                ),
-            }))}
-          />
+                )}
+              </div>
+            ))}
         </ShellItem>
       </ShellStagger>
 

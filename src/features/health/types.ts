@@ -30,6 +30,24 @@ export interface HealthMedicineFormValues {
   description?: string
 }
 
+export type MedicineMovementKind = 'in' | 'out' | 'adjustment'
+
+export const MEDICINE_MOVEMENT_LABEL: Record<MedicineMovementKind, string> = {
+  in: 'Masuk',
+  out: 'Keluar',
+  adjustment: 'Penyesuaian',
+}
+
+export interface MedicineMovement {
+  id: string
+  medicine_id: string
+  kind: MedicineMovementKind
+  quantity: number
+  note: string | null
+  created_at: string
+  actor?: { name: string } | null
+}
+
 export interface HealthLog {
   id: string
   date: string

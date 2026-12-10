@@ -20,6 +20,7 @@ Kalau ingin memakai istilah baru, tambahkan di sini dulu.
 | Data induk peserta didik | **Santri** | Data Siswa |
 | Pengajar | **Guru** | Pengajar, Tenaga Pengajar |
 | Semua guru, musyrif, dan staf | **Pegawai** | Data Guru, Kepegawaian, Karyawan (sebagai nama halaman) |
+| Jenis tugas pegawai | **Guru / Pengabdian / Karyawan** | Tenaga kependidikan (sebagai label jenis) |
 | Rombongan belajar | **Kelas** | Data Kelas, Rombel |
 | Laporan hasil belajar | **Rapor** | Raport |
 | Jenis rapor periodik santri | **Evaluasi Harian Santri** | Rapor Bulanan, Raport Bulanan |

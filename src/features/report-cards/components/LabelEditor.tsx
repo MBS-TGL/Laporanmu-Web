@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Button, Card, Empty, Input, Popover, Segmented, Space, Tag, Tooltip, Typography, theme } from 'antd'
-import { CloseCircleOutlined, InfoCircleOutlined, PictureOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons'
+import { CloseCircleOutlined, InfoCircleOutlined, PictureOutlined, ReloadOutlined, SearchOutlined, UploadOutlined } from '@ant-design/icons'
 import {
   IDENTITY_FIELDS,
   IDENTITY_LABELS,
@@ -18,6 +18,7 @@ import type { LogoConfigOverride, LogoConfigPair, LogoSlot } from '../print/logo
 import type { V1ReportType } from '../print/predicates'
 import type { ReportCardType } from '../types'
 import { getPrintCriteria } from '../print/criteria'
+import { LogoModal } from './LogoModal'
 
 const { Text } = Typography
 
@@ -220,6 +221,11 @@ export function LabelEditor({
 }: LabelEditorProps) {
   const [search, setSearch] = useState('')
   const [langMode, setLangMode] = useState<'both' | 'id' | 'ar'>('both')
+  /**
+   * Field identitas yang sedang diunggah logonya. Hanya `agency_logo_url` yang
+   * punya tombol unggah; nilai lain tetap diketik.
+   */
+  const [uploadIdentityKey, setUploadIdentityKey] = useState<IdentityField | null>(null)
   const { token } = theme.useToken()
   const [rootRef, width] = useElementWidth<HTMLDivElement>()
   const narrow = width > 0 && width < 520
@@ -658,6 +664,10 @@ export function LabelEditor({
                 </Text>
               ) : (
                 <>
+                <Text type="secondary" style={{ fontSize: 12 }}>
+                  Dipakai juga oleh Kartu Pelajar (Santri → Cetak Kartu). Logo lembaga
+                  muncul di kanan kop kartu, kota/kabupaten dipakai pada baris tanda tangan.
+                </Text>
                 <SignerFillRow onApply={onApplySigners} loading={signersLoading} yearName={signerYearName} />
                 {(['unit', 'pondok'] as LogoSlot[]).map((slot) => {
                   const config = logoConfig[slot]
@@ -719,6 +729,26 @@ export function LabelEditor({
                           aria-label={IDENTITY_LABELS[key]}
                           style={{ width: 96 }}
                         />
+                      ) : key === 'agency_logo_url' ? (
+                        // Logo lembaga punya tombol unggah: mengetik URL saja
+                        // menyulitkan admin yang tidak punya hosting gambar.
+                        // Unggahan memakai mesin yang sama dengan logo rapor.
+                        <Space.Compact style={{ width: '100%' }}>
+                          <Input
+                            size="small"
+                            value={scopeIdentity[key] || baseIdentity[key] || ''}
+                            placeholder={baseIdentity[key] ?? 'Belum ada logo'}
+                            onChange={(event) => updateIdentity({ [key]: event.target.value })}
+                            aria-label={IDENTITY_LABELS[key]}
+                          />
+                          <Button
+                            size="small"
+                            icon={<UploadOutlined />}
+                            onClick={() => setUploadIdentityKey(key)}
+                          >
+                            Unggah
+                          </Button>
+                        </Space.Compact>
                       ) : (
                         <Input
                           size="small"
@@ -798,6 +828,23 @@ export function LabelEditor({
           </Card>
         )
       })}
+
+      {/* Unggah logo lembaga: memakai modal logo yang sama dengan kop rapor
+          (preset, unggah, atau URL), hasilnya disimpan ke agency_logo_url. */}
+      {uploadIdentityKey === 'agency_logo_url' && (
+        <LogoModal
+          key="agency-logo"
+          open
+          slot="pondok"
+          hidePresets
+          value={{ mode: 'url', value: scopeIdentity.agency_logo_url || baseIdentity.agency_logo_url || '' }}
+          onClose={() => setUploadIdentityKey(null)}
+          onSave={(config) => {
+            updateIdentity({ agency_logo_url: config.mode === 'hidden' ? '' : (config.value ?? '') })
+            setUploadIdentityKey(null)
+          }}
+        />
+      )}
     </div>
   )
 }

@@ -11,7 +11,7 @@ import type { DormImportContext } from './types'
 
 const ctx: DormImportContext = {
   existingNames: ['melati a1', 'anggrek b2'],
-  teachers: [
+  employees: [
     { id: 't-1', name: 'Ustadz Ahmad' },
     { id: 't-2', name: 'Ustadzah Fatimah' },
   ],

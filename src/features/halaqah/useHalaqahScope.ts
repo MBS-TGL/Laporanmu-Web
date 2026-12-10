@@ -20,7 +20,7 @@ export function useHalaqahScope() {
     enabled: !!profile?.id && role === 'teacher',
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('teachers')
+        .from('employees')
         .select('id')
         .eq('profile_id', profile!.id)
         .is('deleted_at', null)

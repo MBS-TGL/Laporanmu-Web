@@ -5,6 +5,7 @@ import type {
   HealthMedicine,
   HealthMedicineFormValues,
   HealthStatus,
+  MedicineMovement,
 } from './types'
 
 // ------------------------------------------------------------
@@ -20,12 +21,14 @@ export async function fetchMedicines(): Promise<HealthMedicine[]> {
 }
 
 export async function createMedicine(values: HealthMedicineFormValues): Promise<HealthMedicine> {
+  const { data: userData } = await supabase.auth.getUser()
+  // Stok awal 0; saldo awal dicatat sebagai mutasi masuk agar ledger lengkap.
   const { data, error } = await supabase
     .from('health_medicines')
     .insert({
       name: values.name,
       category: values.category || null,
-      stock: values.stock,
+      stock: 0,
       unit: values.unit,
       min_stock: values.min_stock,
       description: values.description || null,
@@ -33,19 +36,31 @@ export async function createMedicine(values: HealthMedicineFormValues): Promise<
     .select('*')
     .single()
   if (error) throw error
-  return data as HealthMedicine
+
+  if (values.stock > 0) {
+    const { error: movementError } = await supabase.from('health_medicine_movements').insert({
+      medicine_id: (data as HealthMedicine).id,
+      kind: 'in',
+      quantity: values.stock,
+      note: 'Stok awal',
+      actor_id: userData.user?.id ?? null,
+    })
+    if (movementError) throw movementError
+  }
+
+  return { ...(data as HealthMedicine), stock: values.stock }
 }
 
 export async function updateMedicine(
   id: string,
   values: HealthMedicineFormValues,
 ): Promise<HealthMedicine> {
+  // Stok sengaja tidak ikut diubah di sini — gunakan mutasi stok.
   const { data, error } = await supabase
     .from('health_medicines')
     .update({
       name: values.name,
       category: values.category || null,
-      stock: values.stock,
       unit: values.unit,
       min_stock: values.min_stock,
       description: values.description || null,
@@ -59,6 +74,37 @@ export async function updateMedicine(
 
 export async function deleteMedicine(id: string): Promise<void> {
   const { error } = await supabase.from('health_medicines').delete().eq('id', id)
+  if (error) throw error
+}
+
+// ------------------------------------------------------------
+// Ledger stok obat (0143)
+// ------------------------------------------------------------
+export async function fetchMedicineMovements(medicineId: string): Promise<MedicineMovement[]> {
+  const { data, error } = await supabase
+    .from('health_medicine_movements')
+    .select('id, medicine_id, kind, quantity, note, created_at, actor:profiles(name)')
+    .eq('medicine_id', medicineId)
+    .order('created_at', { ascending: false })
+    .limit(200)
+  if (error) throw error
+  return (data ?? []) as unknown as MedicineMovement[]
+}
+
+export async function createMedicineMovement(input: {
+  medicineId: string
+  kind: MedicineMovement['kind']
+  quantity: number
+  note?: string | null
+  actorId: string | null
+}): Promise<void> {
+  const { error } = await supabase.from('health_medicine_movements').insert({
+    medicine_id: input.medicineId,
+    kind: input.kind,
+    quantity: input.quantity,
+    note: input.note?.trim() || null,
+    actor_id: input.actorId,
+  })
   if (error) throw error
 }
 
@@ -111,11 +157,15 @@ export async function createHealthLog(input: CreateHealthLogInput): Promise<Heal
   if (error) throw error
 
   if (medicine && (values.medicine_qty ?? 0) > 0) {
-    const nextStock = Math.max(0, medicine.stock - (values.medicine_qty ?? 0))
     const { error: stockError } = await supabase
-      .from('health_medicines')
-      .update({ stock: nextStock })
-      .eq('id', medicine.id)
+      .from('health_medicine_movements')
+      .insert({
+        medicine_id: medicine.id,
+        kind: 'out',
+        quantity: values.medicine_qty ?? 0,
+        note: `Resep: ${studentName}`,
+        actor_id: createdBy,
+      })
     if (stockError) throw stockError
   }
 
@@ -254,20 +304,54 @@ export async function bulkUpsertMedicines(
   let processed = 0
   const total = payloads.length
 
+  // Stok tidak boleh diubah langsung; impor yang mengubah stok dicatat
+  // sebagai mutasi penyesuaian.
+  const { data: userData } = await supabase.auth.getUser()
+  const updateIds = updates.map((p) => p.id as string)
+  const currentStocks = new Map<string, number>()
+  if (updateIds.length > 0) {
+    const { data: stockRows } = await supabase
+      .from('health_medicines')
+      .select('id, stock')
+      .in('id', updateIds)
+    for (const row of (stockRows ?? []) as { id: string; stock: number }[]) {
+      currentStocks.set(row.id, Number(row.stock))
+    }
+  }
+
   for (const u of updates) {
     const { error } = await supabase
       .from('health_medicines')
       .update({
         name: u.values.name,
         category: u.values.category || null,
-        stock: u.values.stock,
         unit: u.values.unit,
         min_stock: u.values.min_stock,
         description: u.values.description || null,
       })
       .eq('id', u.id as string)
-    if (error) errors.push({ row: u.row, error: error.message })
-    else updated++
+
+    if (error) {
+      errors.push({ row: u.row, error: error.message })
+    } else {
+      updated++
+      const previous = currentStocks.get(u.id as string)
+      if (previous !== undefined && previous !== u.values.stock) {
+        const movement =
+          u.values.stock > 0
+            ? { kind: 'adjustment' as const, quantity: u.values.stock }
+            : { kind: 'out' as const, quantity: previous }
+        if (movement.quantity > 0) {
+          await supabase.from('health_medicine_movements').insert({
+            medicine_id: u.id as string,
+            kind: movement.kind,
+            quantity: movement.quantity,
+            note: 'Penyesuaian impor',
+            actor_id: userData.user?.id ?? null,
+          })
+        }
+      }
+    }
     processed++
     onProgress?.(processed, total)
   }

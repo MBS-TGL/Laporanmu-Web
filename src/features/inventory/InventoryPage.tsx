@@ -33,10 +33,12 @@ import {
 import dayjs from 'dayjs'
 import Papa from 'papaparse'
 import { PageHeader } from '../../shared/components/PageHeader'
+import { TabBar } from '../../shared/components/TabBar'
 import { ShortcutsModal } from '../../shared/components/ShortcutsModal'
 import { StatChip } from '../../shared/components/StatChip'
 import { StatusTag } from '../../shared/components/StatusTag'
 import { useDebounce } from '../../shared/hooks/useDebounce'
+import { useUrlTab } from '../../shared/hooks/useUrlTab'
 import { useShortcuts, type ShortcutItem } from '../../shared/hooks/useShortcuts'
 import { usePermissions } from '../../shared/hooks/useProfile'
 import { useTablePagination } from '../../shared/hooks/useTablePagination'
@@ -47,10 +49,21 @@ import { ItemForm } from './components/ItemForm'
 import { CONDITION_COLORS, CONDITION_OPTIONS } from './ConditionOptions'
 import { InventoryListMobile } from './components/InventoryListMobile'
 import { MovementDrawer, MovementModal } from './components/MovementModal'
+import { MovementsTab } from './components/MovementsTab'
+import { TicketsTab } from './components/TicketsTab'
+import { AssetLoansTab } from './components/AssetLoansTab'
+import { ProcurementTab } from './components/ProcurementTab'
+import { MaintenanceTab } from './components/MaintenanceTab'
 import type { InventoryItem, ItemCondition, ItemFormValues } from './types'
 
 export function InventoryPage() {
   const { message } = App.useApp()
+  // Enam bagian inventaris: daftar barang, mutasi, tiket, pinjaman,
+  // pengadaan, dan perawatan. Daftar kunci harus ikut agar `?tab=` baru
+  // tidak jatuh kembali ke 'items'.
+  const { tab, setTab } = useUrlTab('items', {
+    keys: ['items', 'movements', 'tickets', 'asset-loans', 'procurement', 'maintenance'],
+  })
   const screens = Grid.useBreakpoint()
   const isMobile = !screens.md
   const { canWrite, canDelete } = usePermissions()
@@ -371,7 +384,7 @@ export function InventoryPage() {
             <Tooltip title="Palet shortcut (?)">
               <Button icon={<QuestionCircleOutlined />} onClick={shortcuts.open} />
             </Tooltip>
-            {canWrite && (
+            {canWrite && tab === 'items' && (
               <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
                 Tambah Barang
               </Button>
@@ -380,6 +393,34 @@ export function InventoryPage() {
         }
       />
 
+      <TabBar
+        variant="underline"
+        idPrefix="inventory"
+        label="Bagian inventaris"
+        items={[
+          { key: 'items', label: 'Barang' },
+          { key: 'movements', label: 'Riwayat Mutasi' },
+          { key: 'tickets', label: 'Tiket Kerusakan' },
+          { key: 'asset-loans', label: 'Peminjaman Aset' },
+          { key: 'procurement', label: 'Pengadaan' },
+          { key: 'maintenance', label: 'Perawatan' },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
+
+      {tab === 'movements' ? (
+        <MovementsTab active={tab === 'movements'} />
+      ) : tab === 'tickets' ? (
+        <TicketsTab />
+      ) : tab === 'asset-loans' ? (
+        <AssetLoansTab />
+      ) : tab === 'procurement' ? (
+        <ProcurementTab />
+      ) : tab === 'maintenance' ? (
+        <MaintenanceTab />
+      ) : (
+        <>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
         <StatChip
           icon={<InboxOutlined />}
@@ -518,6 +559,8 @@ export function InventoryPage() {
         />
         )}
       </Card>
+        </>
+      )}
 
       <ItemForm
         open={formOpen}

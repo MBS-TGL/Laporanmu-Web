@@ -14,7 +14,7 @@ const MOCK_RECORDS: TahfidzRecord[] = [
     from_ayat: 1,
     to_ayat: 5,
     note: 'Lancar',
-    teacher_id: 't1',
+    employee_id: 't1',
     quality: 'excellent',
     deleted_at: null
   },
@@ -27,10 +27,10 @@ const MOCK_RECORDS: TahfidzRecord[] = [
     surah_number: 78,
     from_ayat: 1,
     to_ayat: 10,
-    teacher_id: 't1',
+    employee_id: 't1',
     quality: 'good',
     verified_at: '2026-11-01T10:00:00Z',
-    verified_by: 't1',
+    verified_by_employee: 't1',
     verifier: { id: 't1', name: 'Ust. Ahmad' },
     deleted_at: null,
     note: null
@@ -44,7 +44,7 @@ const MOCK_RECORDS: TahfidzRecord[] = [
     surah_number: 2,
     from_ayat: 6,
     to_ayat: 10,
-    teacher_id: 't1',
+    employee_id: 't1',
     quality: 'excellent',
     deleted_at: null,
     note: null

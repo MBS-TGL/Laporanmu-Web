@@ -1,38 +1,37 @@
-import { Button, Empty, Popconfirm, Skeleton, theme } from 'antd'
-import { DeleteOutlined, EditOutlined } from '@ant-design/icons'
+import { Button, Empty, Input, Skeleton, Switch, Typography, theme } from 'antd'
+import { UnorderedListOutlined } from '@ant-design/icons'
+import { isDimensionDirty, type DimensionFields } from '../dimensions'
 import type { CocurricularDim } from '../api'
 
 interface DimensionsListMobileProps {
   rows: CocurricularDim[]
+  drafts: Record<string, DimensionFields>
   loading: boolean
   canWrite: boolean
-  canDelete: boolean
-  onEdit: (dim: CocurricularDim) => void
-  onDelete: (id: string) => void
+  onChange: (dim: CocurricularDim, patch: Partial<DimensionFields>) => void
+  onManage: (dim: CocurricularDim) => void
 }
 
 /**
- * Daftar dimensi kokurikuler versi ponsel (docs/UI-PATTERN.md §8).
- *
- * Tabelnya kecil, tapi `scroll={{ x: true }}` tetap membuat kolom aksi
- * terdorong keluar layar di 390px. Urutan ditampilkan sebagai nomor di depan
- * judul, bukan kolom sendiri.
+ * Editor dimensi versi ponsel (docs/UI-PATTERN.md §8). Kolom tabel yang
+ * di-scroll horizontal diganti kartu bertumpuk: tiap dimensi tetap punya
+ * input nama, deskripsi, status aktif, dan tombol kelola sub dimensi.
  */
 export function DimensionsListMobile({
   rows,
+  drafts,
   loading,
   canWrite,
-  canDelete,
-  onEdit,
-  onDelete,
+  onChange,
+  onManage,
 }: DimensionsListMobileProps) {
   const { token } = theme.useToken()
 
   if (loading) {
     return (
       <div style={{ display: 'grid', gap: 10 }}>
-        {Array.from({ length: 3 }).map((_, i) => (
-          <Skeleton key={i} active paragraph={{ rows: 1 }} />
+        {Array.from({ length: 3 }).map((_, index) => (
+          <Skeleton key={index} active paragraph={{ rows: 2 }} />
         ))}
       </div>
     )
@@ -42,73 +41,89 @@ export function DimensionsListMobile({
     return (
       <Empty
         image={Empty.PRESENTED_IMAGE_SIMPLE}
-        description="Belum ada dimensi kokurikuler — tambahkan dimensi pertama"
+        description="Belum ada dimensi profil lulusan. Terapkan migrasi 0146 untuk mengisi delapan dimensi standar."
       />
     )
   }
 
   return (
     <div style={{ display: 'grid', gap: 10 }}>
-      {rows.map((dim) => (
-        <div
-          key={dim.id}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-            padding: 12,
-            border: `1px solid ${token.colorBorderSecondary}`,
-            borderRadius: 10,
-            background: token.colorBgContainer,
-          }}
-        >
-          <span
+      {rows.map((dim) => {
+        const draft = drafts[dim.code]
+        const value = draft ?? {
+          name: dim.name,
+          description: dim.description ?? '',
+          is_active: dim.is_active,
+        }
+        const dirty = isDimensionDirty(dim, draft)
+
+        return (
+          <div
+            key={dim.id}
             style={{
-              flexShrink: 0,
-              minWidth: 24,
-              fontSize: 12,
-              fontWeight: 700,
-              color: token.colorTextTertiary,
-              fontVariantNumeric: 'tabular-nums',
+              display: 'grid',
+              gap: 8,
+              padding: 12,
+              border: `1px solid ${dirty ? token.colorWarningBorder : token.colorBorderSecondary}`,
+              borderRadius: 10,
+              background: token.colorBgContainer,
             }}
           >
-            {dim.sort_order ?? 0}
-          </span>
-          <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600 }}>
-            {dim.name}
-          </span>
-          {(canWrite || canDelete) && (
-            <div style={{ display: 'flex', gap: 2, flexShrink: 0 }}>
-              {canWrite && (
-                <Button
-                  type="text"
-                  icon={<EditOutlined />}
-                  aria-label={`Ubah dimensi ${dim.name}`}
-                  onClick={() => onEdit(dim)}
-                  style={{ minWidth: 44, height: 44 }}
-                />
-              )}
-              {canDelete && (
-                <Popconfirm
-                  title="Hapus dimensi ini?"
-                  description="Nilai kokurikuler yang sudah terinput sebelumnya tidak otomatis hilang."
-                  onConfirm={() => onDelete(dim.id)}
-                  okText="Hapus"
-                  cancelText="Batal"
-                >
-                  <Button
-                    type="text"
-                    danger
-                    icon={<DeleteOutlined />}
-                    aria-label={`Hapus dimensi ${dim.name}`}
-                    style={{ minWidth: 44, height: 44 }}
-                  />
-                </Popconfirm>
-              )}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{ flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: 700 }}>
+                {dim.code}
+              </span>
+              <span style={{ fontSize: 12, color: token.colorTextSecondary }}>Aktif</span>
+              <Switch
+                checked={value.is_active}
+                onChange={(checked) => onChange(dim, { is_active: checked })}
+                disabled={!canWrite}
+                aria-label={`Aktifkan ${dim.code}`}
+              />
             </div>
-          )}
-        </div>
-      ))}
+
+            <label style={{ display: 'grid', gap: 4 }}>
+              <Typography.Text type="secondary" style={{ fontSize: 11.5 }}>
+                Nama resmi
+              </Typography.Text>
+              <Input
+                value={value.name}
+                onChange={(event) => onChange(dim, { name: event.target.value })}
+                disabled={!canWrite}
+                maxLength={160}
+              />
+            </label>
+
+            <label style={{ display: 'grid', gap: 4 }}>
+              <Typography.Text type="secondary" style={{ fontSize: 11.5 }}>
+                Deskripsi singkat
+              </Typography.Text>
+              <Input.TextArea
+                value={value.description}
+                onChange={(event) => onChange(dim, { description: event.target.value })}
+                disabled={!canWrite}
+                autoSize={{ minRows: 2, maxRows: 4 }}
+                maxLength={600}
+              />
+            </label>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              {dirty && (
+                <Typography.Text type="warning" style={{ fontSize: 11.5, flex: 1 }}>
+                  Belum disimpan
+                </Typography.Text>
+              )}
+              <Button
+                icon={<UnorderedListOutlined />}
+                onClick={() => onManage(dim)}
+                style={{ marginLeft: 'auto' }}
+              >
+                Kelola sub dimensi
+              </Button>
+            </div>
+          </div>
+        )
+      })}
     </div>
   )
 }

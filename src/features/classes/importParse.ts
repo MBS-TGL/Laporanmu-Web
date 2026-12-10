@@ -25,7 +25,7 @@ const norm = (s: string) => s.trim().toLowerCase()
 export function parseClassTable(
   table: string[][],
   opts: {
-    teachers: { id: string; name: string }[]
+    employees: { id: string; name: string }[]
     years: { id: string; name: string }[]
     /** Kunci "nama|tahunId" kelas yang sudah ada di DB (tahun sama) */
     existingKeys: Set<string>
@@ -43,7 +43,7 @@ export function parseClassTable(
 
   if (iName === -1) throw new Error('Kolom "Nama Kelas" tidak ditemukan di baris pertama file')
 
-  const teacherByName = new Map(opts.teachers.map((t) => [norm(t.name), t]))
+  const teacherByName = new Map(opts.employees.map((t) => [norm(t.name), t]))
   const yearByName = new Map(opts.years.map((y) => [norm(y.name), y]))
   const seen = new Set<string>()
 

@@ -176,9 +176,9 @@ export function AssessmentTab({ active }: { active: boolean }) {
   const openRoster = rosterQuery.data?.find((s) => s.id === openStudentId) ?? null
 
   const openGroup = scopedGroups.find((group) => group.id === (openRow?.groupId ?? activeGroupId))
-  const openTeacherId = openRow?.assessment?.teacher_id ?? openGroup?.musyrif_id ?? scope.myTeacherId
+  const openTeacherId = openRow?.assessment?.employee_id ?? openGroup?.musyrif_id ?? scope.myTeacherId
   const openTeacherName =
-    openRow?.assessment?.teacher?.name ?? openGroup?.teachers?.name ?? null
+    openRow?.assessment?.teacher?.name ?? openGroup?.employees?.name ?? null
 
   const hasFilter = Boolean(debouncedSearch || status !== 'all')
 

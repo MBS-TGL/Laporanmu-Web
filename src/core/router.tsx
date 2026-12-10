@@ -49,6 +49,9 @@ const EmployeesPage = lazy(() =>
 const CurriculumPage = lazy(() =>
   import('../features/curriculum/CurriculumPage').then((m) => ({ default: m.CurriculumPage })),
 )
+const HelpdeskPage = lazy(() =>
+  import('../features/helpdesk/HelpdeskPage').then((m) => ({ default: m.HelpdeskPage })),
+)
 const ClassesPage = lazy(() =>
   import('../features/classes/ClassesPage').then((m) => ({ default: m.ClassesPage })),
 )
@@ -128,6 +131,9 @@ const SavingsPage = lazy(() =>
 )
 const CheckPage = lazy(() =>
   import('../features/public/CheckPage').then((m) => ({ default: m.CheckPage })),
+)
+const SubmitPage = lazy(() =>
+  import('../features/public/SubmitPage').then((m) => ({ default: m.SubmitPage })),
 )
 const QuranPage = lazy(() =>
   import('../features/quran/QuranPage').then((m) => ({ default: m.QuranPage })),
@@ -324,6 +330,16 @@ export const appRouter = createBrowserRouter([
     ),
   },
   {
+    path: '/submit',
+    element: (
+      <ErrorBoundary>
+        <PublicGate>
+          <SubmitPage />
+        </PublicGate>
+      </ErrorBoundary>
+    ),
+  },
+  {
     path: '/verify',
     element: (
       <ErrorBoundary>
@@ -403,6 +419,7 @@ export const appRouter = createBrowserRouter([
           { path: 'inventory', ...guarded('inventory:read', <ModuleGuard flag="module.inventory"><InventoryPage /></ModuleGuard>) },
           { path: 'schedules', ...guarded('schedules:read', <ModuleGuard flag="module.schedules"><SchedulesPage /></ModuleGuard>) },
           { path: 'curriculum', ...guarded('curriculum:read', <CurriculumPage />) },
+          { path: 'helpdesk', ...guarded('helpdesk:read', <HelpdeskPage />) },
           { path: 'halaqah', ...guarded('halaqah:read', <ModuleGuard flag="module.halaqah"><HalaqahPage /></ModuleGuard>) },
           { path: 'extracurricular', ...guarded('ekskul:read', <ModuleGuard flag="module.ekskul"><ExtracurricularPage /></ModuleGuard>) },
           { path: 'library', ...guarded('library:read', <ModuleGuard flag="module.library"><LibraryPage /></ModuleGuard>) },

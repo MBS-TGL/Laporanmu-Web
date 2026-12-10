@@ -10,7 +10,7 @@ import type {
   PlacementFilters,
 } from './types'
 
-const SELECT_STR = '*, musyrif:teachers!dorms_musyrif_id_fkey(name)'
+const SELECT_STR = '*, musyrif:employees!dorms_musyrif_id_fkey(name)'
 
 // Kamar volumenya kecil (puluhan) — fetch tanpa pagination supaya statistik
 // (jumlah penuh, okupansi global) akurat dan filter lanjutan dihitung di klien

@@ -1,57 +1,77 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useUrlTab } from '../../shared/hooks/useUrlTab'
 import { ShellItem, ShellStagger } from '../../shared/components/ShellMotion'
 import { PageHeader } from '../../shared/components/PageHeader'
 import { TabActionsContext } from '../../shared/components/ActionsSlot'
-import { Tabs } from 'antd'
+import { TabBar } from '../../shared/components/TabBar'
 import { RaporTab } from './tabs/RaporTab'
 import { BukuIndukTab, KhsTab, TranscriptTab } from './tabs/DocTabs'
 import { YudisiumTab } from './tabs/YudisiumTab'
 import { DimensionsTab } from './tabs/DimensionsTab'
 import { CocurricularTab } from './tabs/CocurricularTab'
+import { AssessmentSettingsTab } from './tabs/AssessmentSettingsTab'
+import {
+  DOC_GROUPS,
+  DOC_TAB_KEYS,
+  DOC_TAB_META,
+  isDocTabKey,
+  type DocTabKey,
+} from './docTabs'
 
-const DOC_TAB_KEYS = ['report-card', 'khs', 'transcript', 'register', 'clearance', 'cocurricular', 'dimensions'] as const
-
-const DOC_TAB_META: Record<string, { title: string; subtitle: string }> = {
-  'report-card': {
-    title: 'Rapor Kurikulum Merdeka',
-    subtitle: 'Nilai semester per mata pelajaran, predikat, dan cetak berkop',
-  },
-  khs: {
-    title: 'KHS',
-    subtitle: 'Rekap nilai satu santri per semester',
-  },
-  transcript: {
-    title: 'Transkrip',
-    subtitle: 'Nilai lintas tahun ajaran',
-  },
-  register: {
-    title: 'Buku Induk',
-    subtitle: 'Biodata santri per kelas',
-  },
-  clearance: {
-    title: 'Yudisium',
-    subtitle: 'Pemeriksaan syarat kelulusan',
-  },
-  dimensions: {
-    title: 'Dimensi Kokurikuler',
-    subtitle: 'Dimensi penilaian kokurikuler',
-  },
-  cocurricular: {
-    title: 'Nilai Kokurikuler',
-    subtitle: 'Predikat dan deskripsi kokurikuler per santri',
-  },
-}
-
-/** Pusat Dokumen (P4): rapor, KHS, transkrip, buku induk, yudisium, dan dimensi kokurikuler —
- *  satu route bertab (?tab=) sesuai playbook. */
+/** Pusat Dokumen (P4): nilai, buku induk, yudisium, dan kokurikuler dalam satu route (?tab=). */
 export function DocumentsPage() {
   const { tab, setTab } = useUrlTab('report-card', {
     keys: DOC_TAB_KEYS,
     legacy: { rapor: 'report-card', 'buku-induk': 'register', yudisium: 'clearance' },
   })
-  const meta = DOC_TAB_META[tab] ?? DOC_TAB_META['report-card']
+  const meta = DOC_TAB_META[tab as DocTabKey] ?? DOC_TAB_META['report-card']
   const [actionsHost, setActionsHost] = useState<HTMLDivElement | null>(null)
+
+  const group = DOC_GROUPS.find((item) => (item.subs as readonly string[]).includes(tab)) ?? DOC_GROUPS[0]
+
+  // Nama grup di URL (mis. ?tab=grades) ditulis ulang ke sub pertamanya, sekali,
+  // dengan replace — pola AdminPage. Tautan lama tetap mendarat di dokumen nyata.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const rawParam = searchParams.get('tab')
+  useEffect(() => {
+    const owner = DOC_GROUPS.find((item) => item.key === rawParam)
+    if (!owner) return
+    const next = new URLSearchParams(searchParams)
+    next.set('tab', owner.subs[0])
+    setSearchParams(next, { replace: true, preventScrollReset: true })
+  }, [rawParam, searchParams, setSearchParams])
+
+  // Sub yang pernah dibuka tetap ter-mount agar query dan state lokal tidak
+  // diulang saat berpindah pill (pola AdminPage).
+  const [visited, setVisited] = useState<string[]>([tab])
+  if (!visited.includes(tab)) setVisited([...visited, tab])
+
+  const panelId = (key: string) => `doc-panel-${key}`
+
+  const renderTab = (key: DocTabKey) => {
+    switch (key) {
+      case 'report-card':
+        return <RaporTab />
+      case 'khs':
+        return <KhsTab />
+      case 'transcript':
+        return <TranscriptTab />
+      case 'register':
+        return <BukuIndukTab />
+      case 'dimensions':
+        return <DimensionsTab active={tab === 'dimensions'} />
+      case 'assessment-settings':
+        return <AssessmentSettingsTab active={tab === 'assessment-settings'} />
+      case 'cocurricular':
+        return <CocurricularTab active={tab === 'cocurricular'} />
+      default:
+        return <YudisiumTab />
+    }
+  }
+
+  const mounted = group.subs.filter((key) => key === tab || visited.includes(key))
+  const showPills = group.subs.length > 1
 
   return (
     <TabActionsContext.Provider value={actionsHost}>
@@ -64,30 +84,52 @@ export function DocumentsPage() {
           />
         </ShellItem>
         <ShellItem>
-          <Tabs
-            activeKey={tab}
-            onChange={setTab}
-            items={DOC_TAB_KEYS.map((key) => ({
-              key,
-              label: DOC_TAB_META[key].title,
-              children:
-                key === 'report-card' ? (
-                  <RaporTab />
-                ) : key === 'khs' ? (
-                  <KhsTab />
-                ) : key === 'transcript' ? (
-                  <TranscriptTab />
-                ) : key === 'register' ? (
-                  <BukuIndukTab />
-                ) : key === 'dimensions' ? (
-                  <DimensionsTab active={tab === 'dimensions'} />
-                ) : key === 'cocurricular' ? (
-                  <CocurricularTab active={tab === 'cocurricular'} />
-                ) : (
-                  <YudisiumTab />
-                ),
+          <TabBar
+            variant="underline"
+            idPrefix="doc"
+            label="Bagian dokumen"
+            items={DOC_GROUPS.map((item) => ({
+              key: item.key,
+              label: item.label,
+              panelId: panelId(item.subs[0]),
             }))}
+            value={group.key}
+            onChange={(groupKey) => {
+              const target = DOC_GROUPS.find((item) => item.key === groupKey)
+              if (target && isDocTabKey(target.subs[0])) setTab(target.subs[0])
+            }}
           />
+          {showPills && (
+            <TabBar
+              variant="pill"
+              idPrefix={`doc-${group.key}`}
+              label={`Bagian ${group.label}`}
+              items={group.subs.map((key) => ({
+                key,
+                label: DOC_TAB_META[key].title,
+                panelId: panelId(key),
+              }))}
+              value={tab}
+              onChange={(key) => {
+                if (isDocTabKey(key)) setTab(key)
+              }}
+            />
+          )}
+          {mounted.map((key) => {
+            const isActive = key === tab
+            return (
+              <div
+                key={key}
+                role="tabpanel"
+                id={panelId(key)}
+                aria-labelledby={showPills ? `doc-${group.key}-tab-${key}` : `doc-tab-${group.key}`}
+                hidden={!isActive}
+                tabIndex={0}
+              >
+                {renderTab(key)}
+              </div>
+            )
+          })}
         </ShellItem>
       </ShellStagger>
     </TabActionsContext.Provider>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import migration from '../../../supabase/migrations/0120_rbac_enforce.sql?raw'
+import rolesMigration from '../../../supabase/migrations/0133_operational_roles.sql?raw'
 import { DEFAULT_ROLES, effectiveRolePermissions } from './permissions'
 
 /**
@@ -7,34 +8,52 @@ import { DEFAULT_ROLES, effectiveRolePermissions } from './permissions'
  * sebagai "dikonfigurasi" (`role_overrides`), sehingga izin efektif mereka
  * berpindah dari default kode ke baris `role_permissions` di DB. Bila seed SQL
  * menyimpang dari registry, pengguna yang tidak pernah menyentuh tab Peran
- * akan kehilangan izin tanpa ada yang mengubahnya.
+ * akan kehilangan izin tanpa ada yang mengubahnya. `0133` melakukan hal yang
+ * sama untuk 8 role unit kerja.
  *
  * Sumber kebenaran tetap `MODULE_REGISTRY` / `DEFAULT_ROLES`. Test ini membaca
  * file migrasi apa adanya (regex, bukan parser SQL) karena yang diuji adalah
  * isi daftar, bukan perilaku database.
  */
 
-function seedBlock(role: string): string | null {
-  const start = migration.indexOf(`select '${role}', p from unnest(array[`)
+const OPERATIONAL_ROLES = [
+  'treasurer',
+  'librarian',
+  'gatekeeper',
+  'facilities',
+  'counselor',
+  'warden',
+  'admissions',
+  'coach',
+]
+
+function seedBlock(source: string, role: string): string | null {
+  const start = source.indexOf(`select '${role}', p from unnest(array[`)
   if (start === -1) return null
-  const end = migration.indexOf(']::text[])', start)
+  const end = source.indexOf(']::text[])', start)
   if (end === -1) return null
-  return migration.slice(start, end)
+  return source.slice(start, end)
 }
 
-function seedsOf(role: string): string[] {
-  const block = seedBlock(role)
+function seedsFrom(source: string, role: string): string[] {
+  const block = seedBlock(source, role)
   if (!block) return []
   return [...block.matchAll(/'([a-z_]+:[a-z_]+)'/g)].map((m) => m[1])
 }
 
 describe('seed RBAC di migrasi 0120', () => {
   it('seed manager sama persis dengan DEFAULT_ROLES.manager', () => {
-    expect(new Set(seedsOf('manager'))).toEqual(new Set(DEFAULT_ROLES.manager))
+    expect(new Set(seedsFrom(migration, 'manager'))).toEqual(new Set(DEFAULT_ROLES.manager))
   })
 
   it('seed teacher sama persis dengan DEFAULT_ROLES.teacher', () => {
-    expect(new Set(seedsOf('teacher'))).toEqual(new Set(DEFAULT_ROLES.teacher))
+    expect(new Set(seedsFrom(migration, 'teacher'))).toEqual(new Set(DEFAULT_ROLES.teacher))
+  })
+
+  it('guru tidak lagi melihat catatan BK dan rekam medis', () => {
+    const seeds = seedsFrom(migration, 'teacher')
+    expect(seeds).not.toContain('counseling:read')
+    expect(seeds).not.toContain('health:read')
   })
 
   /**
@@ -49,6 +68,27 @@ describe('seed RBAC di migrasi 0120', () => {
       .join(' ')
     expect(marked).not.toContain("'developer'")
     expect(marked).not.toContain("'admin'")
+  })
+})
+
+describe('seed RBAC di migrasi 0133', () => {
+  for (const role of OPERATIONAL_ROLES) {
+    it(`seed ${role} sama persis dengan DEFAULT_ROLES.${role}`, () => {
+      expect(new Set(seedsFrom(rolesMigration, role))).toEqual(new Set(DEFAULT_ROLES[role]))
+    })
+  }
+
+  it('setiap role operasional ditandai dikonfigurasi', () => {
+    const marked = [...rolesMigration.matchAll(/role_overrides \(role_key\) values([\s\S]*?)on conflict/g)]
+      .map((m) => m[1])
+      .join(' ')
+    for (const role of OPERATIONAL_ROLES) expect(marked).toContain(`'${role}'`)
+  })
+
+  it('setiap role operasional punya nilai enum', () => {
+    for (const role of OPERATIONAL_ROLES) {
+      expect(rolesMigration).toContain(`add value if not exists '${role}'`)
+    }
   })
 })
 

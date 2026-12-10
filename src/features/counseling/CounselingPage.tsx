@@ -31,6 +31,7 @@ import dayjs, { type Dayjs } from 'dayjs'
 import { useSearchParams } from 'react-router-dom'
 import { TabActionsContext, useTabActions } from '../../shared/components/ActionsSlot'
 import { PageHeader } from '../../shared/components/PageHeader'
+import { useUrlTab } from '../../shared/hooks/useUrlTab'
 import { StatusTag } from '../../shared/components/StatusTag'
 import { ActionBar } from '../../shared/components/ActionBar'
 import { FilterChips, type FilterChip } from '../../shared/components/FilterChips'
@@ -760,8 +761,10 @@ function CounselingSessions({ active = true }: { active?: boolean }) {
 // kedua: ia langsung ke Persuratan dengan filter kelompok BK, karena satu
 // arsip surat hanya boleh punya satu daftar.
 export function CounselingPage() {
-  const [searchParams, setSearchParams] = useSearchParams()
-  const tab = searchParams.get('tab') === 'surat-resmi' ? 'surat-resmi' : 'sesi'
+  // Tab domain memakai hook bersama (dulu setSearchParams mentah) supaya
+  // perilakunya sama dengan halaman bertab lain: key tak dikenal jatuh ke
+  // default, dan nilai lama bisa dipetakan lewat `legacy`.
+  const { tab, setTab } = useUrlTab('sesi', { keys: ['sesi', 'surat-resmi'] })
   const [actionsHost, setActionsHost] = useState<HTMLDivElement | null>(null)
   const subtitle =
     tab === 'surat-resmi'
@@ -777,7 +780,7 @@ export function CounselingPage() {
       />
       <Tabs
         activeKey={tab}
-        onChange={(key) => setSearchParams(key === 'sesi' ? {} : { tab: key })}
+        onChange={setTab}
         items={[
           { key: 'sesi', label: 'Sesi', children: <CounselingSessions active={tab === 'sesi'} /> },
           {

@@ -14,17 +14,17 @@ describe('matchesLocation', () => {
     expect(matchesLocation('/gate', '/gateway')).toBe(false)
   })
 
-  // Regresi: /teaching-load dulu jadi pintu kedua ke /teachers?tab=workload,
+  // Regresi: /teaching-load dulu jadi pintu kedua ke /employees?tab=workload,
   // sehingga item bertab bertabrakan dengan item path polos.
   it('item bertab hanya cocok bila ?tab sama', () => {
-    const to = '/teachers?tab=workload'
-    expect(matchesLocation(to, '/teachers', '?tab=workload')).toBe(true)
-    expect(matchesLocation(to, '/teachers', '?tab=archive')).toBe(false)
-    expect(matchesLocation(to, '/teachers', '')).toBe(false)
+    const to = '/employees?tab=workload'
+    expect(matchesLocation(to, '/employees', '?tab=workload')).toBe(true)
+    expect(matchesLocation(to, '/employees', '?tab=archive')).toBe(false)
+    expect(matchesLocation(to, '/employees', '')).toBe(false)
   })
 
   it('item path polos tetap cocok walau ada ?tab', () => {
-    expect(matchesLocation('/teachers', '/teachers', '?tab=workload')).toBe(true)
+    expect(matchesLocation('/employees', '/employees', '?tab=workload')).toBe(true)
   })
 })
 

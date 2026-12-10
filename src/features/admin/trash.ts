@@ -24,7 +24,7 @@ export interface TrashTableDef {
 
 export const TRASH_TABLES: TrashTableDef[] = [
   { table: 'students', label: 'Santri', select: 'name', title: (r) => String(r.name ?? '') },
-  { table: 'teachers', label: 'Guru', select: 'name', title: (r) => String(r.name ?? '') },
+  { table: 'employees', label: 'Pegawai', select: 'name', title: (r) => String(r.name ?? '') },
   { table: 'classes', label: 'Kelas', select: 'name', title: (r) => String(r.name ?? '') },
   // Restore bisa ditolak (23505) bila nama sudah dipakai program aktif lain:
   // `programs_active_unique (entity_id, lower(name)) where deleted_at is null`.

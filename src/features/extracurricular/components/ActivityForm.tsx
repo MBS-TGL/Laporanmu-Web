@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { Form, Input, Select } from 'antd'
 import { TrophyOutlined } from '@ant-design/icons'
 import { AppModal } from '../../../shared/components/AppModal'
-import { useTeachersBrief } from '../hooks'
+import { useEmployeesBrief } from '../hooks'
 import type { Activity, ActivityFormValues } from '../types'
 
 interface ActivityFormProps {
@@ -15,14 +15,14 @@ interface ActivityFormProps {
 
 export function ActivityForm({ open, activity, submitting, onCancel, onSubmit }: ActivityFormProps) {
   const [form] = Form.useForm<ActivityFormValues>()
-  const teachersQuery = useTeachersBrief()
+  const teachersQuery = useEmployeesBrief()
 
   useEffect(() => {
     if (!open) return
     if (activity) {
       form.setFieldsValue({
         name: activity.name,
-        coach_id: activity.coach_id ?? undefined,
+        coach_employee_id: activity.coach_employee_id ?? undefined,
         schedule: activity.schedule ?? undefined,
         place: activity.place ?? undefined,
         description: activity.description ?? undefined,
@@ -53,7 +53,7 @@ export function ActivityForm({ open, activity, submitting, onCancel, onSubmit }:
           <Input placeholder="Contoh: Pramuka" maxLength={100} />
         </Form.Item>
 
-        <Form.Item name="coach_id" label="Pembina">
+        <Form.Item name="coach_employee_id" label="Pembina">
           <Select
             showSearch
             optionFilterProp="label"

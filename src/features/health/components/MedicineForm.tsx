@@ -62,8 +62,13 @@ export function MedicineForm({ open, medicine, submitting, onCancel, onSubmit }:
           <Select options={MEDICINE_UNIT_OPTIONS} />
         </Form.Item>
 
-        <Form.Item name="stock" label="Stok Tersedia" rules={[{ required: true, message: 'Stok wajib diisi' }]}>
-          <InputNumber style={{ width: '100%' }} min={0} precision={0} />
+        <Form.Item
+          name="stock"
+          label={medicine ? 'Stok Tersedia (ubah lewat mutasi)' : 'Stok Awal'}
+          rules={[{ required: !medicine, message: 'Stok wajib diisi' }]}
+          extra={medicine ? 'Pakai tombol Tambah Stok atau Riwayat Stok untuk mengubah.' : undefined}
+        >
+          <InputNumber style={{ width: '100%' }} min={0} precision={0} disabled={!!medicine} />
         </Form.Item>
 
         <Form.Item

@@ -1,5 +1,19 @@
 import { supabase } from '../../lib/supabase'
-import type { ItemFormValues, InventoryItem } from './types'
+import type {
+  AssetLoan,
+  AssetLoanFormValues,
+  AssetMaintenance,
+  AssetTicket,
+  AssetTicketFormValues,
+  AssetTicketStatus,
+  ItemFormValues,
+  InventoryItem,
+  MaintenanceFormValues,
+  MaintenanceStatus,
+  ProcurementFormValues,
+  ProcurementRequest,
+  ProcurementStatus,
+} from './types'
 
 export async function fetchItems(): Promise<InventoryItem[]> {
   const { data, error } = await supabase
@@ -119,6 +133,117 @@ export async function fetchMovements(itemId: string): Promise<InventoryMovement[
   return (data ?? []) as unknown as InventoryMovement[]
 }
 
+/** Riwayat mutasi lintas barang — bukan per item, untuk tab "Riwayat Mutasi". */
+export interface InventoryMovementRow extends InventoryMovement {
+  inventory_items?: { name: string } | null
+}
+
+export async function fetchAllMovements(limit = 300): Promise<InventoryMovementRow[]> {
+  const { data, error } = await supabase
+    .from('inventory_movements')
+    .select('id, item_id, kind, quantity, note, actor_id, created_at, profiles(name), inventory_items(name)')
+    .order('created_at', { ascending: false })
+    .limit(limit)
+  if (error) throw error
+  return (data ?? []) as unknown as InventoryMovementRow[]
+}
+
+// ─────────────────────────────────────────────────────────────
+// Sarpras: tiket kerusakan (0131)
+// ─────────────────────────────────────────────────────────────
+const TICKET_SELECT =
+  'id, item_id, title, description, priority, status, reported_at, resolved_at, resolution_note, items:inventory_items(id, name)'
+
+export async function fetchAssetTickets(): Promise<AssetTicket[]> {
+  const { data, error } = await supabase
+    .from('asset_tickets')
+    .select(TICKET_SELECT)
+    .is('deleted_at', null)
+    .order('reported_at', { ascending: false })
+    .limit(500)
+  if (error) throw error
+  return (data ?? []) as unknown as AssetTicket[]
+}
+
+export async function createAssetTicket(values: AssetTicketFormValues): Promise<void> {
+  const { error } = await supabase.from('asset_tickets').insert({
+    item_id: values.item_id || null,
+    title: values.title.trim(),
+    description: values.description?.trim() || null,
+    priority: values.priority,
+  })
+  if (error) throw error
+}
+
+export async function setAssetTicketStatus(
+  id: string,
+  status: AssetTicketStatus,
+  resolutionNote?: string | null,
+): Promise<void> {
+  const { error } = await supabase
+    .from('asset_tickets')
+    .update({
+      status,
+      resolved_at: status === 'resolved' || status === 'rejected' ? new Date().toISOString() : null,
+      resolution_note: resolutionNote?.trim() || null,
+    })
+    .eq('id', id)
+  if (error) throw error
+}
+
+export async function softDeleteAssetTicket(id: string): Promise<void> {
+  const { error } = await supabase
+    .from('asset_tickets')
+    .update({ deleted_at: new Date().toISOString() })
+    .eq('id', id)
+  if (error) throw error
+}
+
+// ─────────────────────────────────────────────────────────────
+// Sarpras: peminjaman aset (0131)
+// ─────────────────────────────────────────────────────────────
+const ASSET_LOAN_SELECT =
+  'id, item_id, borrower_id, quantity, borrowed_at, due_date, returned_at, note, status, items:inventory_items(id, name), borrower:employees(id, name)'
+
+export async function fetchAssetLoans(): Promise<AssetLoan[]> {
+  const { data, error } = await supabase
+    .from('asset_loans')
+    .select(ASSET_LOAN_SELECT)
+    .is('deleted_at', null)
+    .order('borrowed_at', { ascending: false })
+    .limit(500)
+  if (error) throw error
+  return (data ?? []) as unknown as AssetLoan[]
+}
+
+export async function createAssetLoan(values: AssetLoanFormValues): Promise<void> {
+  const { error } = await supabase.from('asset_loans').insert({
+    item_id: values.item_id,
+    borrower_id: values.borrower_id || null,
+    quantity: values.quantity,
+    borrowed_at: values.borrowed_at,
+    due_date: values.due_date || null,
+    note: values.note?.trim() || null,
+  })
+  if (error) throw error
+}
+
+export async function returnAssetLoan(id: string, returnedAt: string): Promise<void> {
+  const { error } = await supabase
+    .from('asset_loans')
+    .update({ status: 'returned', returned_at: returnedAt })
+    .eq('id', id)
+  if (error) throw error
+}
+
+export async function softDeleteAssetLoan(id: string): Promise<void> {
+  const { error } = await supabase
+    .from('asset_loans')
+    .update({ deleted_at: new Date().toISOString() })
+    .eq('id', id)
+  if (error) throw error
+}
+
 export async function createMovement(input: {
   itemId: string
   kind: MovementKind
@@ -133,5 +258,122 @@ export async function createMovement(input: {
     note: input.note?.trim() || null,
     actor_id: input.actorId,
   })
+  if (error) throw error
+}
+
+// ─────────────────────────────────────────────────────────────
+// Pengadaan (0142)
+// ─────────────────────────────────────────────────────────────
+const PROCUREMENT_SELECT =
+  'id, title, description, item_name, category, quantity, unit_price, total, status, requested_at, rkas_item_id, rkas:rkas_items(label), requester:profiles(name)'
+
+export async function fetchProcurementRequests(): Promise<ProcurementRequest[]> {
+  const { data, error } = await supabase
+    .from('procurement_requests')
+    .select(PROCUREMENT_SELECT)
+    .is('deleted_at', null)
+    .order('requested_at', { ascending: false })
+    .limit(500)
+  if (error) throw error
+  return (data ?? []) as unknown as ProcurementRequest[]
+}
+
+export async function createProcurementRequest(values: ProcurementFormValues): Promise<void> {
+  const { data: userData } = await supabase.auth.getUser()
+  const quantity = Math.max(1, Number(values.quantity) || 1)
+  const unitPrice = Number(values.unit_price) || 0
+  const { error } = await supabase.from('procurement_requests').insert({
+    title: values.title.trim(),
+    description: values.description?.trim() || null,
+    item_name: values.item_name.trim(),
+    category: values.category?.trim() || null,
+    quantity,
+    unit_price: unitPrice,
+    total: quantity * unitPrice,
+    rkas_item_id: values.rkas_item_id || null,
+    status: 'submitted',
+    requested_by: userData.user?.id ?? null,
+  })
+  if (error) throw error
+}
+
+export async function setProcurementStatus(
+  id: string,
+  status: ProcurementStatus,
+): Promise<void> {
+  const { data: userData } = await supabase.auth.getUser()
+  const approved = status === 'approved' || status === 'rejected'
+  const { error } = await supabase
+    .from('procurement_requests')
+    .update({
+      status,
+      approved_by: approved ? userData.user?.id ?? null : null,
+      approved_at: approved ? new Date().toISOString() : null,
+    })
+    .eq('id', id)
+  if (error) throw error
+}
+
+export async function receiveProcurement(id: string): Promise<void> {
+  const { error } = await supabase.rpc('procurement_receive', { p_id: id })
+  if (error) throw error
+}
+
+export async function softDeleteProcurement(id: string): Promise<void> {
+  const { error } = await supabase
+    .from('procurement_requests')
+    .update({ deleted_at: new Date().toISOString() })
+    .eq('id', id)
+  if (error) throw error
+}
+
+// ─────────────────────────────────────────────────────────────
+// Perawatan aset (0142)
+// ─────────────────────────────────────────────────────────────
+const MAINTENANCE_SELECT =
+  'id, item_id, title, scheduled_at, completed_at, status, assignee_id, cost, note, items:inventory_items(name), assignee:employees(name)'
+
+export async function fetchAssetMaintenance(): Promise<AssetMaintenance[]> {
+  const { data, error } = await supabase
+    .from('asset_maintenance')
+    .select(MAINTENANCE_SELECT)
+    .is('deleted_at', null)
+    .order('scheduled_at', { ascending: true })
+    .limit(500)
+  if (error) throw error
+  return (data ?? []) as unknown as AssetMaintenance[]
+}
+
+export async function createAssetMaintenance(values: MaintenanceFormValues): Promise<void> {
+  const { error } = await supabase.from('asset_maintenance').insert({
+    item_id: values.item_id,
+    title: values.title.trim(),
+    scheduled_at: values.scheduled_at,
+    assignee_id: values.assignee_id || null,
+    cost: Number(values.cost) || 0,
+    note: values.note?.trim() || null,
+  })
+  if (error) throw error
+}
+
+export async function setMaintenanceStatus(
+  id: string,
+  status: MaintenanceStatus,
+): Promise<void> {
+  const { error } = await supabase
+    .from('asset_maintenance')
+    .update({
+      status,
+      completed_at: status === 'done' ? new Date().toISOString() : null,
+    })
+    .eq('id', id)
+  if (error) throw error
+}
+
+export async function softDeleteMaintenance(id: string): Promise<void> {
+  const { error } = await supabase
+    .from('asset_maintenance')
+    .update({ deleted_at: new Date().toISOString() })
+    .eq('id', id)
   if (error) throw error
 }

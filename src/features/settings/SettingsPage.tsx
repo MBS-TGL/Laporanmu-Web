@@ -21,7 +21,7 @@ export function SettingsPage() {
     <ShellStagger>
       <ShellItem>
         <PageHeader
-          title="Pengaturan"
+          title="Notifikasi & Kas"
           subtitle="Notifikasi pesan otomatis dan PIN kas"
         />
       </ShellItem>

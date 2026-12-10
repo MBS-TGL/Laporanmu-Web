@@ -22,7 +22,7 @@ export function EvaluationPage() {
       <TabActionsContext.Provider value={actionsHost}>
         <ShellItem>
           <PageHeader
-            title="Evaluasi"
+            title="Evaluasi & Asesmen"
             subtitle={TAB_META[tab]?.subtitle ?? TAB_META.manage.subtitle}
             extra={<div ref={setActionsHost} style={{ display: 'flex', alignItems: 'center' }} />}
           />

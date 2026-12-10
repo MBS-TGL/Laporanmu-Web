@@ -54,12 +54,12 @@ export function useSetupSteps(): { steps: SetupStep[]; loading: boolean } {
   const steps = useMemo<SetupStep[]>(() => {
     const statOf = (key: string) => statsQuery.data?.find((t) => t.key === key)
     const classStat = statOf('classes')
-    const teacherStat = statOf('teachers')
+    const employeeStat = statOf('employees')
     const homeroomIssue = integrityQuery.data?.find((i) => i.id === 'classes_no_homeroom')
     return [
       { label: 'Profil sekolah terisi', done: profileQuery.data === true, href: '/school' },
       { label: 'Kelas terdaftar', done: (classStat?.total ?? 0) > 0, href: '/classes' },
-      { label: 'Guru terdaftar', done: (teacherStat?.total ?? 0) > 0, href: '/teachers' },
+      { label: 'Guru terdaftar', done: (employeeStat?.total ?? 0) > 0, href: '/employees' },
       {
         label: 'Tahun akademik aktif',
         done: (activeYearsQuery.data ?? 0) >= 1,

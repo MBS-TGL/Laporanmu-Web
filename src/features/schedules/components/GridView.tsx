@@ -123,7 +123,7 @@ export function GridView({
                                 {items.map((s) => {
                                   const name = s.subjects?.name ?? '-'
                                   const col = colors.get(name)
-                                  const teacher = s.teachers?.name
+                                  const teacher = s.employees?.name
                                   const isConflict = conflictIds?.has(s.id)
                                   const conflictReasons = conflictInfoMap?.get(s.id)
                                   const conflictTooltip = conflictReasons ? conflictReasons.join(' • ') : undefined

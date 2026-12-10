@@ -4,7 +4,7 @@ import { Kbd } from './ShortcutsModal'
 /**
  * Label item dropdown aksi halaman — gaya seragam seluruh aplikasi:
  * baris judul (+ badge shortcut di ujung kanan bila ada) dan deskripsi kecil di bawah.
- * Taxa dipakai oleh menu "more" StudentsPage, TeachersPage, dan AlumniPage.
+ * Taxa dipakai oleh menu "more" StudentsPage, EmployeesPage, dan AlumniPage.
  */
 export function actionMenuLabel(title: string, desc?: string, shortcut?: string[]): ReactNode {
   return (

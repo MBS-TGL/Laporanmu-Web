@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { Alert, Form, Select } from 'antd'
 import { TeamOutlined } from '@ant-design/icons'
 import { AppModal } from '../../../shared/components/AppModal'
-import { useTeachersBriefForClasses } from '../hooks'
+import { useEmployeesBriefForClasses } from '../hooks'
 
 interface HomeroomModalProps {
   open: boolean
@@ -16,16 +16,16 @@ interface HomeroomModalProps {
 /** Aksi massal "Set Wali Kelas" — padanan halaman Wali Kelas Sidikmu (select wali + Simpan Semua).
  *  Kosongkan pilihan lalu simpan = hapus wali dari semua kelas terpilih. */
 export function HomeroomModal({ open, count, submitting, onCancel, onSubmit }: HomeroomModalProps) {
-  const [form] = Form.useForm<{ homeroom_teacher_id?: string }>()
-  const teachersQuery = useTeachersBriefForClasses()
+  const [form] = Form.useForm<{ homeroom_employee_id?: string }>()
+  const teachersQuery = useEmployeesBriefForClasses()
 
   useEffect(() => {
     if (!open) return
     form.resetFields()
   }, [open, form])
 
-  const handleFinish = (values: { homeroom_teacher_id?: string }) => {
-    onSubmit(values.homeroom_teacher_id ?? null)
+  const handleFinish = (values: { homeroom_employee_id?: string }) => {
+    onSubmit(values.homeroom_employee_id ?? null)
   }
 
   return (
@@ -47,7 +47,7 @@ export function HomeroomModal({ open, count, submitting, onCancel, onSubmit }: H
         message={`Wali kelas ${count} kelas terpilih akan diganti sekaligus.`}
       />
       <Form form={form} layout="vertical" onFinish={handleFinish} disabled={submitting}>
-        <Form.Item name="homeroom_teacher_id" label="Wali Kelas" extra="Kosongkan lalu simpan untuk menghapus wali kelas dari kelas terpilih.">
+        <Form.Item name="homeroom_employee_id" label="Wali Kelas" extra="Kosongkan lalu simpan untuk menghapus wali kelas dari kelas terpilih.">
           <Select
             placeholder="Pilih guru (atau kosongkan untuk menghapus)"
             allowClear

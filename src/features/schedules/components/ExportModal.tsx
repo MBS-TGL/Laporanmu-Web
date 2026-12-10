@@ -10,7 +10,7 @@ const columns: ExportColumn<Schedule>[] = [
   { header: 'Kelas', value: (s) => s.classes?.name ?? '' },
   { header: 'Tingkat', value: (s) => s.classes?.grade ?? '' },
   { header: 'Mata Pelajaran', value: (s) => s.subjects?.name ?? '' },
-  { header: 'Pengajar', value: (s) => s.teachers?.name ?? '' },
+  { header: 'Pengajar', value: (s) => s.employees?.name ?? '' },
   { header: 'Ruang', value: (s) => s.room ?? '' },
   { header: 'Keterangan', value: (s) => s.notes ?? '' },
 ]

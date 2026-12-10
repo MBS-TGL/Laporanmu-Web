@@ -148,7 +148,7 @@ export function useSaveTeacherAssignments() {
         source: 'MASTER',
         tableName: 'class_subjects',
         recordId: variables.teacherId,
-        newData: { teacher_id: variables.teacherId, count: variables.rows.length },
+        newData: { employee_id: variables.teacherId, count: variables.rows.length },
       })
       void qc.invalidateQueries({ queryKey: ['class-subjects'] })
     },
@@ -234,12 +234,12 @@ export function useAcademicYearsBrief() {
   })
 }
 
-export function useTeachersBriefForClasses() {
+export function useEmployeesBriefForClasses() {
   return useQuery({
-    queryKey: ['teachers', 'brief'],
+    queryKey: ['employees', 'brief'],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('teachers')
+        .from('employees')
         .select('id, name')
         .is('deleted_at', null)
         .order('name')
@@ -333,7 +333,7 @@ export function useSetClassesHomeroomBulk() {
         source: 'MASTER',
         tableName: 'classes',
         recordId: null,
-        newData: { bulk_homeroom: { count: ids.length, teacher_id: teacherId } },
+        newData: { bulk_homeroom: { count: ids.length, employee_id: teacherId } },
       })
     },
   })

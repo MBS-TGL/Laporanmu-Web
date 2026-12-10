@@ -56,6 +56,8 @@ import {
 import { BookForm } from './components/BookForm'
 import { LoanModal } from './components/LoanModal'
 import { BookListMobile, LoanListMobile } from './components/LibraryListsMobile'
+import { FinesTab } from './components/FinesTab'
+import { ReservationsTab } from './components/ReservationsTab'
 import type { Book, BookFormValues, BookLoan, LoanFormValues, LoanView } from './types'
 import { RETURN_CONDITION_LABEL } from './types'
 import { useStudentDetail } from '../students/useStudentDetail'
@@ -107,7 +109,7 @@ export function LibraryPage() {
   const loanView = libView.loanView
   const setLoanView = useCallback((next: LoanView) => setLibView({ loanView: next }), [setLibView])
 
-  const { tab, setTab } = useUrlTab('books', { keys: ['books', 'loans'] })
+  const { tab, setTab } = useUrlTab('books', { keys: ['books', 'loans', 'fines', 'reservations'] })
   const [bookFormOpen, setBookFormOpen] = useState(false)
   const [editingBook, setEditingBook] = useState<Book | null>(null)
   const [loanOpen, setLoanOpen] = useState(false)
@@ -811,6 +813,16 @@ export function LibraryPage() {
                   )}
                 </>
               ),
+            },
+            {
+              key: 'fines',
+              label: 'Denda',
+              children: <FinesTab loans={allLoans} />,
+            },
+            {
+              key: 'reservations',
+              label: 'Reservasi',
+              children: <ReservationsTab />,
             },
           ]}
         />

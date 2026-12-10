@@ -75,7 +75,7 @@ function GradesTab({ onNavigateTab }: { onNavigateTab: (tab: string) => void }) 
     return allRows.filter((r) => {
       if (gradeFilter && String(r.classes?.grade) !== gradeFilter) return false
       if (!q) return true
-      const text = `${r.classes?.name ?? ''} ${r.subjects?.name ?? ''} ${r.subjects?.code ?? ''} ${r.teachers?.name ?? ''}`.toLowerCase()
+      const text = `${r.classes?.name ?? ''} ${r.subjects?.name ?? ''} ${r.subjects?.code ?? ''} ${r.employees?.name ?? ''}`.toLowerCase()
       return text.includes(q)
     })
   }, [allRows, search, gradeFilter])
@@ -85,8 +85,8 @@ function GradesTab({ onNavigateTab }: { onNavigateTab: (tab: string) => void }) 
   const counts = useMemo(() => {
     return {
       total: allRows.length,
-      withTeacher: allRows.filter((r) => r.teacher_id).length,
-      withoutTeacher: allRows.filter((r) => !r.teacher_id).length,
+      withTeacher: allRows.filter((r) => r.employee_id).length,
+      withoutTeacher: allRows.filter((r) => !r.employee_id).length,
     }
   }, [allRows])
 
@@ -123,8 +123,8 @@ function GradesTab({ onNavigateTab }: { onNavigateTab: (tab: string) => void }) 
       title: 'Guru Pengampu',
       key: 'teacher',
       render: (_, r) =>
-        r.teachers?.name ? (
-          <span>{r.teachers.name}</span>
+        r.employees?.name ? (
+          <span>{r.employees.name}</span>
         ) : (
           <Tag color="warning">Belum ditentukan</Tag>
         ),
@@ -168,7 +168,7 @@ function GradesTab({ onNavigateTab }: { onNavigateTab: (tab: string) => void }) 
   return (
     <div>
       <PageHeader
-        title="Penilaian"
+        title="Nilai & Leger"
         subtitle="Nilai formatif, sumatif, PTS, dan PAS per mata pelajaran"
         extra={
           <Space wrap>
@@ -288,7 +288,7 @@ function GradesTab({ onNavigateTab }: { onNavigateTab: (tab: string) => void }) 
                   fields={[
                     { label: 'Kode', value: r.subjects?.code ?? '—' },
                     { label: 'JP', value: `${r.subjects?.weekly_hours ?? 0}/minggu` },
-                    { label: 'Guru', value: r.teachers?.name ?? 'Belum ditentukan' },
+                    { label: 'Guru', value: r.employees?.name ?? 'Belum ditentukan' },
                     { label: 'KKM', value: `${kkm}${isOverride ? ' (kustom)' : ''}` },
                   ]}
                   actions={

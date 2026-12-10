@@ -63,6 +63,23 @@ class ResizeObserverStub {
   disconnect() {}
 }
 globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver
+// TabBar menarik tab aktif ke tengah lewat scrollIntoView; jsdom tidak punya.
+Element.prototype.scrollIntoView = vi.fn()
+
+// jsdom tidak menyediakan matchMedia; TabBar memakai antd Grid.useBreakpoint.
+Object.defineProperty(window, 'matchMedia', {
+  writable: true,
+  value: (query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => false,
+  }),
+})
 
 function renderPage(entry = '/students') {
   return render(
@@ -112,6 +129,11 @@ describe('StudentsPage', () => {
   it('membuka tab Santri Aktif dan berpindah ke tab lain', async () => {
     renderPage()
     expect(screen.getByText('panel-aktif')).toBeTruthy()
+    // Tab dua tingkat: Alumni ada di dalam grup "Riwayat".
+    fireEvent.click(screen.getByRole('tab', { name: 'Riwayat' }))
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Alumni' })).toBeTruthy(), {
+      timeout: 15000,
+    })
     fireEvent.click(screen.getByRole('tab', { name: 'Alumni' }))
     await waitFor(() => expect(screen.getByText('panel-alumni')).toBeTruthy(), { timeout: 15000 })
   }, 20000)

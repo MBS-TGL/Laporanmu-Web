@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { ImportWizard } from '../../../shared/import/ImportWizard'
-import { useAcademicYearsBrief, useImportClasses, useTeachersBriefForClasses } from '../hooks'
+import { useAcademicYearsBrief, useImportClasses, useEmployeesBriefForClasses } from '../hooks'
 import {
   CLASS_IMPORT_HEADERS,
   getClassRowMessage,
@@ -28,7 +28,7 @@ interface ImportModalProps {
 /** Impor kelas dari Excel/CSV (ImportWizard, SKILLS.md Skill 3). */
 export function ImportModal({ open, onClose, existingClasses }: ImportModalProps) {
   const yearsQuery = useAcademicYearsBrief()
-  const teachersQuery = useTeachersBriefForClasses()
+  const teachersQuery = useEmployeesBriefForClasses()
   const importClasses = useImportClasses()
 
   const existingKeys = useMemo(
@@ -64,7 +64,7 @@ export function ImportModal({ open, onClose, existingClasses }: ImportModalProps
       }
       parse={(table) =>
         parseClassTable(table, {
-          teachers: teachersQuery.data ?? [],
+          employees: teachersQuery.data ?? [],
           years: yearsQuery.data ?? [],
           existingKeys,
         })
@@ -79,7 +79,7 @@ export function ImportModal({ open, onClose, existingClasses }: ImportModalProps
             grade: r.grade || null,
             major: r.major || null,
             academic_year_id: r.academicYearId,
-            homeroom_teacher_id: r.homeroomTeacherId,
+            homeroom_employee_id: r.homeroomTeacherId,
           })),
           100,
         )

@@ -1,51 +1,36 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { App, Button, Popconfirm, Tag, Typography } from 'antd'
+import { App, Button, Popconfirm, Radio, Tag, Typography } from 'antd'
 import { CopyOutlined, IdcardOutlined, KeyOutlined, PrinterOutlined } from '@ant-design/icons'
-import { QRCodeCanvas } from 'qrcode.react'
+import dayjs from 'dayjs'
 import { AppModal } from '../../../shared/components/AppModal'
 import { ModalFooter } from '../../../shared/components/ModalFooter'
 import { ModalNotice } from '../../../shared/components/ModalNotice'
+import { useSchoolSettings } from '../../report-cards/hooks'
+import { useActiveSigners } from '../../organization/hooks'
 import { useGenerateStudentPins, useStudentPhotos } from '../hooks'
-import { GENDER_LABEL } from '../status'
+import { PortalCard, StudentIdCard } from './StudentCards'
 import type { Student } from '../types'
 
-/** Maksimum kartu dirender/cetak sekali kali — hindari halaman cetak ribuan */
+/** Maksimum kartu dirender/cetak sekali — hindari halaman cetak ribuan */
 const MAX_CARDS = 500
 
-/** Kode registrasi → tampilan XXX-XXXX-XXXX (format sama dengan portal wali) */
-function formatCode(raw: string): string {
-  const clean = raw.replace(/-/g, '').toUpperCase().slice(0, 11)
-  const parts = [clean.slice(0, 3), clean.slice(3, 7), clean.slice(7, 11)].filter(Boolean)
-  return parts.join('-')
-}
-
-function checkUrl(student: Student): string {
-  return `${window.location.origin}/check?code=${encodeURIComponent(student.registration_code)}`
-}
-
 /**
- * Foto siswa dengan fallback inisial — dipakai juga saat cetak:
- * jika foto gagal dimuat, inisial tetap tampil (bukan kotak kosong).
+ * Dua jenis kartu dari satu alur cetak:
+ *   - `portal`  : kode registrasi + QR masuk portal wali (kartu lama);
+ *   - `pelajar` : identitas akademik + barcode NIS (kartu pelajar).
+ * Keduanya berbagi ukuran ID-1, alur cetak, dan pemilih cakupan.
  */
-function CardAvatar({ student, photo }: { student: Student; photo?: string }) {
-  const [photoLoaded, setPhotoLoaded] = useState(false)
-  const initial = student.name?.charAt(0).toUpperCase() ?? '?'
-  const src = student.photo_url ?? photo
+export type CardKind = 'portal' | 'pelajar'
 
-  return (
-    <div className="student-id-card-avatar">
-      {src ? (
-        <img
-          src={src}
-          alt=""
-          onLoad={() => setPhotoLoaded(true)}
-          style={{ opacity: photoLoaded ? 1 : 0 }}
-        />
-      ) : null}
-      <span style={{ opacity: photoLoaded ? 0 : 1 }}>{initial}</span>
-    </div>
-  )
+const CARD_TITLE: Record<CardKind, string> = {
+  portal: 'Kartu Portal Santri',
+  pelajar: 'Kartu Pelajar',
+}
+
+const CARD_SUBTITLE: Record<CardKind, string> = {
+  portal: 'Berisi kode registrasi dan QR untuk masuk portal wali',
+  pelajar: 'Berisi NIS, kelas, tahun ajaran, dan barcode NIS',
 }
 
 interface CardModalProps {
@@ -58,12 +43,33 @@ interface CardModalProps {
 export function CardModal({ open, onClose, students }: CardModalProps) {
   const { message } = App.useApp()
   const generatePins = useGenerateStudentPins()
+  const [kind, setKind] = useState<CardKind>('portal')
 
-  // A1: Ambil foto on-demand hanya saat modal cetak terbuka
+  const schoolQuery = useSchoolSettings()
+  const schoolName = schoolQuery.data?.school_name?.trim() || 'Laporanmu'
+  const logoUrl = schoolQuery.data?.logo_url ?? null
+  const institutionLogoUrl = schoolQuery.data?.agency_logo_url?.trim() || null
+  const schoolAddress =
+    schoolQuery.data?.school_address?.trim() ||
+    [schoolQuery.data?.school_address_line1, schoolQuery.data?.school_address_line2]
+      .map((line) => line?.trim())
+      .filter(Boolean)
+      .join(', ') ||
+    null
+  const printLocation = schoolQuery.data?.school_town?.trim() || null
+
+  // Kepala sekolah untuk blok verifikasi cetak. `found: false` = jabatan belum
+  // ditetapkan; kartu mencetak garis kosong, bukan nama karangan.
+  const signersQuery = useActiveSigners()
+  const kepala = signersQuery.data?.kepala
+  const principalName = kepala?.found ? kepala.name : null
+  const principalNbm = kepala?.found ? kepala.nbm : null
+
+  // Foto on-demand hanya saat modal cetak terbuka
   const photosQuery = useStudentPhotos(open ? students.map((s) => s.id) : [])
   const photos = photosQuery.data ?? {}
-  // PIN baru dari generate hanya ada di state ini: setelah modal ditutup,
-  // PIN tidak bisa ditampilkan lagi karena database hanya menyimpan hash.
+  // PIN baru hanya ada di state ini: setelah modal ditutup, PIN tidak bisa
+  // ditampilkan lagi karena database hanya menyimpan hash.
   const [newPins, setNewPins] = useState<Map<string, string>>(new Map())
 
   const handleClose = () => {
@@ -85,6 +91,8 @@ export function CardModal({ open, onClose, students }: CardModalProps) {
     name: students.find((s) => s.id === id)?.name ?? id,
   }))
 
+  const isPortal = kind === 'portal'
+
   const copyNewPins = () => {
     const text = newPinRows.map((r) => `${r.name}\t${r.pin}`).join('\n')
     void navigator.clipboard
@@ -95,22 +103,17 @@ export function CardModal({ open, onClose, students }: CardModalProps) {
 
   const handleGenerate = (targets: Student[]) => {
     if (targets.length === 0) return
-    generatePins.mutate(
-      targets.map((s) => s.id),
-      {
-        onSuccess: (results) => {
-          setNewPins((prev) => {
-            const next = new Map(prev)
-            for (const r of results) next.set(r.student_id, r.new_pin)
-            return next
-          })
-          message.success(
-            results.length === 1 ? 'PIN berhasil dibuat' : `${results.length} PIN berhasil dibuat`,
-          )
-        },
-        onError: (err: Error) => message.error(err.message || 'Gagal membuat PIN'),
+    generatePins.mutate(targets.map((s) => s.id), {
+      onSuccess: (results) => {
+        setNewPins((prev) => {
+          const next = new Map(prev)
+          for (const r of results) next.set(r.student_id, r.new_pin)
+          return next
+        })
+        message.success(results.length === 1 ? 'PIN berhasil dibuat' : `${results.length} PIN berhasil dibuat`)
       },
-    )
+      onError: (err: Error) => message.error(err.message || 'Gagal membuat PIN'),
+    })
   }
 
   // Cetak via portal ke <body>: elemen kartu keluar dari struktur modal sehingga
@@ -129,40 +132,33 @@ export function CardModal({ open, onClose, students }: CardModalProps) {
     }
   }, [printing])
 
-  const cards = visible.map((s) => (
-    <div className="student-id-card" key={s.id}>
-      <div className="student-id-card-head">Kartu Portal Santri</div>
-      <div className="student-id-card-body">
-        <CardAvatar student={s} photo={photos[s.id]} />
-        <div className="student-id-card-info">
-          <div className="student-id-card-name">{s.name}</div>
-          <div className="student-id-card-meta">
-            {s.classes?.name ?? '-'}
-            {s.gender ? ` · ${GENDER_LABEL[s.gender]}` : ''}
-          </div>
-          <div className="student-id-card-code">{formatCode(s.registration_code)}</div>
-          <div className="student-id-card-pin">PIN diberikan terpisah</div>
-        </div>
-        <div className="student-id-card-qr">
-          <QRCodeCanvas
-            value={checkUrl(s)}
-            size={168}
-            level="M"
-            style={{ width: '14.6mm', height: '14.6mm', display: 'block' }}
-          />
-        </div>
-      </div>
-      <div className="student-id-card-foot">Scan untuk masuk portal wali · laporanmu</div>
-    </div>
-  ))
+  const cards = visible.map((s) =>
+    isPortal ? (
+      <PortalCard key={s.id} student={s} photo={photos[s.id]} schoolName={schoolName} logoUrl={logoUrl} />
+    ) : (
+      <StudentIdCard
+        key={s.id}
+        student={s}
+        photo={photos[s.id]}
+        schoolName={schoolName}
+        schoolAddress={schoolAddress}
+        logoUrl={logoUrl}
+        institutionLogoUrl={institutionLogoUrl}
+        printLocation={printLocation}
+        printDate={dayjs().format('D MMMM YYYY')}
+        principalName={principalName}
+        principalNbm={principalNbm}
+      />
+    ),
+  )
 
   return (
     <AppModal
       open={open}
       onCancel={handleClose}
       width={760}
-      title="Kartu Portal Santri"
-      subtitle="Berisi kode registrasi dan QR untuk masuk portal wali"
+      title={CARD_TITLE[kind]}
+      subtitle={CARD_SUBTITLE[kind]}
       icon={<IdcardOutlined />}
       footer={
         <ModalFooter
@@ -183,7 +179,27 @@ export function CardModal({ open, onClose, students }: CardModalProps) {
         />
       }
     >
-      {newPins.size > 0 && (
+      <div style={{ marginBottom: 12 }}>
+        <Radio.Group
+          value={kind}
+          onChange={(e) => setKind(e.target.value as CardKind)}
+          optionType="button"
+          buttonStyle="solid"
+          aria-label="Jenis kartu"
+          options={[
+            { label: 'Kartu Portal', value: 'portal' },
+            { label: 'Kartu Pelajar', value: 'pelajar' },
+          ]}
+        />
+        <Typography.Text type="secondary" style={{ display: 'block', marginTop: 6, fontSize: 12 }}>
+          {isPortal
+            ? 'Untuk wali: berisi kode registrasi dan QR masuk portal. PIN tidak dicetak.'
+            : 'Untuk identitas santri: NIS, kelas, tahun ajaran, dan barcode NIS. Tanpa QR portal.'}
+        </Typography.Text>
+      </div>
+
+      {/* Aksi PIN hanya relevan untuk kartu portal — PIN adalah kunci masuk portal. */}
+      {isPortal && newPins.size > 0 && (
         <div style={{ marginBottom: 12 }}>
           <ModalNotice
             tone="info"
@@ -209,16 +225,13 @@ export function CardModal({ open, onClose, students }: CardModalProps) {
 
       {overflow > 0 && (
         <div style={{ marginBottom: 12 }}>
-          <ModalNotice
-            tone="info"
-            title={`Menampilkan ${MAX_CARDS} kartu pertama dari ${students.length} santri`}
-          >
+          <ModalNotice tone="info" title={`Menampilkan ${MAX_CARDS} kartu pertama dari ${students.length} santri`}>
             Pilih lebih sedikit santri untuk mencetak semuanya.
           </ModalNotice>
         </div>
       )}
 
-      {students.length === 1 && visible[0] && (
+      {isPortal && students.length === 1 && visible[0] && (
         <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'flex-end' }}>
           {visible[0].hasPin ? (
             <Popconfirm
@@ -246,7 +259,7 @@ export function CardModal({ open, onClose, students }: CardModalProps) {
         </div>
       )}
 
-      {missingPin > 0 && students.length > 1 && (
+      {isPortal && missingPin > 0 && students.length > 1 && (
         <div style={{ marginBottom: 12 }}>
           <ModalNotice
             tone="warning"
@@ -269,7 +282,7 @@ export function CardModal({ open, onClose, students }: CardModalProps) {
         </div>
       )}
 
-      {hasPinCount > 0 && students.length > 1 && (
+      {isPortal && hasPinCount > 0 && students.length > 1 && (
         <div style={{ marginBottom: 12, textAlign: 'right' }}>
           <Popconfirm
             title="Buat ulang semua PIN?"

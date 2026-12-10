@@ -7,12 +7,12 @@ import { useRoleMeta, roleMetaOf } from '../usersMeta'
 import { logAudit } from '../../../shared/utils/auditLogger'
 import { useCreateStaffUser, useSetTeacherLink } from '../hooks'
 import type { AdminProfile } from '../types'
-import type { CreateStaffUserResult, TeacherLinkBrief } from '../api'
+import type { CreateStaffUserResult, EmployeeLinkBrief } from '../api'
 
 /** Target modal hubungkan: dari sisi akun (pilih guru) atau sisi guru (pilih akun). */
 export interface LinkTarget {
   profile: AdminProfile | null
-  teacher: TeacherLinkBrief | null
+  employee: EmployeeLinkBrief | null
 }
 
 interface LinkFormValues {
@@ -80,14 +80,14 @@ function CredentialRow({
 export function LinkModal({
   target,
   profiles,
-  unlinkedTeachers,
+  unlinkedEmployees,
   linkedProfileIds,
   myRole,
   onClose,
 }: {
   target: LinkTarget
   profiles: AdminProfile[]
-  unlinkedTeachers: TeacherLinkBrief[]
+  unlinkedEmployees: EmployeeLinkBrief[]
   linkedProfileIds: Set<string>
   myRole: string | null
   onClose: () => void
@@ -101,14 +101,14 @@ export function LinkModal({
   // Sisi guru: mode utama = buat akun baru; existing hanya relevan bila ada
   // akun yang belum terhubung guru mana pun.
   const [mode, setMode] = useState<'create' | 'existing'>(
-    target.teacher && unlinkedAccountsFor(target).length > 0 ? 'existing' : 'create',
+    target.employee && unlinkedAccountsFor(target).length > 0 ? 'existing' : 'create',
   )
   const [created, setCreated] = useState<(CreateStaffUserResult & { typedPassword: string | null }) | null>(null)
   const [pick, setPick] = useState<string | undefined>()
 
   /** Akun yang bisa dipilih dari sisi guru: belum terhubung siapa pun, atau akun milik guru itu sendiri. */
   function unlinkedAccountsFor(t: LinkTarget): AdminProfile[] {
-    return profiles.filter((p) => !linkedProfileIds.has(p.id) || p.id === t.teacher?.profile_id)
+    return profiles.filter((p) => !linkedProfileIds.has(p.id) || p.id === t.employee?.profile_id)
   }
 
   const roleMetas = useRoleMeta()
@@ -117,24 +117,24 @@ export function LinkModal({
   ).map((r) => ({ value: r.value, label: r.label }))
 
   const submitExisting = () => {
-    const teacherId = target.profile ? pick : target.teacher?.id
+    const employeeId = target.profile ? pick : target.employee?.id
     const profileId = target.profile?.id ?? pick
-    if (!teacherId || !profileId) {
+    if (!employeeId || !profileId) {
       message.warning(target.profile ? 'Pilih guru yang akan dihubungkan' : 'Pilih akun tujuan')
       return
     }
-    const oldTeacher = target.teacher ?? undefined
+    const oldEmployee = target.employee ?? undefined
     linkMutation.mutate(
-      { teacherId, profileId },
+      { employeeId, profileId },
       {
         onSuccess: () => {
           message.success('Guru berhasil dihubungkan ke akun')
           void logAudit({
             action: 'UPDATE',
             source: 'SECURITY',
-            tableName: 'teachers',
-            recordId: teacherId,
-            oldData: { profile_id: oldTeacher?.profile_id ?? null },
+            tableName: 'employees',
+            recordId: employeeId,
+            oldData: { profile_id: oldEmployee?.profile_id ?? null },
             newData: { profile_id: profileId },
           })
           onClose()
@@ -152,7 +152,7 @@ export function LinkModal({
         email: values.email!.trim(),
         name: values.name!.trim(),
         role: values.role ?? 'teacher',
-        teacherId: target.teacher?.id,
+        employeeId: target.employee?.id,
         sendInvite: !password,
         password: password || undefined,
       },
@@ -167,7 +167,7 @@ export function LinkModal({
             newData: {
               email: result.email,
               role: result.role,
-              teacher_id: target.teacher?.id ?? null,
+              employee_id: target.employee?.id ?? null,
               invited: !password,
               password_manual: Boolean(password),
             },
@@ -302,7 +302,7 @@ export function LinkModal({
           onChange={setPick}
           showSearch
           optionFilterProp="label"
-          options={unlinkedTeachers.map((t) => ({
+          options={unlinkedEmployees.map((t) => ({
             value: t.id,
             label: `${t.name}${t.nbm ? ` (${t.nbm})` : ''}`,
           }))}
@@ -329,7 +329,7 @@ export function LinkModal({
       okButtonProps={{
         loading: mode === 'create' ? createMutation.isPending : linkMutation.isPending,
       }}
-      title={`Akun untuk ${target.teacher?.name ?? ''}`}
+      title={`Akun untuk ${target.employee?.name ?? ''}`}
       subtitle={mode === 'create' ? 'Akun auth baru dibuat via Edge Function, guru langsung terhubung' : undefined}
       icon={<UserAddOutlined />}
     >
@@ -350,7 +350,7 @@ export function LinkModal({
             <Form.Item
               name="email"
               label="Email"
-              initialValue={target.teacher?.email ?? ''}
+              initialValue={target.employee?.email ?? ''}
               rules={[
                 { required: true, message: 'Email wajib diisi' },
                 { type: 'email', message: 'Format email tidak valid' },
@@ -361,7 +361,7 @@ export function LinkModal({
             <Form.Item
               name="name"
               label="Nama"
-              initialValue={target.teacher?.name ?? ''}
+              initialValue={target.employee?.name ?? ''}
               rules={[{ required: true, message: 'Nama wajib diisi' }]}
             >
               <Input maxLength={80} />

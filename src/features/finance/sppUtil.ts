@@ -92,3 +92,44 @@ export function attachPaid<T extends ObligationLike>(obligations: T[], payments:
   for (const p of payments) sums.set(p.obligation_id, (sums.get(p.obligation_id) ?? 0) + p.amount)
   return obligations.map((o) => ({ ...o, paid: sums.get(o.id) ?? 0 }))
 }
+
+export interface OverpaidRow {
+  id: string
+  name: string
+  component: string
+  amount: number
+  paid: number
+}
+
+/**
+ * Rekonsiliasi: kewajiban yang total bayarnya melebihi tagihan.
+ * Dipakai panel Pembayaran supaya kelebihan bayar tidak tersembunyi.
+ */
+export function overpaidObligations(
+  payments: {
+    obligation_id: string
+    amount: number
+    obligation?: {
+      amount: number
+      student?: { name: string } | null
+      component?: { name: string } | null
+    } | null
+  }[],
+): OverpaidRow[] {
+  const map = new Map<string, OverpaidRow>()
+  for (const payment of payments) {
+    const obligation = payment.obligation
+    if (!obligation) continue
+    const row =
+      map.get(payment.obligation_id) ?? {
+        id: payment.obligation_id,
+        name: obligation.student?.name ?? '—',
+        component: obligation.component?.name ?? '—',
+        amount: Number(obligation.amount ?? 0),
+        paid: 0,
+      }
+    row.paid += Number(payment.amount ?? 0)
+    map.set(payment.obligation_id, row)
+  }
+  return [...map.values()].filter((row) => row.paid > row.amount)
+}

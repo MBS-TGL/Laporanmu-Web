@@ -5,7 +5,7 @@ export interface PrintClass {
   id: string
   name: string
   grade: string | null
-  homeroom_teacher?: { name: string } | null
+  homeroom_employee?: { name: string } | null
 }
 
 export interface PrintStudent {
@@ -22,7 +22,7 @@ export interface PrintStudent {
 export async function fetchPrintClasses(): Promise<PrintClass[]> {
   const { data, error } = await supabase
     .from('classes')
-    .select('id, name, grade, homeroom_teacher:teachers!classes_homeroom_teacher_id_fkey(name)')
+    .select('id, name, grade, homeroom_employee:employees!classes_homeroom_employee_id_fkey(name)')
     .is('deleted_at', null)
     .order('name')
   if (error) throw error
@@ -64,7 +64,7 @@ export async function fetchPrintExams(): Promise<PrintExam[]> {
        class_subject:class_subjects(
          classes(id, name),
          subjects(name),
-         teacher:teachers(name)
+         teacher:employees(name)
        )`,
     )
     .eq('is_published', true)

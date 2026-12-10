@@ -1,9 +1,9 @@
 import type { UrlViewCodec } from '../../shared/view/useUrlView'
 import type { ObligationStatus } from './sppUtil'
 
-export type ObligationStatusFilter = ObligationStatus | 'semua'
+export type ObligationStatusFilter = ObligationStatus | 'semua' | 'tunggakan'
 
-const STATUSES: ObligationStatusFilter[] = ['semua', 'belum', 'kurang', 'lunas']
+const STATUSES: ObligationStatusFilter[] = ['semua', 'tunggakan', 'belum', 'kurang', 'lunas']
 
 /** Bentuk filter Kewajiban (tab Tagihan) di URL. */
 export interface ObligationsView {

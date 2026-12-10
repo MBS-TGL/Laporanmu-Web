@@ -82,7 +82,7 @@ function blockHtml(b: DayBlock, cols: { id: string; name: string }[], colors: Ma
 function legendHtml(schedules: Schedule[]): string {
   const byTeacher = new Map<string, Set<string>>()
   schedules.forEach((s) => {
-    const t = s.teachers?.name
+    const t = s.employees?.name
     const m = s.subjects?.name
     if (!t || !m) return
     byTeacher.set(t, (byTeacher.get(t) ?? new Set()).add(m))

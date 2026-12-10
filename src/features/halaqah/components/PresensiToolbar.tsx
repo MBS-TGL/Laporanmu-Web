@@ -99,7 +99,7 @@ export function PresensiToolbar(props: PresensiToolbarProps) {
           onChange={(v) => changeGroup(v)}
           options={groups.map((g) => ({
             value: g.id,
-            label: `${g.name}${g.teachers?.name ? ` (${g.teachers.name})` : ''}`,
+            label: `${g.name}${g.employees?.name ? ` (${g.employees.name})` : ''}`,
           }))}
         />
         <Space.Compact style={{ flexShrink: 0 }}>

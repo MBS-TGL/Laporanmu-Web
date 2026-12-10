@@ -134,7 +134,7 @@ export async function fetchSubjectSlots(classId: string, date: string): Promise<
   const { data, error } = await supabase
     .from('schedules')
     .select(
-      'id, start_time, end_time, room, subjects(name), teachers!schedules_teacher_id_fkey(name), substitution_logs!substitution_logs_schedule_id_fkey(date, substitute_teacher_id, teachers!substitution_logs_substitute_teacher_id_fkey(name))',
+      'id, start_time, end_time, room, subjects(name), employees!schedules_employee_id_fkey(name), substitution_logs!substitution_logs_schedule_id_fkey(date, substitute_employee_id, employees!substitution_logs_substitute_employee_id_fkey(name))',
     )
     .eq('class_id', classId)
     .eq('day_of_week', isodow)
@@ -142,15 +142,15 @@ export async function fetchSubjectSlots(classId: string, date: string): Promise<
     .order('start_time')
   if (error) throw error
   return (data ?? []).map((r: Record<string, unknown>) => {
-    const subs = (r.substitution_logs as Array<{ date: string; teachers: { name: string } | null }> | null) ?? []
+    const subs = (r.substitution_logs as Array<{ date: string; employees: { name: string } | null }> | null) ?? []
     const todaySub = subs.find((s) => s.date === date)
-    const teacher = (r.teachers as { name: string } | null)?.name ?? null
+    const teacher = (r.employees as { name: string } | null)?.name ?? null
     return {
       schedule_id: r.id as string,
       start_time: r.start_time as string,
       end_time: r.end_time as string,
       subject: (r.subjects as { name: string } | null)?.name ?? null,
-      teacher: todaySub?.teachers?.name ?? teacher,
+      teacher: todaySub?.employees?.name ?? teacher,
       room: (r.room as string | null) ?? null,
     }
   })

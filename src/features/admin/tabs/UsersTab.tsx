@@ -35,7 +35,7 @@ import {
   useProfiles,
   useSendPasswordReset,
   useSetTeacherLink,
-  useTeachersForLinking,
+  useEmployeesForLinking,
   useUpdateProfile,
   useUpdateProfilesRole,
 } from '../hooks'
@@ -48,7 +48,7 @@ import { UnlinkedCard } from '../components/UnlinkedCard'
 import { UserListMobile } from '../components/UserListMobile'
 import { useRoleMeta, roleMetaOf } from '../usersMeta'
 import type { AdminProfile } from '../types'
-import type { TeacherLinkBrief } from '../api'
+import type { EmployeeLinkBrief } from '../api'
 
 type LinkFilter = '' | 'linked' | 'unlinked'
 
@@ -58,7 +58,7 @@ export function UsersTab({ active }: { active: boolean }) {
   const { profile: myProfile } = useProfile()
   const roleMetas = useRoleMeta()
   const profilesQuery = useProfiles()
-  const teachersQuery = useTeachersForLinking()
+  const employeesQuery = useEmployeesForLinking()
   const lastLoginsQuery = useLastLogins()
   const updateMutation = useUpdateProfile()
   const linkMutation = useSetTeacherLink()
@@ -86,19 +86,19 @@ export function UsersTab({ active }: { active: boolean }) {
   const [editRole, setEditRole] = useState<string>()
 
   const profiles = useMemo(() => profilesQuery.data ?? [], [profilesQuery.data])
-  const teachers = useMemo(() => teachersQuery.data ?? [], [teachersQuery.data])
+  const employees = useMemo(() => employeesQuery.data ?? [], [employeesQuery.data])
   const lastLogins = lastLoginsQuery.data
-  const teacherByProfileId = useMemo(
-    () => new Map(teachers.filter((t) => t.profile_id).map((t) => [t.profile_id as string, t])),
-    [teachers],
+  const employeeByProfileId = useMemo(
+    () => new Map(employees.filter((t) => t.profile_id).map((t) => [t.profile_id as string, t])),
+    [employees],
   )
-  const unlinkedTeachers = useMemo(() => teachers.filter((t) => !t.profile_id), [teachers])
+  const unlinkedEmployees = useMemo(() => employees.filter((t) => !t.profile_id), [employees])
   const linkedProfileIds = useMemo(
-    () => new Set(profiles.filter((p) => teacherByProfileId.has(p.id)).map((p) => p.id)),
-    [profiles, teacherByProfileId],
+    () => new Set(profiles.filter((p) => employeeByProfileId.has(p.id)).map((p) => p.id)),
+    [profiles, employeeByProfileId],
   )
 
-  const linkedOf = (p: AdminProfile): TeacherLinkBrief | null => teacherByProfileId.get(p.id) ?? null
+  const linkedOf = (p: AdminProfile): EmployeeLinkBrief | null => employeeByProfileId.get(p.id) ?? null
   const disp = (email: string) =>
     isPrivacyMode ? `${email.charAt(0)}***${email.slice(email.indexOf('@'))}` : email
 
@@ -106,14 +106,14 @@ export function UsersTab({ active }: { active: boolean }) {
     const term = debouncedSearch.trim().toLowerCase()
     return profiles.filter((p) => {
       if (roleFilter && p.role !== roleFilter) return false
-      if (linkFilter === 'linked' && !teacherByProfileId.has(p.id)) return false
-      if (linkFilter === 'unlinked' && teacherByProfileId.has(p.id)) return false
+      if (linkFilter === 'linked' && !employeeByProfileId.has(p.id)) return false
+      if (linkFilter === 'unlinked' && employeeByProfileId.has(p.id)) return false
       if (!term) return true
-      return [p.name, p.email, teacherByProfileId.get(p.id)?.name ?? ''].some((v) =>
+      return [p.name, p.email, employeeByProfileId.get(p.id)?.name ?? ''].some((v) =>
         v.toLowerCase().includes(term),
       )
     })
-  }, [profiles, debouncedSearch, roleFilter, linkFilter, teacherByProfileId])
+  }, [profiles, debouncedSearch, roleFilter, linkFilter, employeeByProfileId])
 
   const pg = useTablePagination(filtered.length, { label: 'akun', showSizeChanger: false, defaultPageSize: 15 })
 
@@ -168,7 +168,7 @@ export function UsersTab({ active }: { active: boolean }) {
     canManage,
     myId: myProfile?.id,
     profiles,
-    teachersByProfile: teacherByProfileId,
+    employeesByProfile: employeeByProfileId,
     selectedIds,
     setSelectedIds,
     setBulkRoleOpen,
@@ -179,7 +179,7 @@ export function UsersTab({ active }: { active: boolean }) {
     setEditingId,
     updateProfile: (input) => updateMutation.mutateAsync(input),
     bulkUpdateRoles: (input) => bulkUpdateMutation.mutateAsync(input),
-    unlinkTeacher: (input) => linkMutation.mutateAsync(input),
+    unlinkEmployee: (input) => linkMutation.mutateAsync(input),
     sendResetPassword: (email) => resetPwMutation.mutateAsync(email),
     notify: {
       success: (msg) => message.success(msg),
@@ -202,10 +202,10 @@ export function UsersTab({ active }: { active: boolean }) {
     () => ({
       total: profiles.length,
       staff: profiles.filter((p) => ['developer', 'admin', 'manager', 'teacher'].includes(p.role)).length,
-      unlinked: unlinkedTeachers.length,
+      unlinked: unlinkedEmployees.length,
       pending: profiles.filter((p) => p.role === 'pending').length,
     }),
-    [profiles, unlinkedTeachers],
+    [profiles, unlinkedEmployees],
   )
 
   const openLinkModal = (target: LinkTarget) => {
@@ -228,16 +228,16 @@ export function UsersTab({ active }: { active: boolean }) {
         setDetailProfile,
         lastLogins,
         roleMetas,
-        teacherByProfileId,
+        employeeByProfileId,
         disp,
         saving: updateMutation.isPending,
         onSave: handleSave,
         onResetPassword: handleResetPassword,
         onUnlink: handleUnlink,
-        onLink: (p) => openLinkModal({ profile: p, teacher: null }),
+        onLink: (p) => openLinkModal({ profile: p, employee: null }),
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [token, canManage, myProfile?.id, editingId, editName, editRole, lastLogins, roleMetas, teacherByProfileId, updateMutation.isPending],
+    [token, canManage, myProfile?.id, editingId, editName, editRole, lastLogins, roleMetas, employeeByProfileId, updateMutation.isPending],
   )
 
   const activeFilterChips = [
@@ -268,7 +268,7 @@ export function UsersTab({ active }: { active: boolean }) {
           p.name,
           p.email,
           p.role,
-          teacherByProfileId.get(p.id)?.name ?? '',
+          employeeByProfileId.get(p.id)?.name ?? '',
           lastLogins?.[p.id] ? dayjs(lastLogins[p.id]).format('DD MMM YYYY HH:mm') : '',
           p.created_at ? dayjs(p.created_at).format('DD MMM YYYY') : '',
         ]),
@@ -331,7 +331,7 @@ export function UsersTab({ active }: { active: boolean }) {
         />
       )}
 
-      {(profilesQuery.isError || teachersQuery.isError) && (
+      {(profilesQuery.isError || employeesQuery.isError) && (
         <Alert
           type="error"
           showIcon
@@ -339,7 +339,7 @@ export function UsersTab({ active }: { active: boolean }) {
           message="Gagal memuat data"
           description={profilesQuery.isError ? 'Daftar akun tidak bisa diambil dari server.' : 'Data guru tidak bisa diambil dari server.'}
           action={
-            <Button size="small" icon={<ReloadOutlined />} onClick={() => { void profilesQuery.refetch(); void teachersQuery.refetch() }}>
+            <Button size="small" icon={<ReloadOutlined />} onClick={() => { void profilesQuery.refetch(); void employeesQuery.refetch() }}>
               Coba lagi
             </Button>
           }
@@ -370,7 +370,7 @@ export function UsersTab({ active }: { active: boolean }) {
           label="Guru Belum Tertaut"
           value={stats.unlinked}
           color="amber"
-          loading={teachersQuery.isLoading}
+          loading={employeesQuery.isLoading}
           active={linkFilter === 'unlinked'}
           hideIfZero
           onClick={() => setLinkFilter(linkFilter === 'unlinked' ? '' : 'unlinked')}
@@ -408,7 +408,7 @@ export function UsersTab({ active }: { active: boolean }) {
             linkFilter={linkFilter}
             onLinkChange={setLinkFilter}
             roleOptions={roleMetas.map((r) => ({ value: r.value, label: r.label }))}
-            onAdd={() => openLinkModal({ profile: null, teacher: null })}
+            onAdd={() => openLinkModal({ profile: null, employee: null })}
             chips={<FilterChips chips={activeFilterChips} marginTop={0} marginBottom={0} />}
             bulkBar={
               selectedIds.length > 0 ? (
@@ -461,12 +461,12 @@ export function UsersTab({ active }: { active: boolean }) {
         </Col>
         <Col xs={24} lg={8}>
           <UnlinkedCard
-            teachers={unlinkedTeachers}
-            loading={teachersQuery.isLoading}
-            isError={teachersQuery.isError}
-            onRetry={() => void teachersQuery.refetch()}
+            employees={unlinkedEmployees}
+            loading={employeesQuery.isLoading}
+            isError={employeesQuery.isError}
+            onRetry={() => void employeesQuery.refetch()}
             canManage={canManage}
-            onLink={(t) => openLinkModal({ profile: null, teacher: t })}
+            onLink={(t) => openLinkModal({ profile: null, employee: t })}
           />
         </Col>
       </Row>
@@ -476,7 +476,7 @@ export function UsersTab({ active }: { active: boolean }) {
         <LinkModal
           target={linkTarget}
           profiles={profiles}
-          unlinkedTeachers={unlinkedTeachers}
+          unlinkedEmployees={unlinkedEmployees}
           linkedProfileIds={linkedProfileIds}
           myRole={myProfile?.role ?? null}
           onClose={() => setLinkTarget(null)}
@@ -496,7 +496,7 @@ export function UsersTab({ active }: { active: boolean }) {
         }}
         onLink={(p) => {
           setDetailProfile(null)
-          openLinkModal({ profile: p, teacher: null })
+          openLinkModal({ profile: p, employee: null })
         }}
         onUnlink={(p) => {
           setDetailProfile(null)

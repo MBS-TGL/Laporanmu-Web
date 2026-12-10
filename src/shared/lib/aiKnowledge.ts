@@ -329,9 +329,9 @@ export const AI_KNOWLEDGE: AiKnowledgeEntry[] = [
     id: 'guru',
     title: 'Data Guru',
     keywords: ['guru', 'musyrif', 'tenaga kependidikan', 'data guru', 'ustadz'],
-    answer: 'Data guru, musyrif, dan tenaga kependidikan ada di halaman Guru (/teachers).',
-    route: '/teachers',
-    perm: 'teachers:read',
+    answer: 'Data guru, musyrif, dan tenaga kependidikan ada di halaman Pegawai (/employees).',
+    route: '/employees',
+    perm: 'employees:read',
   },
   {
     id: 'kelas',
@@ -383,8 +383,8 @@ export const AI_KNOWLEDGE: AiKnowledgeEntry[] = [
     title: 'Beban Mengajar',
     keywords: ['beban mengajar', 'jam mengajar', 'cakupan kelas'],
     answer:
-      'Sebaran jam mengajar dan cakupan kelas ada di tab Beban Mengajar pada halaman Guru (/teachers?tab=workload).',
-    route: '/teachers?tab=workload',
+      'Sebaran jam mengajar dan cakupan kelas ada di tab Beban Mengajar pada halaman Guru (/employees?tab=workload).',
+    route: '/employees?tab=workload',
     perm: 'teaching_load:read',
   },
   {

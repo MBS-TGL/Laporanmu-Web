@@ -225,7 +225,7 @@ export function MemberDrawer({ open, group, canManage = false, onClose }: Member
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
             Guru Pembimbing
           </Typography.Text>
-          <div style={{ fontWeight: 600 }}>{group.teachers?.name ?? '-'}</div>
+          <div style={{ fontWeight: 600 }}>{group.employees?.name ?? '-'}</div>
         </div>
       )}
 

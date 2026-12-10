@@ -1,37 +1,38 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useBlocker } from 'react-router-dom'
 import {
   App,
   Button,
   Card,
   Empty,
   Grid,
-  Popconfirm,
+  Input,
   Space,
+  Switch,
   Table,
   Tooltip,
+  Typography,
   type TableColumnsType,
 } from 'antd'
 import {
-  AppstoreOutlined,
-  DeleteOutlined,
-  EditOutlined,
-  PlusOutlined,
   QuestionCircleOutlined,
+  SaveOutlined,
   SyncOutlined,
+  UnorderedListOutlined,
 } from '@ant-design/icons'
-import { StatChip } from '../../../shared/components/StatChip'
 import { useTabActions } from '../../../shared/components/ActionsSlot'
 import { ShortcutsModal } from '../../../shared/components/ShortcutsModal'
 import { useShortcuts, type ShortcutItem } from '../../../shared/hooks/useShortcuts'
 import { usePermissions } from '../../../shared/hooks/useProfile'
+import { useCocurricularDims, useSaveDims } from '../hooks'
 import {
-  useCocurricularDims,
-  useCreateDim,
-  useDeleteDim,
-  useUpdateDim,
-} from '../hooks'
-import { DimensionForm } from '../components/DimensionForm'
+  buildDimensionPayload,
+  dimensionFields,
+  isDimensionDirty,
+  type DimensionFields,
+} from '../dimensions'
 import { DimensionsListMobile } from '../components/DimensionsListMobile'
+import { SubDimensionsModal } from '../components/SubDimensionsModal'
 import type { CocurricularDim } from '../api'
 
 interface DimensionsTabProps {
@@ -39,79 +40,88 @@ interface DimensionsTabProps {
   active: boolean
 }
 
-/** Tab "Dimensi Kokurikuler" — master data dimensi penilaian rapor. */
+/** Tab "Profil Lulusan" — editor batch delapan dimensi kokurikuler. */
 export function DimensionsTab({ active }: DimensionsTabProps) {
-  const { message } = App.useApp()
-  const { canWrite, canDelete } = usePermissions()
+  const { message, modal } = App.useApp()
+  const { canWrite } = usePermissions()
   const screens = Grid.useBreakpoint()
 
-  const [formOpen, setFormOpen] = useState(false)
-  const [editing, setEditing] = useState<CocurricularDim | null>(null)
+  const [drafts, setDrafts] = useState<Record<string, DimensionFields>>({})
+  const [managing, setManaging] = useState<CocurricularDim | null>(null)
+  const [subOpen, setSubOpen] = useState(false)
 
   const dimsQuery = useCocurricularDims()
-  const createMutation = useCreateDim()
-  const updateMutation = useUpdateDim()
-  const deleteMutation = useDeleteDim()
+  const saveMutation = useSaveDims()
 
-  const dims = dimsQuery.data ?? []
+  const dims = useMemo(() => dimsQuery.data ?? [], [dimsQuery.data])
+  const dirtyRows = useMemo(() => buildDimensionPayload(dims, drafts), [dims, drafts])
+  const hasDraft = dirtyRows.length > 0
 
-  const openCreate = () => {
-    setEditing(null)
-    setFormOpen(true)
-  }
-
-  const openEdit = (dim: CocurricularDim) => {
-    setEditing(dim)
-    setFormOpen(true)
-  }
-
-  const handleSubmit = (values: { name: string; sort_order: number }) => {
-    const onError = (err: Error) =>
-      message.error(err.message || 'Gagal menyimpan dimensi')
-
-    if (editing) {
-      updateMutation.mutate(
-        { id: editing.id, values },
-        {
-          onSuccess: () => {
-            message.success('Dimensi kokurikuler diperbarui')
-            setFormOpen(false)
-          },
-          onError,
-        },
-      )
-    } else {
-      createMutation.mutate(
-        { name: values.name, sortOrder: values.sort_order },
-        {
-          onSuccess: () => {
-            message.success('Dimensi kokurikuler ditambahkan')
-            setFormOpen(false)
-          },
-          onError,
-        },
-      )
-    }
-  }
-
-  const handleDelete = (id: string) => {
-    deleteMutation.mutate(id, {
-      onSuccess: () => message.success('Dimensi kokurikuler dihapus'),
-      onError: (err: Error) => message.error(err.message || 'Gagal menghapus dimensi'),
+  const updateDraft = (dim: CocurricularDim, patch: Partial<DimensionFields>) => {
+    setDrafts((prev) => {
+      const current = prev[dim.code] ?? dimensionFields(dim)
+      const next = { ...current, ...patch }
+      if (!isDimensionDirty(dim, next)) {
+        if (!(dim.code in prev)) return prev
+        const copy = { ...prev }
+        delete copy[dim.code]
+        return copy
+      }
+      return { ...prev, [dim.code]: next }
     })
   }
 
-  const isBlocked = formOpen || !active
+  const draftOf = (dim: CocurricularDim): DimensionFields =>
+    drafts[dim.code] ?? dimensionFields(dim)
+
+  const handleSave = () => {
+    if (dirtyRows.length === 0) return
+    if (dirtyRows.some((row) => !row.name)) {
+      message.warning('Nama resmi dimensi tidak boleh kosong')
+      return
+    }
+    saveMutation.mutate(dirtyRows, {
+      onSuccess: (result) => {
+        setDrafts((prev) => {
+          const next = { ...prev }
+          for (const code of result.updated) delete next[code]
+          return next
+        })
+        if (result.failed.length === 0) {
+          message.success(`${result.updated.length} dimensi tersimpan`)
+          return
+        }
+        message.warning(
+          `${result.updated.length} tersimpan, ${result.failed.length} gagal: ${result.failed
+            .map((row) => row.name)
+            .join(', ')}`,
+        )
+      },
+      onError: (err: Error) => message.error(err.message || 'Gagal menyimpan dimensi'),
+    })
+  }
+
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      hasDraft && currentLocation.pathname !== nextLocation.pathname,
+  )
+  const blocked = blocker.state === 'blocked'
+  const { proceed, reset } = blocker
+
+  useEffect(() => {
+    if (!blocked) return
+    modal.confirm({
+      title: 'Perubahan belum disimpan',
+      content: 'Ada perubahan dimensi yang belum disimpan. Tinggalkan halaman ini?',
+      okText: 'Tinggalkan',
+      okButtonProps: { danger: true },
+      cancelText: 'Tetap di sini',
+      onOk: () => proceed?.(),
+      onCancel: () => reset?.(),
+    })
+  }, [blocked, modal, proceed, reset])
 
   const shortcutItems: ShortcutItem[] = [
-    {
-      keys: ['N'],
-      label: 'Tambah Dimensi',
-      group: 'Aksi',
-      icon: <PlusOutlined />,
-      run: openCreate,
-      when: canWrite,
-    },
     {
       keys: ['R'],
       label: 'Muat ulang data',
@@ -128,63 +138,78 @@ export function DimensionsTab({ active }: DimensionsTabProps) {
     },
   ]
 
-  const shortcuts = useShortcuts({ items: shortcutItems, isBlocked })
+  const shortcuts = useShortcuts({
+    items: shortcutItems,
+    isBlocked: !active || subOpen,
+  })
+
+  const openSub = (dim: CocurricularDim) => {
+    setManaging(dim)
+    setSubOpen(true)
+  }
 
   const columns: TableColumnsType<CocurricularDim> = [
     {
-      title: 'Urutan',
-      dataIndex: 'sort_order',
-      key: 'sort_order',
-      width: 90,
-      align: 'center',
-      render: (v: number) => <span style={{ fontWeight: 600 }}>{v ?? 0}</span>,
+      title: 'Kode',
+      dataIndex: 'code',
+      key: 'code',
+      width: 140,
+      render: (code: string) => (
+        <span style={{ fontWeight: 700, fontSize: 12.5 }}>{code}</span>
+      ),
     },
     {
-      title: 'Nama Dimensi Kokurikuler',
-      dataIndex: 'name',
+      title: 'Nama Resmi',
       key: 'name',
-      render: (v: string) => <span style={{ fontWeight: 500 }}>{v}</span>,
+      width: 360,
+      render: (_, dim) => (
+        <Input
+          value={draftOf(dim).name}
+          onChange={(event) => updateDraft(dim, { name: event.target.value })}
+          disabled={!canWrite}
+          maxLength={160}
+          title={draftOf(dim).name}
+          aria-label={`Nama resmi ${dim.code}`}
+        />
+      ),
     },
     {
-      title: 'Aksi',
-      key: 'actions',
-      width: 110,
-      render: (_, row) =>
-        canWrite || canDelete ? (
-          <Space size="small">
-            {canWrite && (
-              <Tooltip title="Edit">
-                <Button
-                  type="text"
-                  size="small"
-                  icon={<EditOutlined />}
-                  onClick={() => openEdit(row)}
-                />
-              </Tooltip>
-            )}
-            {canDelete && (
-              <Popconfirm
-                title="Hapus dimensi ini?"
-                description="Nilai kokurikuler yang sudah terinput sebelumnya tidak otomatis hilang."
-                onConfirm={() => handleDelete(row.id)}
-                okText="Hapus"
-                cancelText="Batal"
-              >
-                <Tooltip title="Hapus">
-                  <Button
-                    type="text"
-                    danger
-                    size="small"
-                    icon={<DeleteOutlined />}
-                    loading={deleteMutation.isPending && deleteMutation.variables === row.id}
-                  />
-                </Tooltip>
-              </Popconfirm>
-            )}
-          </Space>
-        ) : (
-          <span style={{ color: '#bbb' }}>—</span>
-        ),
+      title: 'Deskripsi Singkat',
+      key: 'description',
+      render: (_, dim) => (
+        <Input.TextArea
+          value={draftOf(dim).description}
+          onChange={(event) => updateDraft(dim, { description: event.target.value })}
+          disabled={!canWrite}
+          autoSize={{ minRows: 2, maxRows: 4 }}
+          maxLength={600}
+          aria-label={`Deskripsi ${dim.code}`}
+        />
+      ),
+    },
+    {
+      title: 'Aktif',
+      key: 'is_active',
+      width: 70,
+      align: 'center',
+      render: (_, dim) => (
+        <Switch
+          checked={draftOf(dim).is_active}
+          onChange={(checked) => updateDraft(dim, { is_active: checked })}
+          disabled={!canWrite}
+          aria-label={`Aktifkan ${dim.code}`}
+        />
+      ),
+    },
+    {
+      title: 'Sub Dimensi',
+      key: 'sub-dimensions',
+      width: 120,
+      render: (_, dim) => (
+        <Button icon={<UnorderedListOutlined />} onClick={() => openSub(dim)}>
+          Kelola
+        </Button>
+      ),
     },
   ]
 
@@ -201,8 +226,14 @@ export function DimensionsTab({ active }: DimensionsTabProps) {
         <Button icon={<QuestionCircleOutlined />} onClick={shortcuts.open} />
       </Tooltip>
       {canWrite && (
-        <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-          Tambah Dimensi
+        <Button
+          type="primary"
+          icon={<SaveOutlined />}
+          onClick={handleSave}
+          disabled={!hasDraft}
+          loading={saveMutation.isPending}
+        >
+          Simpan Perubahan{hasDraft ? ` (${dirtyRows.length})` : ''}
         </Button>
       )}
     </Space>,
@@ -212,25 +243,29 @@ export function DimensionsTab({ active }: DimensionsTabProps) {
     <div>
       {tabActions}
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
-        <StatChip
-          icon={<AppstoreOutlined />}
-          label="Total Dimensi"
-          value={dims.length}
-          color="indigo"
-          loading={dimsQuery.isPending}
-        />
-      </div>
+      <Card title="Dimensi Profil Lulusan">
+        <Typography.Paragraph type="secondary" style={{ marginTop: 0, fontSize: 13 }}>
+          Dimensi ini merupakan standar nasional. Admin boleh mengedit nama tampilan dan
+          deskripsi untuk membantu guru, serta menonaktifkan sementara jika tidak digunakan.
+        </Typography.Paragraph>
 
-      <Card>
-        {screens.md === false ? (
+        {dimsQuery.isError ? (
+          <div style={{ display: 'grid', gap: 8, justifyItems: 'start' }}>
+            <Typography.Text type="secondary">
+              Gagal memuat dimensi profil lulusan.
+            </Typography.Text>
+            <Button size="small" onClick={() => void dimsQuery.refetch()}>
+              Coba lagi
+            </Button>
+          </div>
+        ) : screens.md === false ? (
           <DimensionsListMobile
             rows={dims}
+            drafts={drafts}
             loading={dimsQuery.isPending}
             canWrite={canWrite}
-            canDelete={canDelete}
-            onEdit={openEdit}
-            onDelete={handleDelete}
+            onChange={updateDraft}
+            onManage={openSub}
           />
         ) : (
           <Table<CocurricularDim>
@@ -239,28 +274,32 @@ export function DimensionsTab({ active }: DimensionsTabProps) {
             dataSource={dims}
             loading={dimsQuery.isPending}
             pagination={false}
+            scroll={{ x: true }}
             locale={{
               emptyText: (
                 <Empty
                   image={Empty.PRESENTED_IMAGE_SIMPLE}
-                  description="Belum ada dimensi kokurikuler — tambahkan dimensi pertama"
+                  description="Belum ada dimensi profil lulusan. Terapkan migrasi 0146 untuk mengisi delapan dimensi standar."
                 />
               ),
             }}
-            scroll={{ x: true }}
           />
         )}
       </Card>
 
-      <DimensionForm
-        open={formOpen}
-        dimension={editing}
-        submitting={createMutation.isPending || updateMutation.isPending}
-        onCancel={() => setFormOpen(false)}
-        onSubmit={handleSubmit}
+      <SubDimensionsModal
+        key={managing?.code ?? 'none'}
+        dimension={managing}
+        open={subOpen}
+        canWrite={canWrite}
+        onClose={() => setSubOpen(false)}
       />
 
-      <ShortcutsModal open={shortcuts.isOpen} onClose={shortcuts.close} sections={shortcuts.sections} />
+      <ShortcutsModal
+        open={shortcuts.isOpen}
+        onClose={shortcuts.close}
+        sections={shortcuts.sections}
+      />
     </div>
   )
 }

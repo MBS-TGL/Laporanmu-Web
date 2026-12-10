@@ -47,7 +47,7 @@ import {
   type Mapping,
 } from '../importParse'
 import type { ParsedActivityRow } from '../importParse'
-import { useActivity, useBulkCreateActivity, useTeachersBrief } from '../hooks'
+import { useActivity, useBulkCreateActivity, useEmployeesBrief } from '../hooks'
 
 const { Text } = Typography
 
@@ -83,14 +83,14 @@ export function ImportModal({ open, onClose, initialSource = 'file' }: ImportMod
   const [submitting, setSubmitting] = useState(false)
 
   const activityQuery = useActivity()
-  const teachersQuery = useTeachersBrief()
+  const teachersQuery = useEmployeesBrief()
   const bulkMutation = useBulkCreateActivity()
 
   const existingNames = useMemo(
     () => (activityQuery.data ?? []).map((e) => e.name.trim().toLowerCase()),
     [activityQuery.data],
   )
-  const teachers = useMemo(() => teachersQuery.data ?? [], [teachersQuery.data])
+  const employees = useMemo(() => teachersQuery.data ?? [], [teachersQuery.data])
   const refsPending = activityQuery.isPending || teachersQuery.isPending
 
   // buka langsung pada sumber yang diminta — pola penyesuaian state saat render
@@ -105,11 +105,11 @@ export function ImportModal({ open, onClose, initialSource = 'file' }: ImportMod
   const parsed = useMemo<{ rows: ParsedActivityRow[] }>(() => {
     if (fileRows.length === 0) return { rows: [] }
     try {
-      return parseActivityTable([headers, ...fileRows], mapping, { existingNames, teachers })
+      return parseActivityTable([headers, ...fileRows], mapping, { existingNames, employees })
     } catch {
       return { rows: [] }
     }
-  }, [headers, fileRows, mapping, existingNames, teachers])
+  }, [headers, fileRows, mapping, existingNames, employees])
 
   const rows = parsed.rows
   const readyRows = useMemo(() => rows.filter((r) => r.rowStatus === 'siap'), [rows])
@@ -228,7 +228,7 @@ export function ImportModal({ open, onClose, initialSource = 'file' }: ImportMod
     try {
       const values = readyRows.map((r) => ({
         name: r.name,
-        coach_id: r.coachId ?? undefined,
+        coach_employee_id: r.coachId ?? undefined,
         schedule: r.schedule ?? undefined,
         place: r.place ?? undefined,
         description: r.description ?? undefined,
@@ -258,12 +258,12 @@ export function ImportModal({ open, onClose, initialSource = 'file' }: ImportMod
 
   const referenceContent = (
     <div style={{ width: 300, maxWidth: 'calc(100vw - 48px)', maxHeight: 260, overflowY: 'auto', padding: 4 }}>
-      {teachers.length === 0 ? (
+      {employees.length === 0 ? (
         <div style={{ padding: '16px 12px', fontSize: 12.5, color: token.colorTextSecondary, textAlign: 'center' }}>
           Belum ada pembina.
         </div>
       ) : (
-        teachers.map((t) => (
+        employees.map((t) => (
           <div key={t.id} className="ref-row" style={{ padding: '5px 10px', fontSize: 12.5 }}>
             {t.name}
           </div>
@@ -638,11 +638,11 @@ export function ImportModal({ open, onClose, initialSource = 'file' }: ImportMod
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <Popover trigger="click" placement="bottomLeft" content={referenceContent}>
                   <Button disabled={teachersQuery.isPending}>
-                    Pembina valid <Tag color="processing" style={{ margin: '0 4px 0 6px' }}>{teachers.length}</Tag>
+                    Pembina valid <Tag color="processing" style={{ margin: '0 4px 0 6px' }}>{employees.length}</Tag>
                     <DownOutlined />
                   </Button>
                 </Popover>
-                <Button icon={<DownloadOutlined />} onClick={() => downloadTemplate({ teachers: teachers.map((t) => t.name) })}>
+                <Button icon={<DownloadOutlined />} onClick={() => downloadTemplate({ employees: employees.map((t) => t.name) })}>
                   Unduh Template Excel
                 </Button>
               </div>

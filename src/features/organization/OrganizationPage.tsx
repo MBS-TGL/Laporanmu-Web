@@ -166,7 +166,7 @@ export function OrganizationPage() {
         id: row.id,
         values: {
           position_id: row.position_id,
-          teacher_id: row.teacher_id,
+          employee_id: row.employee_id,
           academic_year_id: row.academic_year_id,
           started_at: row.started_at,
           ended_at: row.ended_at ?? undefined,

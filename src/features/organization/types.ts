@@ -41,7 +41,7 @@ export interface PositionFormValues {
 export interface PositionAssignment {
   id: string
   position_id: string
-  teacher_id: string
+  employee_id: string
   academic_year_id: string
   entity_id: string | null
   started_at: string
@@ -52,13 +52,13 @@ export interface PositionAssignment {
   deleted_at: string | null
   created_at?: string
   staff_positions?: { key: string; label: string; group_key: PositionGroup } | null
-  teachers?: { id: string; name: string; photo_url: string | null } | null
+  employees?: { id: string; name: string; photo_url: string | null } | null
   academic_years?: { id: string; name: string } | null
 }
 
 export interface AssignmentFormValues {
   position_id: string
-  teacher_id: string
+  employee_id: string
   academic_year_id: string
   /** Wajib: menentukan tahun ajaran arsip lewat trigger guard_year. */
   started_at: string
@@ -73,8 +73,10 @@ export type Signer =
   | { found: false; reason: string }
   | {
       found: true
-      teacher_id: string
+      employee_id: string
       name: string
+      /** Nomor Bukti Mengajar/NBM guru penanda tangan; null bila belum diisi. */
+      nbm: string | null
       title_id: string
       title_ar: string | null
       decree_no: string | null

@@ -55,7 +55,7 @@ import {
   useCreateActivity,
   useDeleteActivity,
   useActivity,
-  useTeachersBrief,
+  useEmployeesBrief,
   useUpdateActivity,
 } from '../hooks'
 import { ActivityForm } from '../components/ActivityForm'
@@ -100,7 +100,7 @@ export function ActivityTab({ active }: { active: boolean }) {
   const searchRef = useRef<InputRef>(null)
 
   const activityQuery = useActivity()
-  const teachersQuery = useTeachersBrief()
+  const teachersQuery = useEmployeesBrief()
   const createMutation = useCreateActivity()
   const updateMutation = useUpdateActivity()
   const deleteMutation = useDeleteActivity()
@@ -115,14 +115,14 @@ export function ActivityTab({ active }: { active: boolean }) {
     const filtered = allActivity.filter((e) => {
       if (
         q &&
-        !`${e.name} ${e.teachers?.name ?? ''} ${e.place ?? ''} ${e.schedule ?? ''}`
+        !`${e.name} ${e.employees?.name ?? ''} ${e.place ?? ''} ${e.schedule ?? ''}`
           .toLowerCase()
           .includes(q)
       )
         return false
-      if (coachFilter === 'coached' && !e.coach_id) return false
-      if (coachFilter === 'uncoached' && e.coach_id) return false
-      if (coachId && e.coach_id !== coachId) return false
+      if (coachFilter === 'coached' && !e.coach_employee_id) return false
+      if (coachFilter === 'uncoached' && e.coach_employee_id) return false
+      if (coachId && e.coach_employee_id !== coachId) return false
       return true
     })
 
@@ -184,7 +184,7 @@ export function ActivityTab({ active }: { active: boolean }) {
     () => ({
       total: allActivity.length,
       members: allActivity.reduce((sum, e) => sum + memberCount(e), 0),
-      coached: allActivity.filter((e) => e.coach_id).length,
+      coached: allActivity.filter((e) => e.coach_employee_id).length,
     }),
     [allActivity],
   )
@@ -267,7 +267,7 @@ export function ActivityTab({ active }: { active: boolean }) {
       ['Nama Kegiatan', 'Pembina', 'Jadwal', 'Tempat', 'Jumlah Anggota', 'Deskripsi'],
       rows.map((e) => [
         e.name,
-        e.teachers?.name ?? '',
+        e.employees?.name ?? '',
         e.schedule ?? '',
         e.place ?? '',
         memberCount(e),
@@ -398,7 +398,7 @@ export function ActivityTab({ active }: { active: boolean }) {
       title: 'Pembina',
       key: 'coach',
       render: (_, row) =>
-        row.teachers?.name ?? (
+        row.employees?.name ?? (
           <Tag color="warning" style={{ borderRadius: 6 }}>
             Tanpa pembina
           </Tag>

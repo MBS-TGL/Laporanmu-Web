@@ -5,7 +5,7 @@ import { StatusTag } from '../../../shared/components/StatusTag'
 import { Badge } from '../ui'
 import { roleMetaOf, type UserRoleMeta } from '../usersMeta'
 import type { AdminProfile } from '../types'
-import type { TeacherLinkBrief } from '../api'
+import type { EmployeeLinkBrief } from '../api'
 
 /** Subset token tema yang dipakai kolom — dikirim pemanggil, bukan hook. */
 export interface UserColumnsToken {
@@ -30,7 +30,7 @@ export interface UserColumnsCtx {
   setDetailProfile: (profile: AdminProfile) => void
   lastLogins: Record<string, string> | undefined
   roleMetas: UserRoleMeta[]
-  teacherByProfileId: Map<string, TeacherLinkBrief>
+  employeeByProfileId: Map<string, EmployeeLinkBrief>
   disp: (email: string) => string
   saving: boolean
   onSave: (profile: AdminProfile) => void
@@ -57,7 +57,7 @@ export function buildUserColumns(ctx: UserColumnsCtx): TableColumnsType<AdminPro
     setDetailProfile,
     lastLogins,
     roleMetas,
-    teacherByProfileId,
+    employeeByProfileId,
     disp,
     saving,
     onSave,
@@ -111,9 +111,9 @@ export function buildUserColumns(ctx: UserColumnsCtx): TableColumnsType<AdminPro
                 )}
               </div>
               <div style={{ fontSize: 12, marginTop: 2 }}>
-                {teacherByProfileId.has(p.id) ? (
+                {employeeByProfileId.has(p.id) ? (
                   <span style={{ color: token.colorTextSecondary }}>
-                    Guru: <span style={{ color: token.colorText }}>{teacherByProfileId.get(p.id)?.name}</span>
+                    Guru: <span style={{ color: token.colorText }}>{employeeByProfileId.get(p.id)?.name}</span>
                   </span>
                 ) : (
                   <Badge tone="warning">Belum terhubung</Badge>
@@ -192,7 +192,7 @@ export function buildUserColumns(ctx: UserColumnsCtx): TableColumnsType<AdminPro
             <Tooltip title="Kirim email pemulihan password">
               <Button type="text" size="small" icon={<MailOutlined />} onClick={() => onResetPassword(p)} />
             </Tooltip>
-            {teacherByProfileId.has(p.id) ? (
+            {employeeByProfileId.has(p.id) ? (
               <Tooltip title="Lepas link guru">
                 <Button type="text" size="small" icon={<DisconnectOutlined />} onClick={() => onUnlink(p)} />
               </Tooltip>

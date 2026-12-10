@@ -242,4 +242,4 @@ export function useSetMemberRole() {
   })
 }
 
-export { useTeachersBrief } from '../teachers/hooks';
+export { useEmployeesBrief } from '../employees/hooks';

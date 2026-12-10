@@ -34,7 +34,7 @@ export function AttendanceTab({ active }: { active: boolean }) {
     className: selectedClass?.name ?? '-',
     students,
     school: schoolQuery.data,
-    homeroomName: selectedClass?.homeroom_teacher?.name ?? null,
+    homeroomName: selectedClass?.homeroom_employee?.name ?? null,
     date: date.toDate(),
     activity: activity.trim() || undefined,
     meetingColumns,

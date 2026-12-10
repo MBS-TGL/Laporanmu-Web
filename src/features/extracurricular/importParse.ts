@@ -27,7 +27,7 @@ export interface ActivityImportContext {
   /** Nama kegiatan aktif di DB (lowercase) — untuk deteksi duplikat */
   existingNames: string[]
   /** Daftar guru untuk pencocokan pembina */
-  teachers: { id: string; name: string }[]
+  employees: { id: string; name: string }[]
 }
 
 // ---------------------------------------------------------------------------
@@ -82,7 +82,7 @@ const TEMPLATE_ROWS: Record<FieldKey, string>[] = [
   },
 ]
 
-export function downloadTemplate(refs?: { teachers?: string[] }) {
+export function downloadTemplate(refs?: { employees?: string[] }) {
   // xlsx (bukan CSV) supaya sheet "Petunjuk" ikut terbawa; sheet pertama =
   // data, karena readSheet membaca SheetNames[0]
   void import('xlsx').then((XLSX) => {
@@ -94,7 +94,7 @@ export function downloadTemplate(refs?: { teachers?: string[] }) {
     }))
 
     // Sheet kedua: petunjuk. JANGAN dipindah ke depan — readSheet membaca sheet pertama.
-    const teachers = [...(refs?.teachers ?? [])].sort(byNaturalOrder)
+    const employees = [...(refs?.employees ?? [])].sort(byNaturalOrder)
     const guide: string[][] = [
       ['PENTING: hapus 2 baris contoh (Pramuka & Futsal) di sheet "Kegiatan" sebelum mengisi data Anda.'],
       [],
@@ -105,9 +105,9 @@ export function downloadTemplate(refs?: { teachers?: string[] }) {
         FIELD_NOTES[f.key] ?? '',
       ]),
     ]
-    if (teachers.length > 0) {
+    if (employees.length > 0) {
       guide.push([], ['Pembina valid'])
-      for (const t of teachers) guide.push([t])
+      for (const t of employees) guide.push([t])
     }
     const wsGuide = XLSX.utils.aoa_to_sheet(guide)
     wsGuide['!cols'] = [{ wch: 24 }, { wch: 24 }, { wch: 80 }]
@@ -154,7 +154,7 @@ export function parseActivityTable(
     )
   }
 
-  const teacherMap = new Map(ctx.teachers.map((t) => [t.name.trim().toLowerCase(), t.id]))
+  const teacherMap = new Map(ctx.employees.map((t) => [t.name.trim().toLowerCase(), t.id]))
   // Duplikat dua lapis: nama yang sudah ada di DB + nama yang muncul lebih dulu di file
   const existing = new Set(ctx.existingNames)
   const seenInFile = new Set<string>()

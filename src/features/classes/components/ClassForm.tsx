@@ -4,7 +4,7 @@ import { BankOutlined } from '@ant-design/icons'
 import { AppModal } from '../../../shared/components/AppModal'
 import { classNameExists } from '../api'
 import type { ClassFormValues, ClassRow } from '../types'
-import { useAcademicYearsBrief, usePrograms, useTeachersBriefForClasses } from '../hooks'
+import { useAcademicYearsBrief, usePrograms, useEmployeesBriefForClasses } from '../hooks'
 import { useFlag } from '../../../shared/hooks/useFeatureFlags'
 
 interface ClassFormProps {
@@ -20,7 +20,7 @@ const GRADE_OPTIONS = ['7', '8', '9', '10', '11', '12'].map((g) => ({ value: g, 
 export function ClassForm({ open, cls, submitting, onCancel, onSubmit }: ClassFormProps) {
   const [form] = Form.useForm<ClassFormValues>()
   const yearsQuery = useAcademicYearsBrief()
-  const teachersQuery = useTeachersBriefForClasses()
+  const teachersQuery = useEmployeesBriefForClasses()
   const icpEnabled = useFlag('module.icp', false)
   const programsQuery = usePrograms(icpEnabled && open)
 
@@ -32,7 +32,7 @@ export function ClassForm({ open, cls, submitting, onCancel, onSubmit }: ClassFo
         grade: cls.grade ?? '',
         major: cls.major ?? undefined,
         academic_year_id: cls.academic_year_id ?? '',
-        homeroom_teacher_id: cls.homeroom_teacher_id ?? undefined,
+        homeroom_employee_id: cls.homeroom_employee_id ?? undefined,
         program_id: cls.program_id ?? undefined,
       })
     } else {
@@ -103,7 +103,7 @@ export function ClassForm({ open, cls, submitting, onCancel, onSubmit }: ClassFo
           />
         </Form.Item>
 
-        <Form.Item name="homeroom_teacher_id" label="Wali Kelas">
+        <Form.Item name="homeroom_employee_id" label="Wali Kelas">
           <Select
             placeholder="Pilih wali kelas (opsional)"
             allowClear

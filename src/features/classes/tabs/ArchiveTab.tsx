@@ -64,7 +64,7 @@ export function ArchiveTab({ active }: ArchiveTabProps) {
     const data = archived.filter((c) => {
       if (
         q &&
-        !`${c.name} ${c.major ?? ''} ${c.homeroom_teacher?.name ?? ''}`.toLowerCase().includes(q)
+        !`${c.name} ${c.major ?? ''} ${c.homeroom_employee?.name ?? ''}`.toLowerCase().includes(q)
       )
         return false
       return true
@@ -112,7 +112,7 @@ export function ArchiveTab({ active }: ArchiveTabProps) {
     fields: [
       ...(c.grade ? [{ label: 'Tingkat', value: c.grade }] : []),
       ...(c.academic_year?.name ? [{ label: 'Tahun', value: c.academic_year.name }] : []),
-      { label: 'Wali', value: c.homeroom_teacher?.name ?? 'Belum ada' },
+      { label: 'Wali', value: c.homeroom_employee?.name ?? 'Belum ada' },
     ],
   }))
 
@@ -172,7 +172,7 @@ export function ArchiveTab({ active }: ArchiveTabProps) {
       title: 'Wali Kelas',
       key: 'homeroom',
       responsive: ['md'],
-      render: (_, row) => row.homeroom_teacher?.name || <Tag color="warning">Belum ada</Tag>,
+      render: (_, row) => row.homeroom_employee?.name || <Tag color="warning">Belum ada</Tag>,
     },
     {
       title: 'Diarsipkan',

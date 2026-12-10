@@ -28,10 +28,12 @@ import {
 import dayjs from 'dayjs'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { PageHeader } from '../../shared/components/PageHeader'
+import { TabBar } from '../../shared/components/TabBar'
 import { ActionBar } from '../../shared/components/ActionBar'
 import { ShortcutsModal } from '../../shared/components/ShortcutsModal'
 import { useShortcuts, type ShortcutItem } from '../../shared/hooks/useShortcuts'
 import { usePermissions } from '../../shared/hooks/useProfile'
+import { useUrlTab } from '../../shared/hooks/useUrlTab'
 import { useTablePagination } from '../../shared/hooks/useTablePagination'
 import { waLink } from '../students/wa'
 import { supabase } from '../../lib/supabase'
@@ -58,12 +60,17 @@ import { ScanModal } from './components/ScanModal'
 import { IssueModal } from './components/IssueModal'
 import { ImportModal } from './components/ImportModal'
 import { ExportModal } from './components/ExportModal'
+import { PermitRecapTab } from './components/PermitRecapTab'
 import { WaReminder } from './components/WaReminder'
 import { PermitInsights } from './components/PermitInsights'
 import type { LeavePermit, PermitFormValues, PermitStudentBrief } from './types'
 
 export function PermitPage() {
   const { message, modal } = App.useApp()
+  // Dua tab: daftar izin (kerja harian) vs rekap per kelas.
+  const { tab: permitTab, setTab: setPermitTab } = useUrlTab('permits', {
+    keys: ['permits', 'recap'],
+  })
   const screens = Grid.useBreakpoint()
   const isMobile = !screens.md
   const { canWrite, canDelete } = usePermissions()
@@ -429,6 +436,22 @@ export function PermitPage() {
         }
       />
 
+      <TabBar
+        variant="underline"
+        idPrefix="permits"
+        label="Bagian izin keluar"
+        items={[
+          { key: 'permits', label: 'Daftar Izin' },
+          { key: 'recap', label: 'Rekap per Kelas' },
+        ]}
+        value={permitTab}
+        onChange={setPermitTab}
+      />
+
+      {permitTab === 'recap' ? (
+        <PermitRecapTab permits={permits} />
+      ) : (
+        <>
       {/* Statistik klikabel = filter cepat */}
       <StatsRow
         stats={stats}
@@ -527,6 +550,8 @@ export function PermitPage() {
         />
         )}
       </Card>
+        </>
+      )}
 
       <ActionBar
         count={selectedIds.length}

@@ -203,12 +203,12 @@ export function ClassesPage() {
   const rows = useMemo(() => {
     const q = debouncedSearch.trim().toLowerCase()
     const data = allClasses.filter((c) => {
-      if (q && !`${c.name} ${c.homeroom_teacher?.name ?? ''} ${c.major ?? ''}`.toLowerCase().includes(q))
+      if (q && !`${c.name} ${c.homeroom_employee?.name ?? ''} ${c.major ?? ''}`.toLowerCase().includes(q))
         return false
       if (academicYearId && c.academic_year_id !== academicYearId) return false
       if (grade && c.grade !== grade) return false
       if (major && c.major !== major) return false
-      if (noHomeroom && c.homeroom_teacher_id) return false
+      if (noHomeroom && c.homeroom_employee_id) return false
       if (emptyClass && countOf(c) > 0) return false
       return true
     })
@@ -549,7 +549,7 @@ export function ClassesPage() {
   })
 
   const stats = useMemo(() => {
-    const noHomeroomCount = allClasses.filter((c) => !c.homeroom_teacher_id).length
+    const noHomeroomCount = allClasses.filter((c) => !c.homeroom_employee_id).length
     const emptyCount = allClasses.filter((c) => countOf(c) === 0).length
     const totalStudents = [...countsMap.values()].reduce((a, b) => a + b.total, 0)
     const avg =

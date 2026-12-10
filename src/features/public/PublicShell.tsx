@@ -18,6 +18,7 @@ const CONTENT_MAX = { narrow: 880, wide: 1280 } as const
 const NAV_LINKS = [
   { label: 'Beranda', to: '/' },
   { label: 'Cek Wali Santri', to: '/check' },
+  { label: 'Kumpulkan Tugas', to: '/submit' },
   { label: 'Verifikasi Rapor', to: '/verify' },
 ]
 

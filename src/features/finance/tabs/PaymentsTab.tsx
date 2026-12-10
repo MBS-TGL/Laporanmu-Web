@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { App, Button, Grid, Popconfirm, Space, Table, Tooltip } from 'antd'
+import { App, Alert, Button, Grid, Popconfirm, Space, Table, Tooltip } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { DeleteOutlined, ExportOutlined, PlusOutlined, PrinterOutlined, ReloadOutlined } from '@ant-design/icons'
 import { ShellItem } from '../../../shared/components/ShellMotion'
@@ -8,7 +8,7 @@ import { useTabActions } from '../../../shared/components/ActionsSlot'
 import { usePermissions } from '../../../shared/hooks/useProfile'
 import { useTablePagination } from '../../../shared/hooks/useTablePagination'
 import { useDeleteSppPayment, useSppWithPayments } from '../hooks'
-import { formatRupiah, periodLabel } from '../sppUtil'
+import { formatRupiah, overpaidObligations, periodLabel } from '../sppUtil'
 import { METHOD_LABEL, type SppPayment } from '../types'
 import { PaymentModal } from '../components/PaymentModal'
 import { PaymentCards } from '../components/FinanceCards'
@@ -29,6 +29,10 @@ export function PaymentsTab({ active }: { active: boolean }) {
   const [receiptId, setReceiptId] = useState<string | null>(null)
 
   const total = useMemo(() => payments.reduce((s, p) => s + p.amount, 0), [payments])
+
+  // Rekonsiliasi: kewajiban yang total bayarnya melebihi tagihan.
+  const overpaid = useMemo(() => overpaidObligations(payments), [payments])
+  const excessTotal = overpaid.reduce((sum, row) => sum + (row.paid - row.amount), 0)
   const pg = useTablePagination(payments.length, { label: 'pembayaran', showSizeChanger: false, defaultPageSize: 15 })
 
   const receiptPayment = payments.find((p) => p.id === receiptId) ?? null
@@ -135,6 +139,25 @@ export function PaymentsTab({ active }: { active: boolean }) {
         <StatChip icon={<ExportOutlined />} label="Total Pemasukan" value={formatRupiah(total)} loading={loading} />
         <StatChip icon={<PlusOutlined />} label="Transaksi" value={payments.length} color="sky" />
       </div>
+
+      {overpaid.length > 0 && (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 12 }}
+          message={`Rekonsiliasi: ${overpaid.length} kewajiban dibayar melebihi tagihan (${formatRupiah(excessTotal)})`}
+          description={
+            <div style={{ fontSize: 12.5 }}>
+              {overpaid.slice(0, 5).map((row) => (
+                <div key={`${row.name}-${row.component}`}>
+                  {row.name} · {row.component}: lebih {formatRupiah(row.paid - row.amount)}
+                </div>
+              ))}
+              {overpaid.length > 5 && <div>…dan {overpaid.length - 5} lainnya</div>}
+            </div>
+          }
+        />
+      )}
 
       {isMobile ? (
         <PaymentCards

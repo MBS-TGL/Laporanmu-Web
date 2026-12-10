@@ -31,7 +31,7 @@ function ActivityRosterPage({
       <div className="roster-title">DAFTAR ANGGOTA EKSTRAKURIKULER</div>
       <div className="roster-room">{activity.name}</div>
       <div className="roster-meta">
-        Pembina: {activity.teachers?.name || '-'}
+        Pembina: {activity.employees?.name || '-'}
         {activity.schedule ? ` · ${activity.schedule}` : ''}
         {activity.place ? ` · ${activity.place}` : ''} · Anggota {members.length}
       </div>
@@ -68,7 +68,7 @@ function ActivityRosterPage({
         <div>
           <div>Pembina</div>
           <div className="roster-sign-space" />
-          <div>{activity.teachers?.name ?? '________________'}</div>
+          <div>{activity.employees?.name ?? '________________'}</div>
         </div>
         <div>
           <div>Kepala Sekolah</div>

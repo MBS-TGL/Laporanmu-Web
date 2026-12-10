@@ -4,8 +4,9 @@ import type { Signer } from './types'
 
 const kepala: Signer = {
   found: true,
-  teacher_id: 't1',
+  employee_id: 't1',
   name: 'H. Ahmad Fauzi, S.Pd.',
+  nbm: '1122334',
   title_id: 'Kepala Sekolah',
   title_ar: 'رئيس المدرسة',
   decree_no: 'SK-001',

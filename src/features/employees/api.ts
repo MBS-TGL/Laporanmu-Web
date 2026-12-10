@@ -13,6 +13,9 @@ import type {
   LeaveStatus,
   PayrollFormValues,
   PayrollItem,
+  PayrollRun,
+  PayrollRunFormValues,
+  PayrollRunStatus,
   StaffDocument,
   StaffDocumentFormValues,
   StaffLeave,
@@ -554,10 +557,10 @@ export async function softDeleteStaffDocument(id: string): Promise<void> {
 }
 
 // ─────────────────────────────────────────────────────────────
-// Payroll pegawai (0132)
+// Payroll pegawai (0132) + periode (0137)
 // ─────────────────────────────────────────────────────────────
 const PAYROLL_SELECT =
-  'id, employee_id, period_start, base_amount, allowances, deductions, note, employee:employees(id, name)'
+  'id, employee_id, run_id, period_start, base_amount, allowances, deductions, note, employee:employees(id, name), run:payroll_runs(period_start, period_end, status)'
 
 export async function fetchPayrollItems(): Promise<PayrollItem[]> {
   const { data, error } = await supabase
@@ -573,6 +576,7 @@ export async function fetchPayrollItems(): Promise<PayrollItem[]> {
 export async function createPayrollItem(values: PayrollFormValues): Promise<void> {
   const { error } = await supabase.from('payroll_items').insert({
     employee_id: values.employee_id,
+    run_id: values.run_id,
     period_start: values.period_start,
     base_amount: values.base_amount,
     allowances: values.allowances,
@@ -587,5 +591,30 @@ export async function softDeletePayrollItem(id: string): Promise<void> {
     .from('payroll_items')
     .update({ deleted_at: new Date().toISOString() })
     .eq('id', id)
+  if (error) throw error
+}
+
+export async function fetchPayrollRuns(): Promise<PayrollRun[]> {
+  const { data, error } = await supabase
+    .from('payroll_runs')
+    .select('id, period_start, period_end, status, note, finalized_at')
+    .is('deleted_at', null)
+    .order('period_start', { ascending: false })
+    .limit(200)
+  if (error) throw error
+  return (data ?? []) as PayrollRun[]
+}
+
+export async function createPayrollRun(values: PayrollRunFormValues): Promise<void> {
+  const { error } = await supabase.from('payroll_runs').insert({
+    period_start: values.period_start,
+    period_end: values.period_end || null,
+    note: values.note?.trim() || null,
+  })
+  if (error) throw error
+}
+
+export async function setPayrollRunStatus(id: string, status: PayrollRunStatus): Promise<void> {
+  const { error } = await supabase.from('payroll_runs').update({ status }).eq('id', id)
   if (error) throw error
 }

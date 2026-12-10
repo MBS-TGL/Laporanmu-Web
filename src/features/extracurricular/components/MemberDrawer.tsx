@@ -229,10 +229,10 @@ export function MemberDrawer({ open, activity, onClose }: MemberDrawerProps) {
       size="min(480px, 94vw)"
       destroyOnHidden
     >
-      {activity?.teachers && (
+      {activity?.employees && (
         <div style={{ marginBottom: 12 }}>
           <span style={{ fontSize: 12, color: token.colorTextTertiary }}>Pembina: </span>
-          <span style={{ fontWeight: 600 }}>{activity.teachers.name}</span>
+          <span style={{ fontWeight: 600 }}>{activity.employees.name}</span>
         </div>
       )}
 

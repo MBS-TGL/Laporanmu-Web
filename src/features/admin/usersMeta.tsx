@@ -1,4 +1,19 @@
-import { ClockCircleOutlined, CodeOutlined, ReadOutlined, SafetyCertificateOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons'
+import {
+  BookOutlined,
+  ClockCircleOutlined,
+  CodeOutlined,
+  HeartOutlined,
+  HomeOutlined,
+  ReadOutlined,
+  SafetyCertificateOutlined,
+  SafetyOutlined,
+  TeamOutlined,
+  ToolOutlined,
+  TrophyOutlined,
+  UserAddOutlined,
+  UserOutlined,
+  WalletOutlined,
+} from '@ant-design/icons'
 import type { ReactNode } from 'react'
 import { useRoles } from './rbac'
 
@@ -16,6 +31,14 @@ export const ROLE_META: UserRoleMeta[] = [
   { value: 'admin', label: 'Admin', color: 'geekblue', icon: <SafetyCertificateOutlined /> },
   { value: 'manager', label: 'Pengurus', color: 'cyan', icon: <TeamOutlined /> },
   { value: 'teacher', label: 'Guru', color: 'green', icon: <ReadOutlined /> },
+  { value: 'treasurer', label: 'Bendahara', color: 'gold', icon: <WalletOutlined /> },
+  { value: 'librarian', label: 'Pustakawan', color: 'blue', icon: <BookOutlined /> },
+  { value: 'gatekeeper', label: 'Satpam', color: 'volcano', icon: <SafetyOutlined /> },
+  { value: 'facilities', label: 'Sarana & Prasarana', color: 'cyan', icon: <ToolOutlined /> },
+  { value: 'counselor', label: 'Guru BK', color: 'magenta', icon: <HeartOutlined /> },
+  { value: 'warden', label: 'Musyrif Asrama', color: 'geekblue', icon: <HomeOutlined /> },
+  { value: 'admissions', label: 'PPDB', color: 'lime', icon: <UserAddOutlined /> },
+  { value: 'coach', label: 'Pembina Ekskul', color: 'orange', icon: <TrophyOutlined /> },
   { value: 'pending', label: 'Pending', color: 'default', icon: <ClockCircleOutlined /> },
 ]
 

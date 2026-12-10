@@ -2,7 +2,7 @@ import { supabase } from '../../lib/supabase'
 import type { Schedule, ScheduleFormValues, SubstitutionLog, TimeSlot } from './types'
 
 const SCHEDULE_SELECT =
-  '*, classes(id, name, grade), subjects(id, name), teachers(id, name), time_slots(id, name, start_time, end_time)'
+  '*, classes(id, name, grade), subjects(id, name), employees(id, name), time_slots(id, name, start_time, end_time)'
 
 export async function fetchTimeSlots(academicYearId?: string): Promise<TimeSlot[]> {
   let q = supabase
@@ -24,8 +24,29 @@ export async function fetchTimeSlots(academicYearId?: string): Promise<TimeSlot[
 export async function fetchSubstitutionLogs(date: string): Promise<SubstitutionLog[]> {
   const { data, error } = await supabase
     .from('substitution_logs')
-    .select('*, substitute_teacher:teachers!substitution_logs_substitute_teacher_id_fkey(id, name), original_teacher:teachers!substitution_logs_original_teacher_id_fkey(id, name)')
+    .select('*, substitute_teacher:employees!substitution_logs_substitute_employee_id_fkey(id, name), original_teacher:employees!substitution_logs_original_employee_id_fkey(id, name)')
     .eq('date', date)
+
+  if (error) throw error
+  return (data ?? []) as unknown as SubstitutionLog[]
+}
+
+/**
+ * Riwayat penggantian jadwal dalam rentang tanggal. `fetchSubstitutionLogs`
+ * hanya mengambil satu hari karena dipakai panel "hari ini"; riwayat butuh
+ * rentang agar bisa ditelusuri per periode.
+ */
+export async function fetchSubstitutionHistory(
+  from: string,
+  to: string,
+): Promise<SubstitutionLog[]> {
+  const { data, error } = await supabase
+    .from('substitution_logs')
+    .select('*, substitute_teacher:employees!substitution_logs_substitute_employee_id_fkey(id, name), original_teacher:employees!substitution_logs_original_employee_id_fkey(id, name)')
+    .gte('date', from)
+    .lte('date', to)
+    .order('date', { ascending: false })
+    .limit(500)
 
   if (error) throw error
   return (data ?? []) as unknown as SubstitutionLog[]
@@ -34,8 +55,8 @@ export async function fetchSubstitutionLogs(date: string): Promise<SubstitutionL
 export async function createSubstitutionLog(payload: {
   schedule_id: string
   date: string
-  original_teacher_id?: string | null
-  substitute_teacher_id: string
+  original_employee_id?: string | null
+  substitute_employee_id: string
   note?: string
 }): Promise<SubstitutionLog> {
   const { data, error } = await supabase
@@ -44,13 +65,13 @@ export async function createSubstitutionLog(payload: {
       {
         schedule_id: payload.schedule_id,
         date: payload.date,
-        original_teacher_id: payload.original_teacher_id || null,
-        substitute_teacher_id: payload.substitute_teacher_id,
+        original_employee_id: payload.original_employee_id || null,
+        substitute_employee_id: payload.substitute_employee_id,
         note: payload.note || null,
       },
       { onConflict: 'schedule_id,date' }
     )
-    .select('*, substitute_teacher:teachers!substitution_logs_substitute_teacher_id_fkey(id, name), original_teacher:teachers!substitution_logs_original_teacher_id_fkey(id, name)')
+    .select('*, substitute_teacher:employees!substitution_logs_substitute_employee_id_fkey(id, name), original_teacher:employees!substitution_logs_original_employee_id_fkey(id, name)')
     .single()
 
   if (error) throw error
@@ -79,7 +100,7 @@ export async function createSchedule(values: ScheduleFormValues): Promise<Schedu
     .insert({
       class_id: values.class_id,
       subject_id: values.subject_id || null,
-      teacher_id: values.teacher_id || null,
+      employee_id: values.employee_id || null,
       time_slot_id: values.time_slot_id || null,
       day_of_week: values.day_of_week,
       start_time: `${values.start_time}:00`,
@@ -98,7 +119,7 @@ export async function bulkCreateSchedules(list: ScheduleFormValues[]): Promise<n
   const payload = list.map((values) => ({
     class_id: values.class_id,
     subject_id: values.subject_id || null,
-    teacher_id: values.teacher_id || null,
+    employee_id: values.employee_id || null,
     time_slot_id: values.time_slot_id || null,
     day_of_week: values.day_of_week,
     start_time: `${values.start_time}:00`,
@@ -122,7 +143,7 @@ export async function updateSchedule(id: string, values: ScheduleFormValues): Pr
     .update({
       class_id: values.class_id,
       subject_id: values.subject_id || null,
-      teacher_id: values.teacher_id || null,
+      employee_id: values.employee_id || null,
       time_slot_id: values.time_slot_id || null,
       day_of_week: values.day_of_week,
       start_time: `${values.start_time}:00`,

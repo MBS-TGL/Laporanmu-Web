@@ -3,7 +3,7 @@ import { DatePicker, Form, Input, Select, Typography } from 'antd'
 import { SwapOutlined } from '@ant-design/icons'
 import { type Dayjs } from 'dayjs'
 import { AppModal } from '../../../shared/components/AppModal'
-import { useCreateSubstitution, useTeachersBrief } from '../hooks'
+import { useCreateSubstitution, useEmployeesBrief } from '../hooks'
 import type { Schedule } from '../types'
 
 interface SubstitutionModalProps {
@@ -14,14 +14,14 @@ interface SubstitutionModalProps {
 }
 
 interface FormValues {
-  substitute_teacher_id: string
+  substitute_employee_id: string
   date: Dayjs
   note?: string
 }
 
 export function SubstitutionModal({ open, schedule, date, onClose }: SubstitutionModalProps) {
   const [form] = Form.useForm<FormValues>()
-  const teachersQuery = useTeachersBrief()
+  const teachersQuery = useEmployeesBrief()
   const createMutation = useCreateSubstitution()
 
   useEffect(() => {
@@ -42,8 +42,8 @@ export function SubstitutionModal({ open, schedule, date, onClose }: Substitutio
         {
           schedule_id: schedule.id,
           date: vals.date.format('YYYY-MM-DD'),
-          original_teacher_id: schedule.teacher_id,
-          substitute_teacher_id: vals.substitute_teacher_id,
+          original_employee_id: schedule.employee_id,
+          substitute_employee_id: vals.substitute_employee_id,
           note: vals.note,
         },
         { onSuccess: onClose }
@@ -71,7 +71,7 @@ export function SubstitutionModal({ open, schedule, date, onClose }: Substitutio
           Jadwal: <b>{schedule.classes?.name}</b> · {schedule.subjects?.name} ({schedule.start_time.slice(0, 5)} - {schedule.end_time.slice(0, 5)})
         </Typography.Paragraph>
         <Typography.Paragraph type="secondary" style={{ fontSize: 13, margin: 0 }}>
-          Guru Asli: <b>{schedule.teachers?.name ?? 'Belum ditentukan'}</b>
+          Guru Asli: <b>{schedule.employees?.name ?? 'Belum ditentukan'}</b>
         </Typography.Paragraph>
       </div>
 
@@ -81,7 +81,7 @@ export function SubstitutionModal({ open, schedule, date, onClose }: Substitutio
         </Form.Item>
 
         <Form.Item
-          name="substitute_teacher_id"
+          name="substitute_employee_id"
           label="Pilih Guru Pengganti"
           rules={[{ required: true, message: 'Pilih guru pengganti' }]}
         >
@@ -91,7 +91,7 @@ export function SubstitutionModal({ open, schedule, date, onClose }: Substitutio
             placeholder="Pilih guru yang bertugas"
             loading={teachersQuery.isPending}
             options={(teachersQuery.data ?? [])
-              .filter((t) => t.id !== schedule.teacher_id)
+              .filter((t) => t.id !== schedule.employee_id)
               .map((t) => ({ value: t.id, label: t.name }))}
           />
         </Form.Item>

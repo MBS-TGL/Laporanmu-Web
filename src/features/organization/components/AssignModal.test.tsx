@@ -22,8 +22,8 @@ Object.defineProperty(window, 'matchMedia', {
   }),
 })
 
-vi.mock('../../teachers/hooks', () => ({
-  useTeachersBrief: () => ({
+vi.mock('../../employees/hooks', () => ({
+  useEmployeesBrief: () => ({
     data: [{ id: 't1', name: 'Khoirul Anwar' }],
     isPending: false,
   }),

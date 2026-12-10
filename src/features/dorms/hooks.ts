@@ -62,10 +62,10 @@ export function useDormOccupancy() {
 
 export function useMusyrifBrief() {
   return useQuery({
-    queryKey: ['teachers', 'brief'],
+    queryKey: ['employees', 'brief'],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('teachers')
+        .from('employees')
         .select('id, name')
         .is('deleted_at', null)
         .order('name')

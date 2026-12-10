@@ -89,7 +89,7 @@ export function KelompokTab({ active }: { active: boolean }) {
     return allGroups.filter((g) => {
       if (
         q &&
-        !`${g.name} ${g.teachers?.name ?? ''} ${g.place ?? ''} ${g.schedule ?? ''}`
+        !`${g.name} ${g.employees?.name ?? ''} ${g.place ?? ''} ${g.schedule ?? ''}`
           .toLowerCase()
           .includes(q)
       )
@@ -226,7 +226,7 @@ export function KelompokTab({ active }: { active: boolean }) {
       title: 'Musyrif',
       key: 'musyrif',
       width: 180,
-      render: (_, row) => row.teachers?.name ?? '-',
+      render: (_, row) => row.employees?.name ?? '-',
     },
     {
       title: 'Kategori',

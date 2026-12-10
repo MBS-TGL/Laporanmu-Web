@@ -30,7 +30,7 @@ export function ExportModal({ open, onClose, filteredRows, selectedIds, defaultS
       { header: 'Tingkat', value: (c) => c.grade },
       { header: 'Jurusan', value: (c) => c.major },
       { header: 'Tahun Akademik', value: (c) => c.academic_year?.name },
-      { header: 'Wali Kelas', value: (c) => c.homeroom_teacher?.name },
+      { header: 'Wali Kelas', value: (c) => c.homeroom_employee?.name },
       { header: 'Jumlah Santri', value: (c) => counts.get(c.id)?.total ?? 0 },
       { header: 'Putra (L)', value: (c) => counts.get(c.id)?.male ?? 0 },
       { header: 'Putri (P)', value: (c) => counts.get(c.id)?.female ?? 0 },

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DORM_CODEC } from './dormView'
 
 describe('DORM_CODEC', () => {
-  it('URL polos berarti tanpa filter', () => {
+  it('URL polos berarti tanpa filter dan tab Kamar', () => {
     expect(DORM_CODEC.parse(new URLSearchParams(''))).toEqual({
       search: '',
       gender: '',
@@ -10,6 +10,7 @@ describe('DORM_CODEC', () => {
       musyrif: '',
       penuh: false,
       tersedia: false,
+      tab: 'rooms',
     })
   })
 
@@ -24,14 +25,35 @@ describe('DORM_CODEC', () => {
       musyrif: 't1',
       penuh: true,
       tersedia: true,
+      tab: 'rooms',
     })
   })
 
+  // Regresi: tab dulu `defaultActiveKey` sehingga tidak bisa dibagikan dan
+  // selalu kembali ke Kamar setelah refresh.
+  it('membaca tab penempatan dari query', () => {
+    expect(DORM_CODEC.parse(new URLSearchParams('tab=penempatan')).tab).toBe('penempatan')
+    expect(DORM_CODEC.parse(new URLSearchParams('tab=sampah')).tab).toBe('rooms')
+  })
+
   it('menulis tampilan default sebagai ketiadaan parameter', () => {
-    const params = DORM_CODEC.serialize(DORM_CODEC.defaults(), new URLSearchParams('tab=board'))
+    const params = DORM_CODEC.serialize(DORM_CODEC.defaults(), new URLSearchParams('month=5'))
     // Parameter milik halaman lain tidak boleh hilang.
-    expect(params.get('tab')).toBe('board')
-    expect(params.toString()).toBe('tab=board')
+    expect(params.get('month')).toBe('5')
+    expect(params.toString()).toBe('month=5')
+  })
+
+  it('tab penempatan ditulis ke URL, tab Kamar tidak', () => {
+    const toPlacement = DORM_CODEC.serialize(
+      { ...DORM_CODEC.defaults(), tab: 'penempatan' },
+      new URLSearchParams(''),
+    )
+    expect(toPlacement.get('tab')).toBe('penempatan')
+    const toRooms = DORM_CODEC.serialize(
+      { ...DORM_CODEC.defaults(), tab: 'rooms' },
+      new URLSearchParams('tab=penempatan'),
+    )
+    expect(toRooms.has('tab')).toBe(false)
   })
 
   it('flag nonaktif tidak menulis penuh=0', () => {
@@ -58,6 +80,7 @@ describe('DORM_CODEC', () => {
       musyrif: 't9',
       penuh: true,
       tersedia: false,
+      tab: 'penempatan' as const,
     }
     expect(DORM_CODEC.parse(DORM_CODEC.serialize(view, new URLSearchParams('')))).toEqual(view)
   })

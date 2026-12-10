@@ -204,6 +204,25 @@ export async function fetchCbtAttempts(examId: string): Promise<CbtAttempt[]> {
   return (data ?? []) as unknown as CbtAttempt[]
 }
 
+export interface CbtAttemptBrief {
+  exam_id: string
+  status: CbtAttempt['status']
+  score: number | null
+}
+
+/**
+ * Ringkasan seluruh attempt lintas ujian untuk tab "Hasil". Sengaja ringan
+ * (tiga kolom) supaya bisa dipakai menghitung rekap tanpa menarik jawaban.
+ */
+export async function fetchAllCbtAttempts(): Promise<CbtAttemptBrief[]> {
+  const { data, error } = await supabase
+    .from('cbt_attempts')
+    .select('exam_id, status, score')
+    .limit(5000)
+  if (error) throw error
+  return (data ?? []) as CbtAttemptBrief[]
+}
+
 export async function forceSubmitAttempt(attemptId: string): Promise<number | null> {
   const { data, error } = await supabase.rpc('cbt_force_submit_checked', { p_attempt_id: attemptId })
   if (error) throw error

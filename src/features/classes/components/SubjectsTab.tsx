@@ -21,7 +21,7 @@ import {
 import { ClassSubjectListMobile } from './ClassSubjectListMobile'
 import { usePermissions } from '../../../shared/hooks/useProfile'
 import { useSubjectsBrief } from '../../subjects/hooks'
-import { useTeachersBriefForClasses } from '../hooks'
+import { useEmployeesBriefForClasses } from '../hooks'
 import { useClassSubjects, useSaveClassSubjects } from '../hooks'
 import type { ClassRow, ClassSubjectRow } from '../types'
 
@@ -36,7 +36,7 @@ interface EditRow {
   subject_code: string | null
   subject_kkm: number | null
   weekly_hours: number
-  teacher_id: string | null
+  employee_id: string | null
   kkm_override: number | null
   isNew?: boolean
 }
@@ -52,7 +52,7 @@ export function SubjectsTab({ cls }: SubjectsTabProps) {
   const classSubjectsQuery = useClassSubjects(cls.id, academicYearId)
   const saveMutation = useSaveClassSubjects()
   const subjectsQuery = useSubjectsBrief()
-  const teachersQuery = useTeachersBriefForClasses()
+  const teachersQuery = useEmployeesBriefForClasses()
 
   const [editRows, setEditRows] = useState<EditRow[]>([])
   const [dirty, setDirty] = useState(false)
@@ -61,7 +61,7 @@ export function SubjectsTab({ cls }: SubjectsTabProps) {
   // Bangun baris edit saat data berubah (adjust state saat render, bukan effect)
   if (classSubjectsQuery.data) {
     const key = classSubjectsQuery.data
-      .map((cs) => `${cs.subject_id}:${cs.teacher_id ?? ''}:${cs.kkm_override ?? ''}`)
+      .map((cs) => `${cs.subject_id}:${cs.employee_id ?? ''}:${cs.kkm_override ?? ''}`)
       .join('|')
     if (key !== syncedKey) {
       setSyncedKey(key)
@@ -73,7 +73,7 @@ export function SubjectsTab({ cls }: SubjectsTabProps) {
           subject_code: cs.subjects?.code ?? null,
           subject_kkm: cs.subjects?.kkm ?? null,
           weekly_hours: cs.subjects?.weekly_hours ?? 0,
-          teacher_id: cs.teacher_id,
+          employee_id: cs.employee_id,
           kkm_override: cs.kkm_override,
         })),
       )
@@ -113,7 +113,7 @@ export function SubjectsTab({ cls }: SubjectsTabProps) {
           subject_code: subject.code,
           subject_kkm: null,
           weekly_hours: subject.weekly_hours,
-          teacher_id: null,
+          employee_id: null,
           kkm_override: null,
           isNew: true,
         },
@@ -130,7 +130,7 @@ export function SubjectsTab({ cls }: SubjectsTabProps) {
 
   const handleTeacherChange = useCallback((subjectId: string, teacherId: string | null) => {
     setEditRows((prev) =>
-      prev.map((r) => (r.subject_id === subjectId ? { ...r, teacher_id: teacherId } : r)),
+      prev.map((r) => (r.subject_id === subjectId ? { ...r, employee_id: teacherId } : r)),
     )
     setDirty(true)
   }, [])
@@ -149,7 +149,7 @@ export function SubjectsTab({ cls }: SubjectsTabProps) {
     }
     const rows: ClassSubjectRow[] = editRows.map((r) => ({
       subject_id: r.subject_id,
-      teacher_id: r.teacher_id,
+      employee_id: r.employee_id,
       kkm_override: r.kkm_override,
     }))
     saveMutation.mutate(
@@ -202,13 +202,13 @@ export function SubjectsTab({ cls }: SubjectsTabProps) {
             placeholder="Pilih guru"
             style={{ width: '100%' }}
             options={teacherOptions}
-            value={row.teacher_id ?? undefined}
+            value={row.employee_id ?? undefined}
             onChange={(v) => handleTeacherChange(row.subject_id, v ?? null)}
             loading={teachersQuery.isPending}
           />
         ) : (
           <span>
-            {teacherOptions.find((t) => t.value === row.teacher_id)?.label ?? (
+            {teacherOptions.find((t) => t.value === row.employee_id)?.label ?? (
               <span style={{ color: token.colorTextTertiary }}>Belum ditentukan</span>
             )}
           </span>
@@ -356,9 +356,9 @@ export function SubjectsTab({ cls }: SubjectsTabProps) {
             {editRows.length} mapel · {editRows.reduce((s, r) => s + r.weekly_hours, 0)} JP/minggu
           </span>
           <span>
-            {editRows.filter((r) => !r.teacher_id).length > 0 && (
+            {editRows.filter((r) => !r.employee_id).length > 0 && (
               <Tag color="warning">
-                {editRows.filter((r) => !r.teacher_id).length} mapel belum ada guru
+                {editRows.filter((r) => !r.employee_id).length} mapel belum ada guru
               </Tag>
             )}
           </span>

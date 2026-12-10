@@ -3,6 +3,9 @@ import type { UrlViewCodec } from '../../shared/view/useUrlView'
 
 export type DormViewMode = 'table' | 'board'
 
+/** Tab halaman asrama: daftar kamar atau penempatan santri. */
+export type DormTab = 'rooms' | 'penempatan'
+
 /** Bentuk filter Dorm di URL. `search` wajib ada: kontrak useUrlView. */
 export interface DormView {
   search: string
@@ -11,13 +14,16 @@ export interface DormView {
   musyrif: string
   penuh: boolean
   tersedia: boolean
+  tab: DormTab
 }
 
 /**
  * Parameter yang dimiliki daftar kamar. Dipakai useUrlView untuk mendeteksi
  * "URL polos" dan memutuskan kapan filter tersimpan boleh dipulihkan.
+ * `tab` ikut: tab hidup di URL supaya refresh dan tautan mengembalikan
+ * tampilan yang sama (dulu `defaultActiveKey` sehingga tab tidak bisa dibagikan).
  */
-export const DORM_VIEW_PARAMS = ['q', 'gender', 'status', 'musyrif', 'penuh', 'tersedia'] as const
+export const DORM_VIEW_PARAMS = ['q', 'gender', 'status', 'musyrif', 'penuh', 'tersedia', 'tab'] as const
 
 /**
  * Codec filter kamar asrama.
@@ -34,6 +40,7 @@ export const DORM_CODEC: UrlViewCodec<DormView> = {
     musyrif: params.get('musyrif') ?? '',
     penuh: params.get('penuh') === '1',
     tersedia: params.get('tersedia') === '1',
+    tab: params.get('tab') === 'penempatan' ? 'penempatan' : 'rooms',
   }),
   serialize: (view, prev) => {
     const next = new URLSearchParams(prev)
@@ -50,6 +57,7 @@ export const DORM_CODEC: UrlViewCodec<DormView> = {
     else next.delete('penuh')
     if (view.tersedia) next.set('tersedia', '1')
     else next.delete('tersedia')
+    setOrDelete('tab', view.tab === 'rooms' ? '' : view.tab)
     return next
   },
   defaults: () => ({
@@ -59,5 +67,6 @@ export const DORM_CODEC: UrlViewCodec<DormView> = {
     musyrif: '',
     penuh: false,
     tersedia: false,
+    tab: 'rooms',
   }),
 }

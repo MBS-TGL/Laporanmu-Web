@@ -14,7 +14,6 @@ import {
   Select,
   Space,
   Table,
-  Tabs,
   Tag,
   Tooltip,
   Typography,
@@ -44,6 +43,7 @@ import {
 import dayjs from 'dayjs'
 import Papa from 'papaparse'
 import { PageHeader } from '../../shared/components/PageHeader'
+import { TabBar } from '../../shared/components/TabBar'
 import { StatusTag } from '../../shared/components/StatusTag'
 import { StatChip } from '../../shared/components/StatChip'
 import { FilterChips, type FilterChip } from '../../shared/components/FilterChips'
@@ -129,6 +129,10 @@ export function DormsPage() {
   const musyrifId = dormView.musyrif || undefined
   const showPenuhOnly = dormView.penuh
   const showTersediaOnly = dormView.tersedia
+  // Tab aktif hidup di URL bersama filter: refresh dan tautan mengembalikan
+  // tab yang sama, bukan selalu jatuh ke "Kamar".
+  const dormTab = dormView.tab
+  const setDormTab = useCallback((next: string) => setDormView({ tab: next === 'penempatan' ? 'penempatan' : 'rooms' }), [setDormView])
   // Setter dibungkus useCallback: identitasnya dipakai sebagai dependensi
   // `filterChips` (useMemo), jadi kalau dibuat ulang tiap render, daftar chip
   // dihitung ulang tanpa alasan dan eslint menandai dependensi yang hilang.
@@ -977,24 +981,25 @@ export function DormsPage() {
         }
       />
 
-      <Tabs
-        defaultActiveKey="rooms"
+      <TabBar
+        variant="underline"
+        idPrefix="dorms"
+        label="Bagian asrama"
         items={[
-          { key: 'rooms', label: 'Kamar', children: roomTab },
-          {
-            key: 'penempatan',
-            label: 'Penempatan Santri',
-            children: (
-              <TabPlacements
-                onAssign={(ids) => openAssign(ids)}
-                onMoveOne={(id) => openAssign([id])}
-                onEvict={handleEvict}
-                onOpenTextPlace={() => setTextPlaceOpen(true)}
-              />
-            ),
-          },
+          { key: 'rooms', label: 'Kamar' },
+          { key: 'penempatan', label: 'Penempatan Santri' },
         ]}
+        value={dormTab}
+        onChange={setDormTab}
       />
+      {dormTab === 'rooms' ? roomTab : (
+        <TabPlacements
+          onAssign={(ids) => openAssign(ids)}
+          onMoveOne={(id) => openAssign([id])}
+          onEvict={handleEvict}
+          onOpenTextPlace={() => setTextPlaceOpen(true)}
+        />
+      )}
 
       <DormForm
         open={formOpen}

@@ -3138,6 +3138,14 @@ kini punya penjaga otomatis yang diuji dengan menyuntikkan kembali bug aslinya.
 - **UX nilai kokurikuler**: grid santri x 8 dimensi (~1.700px) diganti pemilih dimensi + tabel tiga kolom (Santri, Predikat, Deskripsi) di desktop; ponsel tetap kartu per santri. Pagination mobile sebelumnya tidak memotong data, kini memakai `pageSize` nyata. Kolom Nama Resmi di tab dimensi dilebarkan (360px) dan diberi `title` untuk teks panjang.
 - **Verifikasi**: `tsc` bersih, `vite build` sukses, 6 tes baru lulus. Suite penuh **1163/1164**; satu kegagalan lama berupa nomor migrasi `0144` ganda (di luar lingkup task ini).
 
+### 2026-12-10 — Referensi Sidikmu: sub dimensi terkunci, alfabetis, mode pertemuan (0150)
+- **Seed sub dimensi**: 25 sub dimensi standar nasional (3–4 per dimensi) dengan `is_locked = true`. Trigger `guard_locked_sub_dim` menolak perubahan isi dan hapus/soft delete baris terkunci, tetapi tetap mengizinkan `sort_order` agar renumbering saat naik/turun tidak gagal.
+- **Urutan**: dimensi kini alfabetis di query (`order('name')`) dan `pickActiveDimensions`, bukan `sort_order` 1–8. Urutan nasional tetap tersimpan di kolom.
+- **Mode penilaian**: setting `app_settings.cocurricular.mode` (`semester` default, atau `meeting`). Tab baru **Pengaturan Nilai** (`?tab=assessment-settings`) hanya bisa diubah admin/developer; guru melihatnya read-only.
+- **Nilai per pertemuan**: tabel `cocurricular_meeting_scores` (unique santri x dimensi x tahun x semester x tanggal), guard tahun + entity scope + policy `documents:*`. Tab nilai menampilkan DatePicker hanya pada mode meeting dan menyimpan ke tabel yang sesuai.
+- **Gotcha**: jangan menambah update yang menyentuh `name/description/is_active/deleted_at` pada sub dimensi terkunci; trigger menolak seluruh transaksi. Untuk mengurutkan, cukup ubah `sort_order`.
+- **Migrasi**: `0150_cocurricular_reference.sql` (belum dijalankan saat catatan ini ditulis).
+
 ### 2026-12-08 — Rapikan & kunci (0147 + polish)
 - **Guard stok obat**: `guard_medicine_stock` menolak perubahan `health_medicines.stock` di luar ledger. `apply_medicine_movement` menandai transaksi lewat `set_config('app.medicine_move','on',true)`. Form edit obat tidak lagi mengirim stok (field dinonaktifkan); tambah obat menulis mutasi `in` "Stok awal"; impor yang mengubah stok menulis `adjustment`/`out`.
 - **Bentrok jadwal ujian**: `guard_exam_schedule_conflict` menolak ruang atau pengawas yang sama pada jam beririsan di tanggal yang sama; jadwal terhapus diabaikan.
@@ -3160,4 +3168,10 @@ kini punya penjaga otomatis yang diuji dengan menyuntikkan kembali bug aslinya.
 - **Portal wali (`0149_portal_extras.sql`)**: RPC publik `portal_extras(kode, PIN)` memakai rate limit `guardian_login_attempts`; mengembalikan pengumuman publik, tugas kelas yang belum dikumpulkan, tagihan belum lunas, dan izin keluar terakhir. Halaman `/check` menampilkan `PortalExtras` setelah login wali; kredensial disimpan di state saat `doCheck` sukses dan dibersihkan saat logout.
 - **Audit keuangan**: generate tagihan bulanan **sudah ada** (`GenerateObligationsModal` + `generateSppObligations`, mendukung rentang bulan + tingkat/kelas). Yang belum: tunggakan masih tab terpisah (bukan filter) dan belum ada rekonsiliasi pembayaran.
 - **Verifikasi**: `tsc` bersih, `vite build` sukses, **54 tes** (public, finance, inventory) lulus. Skrip: `supabase/tests/verify_portal_extras.sql`.
+
+### 2026-12-08 — Tunggakan jadi filter + rekonsiliasi pembayaran
+- **Tunggakan bukan tab lagi**: opsi `tunggakan` ditambahkan ke `ObligationsView` (status `belum`/`kurang`). Tab `arrears` dihapus dari `FinancePage`; tautan lama `?tab=arrears` dialihkan ke `?tab=obligations&sstatus=tunggakan` sambil membawa `q/hal` lama. File `ArrearsTab.tsx`, `arrearsView.ts`, dan tesnya dihapus.
+- **Rekonsiliasi**: helper murni `overpaidObligations()` di `sppUtil.ts`; tab Pembayaran menampilkan peringatan bila total bayar sebuah kewajiban melebihi tagihan (nama, komponen, nominal lebih, total kelebihan).
+- **Generate tagihan bulanan** ternyata sudah ada (`GenerateObligationsModal`); tidak diduplikasi.
+- **Verifikasi**: 25 tes finance lulus, `vite build` sukses. `tsc` penuh sempat tertahan error di `documents/*` milik sesi paralel (bukan perubahan ini).
 

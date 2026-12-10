@@ -255,7 +255,7 @@ function ReportCardsTab() {
       return {
         id: c.id,
         name: c.name,
-        musyrif: c.homeroom_teacher?.name ?? null,
+        musyrif: c.homeroom_employee?.name ?? null,
         total: studentsInClass.get(c.id) ?? 0,
         complete,
         avg: classAverage(rows, 'monthly', null, c.name),
@@ -288,7 +288,7 @@ function ReportCardsTab() {
       return {
         id: c.id,
         name: c.name,
-        musyrif: c.homeroom_teacher?.name ?? null,
+        musyrif: c.homeroom_employee?.name ?? null,
         total: studentsInClass.get(c.id) ?? 0,
         complete,
         avg: classAverage(rows, semesterType, grade, c.name),

@@ -3,8 +3,15 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { App, ConfigProvider, type ThemeConfig } from 'antd'
 import { MotionConfig } from 'motion/react'
 import idID from 'antd/locale/id_ID'
+import dayjs from 'dayjs'
+import 'dayjs/locale/id'
 import { supabase } from '../lib/supabase'
 import { queryClient } from './queryClient'
+
+// Seluruh copy UI berbahasa Indonesia, jadi format tanggal juga harus Indonesia.
+// Tanpa ini `dayjs().format('MMMM')` mencetak "May" di tengah dokumen resmi.
+// antd sudah memakai locale id_ID; dayjs punya pengaturan sendiri.
+dayjs.locale('id')
 
 // Design system: palet & tipografi konsisten (indigo + slate, Plus Jakarta Sans)
 const themeConfig: ThemeConfig = {

@@ -32,7 +32,7 @@ interface InstrumentsListMobileProps {
  * Tabelnya tujuh kolom dengan `scroll: 'max-content'` dan empat aksi per baris.
  * Checkbox seleksi WAJIB ikut: `ActionBar` (arsip massal) hanya muncul saat ada
  * baris terpilih, jadi tanpa checkbox fitur itu hilang seluruhnya di ponsel
- * (gotcha `TeacherListMobile`).
+ * (gotcha `EmployeeListMobile`).
  */
 export function InstrumentsListMobile({
   rows,
