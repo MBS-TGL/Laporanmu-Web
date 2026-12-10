@@ -145,6 +145,11 @@ export function StudentForm({ open, student, submitting, onCancel, onSubmit }: S
 
   useEffect(() => {
     if (!open) return
+    // Instance form dipakai ulang antar santri dan `setFieldsValue` menggabung
+    // nilai lama (bukan mengganti). Tanpa reset, blok `guardian_fields` milik
+    // santri sebelumnya tetap tampil saat membuka santri lain — terutama selama
+    // query guardian santri baru belum selesai. Reset dulu, baru isi.
+    form.resetFields()
     if (student) {
       form.setFieldsValue({
         name: student.name,

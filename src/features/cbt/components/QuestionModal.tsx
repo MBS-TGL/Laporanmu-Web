@@ -38,6 +38,10 @@ export function QuestionModal({ open, onClose, initial, onSave }: QuestionModalP
 
   useEffect(() => {
     if (!open) return
+    // Field yang hanya diisi untuk tipe soal tertentu harus mulai kosong:
+    // `setFieldsValue` menggabung, jadi jawaban/pasangan soal sebelumnya
+    // bisa ikut terbawa ke soal dengan tipe lain.
+    form.resetFields()
     if (initial) {
       form.setFieldsValue({
         question: initial.question,

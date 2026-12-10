@@ -22,6 +22,9 @@ export function ExamModal({ open, onClose, initial, onSave }: ExamModalProps) {
 
   useEffect(() => {
     if (!open) return
+    // `setFieldsValue` menggabung nilai lama; tanpa reset, `difficulty_mix`
+    // milik ujian yang dibuka sebelumnya tertinggal saat mengubah ujian lain.
+    form.resetFields()
     if (initial) {
       form.setFieldsValue({
         title: initial.title,
@@ -29,6 +32,7 @@ export function ExamModal({ open, onClose, initial, onSave }: ExamModalProps) {
         duration_minutes: initial.duration_minutes,
         exam_type: initial.exam_type,
         question_count: initial.question_count ?? undefined,
+        difficulty_mix: initial.difficulty_mix ?? undefined,
         show_explanations: initial.show_explanations,
         show_leaderboard: initial.show_leaderboard,
         shuffle_questions: initial.shuffle_questions,
