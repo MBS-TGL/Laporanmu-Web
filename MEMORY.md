@@ -105,6 +105,51 @@ Konsekuensinya, dan ini **bukan** cacat RPC:
 
 **Utang data (bukan performa):** `studentNoNisn` = 41, `studentNoPhone` = 50, `incompleteCount` = 56 pada `student_stats`. Puluhan santri hasil impor belum lengkap field inti; berdampak ke rapor, kartu santri (NIS/NISN), portal wali, dan pengiriman rapor via WhatsApp.
 
+### 2026-12-10: Tiga bug nyata dari penyisiran (filter, embed FK, cetak)
+
+Ketiganya bisa direproduksi oleh pengguna, bukan temuan teoretis. Masing-masing
+kini punya penjaga otomatis yang diuji dengan menyuntikkan kembali bug aslinya.
+
+- **`.or()` + nilai pencarian mentah = halaman ERROR, bukan hasil kosong.**
+  Sintaks PostgREST memakai koma sebagai pemisah kondisi. Mencari "Ahmad, Siti"
+  menghasilkan `name.ilike.%Ahmad, Siti%,...` yang dipecah pada koma, potongan
+  " Siti%" bukan kondisi sah, dan request ditolak 400. Satu tanda kurung pun
+  cukup merusak. Enam titik: Santri (2), Pegawai (2), BK, Audit Log, plus
+  Pendaftaran dan Aturan Poin.
+  Perbaikan: `shared/utils/postgrestFilter.ts` (`sanitizeFilterTerm` mengganti
+  koma/kurung/backslash/kutip dengan SPASI agar "Ahmad, Siti" tetap dua kata;
+  `ilikeTerm` mengembalikan string kosong bila tak ada isi tersisa, dan
+  pemanggil WAJIB melewati `.or()` — kalau tidak `ilike.%%` cocok ke SEMUA baris).
+  Penjaga: `shared/filterGuard.test.ts` menolak interpolasi `ilike.` yang
+  variabelnya bukan dari ilikeTerm()/sanitizeScanCode(). Percobaan pertama
+  penjaga ini memakai aturan nama `*Term` dan melaporkan positif palsu untuk
+  `auditSearch`/`archivedSearch`/`value` yang sudah aman; diganti pelacakan
+  variabel asal sanitizer.
+
+- **Embed `classes(name)` dari `students` = seluruh halaman gagal.**
+  `students` punya TIGA FK ke `classes`, jadi PostgREST menolak dengan PGRST201
+  dan SEMUA kolom gagal, bukan hanya kelas. Terjadi di
+  `students/scholarship.ts` sehingga tab Beasiswa tidak bisa dimuat.
+  Penjaga lama (`halaqah/embedFk.test.ts`) hanya memeriksa satu file. Penjaga
+  baru `shared/embedFk.test.ts` memindai SELURUH src: `classes(` tanpa nama FK
+  di dalam string yang memuat `students(`. `classes(...)` dari induk lain
+  (schedules, class_subjects, cbt_exams) tidak dilaporkan karena hanya satu FK.
+
+- **`logoUrl` di kop dokumen tidak di-escape.** Nilai dari `school_settings`
+  disisipkan mentah ke `src="..."`; satu kutip ganda menutup atribut dan sisa
+  teks menjadi atribut baru. Nilai kop lain sudah lewat `escapeHtml`, hanya logo
+  yang terlewat. Diperbaiki di `shared/print/docPrint.ts`.
+
+- **Pemeriksaan yang HASILNYA NEGATIF (dicatat agar tidak diulang).**
+  - Tidak ada satu pun `security definer` tanpa `set search_path` di seluruh
+    migrasi (vektor privilege escalation sudah tertutup).
+  - Tidak ada query klien yang memfilter `deleted_at` pada tabel yang tidak
+    punya kolom itu. Percobaan pertama memakai jendela 400 karakter dan
+    menghasilkan 10 positif palsu (jendela bocor ke query berikutnya, dan
+    `employees` adalah hasil rename dari `teachers`); alat itu TIDAK dikirim.
+  - `escapeHtml` tidak meng-escape kutip tunggal, tetapi seluruh atribut di
+    dokumen cetak memakai kutip ganda, jadi belum menjadi masalah.
+
 ### 2026-12-08: Dua jenis kartu santri (portal & pelajar) dari satu alur cetak
 
 - **Permintaan**: kartu santri seperti contoh kartu pelajar sekolah (header brand, foto, NIS, kelas, tahun ajaran, barcode). Ditawarkan sebagai **opsi kedua**, bukan menggantikan kartu portal yang dipakai wali.
@@ -2987,4 +3032,18 @@ Konsekuensinya, dan ini **bukan** cacat RPC:
 - **Embed yang dipakai**: `subjects(id,name)`, `inventory_items(id,name)`, `employees(id,name)` dua kali di `supervisions` dengan petunjuk FK eksplisit (`supervisions_supervisor_id_fkey`, `supervisions_employee_id_fkey`).
 - **Verifikasi**: `tsc -b` bersih, eslint bersih, `vite build` sukses, **1066/1066** tes lulus.
 - **Berikutnya**: Prestasi & Beasiswa, Keuangan lanjutan (Koperasi/ZIS/RKAS), Helpdesk, Payroll, LMS.
+
+### 2026-12-08 — Sisa domain (0132): Beasiswa, Koperasi, ZIS, RKAS, Helpdesk, Payroll, LMS
+- **Migrasi `0132_remaining_domains.sql`** (belum dijalankan): `scholarships`, `coop_products`, `coop_sales`, `zis_donations`, `rkas_items`, `helpdesk_tickets`, `payroll_items`, `lms_materials`. Pola sama dengan 0130/0131 (entity + tahun ajaran + guard_year + set_entity_default + RLS/entity_scope/RBAC).
+- **Modul RBAC baru `helpdesk`** (CRUD) + route `/helpdesk` + menu grup Administrasi; guru mendapat `helpdesk:read`. Seed `0120` ikut disesuaikan untuk paritas tes; izin runtime ditambahkan di 0132.
+- **UI**:
+  - Santri → tab **Beasiswa** (grup Data).
+  - Keuangan → tab **Koperasi** (produk + penjualan), **ZIS**, **RKAS** (rencana vs realisasi).
+  - Pegawai → grup **Penggajian** → tab **Payroll** (komponen gaji per periode, bersih dihitung di UI).
+  - Kurikulum → tab **Materi Ajar** (LMS dasar).
+  - Halaman baru **Helpdesk** (tiket, status, tindak lanjut).
+- **Batasan yang disengaja (bukan bug)**: LMS baru materi/tugas (belum kursus, submission, nilai); payroll belum pajak/BPJS/slip; koperasi belum integrasi pembayaran/tabungan; ZIS/RKAS masih pencatatan; helpdesk belum SLA/penugasan otomatis.
+- **Prestasi tidak diduplikasi**: `student_achievements` sudah ada dan dipakai tab Rekap Prestasi.
+- **Verifikasi**: `tsc -b` bersih, eslint bersih, `vite build` sukses, **1066/1066** tes lulus.
+- **Migrasi yang harus dijalankan**: `0130`, `0131`, `0132` (berurutan).
 
