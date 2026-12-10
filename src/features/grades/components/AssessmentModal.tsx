@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { DatePicker, Form, Input, InputNumber, Select } from 'antd'
+import { App, DatePicker, Form, Input, InputNumber, Select } from 'antd'
 import { FileDoneOutlined } from '@ant-design/icons'
 import dayjs from 'dayjs'
 import { AppModal } from '../../../shared/components/AppModal'
@@ -35,6 +35,7 @@ export function AssessmentModal({
   onClose,
 }: AssessmentModalProps) {
   const [form] = Form.useForm<FormFields>()
+  const { message } = App.useApp()
   const createMutation = useCreateAssessment()
   const updateMutation = useUpdateAssessment()
 
@@ -71,12 +72,20 @@ export function AssessmentModal({
       if (editing) {
         updateMutation.mutate(
           { id: editing.id, values: payload },
-          { onSuccess: onClose },
+          {
+            onSuccess: onClose,
+            // Tanpa ini, kegagalan simpan tidak terlihat sama sekali: modal
+            // tetap terbuka dan guru mengira tombolnya tidak bekerja.
+            onError: (err: Error) => message.error(err.message || 'Gagal menyimpan penilaian'),
+          },
         )
       } else {
         createMutation.mutate(
           { classSubjectId, values: payload },
-          { onSuccess: onClose },
+          {
+            onSuccess: onClose,
+            onError: (err: Error) => message.error(err.message || 'Gagal menyimpan penilaian'),
+          },
         )
       }
     } catch {
