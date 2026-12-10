@@ -1,4 +1,5 @@
 import { supabase } from '../../lib/supabase'
+import { softDelete } from '../../shared/api/crud'
 import { logAudit } from '../../shared/utils/auditLogger'
 import type {
   HalaqahAssessment,
@@ -20,7 +21,7 @@ import type {
 export async function fetchHalaqah(): Promise<HalaqahGroup[]> {
   const { data, error } = await supabase
     .from('halaqah_groups')
-    .select('*, teachers(id, name), members:halaqah_members(role, deleted_at)')
+    .select('*, employees(id, name), members:halaqah_members(role, deleted_at)')
     .is('deleted_at', null)
     .order('name')
   if (error) throw error
@@ -159,10 +160,10 @@ export async function saveHalaqahAttendance(payload: HalaqahAttendanceUpsert[]):
 
 // students!inner agar filter embed (students.name) bisa dipakai
 const RECORD_SELECT =
-  '*, student:students!inner(id, name, registration_code), teacher:teachers!tahfidz_records_teacher_id_fkey(id, name)'
+  '*, student:students!inner(id, name, registration_code), teacher:employees!tahfidz_records_employee_id_fkey(id, name)'
 
 const BOOK_SELECT =
-  `${RECORD_SELECT}, verifier:teachers!tahfidz_records_verified_by_fkey(id, name)`
+  `${RECORD_SELECT}, verifier:employees!tahfidz_records_verified_by_employee_fkey(id, name)`
 
 export async function fetchTahfidz(
   filters: TahfidzFilters,
@@ -222,7 +223,7 @@ export async function createTahfidz(values: TahfidzFormValues): Promise<TahfidzR
     .from('tahfidz_records')
     .insert({
       student_id: values.student_id,
-      teacher_id: values.teacher_id || null,
+      employee_id: values.employee_id || null,
       kind: values.kind,
       surah: values.surah.trim(),
       from_ayat: values.from_ayat ?? null,
@@ -242,7 +243,7 @@ export async function updateTahfidz(id: string, values: TahfidzFormValues): Prom
     .from('tahfidz_records')
     .update({
       student_id: values.student_id,
-      teacher_id: values.teacher_id || null,
+      employee_id: values.employee_id || null,
       kind: values.kind,
       surah: values.surah.trim(),
       from_ayat: values.from_ayat ?? null,
@@ -259,8 +260,13 @@ export async function updateTahfidz(id: string, values: TahfidzFormValues): Prom
 }
 
 export async function deleteTahfidz(id: string): Promise<void> {
-  const { error } = await supabase.from('tahfidz_records').delete().eq('id', id)
-  if (error) throw error
+  // `tahfidz_records` punya `deleted_at`, dan SELURUH pembacaan halaqah
+  // memfilter `.is('deleted_at', null)`. Hard delete di sini tidak konsisten:
+  // catatan setoran adalah riwayat capaian santri, jadi menghapusnya permanen
+  // menghilangkan jejak yang justru dipakai saat rapor dicetak ulang.
+  // Tidak ada unique constraint pada tabel ini, sehingga soft delete tidak
+  // menghalangi penginputan ulang setoran yang sama.
+  await softDelete('tahfidz_records', id)
 }
 
 // Riwayat hafalan satu santri (dipakai di form: setoran terakhir santri)
@@ -309,7 +315,7 @@ export async function saveTahfidzVerification(
   const { error } = await supabase
     .from('tahfidz_records')
     .update({
-      verified_by: verifiedBy,
+      verified_by_employee: verifiedBy,
       verified_at: verifiedBy ? new Date().toISOString() : null,
     })
     .in('id', ids)
@@ -318,14 +324,14 @@ export async function saveTahfidzVerification(
     action: 'UPDATE',
     source: 'OPERATIONAL',
     tableName: 'tahfidz_records',
-    newData: { verified: ids.length, verified_by: verifiedBy },
+    newData: { verified: ids.length, verified_by_employee: verifiedBy },
   })
 }
 
 // ─── Penilaian sumatif halaqah per surat ─────────────────────────────────────
 
 const ASSESSMENT_SELECT =
-  '*, items:halaqah_assessment_items(*), group:halaqah_groups(id, name), teacher:teachers(id, name)'
+  '*, items:halaqah_assessment_items(*), group:halaqah_groups(id, name), teacher:employees(id, name)'
 
 /** Baris roster: santri aktif + kelompok + kelas, sebelum digabung penilaian. */
 export interface AssessmentRosterRow {
@@ -442,7 +448,7 @@ export async function saveAssessment(
     group_id: draft.group_id,
     class_id: draft.class_id,
     student_id: draft.student_id,
-    teacher_id: draft.teacher_id,
+    employee_id: draft.employee_id,
     tajwid_total: draft.tajwid_total,
     tajwid_correct: draft.tajwid_correct,
     tajwid_material: draft.tajwid_material,
