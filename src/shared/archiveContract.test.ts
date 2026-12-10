@@ -19,7 +19,7 @@ import { join } from 'node:path'
  * `assert_year_writable`. Pola yang sama seperti 0107 harus dianggap sah.
  *
  * Cakupan dibatasi ke migrasi 0100+ (era multi-entity/arsip). Pelanggaran era
- * sebelumnya tercatat di `0139_archive_guard_gaps.sql` sebagai keputusan yang
+ * sebelumnya tercatat di `0142_archive_guard_gaps.sql` sebagai keputusan yang
  * menunggu pemilik, bukan diabaikan diam-diam.
  */
 

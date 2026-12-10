@@ -96,7 +96,7 @@ select count(*) from public.student_semester_reports
 select public.lock_academic_year((select id from public.academic_years order by name desc limit 1));
 ```
 
-### Verifikasi khusus `0139_archive_guard_gaps.sql`
+### Verifikasi khusus `0142_archive_guard_gaps.sql`
 
 ```sql
 -- 1. Tidak ada lagi baris tanpa tahun pada tabel yang baru diperbaiki
@@ -130,7 +130,7 @@ Audit otomatis per tabel ada di `src/shared/archiveContract.test.ts`. Penjaga it
 memeriksa setiap tabel era 0100+: punya `academic_year_id` berarti wajib punya
 trigger penjaga tahun **dan** index yang memuat `academic_year_id`.
 
-**Sudah ditutup di `0139_archive_guard_gaps.sql`:**
+**Sudah ditutup di `0142_archive_guard_gaps.sql`:**
 - `tahfidz_targets`, `student_achievements`, `mass_returns` dibuat di `0103`
   dengan `academic_year_id` tetapi **tidak pernah** dipasangi `guard_year` —
   satu-satunya kata `guard_year` di berkas itu ada di komentar. Rapor mencetak
