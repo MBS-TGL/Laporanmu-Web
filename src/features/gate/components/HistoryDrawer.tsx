@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Drawer, Empty, Space, Spin, Tag, Typography, theme } from 'antd'
+import { Drawer, Alert, Button, Empty, Space, Spin, Tag, Typography, theme } from 'antd'
 import { EnterOutlined, ExportOutlined, HistoryOutlined } from '@ant-design/icons'
 import dayjs from 'dayjs'
 import { formatDisplayName } from '../../../shared/utils/displayName'
@@ -65,6 +65,20 @@ export function HistoryDrawer({ open, onClose, student }: HistoryDrawerProps) {
         <div style={{ textAlign: 'center', padding: 32 }}>
           <Spin />
         </div>
+      ) : historyQuery.isError ? (
+        // Tanpa cabang ini, kegagalan tampil sebagai "Belum ada log gerbang"
+        // padahal riwayat mungkin ada. UI-PATTERN §10.
+        <Alert
+          type="error"
+          showIcon
+          message="Gagal memuat log gerbang"
+          description={(historyQuery.error as Error)?.message}
+          action={
+            <Button size="small" onClick={() => void historyQuery.refetch()}>
+              Coba lagi
+            </Button>
+          }
+        />
       ) : logs.length === 0 ? (
         <Empty description="Belum ada log gerbang" />
       ) : (

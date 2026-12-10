@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Card, Empty, Spin, Tag, Typography } from 'antd'
+import { Alert, Button, Card, Empty, Spin, Tag, Typography } from 'antd'
 import dayjs from 'dayjs'
 import { CalendarOutlined } from '@ant-design/icons'
 import { supabase } from '../../../lib/supabase'
@@ -55,6 +55,21 @@ export function StudentAttendanceRecap({ studentId }: { studentId: string }) {
         <div style={{ textAlign: 'center', padding: 16 }}>
           <Spin size="small" />
         </div>
+      ) : query.isError ? (
+        // Tanpa cabang ini, kegagalan query tampil sebagai "Belum ada data"
+        // karena `data` undefined -> totalRecorded 0. UI-PATTERN §10: jangan
+        // tulis "belum ada data" saat query gagal.
+        <Alert
+          type="error"
+          showIcon
+          message="Gagal memuat kehadiran"
+          description={(query.error as Error)?.message}
+          action={
+            <Button size="small" onClick={() => void query.refetch()}>
+              Coba lagi
+            </Button>
+          }
+        />
       ) : totalRecorded === 0 ? (
         <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Belum ada data kehadiran harian bulan ini" />
       ) : (

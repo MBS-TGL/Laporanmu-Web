@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Avatar, Badge, Button, Drawer, Empty, List, Space, Tabs, Tag, theme } from 'antd'
+import { Alert, Avatar, Badge, Button, Drawer, Empty, List, Space, Tabs, Tag, theme } from 'antd'
 import { CalendarOutlined, BookOutlined, TableOutlined, TeamOutlined } from '@ant-design/icons'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
@@ -73,8 +73,8 @@ export function ClassDrawer({ open, cls, onClose, onEdit }: ClassDrawerProps) {
             {cls.grade && <Tag color="processing">Tingkat {cls.grade}</Tag>}
             {cls.major && <Tag>{cls.major}</Tag>}
             {cls.academic_year?.name && <Tag>{cls.academic_year.name}</Tag>}
-            <Tag color={cls.homeroom_teacher_id ? 'success' : 'warning'}>
-              {cls.homeroom_teacher?.name ? `Wali: ${cls.homeroom_teacher.name}` : 'Belum ada wali'}
+            <Tag color={cls.homeroom_employee_id ? 'success' : 'warning'}>
+              {cls.homeroom_employee?.name ? `Wali: ${cls.homeroom_employee.name}` : 'Belum ada wali'}
             </Tag>
           </Space>
 
@@ -109,6 +109,22 @@ export function ClassDrawer({ open, cls, onClose, onEdit }: ClassDrawerProps) {
                         </span>
                       )}
                     </div>
+                    {studentsQuery.isError ? (
+                      // Tanpa cabang ini, `students` kosong tampil sebagai
+                      // "Belum ada santri di kelas ini" padahal query gagal.
+                      // UI-PATTERN §10.
+                      <Alert
+                        type="error"
+                        showIcon
+                        message="Gagal memuat santri kelas"
+                        description={(studentsQuery.error as Error)?.message}
+                        action={
+                          <Button size="small" onClick={() => void studentsQuery.refetch()}>
+                            Coba lagi
+                          </Button>
+                        }
+                      />
+                    ) : (
                     <List
                       size="small"
                       loading={studentsQuery.isPending}
@@ -144,6 +160,7 @@ export function ClassDrawer({ open, cls, onClose, onEdit }: ClassDrawerProps) {
                         </List.Item>
                       )}
                     />
+                    )}
 
                     <div style={{ marginTop: 16, display: 'flex', flexWrap: 'wrap', gap: 12 }}>
                       <Button

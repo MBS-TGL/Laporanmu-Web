@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Card, Empty, Spin, Tag, Typography } from 'antd'
+import { Alert, Button, Card, Empty, Spin, Tag, Typography } from 'antd'
 import dayjs from 'dayjs'
 import { BookOutlined } from '@ant-design/icons'
 import { fetchStudentSubjectRecap } from '../../attendance/api'
@@ -45,6 +45,20 @@ export function StudentSubjectRecap({ studentId }: { studentId: string }) {
         <div style={{ textAlign: 'center', padding: 16 }}>
           <Spin />
         </div>
+      ) : recapQuery.isError ? (
+        // `data ?? []` membuat kegagalan tampil sebagai "Belum ada data"
+        // (total 0). UI-PATTERN §10: jangan tulis "belum ada data" saat gagal.
+        <Alert
+          type="error"
+          showIcon
+          message="Gagal memuat absensi mapel"
+          description={(recapQuery.error as Error)?.message}
+          action={
+            <Button size="small" onClick={() => void recapQuery.refetch()}>
+              Coba lagi
+            </Button>
+          }
+        />
       ) : total === 0 ? (
         <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Belum ada data absensi mapel bulan ini" />
       ) : (

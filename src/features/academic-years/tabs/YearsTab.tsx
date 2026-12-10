@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import {
+  Alert,
   App,
   Badge,
   Button,
@@ -708,6 +709,21 @@ export function YearsTab({ active }: { active: boolean }) {
             pendingLock={lockMutation.isPending ? String(lockMutation.variables ?? '') : null}
             pendingUnlock={unlockMutation.isPending ? String(unlockMutation.variables ?? '') : null}
             deleting={deleteMutation.isPending}
+          />
+        ) : yearsQuery.isError ? (
+          // Tanpa cabang ini, kegagalan query tampil sebagai "Belum ada tahun
+          // akademik", sehingga pengguna mengira datanya kosong dan bisa
+          // menambah periode duplikat. UI-PATTERN §10.
+          <Alert
+            type="error"
+            showIcon
+            message="Gagal memuat tahun akademik"
+            description={(yearsQuery.error as Error)?.message}
+            action={
+              <Button size="small" onClick={() => void yearsQuery.refetch()}>
+                Coba lagi
+              </Button>
+            }
           />
         ) : (
         <Table<AcademicYear>

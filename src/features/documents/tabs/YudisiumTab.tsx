@@ -4,6 +4,7 @@
  */
 import { useMemo, useState } from 'react'
 import {
+  Alert,
   App,
   Button,
   Card,
@@ -191,6 +192,35 @@ export function YudisiumTab() {
           <div style={{ textAlign: 'center', padding: 32 }}>
             <Spin />
           </div>
+        </Card>
+      ) : scoresQuery.isError || tahfidzQuery.isError || sppQuery.isError || pointsQuery.isError ? (
+        // Tanpa cabang ini, kegagalan salah satu query tampil sebagai "Tidak
+        // ada santri aktif di kelas ini" — pengguna menyimpulkan kelas kosong
+        // padahal datanya gagal dimuat. UI-PATTERN §10.
+        <Card>
+          <Alert
+            type="error"
+            showIcon
+            message="Gagal memuat data yudisium"
+            description={
+              (
+                (scoresQuery.error ?? tahfidzQuery.error ?? sppQuery.error ?? pointsQuery.error) as Error
+              )?.message
+            }
+            action={
+              <Button
+                size="small"
+                onClick={() => {
+                  void scoresQuery.refetch()
+                  void tahfidzQuery.refetch()
+                  void sppQuery.refetch()
+                  void pointsQuery.refetch()
+                }}
+              >
+                Coba lagi
+              </Button>
+            }
+          />
         </Card>
       ) : rows.length === 0 ? (
         <Card>
