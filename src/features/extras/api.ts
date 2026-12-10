@@ -1,4 +1,5 @@
 import { supabase } from '../../lib/supabase'
+import { softDelete } from '../../shared/api/crud'
 
 /**
  * Data layer lima fitur tab (migrasi 0103). Satu file agar pola query/mutasi
@@ -397,6 +398,7 @@ export async function fetchMassReturns(): Promise<MassReturn[]> {
   const { data, error } = await supabase
     .from('mass_returns')
     .select('id, academic_year_id, title, departure_at, return_deadline, class_ids, note')
+    .is('deleted_at', null)
     .order('departure_at', { ascending: false })
   if (error) throw error
   return (data ?? []) as MassReturn[]
@@ -409,9 +411,9 @@ export async function saveMassReturn(value: MassReturnUpsert, id?: string): Prom
   if (error) throw error
 }
 
+/** Soft delete: baris tetap ada dan bisa dipulihkan. Jangan `delete()`. */
 export async function deleteMassReturn(id: string): Promise<void> {
-  const { error } = await supabase.from('mass_returns').delete().eq('id', id)
-  if (error) throw error
+  await softDelete('mass_returns', id)
 }
 
 // ─── 5. Jurnal pengasuhan (tab Asrama) ─────────────────────────────────────
