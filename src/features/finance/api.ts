@@ -13,8 +13,14 @@ import type {
 const OBLIGATION_SELECT = `*,
   student:students(id, name, registration_code, class:classes!students_class_id_fkey(id, name)),
   component:spp_components(id, name, frequency)`
-const PAYMENT_SELECT = `*,
-  obligation:spp_obligations(id, period, amount, academic_year_id,
+const PAYMENT_EMBED = `obligation:spp_obligations(id, period, amount, academic_year_id,
+    component:spp_components(name),
+    student:students(id, name, registration_code, class:classes!students_class_id_fkey(name))),
+  creator:profiles(name)`
+const PAYMENT_SELECT = `*, ${PAYMENT_EMBED}`
+// `!inner` membuat filter pada kolom induk (academic_year_id) menyaring baris
+// pembayaran itu sendiri, bukan hanya objek embed-nya.
+const PAYMENT_SELECT_YEAR = `*, obligation:spp_obligations!inner(id, period, amount, academic_year_id,
     component:spp_components(name),
     student:students(id, name, registration_code, class:classes!students_class_id_fkey(name))),
   creator:profiles(name)`
@@ -162,15 +168,18 @@ export async function deleteSppObligation(id: string): Promise<void> {
 // Pembayaran
 // ------------------------------------------------------------
 export async function fetchSppPayments(academicYearId?: string): Promise<SppPayment[]> {
-  const { data, error } = await supabase
+  let query = supabase
     .from('spp_payments')
-    .select(PAYMENT_SELECT)
+    .select(academicYearId ? PAYMENT_SELECT_YEAR : PAYMENT_SELECT)
     .order('paid_at', { ascending: false })
     .limit(2000)
+  // Filter tahun ajaran sebelumnya dijalankan di JS setelah 2.000 baris ditarik
+  // beserta seluruh embed-nya. Kolomnya ada di tabel induk (spp_obligations),
+  // jadi PostgREST menyaringnya lewat embed `!inner` di atas.
+  if (academicYearId) query = query.eq('obligation.academic_year_id', academicYearId)
+  const { data, error } = await query
   if (error) throw error
-  const rows = (data ?? []) as unknown as SppPayment[]
-  if (!academicYearId) return rows
-  return rows.filter((p) => p.obligation?.academic_year_id === academicYearId)
+  return (data ?? []) as unknown as SppPayment[]
 }
 
 export async function createSppPayment(values: PaymentFormValues, createdBy: string | null): Promise<SppPayment> {

@@ -521,6 +521,15 @@ export async function fetchExistingStudentCodes(): Promise<string[]> {
 // Statistik ringkas (chips + banner Terbaik/Terendah)
 // ------------------------------------------------------------
 export async function fetchStudentStats(): Promise<StudentStats> {
+  // Jalur utama: satu RPC agregat (migration 0126). Sebelumnya seluruh baris
+  // `students` + `reports` seminggu ditarik ke browser lalu dijumlahkan di sini.
+  // Fallback dipertahankan agar aplikasi tetap jalan bila migrasi belum
+  // diterapkan di lingkungan tertentu (pola sama dengan `has_photo` di atas).
+  const rpc = await supabase.rpc('student_stats')
+  if (!rpc.error && rpc.data) {
+    return rpc.data as unknown as StudentStats
+  }
+
   const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
 
   // hint FK wajib sejak 0018 — students punya 2 FK ke classes (class_id & last_class_id)
@@ -539,7 +548,10 @@ export async function fetchStudentStats(): Promise<StudentStats> {
 
   const [studentsFirst, reportsRes] = await Promise.all([
     statsQuery('has_photo'),
-    supabase.from('reports').select('points').gte('created_at', weekAgo),
+    // `reported_at` adalah kolom waktu laporan (0004_behavior.sql); RPC
+    // student_stats() memakai kolom yang sama agar angka fallback dan RPC
+    // tidak berbeda saat keduanya hidup berdampingan.
+    supabase.from('reports').select('points').gte('reported_at', weekAgo),
   ])
   let studentsRes = studentsFirst
   if (studentsRes.error && isMissingHasPhoto(studentsRes.error)) {

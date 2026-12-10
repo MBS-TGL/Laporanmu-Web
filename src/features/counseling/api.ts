@@ -18,8 +18,13 @@ const STAT_LIST_LIMIT = 50
 
 // Query dasar dengan semua filter aktif dipasang — pemakaian ulang untuk
 // daftar pagination & ekspor agar keduanya selalu konsisten.
-function buildFilteredQuery(filters: CounselingFilters) {
-  let query = supabase.from('counseling_logs').select('*')
+// `count: 'exact'` wajib: `fetchCounselingLogs` memakai `count` untuk total
+// halaman, dan tanpa opsi ini PostgREST tidak mengirim header Content-Range
+// sehingga `total` selalu 0 (pagination tampil kosong).
+function buildFilteredQuery(filters: CounselingFilters, withCount = false) {
+  let query = supabase
+    .from('counseling_logs')
+    .select('*', withCount ? { count: 'exact' } : undefined)
   if (filters.category) query = query.eq('category', filters.category)
   if (filters.urgency) query = query.eq('urgency', filters.urgency)
   if (filters.status) query = query.eq('status', filters.status)
@@ -42,7 +47,7 @@ export async function fetchCounselingLogs(
   const from = (page - 1) * pageSize
   const to = from + pageSize - 1
 
-  const { data, error, count } = await buildFilteredQuery(filters)
+  const { data, error, count } = await buildFilteredQuery(filters, true)
     .order('date', { ascending: false })
     .order('time', { ascending: false })
     .range(from, to)

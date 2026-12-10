@@ -66,6 +66,8 @@ import {
 import { resolvePrintLabels } from './print/resolveLabels'
 import { toV1ReportType } from './print/predicates'
 import {
+  monthlyRowsKey,
+  semesterRowsKey,
   useBehaviorForMonth,
   useMonthlyRows,
   useReportCardClasses,
@@ -157,14 +159,12 @@ export function InputPage() {
   const isMonthly = type === 'monthly'
   const prevMonth = month === 1 ? 12 : month - 1
   const prevYear = month === 1 ? year - 1 : year
-  const studentCount = studentIds.length
-  const firstStudentId = studentIds[0]
   const queryKey = useMemo<QueryKey>(
     () =>
       isMonthly
-        ? ['report-cards', 'monthly', year, month, studentCount, firstStudentId]
-        : ['report-cards', 'semester', type, semester, effectiveAy, studentCount, firstStudentId],
-    [isMonthly, year, month, type, semester, effectiveAy, studentCount, firstStudentId],
+        ? monthlyRowsKey(studentIds, year, month)
+        : semesterRowsKey(studentIds, type as SemesterType, semester, effectiveAy),
+    [isMonthly, studentIds, year, month, type, semester, effectiveAy],
   )
 
   const monthlyQuery = useMonthlyRows(isMonthly ? studentIds : [], month, year)
@@ -230,7 +230,7 @@ export function InputPage() {
     toV1ReportType(type),
   ).criteria_labels
   const maxScore = isMonthly ? BULANAN_MAX_SCORE : SEMESTER_MAX_SCORE
-  const musyrifName = musyrif || classRow?.homeroom_teacher?.name || null
+  const musyrifName = musyrif || classRow?.homeroom_employee?.name || null
   const updatedBy = sessionQuery.data?.user?.id ?? null
 
   const draftsEngine = useEntryDrafts({
@@ -928,7 +928,7 @@ export function InputPage() {
         }
       />
 
-      <SetupBar classId={classId} homeroomTeacherName={classRow?.homeroom_teacher?.name ?? null} />
+      <SetupBar classId={classId} homeroomTeacherName={classRow?.homeroom_employee?.name ?? null} />
 
       {finalizedCount > 0 && (
         <Alert

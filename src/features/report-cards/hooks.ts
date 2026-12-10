@@ -39,6 +39,39 @@ export type SaveRowsArgs<P> = {
   queryKey?: QueryKey
 }
 
+/**
+ * Sidik jari daftar id untuk query key.
+ *
+ * Dulu key memakai `studentIds.length` + `studentIds[0]`. Dua rombel berbeda
+ * dengan jumlah santri sama dan id pertama sama akan berbagi satu entri cache,
+ * sementara `queryFn` menutup array yang lain — hasilnya data kelas yang salah
+ * tampil. Sidik jari ini unik per isi daftar, dan stabil selama isinya sama.
+ *
+ * Sidik jari dipakai sebagai string (bukan array id) agar key tetap pendek dan
+ * perbandingan TanStack Query tidak menyalin ratusan elemen tiap render.
+ */
+function idsFingerprint(ids: string[]): string {
+  return `${ids.length}:${ids[0] ?? ''}:${ids[ids.length - 1] ?? ''}:${ids.join(',')}`
+}
+
+/**
+ * Key daftar baris rapor. Diekspor karena `InputPage` memakainya untuk
+ * `setQueryData` setelah simpan — kalau key di sana dibangun manual, bentuknya
+ * bisa menyimpang dari hook dan data hasil simpan tidak pernah masuk cache.
+ */
+export function monthlyRowsKey(studentIds: string[], year: number, month: number): QueryKey {
+  return ['report-cards', 'monthly', year, month, idsFingerprint(studentIds)]
+}
+
+export function semesterRowsKey(
+  studentIds: string[],
+  reportType: SemesterType,
+  semester: 1 | 2,
+  academicYearId: string | undefined,
+): QueryKey {
+  return ['report-cards', 'semester', reportType, semester, academicYearId, idsFingerprint(studentIds)]
+}
+
 export function useReportCardClasses() {
   return useQuery({
     queryKey: ['report-cards', 'classes'],
@@ -96,7 +129,7 @@ export function useSemesterSnapshotsByClass(
 
 export function useMonthlyRows(studentIds: string[], month: number, year: number) {
   return useQuery({
-    queryKey: ['report-cards', 'monthly', year, month, studentIds.length, studentIds[0]],
+    queryKey: monthlyRowsKey(studentIds, year, month),
     queryFn: () => fetchMonthlyRows(studentIds, month, year),
     enabled: studentIds.length > 0,
   })
@@ -124,7 +157,7 @@ export function useSemesterRows(
   academicYearId: string | undefined,
 ) {
   return useQuery({
-    queryKey: ['report-cards', 'semester', reportType, semester, academicYearId, studentIds.length, studentIds[0]],
+    queryKey: semesterRowsKey(studentIds, reportType, semester, academicYearId),
     queryFn: () => fetchSemesterRows(studentIds, reportType, semester, academicYearId as string),
     enabled: studentIds.length > 0 && !!academicYearId,
   })
@@ -140,7 +173,7 @@ export function useAllSemesterRows(reportType: SemesterType, academicYearId?: st
 
 export function useBehaviorForMonth(studentIds: string[], startDate: string, endDate: string) {
   return useQuery({
-    queryKey: ['report-cards', 'behavior', startDate, studentIds.length, studentIds[0]],
+    queryKey: ['report-cards', 'behavior', startDate, endDate, idsFingerprint(studentIds)],
     queryFn: () => fetchBehaviorForMonth(studentIds, startDate, endDate),
     enabled: studentIds.length > 0,
   })
@@ -152,7 +185,7 @@ export function useBehaviorForMonth(studentIds: string[], startDate: string, end
  */
 export function useTahfidzForRange(studentIds: string[], startDate: string, endDate: string) {
   return useQuery({
-    queryKey: ['report-cards', 'tahfidz-range', startDate, studentIds.length, studentIds[0]],
+    queryKey: ['report-cards', 'tahfidz-range', startDate, endDate, idsFingerprint(studentIds)],
     queryFn: () => fetchTahfidzForRange(studentIds, startDate, endDate),
     enabled: studentIds.length > 0,
   })

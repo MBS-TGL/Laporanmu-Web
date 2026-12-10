@@ -146,9 +146,13 @@ export function useNotifications() {
   const [refreshing, setRefreshing] = useState(false) // refresh manual, notif lama tetap tampil
   const timerRef = useRef<number | null>(null)
   const dismissedRef = useRef<DismissRecord | null>(null)
+  // Waktu bangun terakhir. Dipakai agar `visibilitychange` tidak memicu enam
+  // query setiap kali tab difokuskan (pindah tab bolak-balik = 6 request/klik).
+  const lastBuiltRef = useRef(0)
   if (dismissedRef.current === null) dismissedRef.current = loadDismissed()
 
   const buildNotifications = useCallback(async () => {
+    lastBuiltRef.current = Date.now()
     const now = new Date()
     const day = now.getDate()
     const month = now.getMonth() + 1
@@ -182,7 +186,7 @@ export function useNotifications() {
           supabase
             .from('classes')
             .select('id', { count: 'exact', head: true })
-            .is('homeroom_teacher_id', null)
+            .is('homeroom_employee_id', null)
             .is('deleted_at', null),
           supabase
             .from('reports')
@@ -286,7 +290,11 @@ export function useNotifications() {
       if (!document.hidden) void buildNotifications()
     }, POLL_INTERVAL)
     const onVisibilityChange = () => {
-      if (!document.hidden) void buildNotifications()
+      // Abaikan fokus ulang yang terlalu cepat: data belum basi dan tiap
+      // pemanggilan berarti enam query paralel ke Supabase.
+      if (document.hidden) return
+      if (Date.now() - lastBuiltRef.current < POLL_INTERVAL) return
+      void buildNotifications()
     }
     document.addEventListener('visibilitychange', onVisibilityChange)
 
