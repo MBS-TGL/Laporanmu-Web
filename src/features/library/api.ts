@@ -86,15 +86,26 @@ export async function bookCodeExists(code: string, excludeId?: string): Promise<
 // ------------------------------------------------------------
 
 export async function fetchLoans(academicYearId?: string): Promise<BookLoan[]> {
-  let query = supabase
-    .from('book_loans')
-    .select(LOAN_SELECT)
-    .order('borrowed_at', { ascending: false })
-    .limit(1000)
-  if (academicYearId) query = query.eq('academic_year_id', academicYearId)
-  const { data, error } = await query
-  if (error) throw error
-  return (data ?? []) as unknown as BookLoan[]
+  // Diambil bertahap sampai habis. Batas 1.000 baris TIDAK cukup untuk satu
+  // tahun ajaran: satu santri bisa meminjam beberapa kali, dan daftar inilah
+  // yang dipakai menandai keterlambatan serta menghitung denda — baris yang
+  // terpotong berarti denda yang terlewat.
+  const PAGE = 1000
+  const out: BookLoan[] = []
+  for (let from = 0; ; from += PAGE) {
+    let query = supabase
+      .from('book_loans')
+      .select(LOAN_SELECT)
+      .order('borrowed_at', { ascending: false })
+      .range(from, from + PAGE - 1)
+    if (academicYearId) query = query.eq('academic_year_id', academicYearId)
+    const { data, error } = await query
+    if (error) throw error
+    const batch = (data ?? []) as unknown as BookLoan[]
+    out.push(...batch)
+    if (batch.length < PAGE) break
+  }
+  return out
 }
 
 export async function createLoan(values: LoanFormValues): Promise<BookLoan> {
