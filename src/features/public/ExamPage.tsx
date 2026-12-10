@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'motion/react'
 import {
@@ -178,6 +178,34 @@ export function ExamPage() {
   // Ujian valid = punya soal & deadline. Bila tidak (respons aneh dari server),
   // tampilkan error daripada membuka ruang kosong yang langsung ter-submit.
   const examValid = exam?.status === 'in_progress' && questions.length > 0 && deadline !== null
+
+  // ⚠ Hook di bawah WAJIB berada sebelum early return mana pun. Versi pertama
+  // perubahan ini menaruhnya setelah blok `if (!examValid) return`, dan lint
+  // `rules-of-hooks` menangkapnya: urutan hook jadi berbeda antar render.
+  //
+  // Satu pass untuk tiga angka. Sebelumnya tiga `filter` terpisah, dan ketiganya
+  // berjalan ulang setiap detik bersama tick hitung mundur.
+  const { answeredCount, flaggedCount } = useMemo(() => {
+    let answered = 0
+    let flagged = 0
+    for (const qq of questions) {
+      if (hasAnswer(answers[qq.id])) answered++
+      if (flags[qq.id]) flagged++
+    }
+    return { answeredCount: answered, flaggedCount: flagged }
+  }, [questions, answers, flags])
+
+  // Handler stabil untuk PaletteGrid. Tanpa ini, memo PaletteGrid tembus setiap
+  // render karena closure baru, dan seluruh kisi dibangun ulang tiap detik.
+  const pickQuestion = useCallback((index: number) => setCurrent(index), [])
+  const pickFromDrawer = useCallback((index: number) => {
+    setCurrent(index)
+    setPaletteOpen(false)
+  }, [])
+  const pickFromReview = useCallback((index: number) => {
+    setCurrent(index)
+    setReviewOpen(false)
+  }, [])
 
   // ── Mulai / resume ujian ──────────────────────────────────────────────────
   const startExam = useCallback(async (token: string, code: string) => {
@@ -609,8 +637,6 @@ export function ExamPage() {
 
   // ── Fase: mengerjakan (full page) ─────────────────────────────────────────
   const q = questions[current]
-  const answeredCount = questions.filter((qq) => hasAnswer(answers[qq.id])).length
-  const flaggedCount = questions.filter((qq) => flags[qq.id]).length
   const unansweredCount = questions.length - answeredCount
   const timeCritical = remaining < 5 * 60 * 1000
   // Proporsi waktu tersedia hanya bila durasi ujian diketahui dari server.
@@ -1014,7 +1040,7 @@ export function ExamPage() {
                 flags={flags}
                 current={current}
                 columns={5}
-                onPick={setCurrent}
+                onPick={pickQuestion}
               />
             </div>
 
@@ -1150,10 +1176,7 @@ export function ExamPage() {
           flags={flags}
           current={current}
           columns={6}
-          onPick={(i) => {
-            setCurrent(i)
-            setPaletteOpen(false)
-          }}
+          onPick={pickFromDrawer}
         />
         <div style={{ margin: '16px 0' }}>{legend}</div>
         {submitButton}
@@ -1202,10 +1225,7 @@ export function ExamPage() {
             flags={flags}
             current={current}
             columns={6}
-            onPick={(i) => {
-              setCurrent(i)
-              setReviewOpen(false)
-            }}
+            onPick={pickFromReview}
           />
         </div>
         <Typography.Text type="secondary" style={{ fontSize: 12.5 }}>
@@ -1236,7 +1256,15 @@ const CBT_CSS = `
 }
 `
 
-function PaletteGrid({
+/**
+ * Kisi nomor soal.
+ *
+ * Di-`memo` karena induk punya tick hitung mundur 1 detik: tanpa memo, ketiga
+ * instance (sidebar desktop, drawer ponsel, modal tinjau) membangun ulang
+ * ~150 tombol setiap detik. Props-nya sengaja primitif/beridentitas stabil
+ * (`questions`, `answers`, `flags`, `current`, `onPick`) agar memo efektif.
+ */
+const PaletteGrid = memo(function PaletteGrid({
   questions,
   answers,
   flags,
@@ -1315,7 +1343,7 @@ function PaletteGrid({
       })}
     </div>
   )
-}
+})
 
 function PaletteLegend() {
   const { token } = theme.useToken()

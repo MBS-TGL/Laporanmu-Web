@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useDebounce } from '../../shared/hooks/useDebounce'
 import {
   App,
   Button,
@@ -169,6 +170,9 @@ export function PreviewPage() {
 
   const [view, setView] = useState<ViewMode>('card')
   const [search, setSearch] = useState('')
+  // Input tetap responsif; yang ditunda hanya nilainya. Tanpa ini, setiap
+  // ketikan menjalankan ulang dua pass O(santri × kriteria) di bawah.
+  const debouncedSearch = useDebounce(search, 250)
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [zoomMode, setZoomMode] = useState<'fit' | 'custom'>('fit')
@@ -282,7 +286,7 @@ export function PreviewPage() {
     (isMonthly
       ? (monthlyQuery.data ?? []).find((r) => r.musyrif_name)?.musyrif_name
       : (semesterQuery.data ?? []).find((r) => r.musyrif_name)?.musyrif_name) ?? null
-  const musyrifName = musyrif || savedMusyrif || classRow?.homeroom_teacher?.name || null
+  const musyrifName = musyrif || savedMusyrif || classRow?.homeroom_employee?.name || null
 
   const printSettings = toPrintSettings(schoolQuery.data ?? null)
   const resolvedLabels = resolvePrintLabels(printSettings, toV1ReportType(type))
@@ -311,11 +315,31 @@ export function PreviewPage() {
   // dalam render yang sudah dihitung ulang saat data berubah.
   const getOralJuz = (studentId: string) => oralJuzByStudent.get(studentId)
 
+  /**
+   * Daftar kriteria per santri, di-cache per TANDA JUZ.
+   *
+   * `getPrintCriteria*` membangun array baru setiap panggilan. Dulu fungsi ini
+   * dipanggil sekali per santri di dua pass terpisah, jadi 30 santri = 60
+   * alokasi array per render. Dengan cache ini jumlahnya turun menjadi jumlah
+   * juz unik (biasanya satu, paling banyak beberapa).
+   */
+  const criteriaCache = new Map<string, ReturnType<typeof getPrintCriteria>>()
   const criteriaForStudent = (studentId: string) => {
     const juz = getOralJuz(studentId)
-    if (!juz) return getPrintCriteria(type, grade, classRow?.name, criteriaLabels)
-    return getPrintCriteriaForJuz(type, grade, classRow?.name, juz, criteriaLabels)
+    const cacheKey = juz ? juz.join(',') : '*'
+    const cached = criteriaCache.get(cacheKey)
+    if (cached) return cached
+    const built = juz
+      ? getPrintCriteriaForJuz(type, grade, classRow?.name, juz, criteriaLabels)
+      : getPrintCriteria(type, grade, classRow?.name, criteriaLabels)
+    criteriaCache.set(cacheKey, built)
+    return built
   }
+
+  // Posisi santri dalam daftar, untuk nomor urut. Dulu `students.indexOf(row)`
+  // dipanggil di dalam render setiap baris → O(n²) dan berjalan tiap render.
+  const indexById = new Map<string, number>()
+  students.forEach((student, index) => indexById.set(student.id, index))
 
   const scoresByStudent = new Map<string, Record<string, number | null>>()
   for (const student of students) {
@@ -352,7 +376,7 @@ export function PreviewPage() {
   )
   const incompleteCount = students.length - completedCount
 
-  const query = search.trim().toLowerCase()
+  const query = debouncedSearch.trim().toLowerCase()
   const filteredStudents = students.filter((student) => {
     const complete = completeById.get(student.id) ?? false
     if (statusFilter === 'complete' && !complete) return false
@@ -471,7 +495,9 @@ export function PreviewPage() {
   }
 
   const cardProps = (student: ReportCardStudent) => {
-    const studentIndex = students.findIndex((s) => s.id === student.id) + 1
+    // `students.findIndex` per kartu = O(n²) saat mencetak satu kelas penuh.
+    // `indexById` sudah dibangun sekali di atas.
+    const studentIndex = (indexById.get(student.id) ?? 0) + 1
     const savedRow = isMonthly ? monthlyById.get(student.id) : semesterById.get(student.id)
     const snapshot = readSnapshot(savedRow?.snapshot)
     const cardSettings = snapshot?.settings ?? printSettings
@@ -546,7 +572,7 @@ export function PreviewPage() {
       title: 'No',
       key: 'no',
       width: 50,
-      render: (_: unknown, row: ReportCardStudent) => students.indexOf(row) + 1,
+      render: (_: unknown, row: ReportCardStudent) => (indexById.get(row.id) ?? 0) + 1,
     },
     { title: 'Nama', key: 'name', render: (_: unknown, row: ReportCardStudent) => row.name },
     ...buildRekapColumns(
@@ -596,7 +622,7 @@ export function PreviewPage() {
   ]
 
   const exportColumns: ExportColumn<ReportCardStudent>[] = [
-    { key: 'no', header: 'No', value: (row) => students.indexOf(row) + 1 },
+    { key: 'no', header: 'No', value: (row) => (indexById.get(row.id) ?? 0) + 1 },
     { key: 'name', header: 'Nama', value: (row) => row.name },
     ...criteria.map((criterion) => ({
       key: criterion.key,
@@ -922,7 +948,7 @@ export function PreviewPage() {
       <div className="no-print">
         <SetupBar
           classId={classId}
-          homeroomTeacherName={classRow?.homeroom_teacher?.name ?? null}
+          homeroomTeacherName={classRow?.homeroom_employee?.name ?? null}
         />
       </div>
 
@@ -1161,7 +1187,7 @@ export function PreviewPage() {
                     filteredStudents.map((student) => {
                       const selected = selectedStudent?.id === student.id
                       const complete = completeById.get(student.id) ?? false
-                      const originalIndex = students.indexOf(student) + 1
+                      const originalIndex = (indexById.get(student.id) ?? 0) + 1
                       return (
                         <div
                           key={student.id}

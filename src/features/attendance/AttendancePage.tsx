@@ -51,6 +51,7 @@ import {
 import { PageHeader } from '../../shared/components/PageHeader'
 import { TabActionsContext } from '../../shared/components/ActionsSlot'
 import { ShellItem, ShellStagger } from '../../shared/components/ShellMotion'
+import { TabBar } from '../../shared/components/TabBar'
 import { ShortcutsModal } from '../../shared/components/ShortcutsModal'
 import { StatChip, type StatChipColor } from '../../shared/components/StatChip'
 import { useShortcuts, type ShortcutItem } from '../../shared/hooks/useShortcuts'
@@ -67,7 +68,7 @@ import { countWeekdays, summarizeDays } from './api'
 import { exportAttendanceCsv, exportAttendanceXlsx } from './export'
 import { AttendancePage as MachineAttendancePage } from './machines/AttendancePage'
 import { AttendanceSettingsPage } from './settings/AttendanceSettingsPage'
-import { AttendancePage as TeacherAttendancePage } from '../teachers/attendance/AttendancePage'
+import { AttendancePage as TeacherAttendancePage } from '../employees/attendance/AttendancePage'
 import { SubjectsTab } from './SubjectsTab'
 import { useUrlTab } from '../../shared/hooks/useUrlTab'
 import {
@@ -106,7 +107,18 @@ function AttendanceSantriTab({ active = true }: { active?: boolean }) {
   const [classId, setClassId] = useState<string | undefined>(searchParams.get('class') ?? undefined)
   const [month, setMonth] = useState(Number(searchParams.get('month')) || now.getMonth() + 1)
   const [year, setYear] = useState(Number(searchParams.get('year')) || now.getFullYear())
-  const [view, setView] = useState<TabKey>('grid')
+  // Sub-view (grid/harian/rekap) hidup di URL bersama tab, kelas, dan periode:
+  // refresh dan tautan yang dibagikan membuka tampilan yang sama. Dulu useState
+  // sehingga selalu jatuh ke Grid.
+  const viewParam = searchParams.get('view')
+  const view: TabKey = viewParam === 'harian' || viewParam === 'rekap' ? viewParam : 'grid'
+  const setView = (next: TabKey) => {
+    const sp = new URLSearchParams(searchParams)
+    if (next === 'grid') sp.delete('view')
+    else sp.set('view', next)
+    sp.set('tab', 'students')
+    setSearchParams(sp, { replace: true })
+  }
   const [scanOpen, setScanOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
 
@@ -482,12 +494,19 @@ function AttendanceSantriTab({ active = true }: { active?: boolean }) {
     [students, drafts, rowsQuery.data],
   )
 
-  const distData = STATUS_ORDER.map((s) => ({
-    code: s,
-    label: STATUS_META[s].label,
-    total: students.reduce((acc, st) => acc + (summaries.get(st.id)?.[s] ?? 0), 0),
-  }))
-  const distTotal = distData.reduce((acc, d) => acc + d.total, 0)
+  // Distribusi status dihitung dari `summaries`, yang sendirinya sudah memo.
+  // Tanpa memo di sini, 5 `reduce` penuh atas seluruh santri berjalan setiap
+  // render — termasuk setiap klik satu sel.
+  const distData = useMemo(
+    () =>
+      STATUS_ORDER.map((s) => ({
+        code: s,
+        label: STATUS_META[s].label,
+        total: students.reduce((acc, st) => acc + (summaries.get(st.id)?.[s] ?? 0), 0),
+      })),
+    [students, summaries],
+  )
+  const distTotal = useMemo(() => distData.reduce((acc, d) => acc + d.total, 0), [distData])
 
   const rekapColumns: TableColumnsType<ReportCardStudent> = [
     {
@@ -818,7 +837,13 @@ function AttendanceSantriTab({ active = true }: { active?: boolean }) {
 
   const [dailyDayState, setDailyDayState] = useState<number | null>(null)
   const dailyDay = dailyDayState ?? (isCurrentPeriod ? now.getDate() : 1)
-  const filledToday = students.filter((s) => getDays(s.id)[String(dailyDay)]).length
+  // Satu pass tanpa alokasi array. `useMemo` di sini ditolak
+  // `react-hooks/preserve-manual-memoization` (dependensi objek turunan), jadi
+  // dipakai `reduce` biasa: O(n) tanpa membuat array perantara.
+  const filledToday = students.reduce(
+    (count, s) => count + (getDays(s.id)[String(dailyDay)] ? 1 : 0),
+    0,
+  )
 
   const setDailyDay = (d: number) => setDailyDayState(Math.min(Math.max(1, d), daysInMonth))
 
@@ -1634,9 +1659,9 @@ function AttendanceSantriTab({ active = true }: { active?: boolean }) {
 }
 
 // ─── Shell: satu halaman Absensi bertab (pola ?tab= — SKILLS.md §Skill 2) ──
-type AttendanceTabKey = 'students' | 'subjects' | 'teachers' | 'machines' | 'settings'
+type AttendanceTabKey = 'students' | 'subjects' | 'employees' | 'machines' | 'settings'
 
-const ATTENDANCE_TAB_KEYS: readonly AttendanceTabKey[] = ['students', 'subjects', 'teachers', 'machines', 'settings']
+const ATTENDANCE_TAB_KEYS: readonly AttendanceTabKey[] = ['students', 'subjects', 'employees', 'machines', 'settings']
 
 const ATTENDANCE_TAB_ITEMS: { key: AttendanceTabKey; label: string; subtitle: string }[] = [
   {
@@ -1650,8 +1675,8 @@ const ATTENDANCE_TAB_ITEMS: { key: AttendanceTabKey; label: string; subtitle: st
     subtitle: 'Kehadiran per jam pelajaran',
   },
   {
-    key: 'teachers',
-    label: 'Guru',
+    key: 'employees',
+    label: 'Pegawai',
     subtitle: 'Kehadiran guru dan tenaga kependidikan',
   },
   {
@@ -1669,10 +1694,31 @@ const ATTENDANCE_TAB_ITEMS: { key: AttendanceTabKey; label: string; subtitle: st
 const isAttendanceTabKey = (key: string): key is AttendanceTabKey =>
   (ATTENDANCE_TAB_KEYS as readonly string[]).includes(key)
 
-/** Halaman Absensi: santri, guru & karyawan, dan mesin presensi dalam satu route (?tab=). */
+/**
+ * Dua tingkat: data kehadiran vs perangkat/pengaturan.
+ * Mengapa dipisah: "Santri / Mapel / Pegawai" adalah data yang dibaca tiap
+ * hari, sementara "Mesin / Pengaturan" adalah infrastruktur yang jarang
+ * disentuh. Menaruhnya sejajar membuat lima tab terasa sederajat dan salah
+ * satu kelompok selalu mengganggu yang lain (pola docs/UI-PATTERN.md §1a).
+ *
+ * Key `?tab=` tetap key sub agar deep link dan bookmark tidak berubah.
+ */
+type AttendanceGroupKey = 'presence' | 'device'
+
+const ATTENDANCE_GROUPS: { key: AttendanceGroupKey; label: string; subs: AttendanceTabKey[] }[] = [
+  { key: 'presence', label: 'Kehadiran', subs: ['students', 'subjects', 'employees'] },
+  { key: 'device', label: 'Perangkat', subs: ['machines', 'settings'] },
+]
+
+/** Halaman Absensi: data kehadiran dan perangkat presensi dalam satu route (?tab=). */
 export function AttendancePage() {
   // Semua tab — termasuk default — memakai ?tab= agar bisa di-deep-link.
-  const { tab: rawTab, setTab } = useUrlTab('students', { writeDefault: true })
+  // `legacy`: tab guru dulu bernilai `teachers`; tautan/bookmark lama tetap
+  // mendarat di tab yang benar setelah rename ke `employees`.
+  const { tab: rawTab, setTab } = useUrlTab('students', {
+    writeDefault: true,
+    legacy: { teachers: 'employees' },
+  })
   const tab = isAttendanceTabKey(rawTab) ? rawTab : 'students'
   const { canWrite } = usePermissions()
 
@@ -1687,6 +1733,7 @@ export function AttendancePage() {
   const subjectsEnabled = useFlag('module.subject_attendance', true)
   // Pengaturan presensi hanya untuk yang boleh menulis; flag QR default true.
   const settingsEnabled = useFlag('attendance.qr_mode', true) && canWrite
+
   useEffect(() => {
     if (
       (tab === 'machines' && !machineEnabled) ||
@@ -1696,15 +1743,63 @@ export function AttendancePage() {
       setTab('students')
     }
   }, [tab, machineEnabled, subjectsEnabled, settingsEnabled, setTab])
-  const items = ATTENDANCE_TAB_ITEMS.filter(
-    (t) =>
-      (t.key !== 'machines' || machineEnabled) &&
-      (t.key !== 'subjects' || subjectsEnabled) &&
-      (t.key !== 'settings' || settingsEnabled),
+
+  const enabled = useMemo<Record<AttendanceTabKey, boolean>>(
+    () => ({
+      students: true,
+      subjects: subjectsEnabled,
+      employees: true,
+      machines: machineEnabled,
+      settings: settingsEnabled,
+    }),
+    [machineEnabled, subjectsEnabled, settingsEnabled],
+  )
+
+  // Grup tanpa sub yang berhak disembunyikan, supaya tidak ada grup kosong.
+  const groups = useMemo(
+    () =>
+      ATTENDANCE_GROUPS.map((group) => ({
+        ...group,
+        subs: group.subs.filter((key) => enabled[key]),
+      })).filter((group) => group.subs.length > 0),
+    [enabled],
+  )
+
+  const items = useMemo(
+    () => ATTENDANCE_TAB_ITEMS.filter((item) => enabled[item.key]),
+    [enabled],
   )
   const activeKey = items.some((t) => t.key === tab) ? tab : items[0].key
   const active = items.find((t) => t.key === activeKey) ?? items[0]
+  const group =
+    groups.find((item) => item.subs.includes(activeKey as AttendanceTabKey)) ?? groups[0]
+
+  // Sub yang pernah dibuka tetap ter-mount agar query dan draf tidak diulang
+  // saat berpindah tab (pola AdminPage).
+  const [visited, setVisited] = useState<string[]>([activeKey])
+  if (!visited.includes(activeKey)) setVisited([...visited, activeKey])
+
   const [actionsHost, setActionsHost] = useState<HTMLDivElement | null>(null)
+
+  const panelId = (key: string) => `attendance-panel-${key}`
+
+  const renderTab = (key: AttendanceTabKey) => {
+    switch (key) {
+      case 'employees':
+        return <TeacherAttendancePage />
+      case 'machines':
+        return <MachineAttendancePage />
+      case 'subjects':
+        return <SubjectsTab active={activeKey === 'subjects'} />
+      case 'settings':
+        return <AttendanceSettingsPage />
+      default:
+        return <AttendanceSantriTab active={activeKey === 'students'} />
+    }
+  }
+
+  const mounted = group.subs.filter((key) => key === activeKey || visited.includes(key))
+  const showPills = group.subs.length > 1
 
   return (
     <TabActionsContext.Provider value={actionsHost}>
@@ -1726,26 +1821,60 @@ export function AttendancePage() {
             />
           </ShellItem>
           <ShellItem>
-            <Tabs
-              activeKey={activeKey}
-              onChange={setTab}
-              items={items.map((t) => ({
-                key: t.key,
-                label: t.label,
-                children:
-                  t.key === 'teachers' ? (
-                    <TeacherAttendancePage />
-                  ) : t.key === 'machines' ? (
-                    <MachineAttendancePage />
-                  ) : t.key === 'subjects' ? (
-                    <SubjectsTab active={activeKey === 'subjects'} />
-                  ) : t.key === 'settings' ? (
-                    <AttendanceSettingsPage />
-                  ) : (
-                    <AttendanceSantriTab active={activeKey === 'students'} />
-                  ),
+            <TabBar
+              variant="underline"
+              idPrefix="attendance"
+              label="Bagian absensi"
+              items={groups.map((item) => ({
+                key: item.key,
+                label: item.label,
+                panelId: panelId(item.subs[0]),
               }))}
+              value={group.key}
+              onChange={(groupKey) => {
+                const target = groups.find((item) => item.key === groupKey)
+                // Kebijakan grup: selalu mendarat di sub pertama yang berhak.
+                if (target) setTab(target.subs[0])
+              }}
             />
+            {showPills && (
+              <TabBar
+                variant="pill"
+                idPrefix={`attendance-${group.key}`}
+                label={`Bagian ${group.label}`}
+                items={group.subs.map((key) => {
+                  const meta = ATTENDANCE_TAB_ITEMS.find((item) => item.key === key)
+                  return {
+                    key,
+                    label: meta?.label ?? key,
+                    panelId: panelId(key),
+                  }
+                })}
+                value={activeKey}
+                onChange={(key) => {
+                  if (isAttendanceTabKey(key)) setTab(key)
+                }}
+              />
+            )}
+            {mounted.map((key) => {
+              const isActive = key === activeKey
+              return (
+                <div
+                  key={key}
+                  role="tabpanel"
+                  id={panelId(key)}
+                  aria-labelledby={
+                    showPills
+                      ? `attendance-${group.key}-tab-${key}`
+                      : `attendance-tab-${group.key}`
+                  }
+                  hidden={!isActive}
+                  tabIndex={0}
+                >
+                  {renderTab(key as AttendanceTabKey)}
+                </div>
+              )
+            })}
           </ShellItem>
         </ShellStagger>
       </div>

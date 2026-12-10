@@ -102,6 +102,9 @@ function startsGroup(criteria: Criterion[], col: number, type: ReportCardType): 
 /** Tinggi minimum baris header kelompok; tinggi nyata diukur agar sticky tetap pas saat label wrap. */
 const GROUP_ROW_HEIGHT = 28
 
+/** Identitas stabil untuk baris yang skornya belum terpetakan (tidak dialokasikan ulang). */
+const EMPTY_SCORES: (number | null)[] = []
+
 /** Lebar kolom kriteria: label lisan lebih panjang dari kolom raport biasa. */
 function criteriaWidth(type: ReportCardType, criterion: Criterion): number {
   if (type !== 'pondok_oral') return 76
@@ -238,7 +241,13 @@ interface ScoreRowProps {
   onUndo: () => void
   onRedo: () => void
   onPasteBlock: (row: number, col: number, text: string) => void
-  isCellDisabled?: (criterionKey: string) => boolean
+  /**
+   * Fungsi induk, dipanggil dengan `student.id` dari dalam baris. Dulu induk
+   * membuat closure baru per baris per render (`(key) => isCellDisabled(id, key)`);
+   * selain 450 alokasi per render, komparator memo tidak membandingkannya
+   * sehingga baris mempertahankan closure LAMA saat capaian juz berubah.
+   */
+  isCellDisabled?: (studentId: string, criterionKey: string) => boolean
 }
 
 const ScoreRow = memo(function ScoreRow({
@@ -399,7 +408,7 @@ const ScoreRow = memo(function ScoreRow({
             value={scores[col]}
             max={maxScore}
             type={type}
-            disabled={!canWrite || Boolean(isCellDisabled?.(criterion.key))}
+            disabled={!canWrite || Boolean(isCellDisabled?.(student.id, criterion.key))}
             label={`${student.name} ${criterion.label}`}
             cellId={`${rowIndex}-${col}`}
             onCommit={(value) => onCommitScore(student.id, criterion.key, value)}
@@ -537,7 +546,10 @@ function areRowPropsEqual(prev: ScoreRowProps, next: ScoreRowProps) {
     prev.onJumpNextIncomplete !== next.onJumpNextIncomplete ||
     prev.onUndo !== next.onUndo ||
     prev.onRedo !== next.onRedo ||
-    prev.onPasteBlock !== next.onPasteBlock
+    prev.onPasteBlock !== next.onPasteBlock ||
+    // Harus ikut dibandingkan: saat capaian juz santri berubah, fungsi ini
+    // berubah identitas dan sel juz yang tidak diuji harus ikut terkunci/buka.
+    prev.isCellDisabled !== next.isCellDisabled
   ) {
     return false
   }
@@ -600,6 +612,21 @@ export function EntryGrid({
     const input = gridRef.current?.querySelector<HTMLInputElement>(`[data-cell="${row}-${col}"]`)
     input?.focus()
   }, [])
+
+  // Matriks nilai dihitung SEKALI per render grid, bukan `criteria.map(...)` di
+  // dalam map santri. Untuk 40 santri × 15 kriteria itu 600 panggilan getScore
+  // per render; jumlahnya sama, tetapi tidak lagi dialokasikan di jalur render
+  // per baris sehingga lebih mudah dibaca dan diukur.
+  const scoresByStudent = useMemo(() => {
+    const map = new Map<string, (number | null)[]>()
+    for (const student of students) {
+      map.set(
+        student.id,
+        criteria.map((criterion) => getScore(student.id, criterion.key)),
+      )
+    }
+    return map
+  }, [students, criteria, getScore])
 
   const handlePasteBlock = useCallback(
     (row: number, col: number, text: string) => {
@@ -841,7 +868,7 @@ export function EntryGrid({
               key={student.id}
               student={student}
               rowIndex={row}
-              scores={criteria.map((criterion) => getScore(student.id, criterion.key))}
+              scores={scoresByStudent.get(student.id) ?? EMPTY_SCORES}
               criteria={criteria}
               type={type}
               maxScore={maxScore}
@@ -861,9 +888,7 @@ export function EntryGrid({
               onUndo={onUndo}
               onRedo={onRedo}
               onPasteBlock={handlePasteBlock}
-              isCellDisabled={
-                isCellDisabled ? (key) => isCellDisabled(student.id, key) : undefined
-              }
+              isCellDisabled={isCellDisabled}
             />
           ))}
         </tbody>

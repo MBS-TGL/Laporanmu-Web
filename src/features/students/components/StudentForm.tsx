@@ -67,6 +67,44 @@ function SectionTitle({ children }: { children: string }) {
   )
 }
 
+/**
+ * Field Kelas, dipisah ke komponen sendiri.
+ *
+ * Satu-satunya alasan `Form.useWatch('status')` ada di form ini adalah aturan
+ * "Kelas wajib kecuali alumni". Saat hook itu dipasang di komponen utama, SETIAP
+ * ketikan di 37 field me-render ulang seluruh form — karena useWatch di level
+ * form berlangganan ke semua nilai. Dengan memindahkannya ke sini, hanya field
+ * ini yang ikut berubah ketika `status` berubah.
+ */
+function ClassField({
+  form,
+  classes,
+  loading,
+}: {
+  form: ReturnType<typeof Form.useForm<StudentFormShape>>[0]
+  classes: { value: string; label: string }[]
+  loading: boolean
+}) {
+  const statusValue = Form.useWatch('status', form)
+  return (
+    <Col xs={24} sm={12}>
+      <Form.Item
+        name="class_id"
+        label="Kelas"
+        rules={[{ required: statusValue !== 'graduated', message: 'Kelas wajib dipilih' }]}
+      >
+        <Select
+          placeholder="Pilih kelas"
+          loading={loading}
+          options={classes}
+          showSearch
+          optionFilterProp="label"
+        />
+      </Form.Item>
+    </Col>
+  )
+}
+
 /** Baris guardian dikirim hanya bila ada minimal satu field terisi */
 function collectGuardians(fields?: GuardianFieldsShape): StudentGuardianInput[] {
   if (!fields) return []
@@ -98,8 +136,8 @@ export function StudentForm({ open, student, submitting, onCancel, onSubmit }: S
   const guardiansQuery = useStudentGuardians(student?.id, open && !!student)
   // Daftar kode existing (cached) — sumber validasi duplikat & generator kode
   const existingCodesQuery = useExistingStudentCodes(open)
-  // Alumni (status lulus) tidak punya class_id — kelas hanya wajib untuk siswa aktif
-  const statusValue = Form.useWatch('status', form)
+  // Alumni (status lulus) tidak punya class_id — kelas hanya wajib untuk siswa aktif.
+  // `useWatch`-nya tinggal di ClassField, bukan di sini: lihat komentar di sana.
 
   const handleRegenerateCode = () => {
     form.setFieldsValue({ registration_code: generateRegistrationCode(existingCodesQuery.data ?? []) })
@@ -386,21 +424,11 @@ export function StudentForm({ open, student, submitting, onCancel, onSubmit }: S
 
           <SectionTitle>Penempatan</SectionTitle>
 
-          <Col xs={24} sm={12}>
-            <Form.Item
-              name="class_id"
-              label="Kelas"
-              rules={[{ required: statusValue !== 'graduated', message: 'Kelas wajib dipilih' }]}
-            >
-              <Select
-                placeholder="Pilih kelas"
-                loading={classesQuery.isPending}
-                options={(classesQuery.data ?? []).map((c) => ({ value: c.id, label: c.name }))}
-                showSearch
-                optionFilterProp="label"
-              />
-            </Form.Item>
-          </Col>
+          <ClassField
+            form={form}
+            loading={classesQuery.isPending}
+            classes={(classesQuery.data ?? []).map((c) => ({ value: c.id, label: c.name }))}
+          />
 
           <Col xs={24} sm={12}>
             <Form.Item name="dorm_id" label="Asrama">

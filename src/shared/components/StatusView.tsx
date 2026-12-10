@@ -1,7 +1,5 @@
 import type { ReactNode } from 'react'
 import { Typography, theme } from 'antd'
-import { motion } from 'motion/react'
-import { EASE } from '../motion'
 
 export type StatusTone = 'neutral' | 'error' | 'warning'
 
@@ -51,10 +49,8 @@ export function StatusView({
   const tint = token[TONE_BG[tone]]
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.2, ease: EASE }}
+    <div
+      className="status-view-in"
       role={tone === 'error' ? 'alert' : undefined}
       style={{
         minHeight: fullscreen ? '100dvh' : '60vh',
@@ -135,6 +131,6 @@ export function StatusView({
 
         {children}
       </div>
-    </motion.div>
+    </div>
   )
 }
