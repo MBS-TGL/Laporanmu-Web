@@ -9,6 +9,11 @@
  * sudah cukup dan konsisten dengan rapor pondok
  * (`report-cards/print/fonts.ts` memakai Amiri juga).
  */
+// Subset `arabic` saja: halaman ini tidak menampilkan teks Latin dengan Amiri,
+// dan subset latin/latin-ext menambah 8 berkas yang tidak pernah dipakai.
+import '@fontsource/amiri/arabic-400.css'
+import '@fontsource/amiri/arabic-700.css'
+
 export const QURAN_AR_FONT = "'Amiri', 'Scheherazade New', 'Traditional Arabic', serif"
 
 /**

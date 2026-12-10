@@ -1,8 +1,9 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/plus-jakarta-sans'
-import '@fontsource/amiri/400.css'
-import '@fontsource/amiri/700.css'
+// Amiri (Arab) TIDAK diimpor di sini. Font itu hanya dipakai /quran dan rapor
+// (layar + cetak), sementara impor di entry memuat 12 berkas font arabic+latinext
+// ke CSS global setiap halaman. Pemakainya mengimpor sendiri subset `arabic`.
 import { AppProviders } from './core/providers'
 import { ErrorBoundary } from './shared/components/ErrorBoundary'
 import App from './App'

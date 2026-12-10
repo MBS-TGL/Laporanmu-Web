@@ -1,4 +1,15 @@
-/** Font stacks used across preview, print, and PDF — web fonts first for cross-platform parity. */
+/**
+ * Font stacks used across preview, print, and PDF — web fonts first for cross-platform parity.
+ *
+ * Impor subset `arabic` Amiri di sini (bukan di `main.tsx`) supaya berkas font
+ * Arab hanya terunduh bersama chunk rapor. Preview rapor merender teks Arab di
+ * layar (`RAPORT_AR_FONT`), jadi tanpa impor ini glyph jatuh ke serif sistem.
+ * Dokumen cetak & PDF tetap memakai Google Fonts di `RAPORT_FONT_LINKS`
+ * karena jendela cetak adalah dokumen terpisah.
+ */
+import '@fontsource/amiri/arabic-400.css'
+import '@fontsource/amiri/arabic-700.css'
+
 export const RAPORT_SERIF = "'Times New Roman', Times, serif"
 export const RAPORT_AR_FONT = "'Amiri', 'Arial Unicode MS', serif"
 export const RAPORT_SANS = "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif"

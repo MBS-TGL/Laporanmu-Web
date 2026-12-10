@@ -1,10 +1,18 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { App, Button, Select, Tooltip } from 'antd'
 import { AppstoreOutlined, SettingOutlined } from '@ant-design/icons'
 import { useFlag } from '../shared/hooks/useFeatureFlags'
 import { useProfile } from '../shared/hooks/useProfile'
 import { useEntityScope } from '../features/entities/hooks'
-import { EntityModal } from '../features/entities/EntityModal'
+
+// Modal kelola entity hanya terbuka setelah tombol ditekan, tetapi impor
+// statisnya menyeret `Modal` + `AppModal` + `Form` + `Switch` + `Popconfirm`
+// ke chunk awal. Lazy + mount-setelah-pertama-dibuka memindahkannya ke chunk
+// sendiri. Mount tetap (bukan `{open && ...}`) agar animasi masuk antd tidak
+// terpotong — pola yang sama dipakai ChatAssistant di Topbar.
+const EntityModal = lazy(() =>
+  import('../features/entities/EntityModal').then((m) => ({ default: m.EntityModal })),
+)
 
 /**
  * P5b Multi-entity — switcher lembaga di Topbar.
@@ -23,6 +31,7 @@ export function EntitySwitcher({ fullWidth = false }: EntitySwitcherProps) {
   const { profile } = useProfile()
   const { entities, entityId, switchEntity } = useEntityScope()
   const [manageOpen, setManageOpen] = useState(false)
+  const [modalMounted, setModalMounted] = useState(false)
 
   const isAdmin = profile?.role === 'developer' || profile?.role === 'admin'
 
@@ -81,7 +90,10 @@ export function EntitySwitcher({ fullWidth = false }: EntitySwitcherProps) {
             <Button
               type="text"
               icon={<SettingOutlined style={{ fontSize: fullWidth ? 14 : 16 }} />}
-              onClick={() => setManageOpen(true)}
+              onClick={() => {
+                setModalMounted(true)
+                setManageOpen(true)
+              }}
               aria-label="Kelola entity"
               style={{
                 width: fullWidth ? 28 : 36,
@@ -94,7 +106,11 @@ export function EntitySwitcher({ fullWidth = false }: EntitySwitcherProps) {
           </Tooltip>
         )}
       </div>
-      <EntityModal open={manageOpen} onClose={() => setManageOpen(false)} currentId={entityId} />
+      {modalMounted && (
+        <Suspense fallback={null}>
+          <EntityModal open={manageOpen} onClose={() => setManageOpen(false)} currentId={entityId} />
+        </Suspense>
+      )}
     </>
   )
 }

@@ -8,11 +8,13 @@ import { PublicGate } from '../shared/components/PublicGate'
 import { ProtectedRoute, PublicRoute } from '../shared/components/ProtectedRoute'
 import { RoleRoute } from '../shared/components/RoleRoute'
 import { ErrorBoundary } from '../shared/components/ErrorBoundary'
-import { LoginPage } from '../features/auth/LoginPage'
 
 // ─── Lazy pages ──────────────────────────────────────────────────────────────
 // Dashboard & landing juga lazy — recharts dan halaman publik tidak
 // ikut terunduh saat load awal aplikasi
+const LoginPage = lazy(() =>
+  import('../features/auth/LoginPage').then((m) => ({ default: m.LoginPage })),
+)
 const DashboardPage = lazy(() =>
   import('../features/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage })),
 )
@@ -41,8 +43,11 @@ const StudentsPage = lazy(() =>
 const AdmissionsPage = lazy(() =>
   import('../features/admissions/AdmissionsPage').then((m) => ({ default: m.AdmissionsPage })),
 )
-const TeachersPage = lazy(() =>
-  import('../features/teachers/TeachersPage').then((m) => ({ default: m.TeachersPage })),
+const EmployeesPage = lazy(() =>
+  import('../features/employees/EmployeesPage').then((m) => ({ default: m.EmployeesPage })),
+)
+const CurriculumPage = lazy(() =>
+  import('../features/curriculum/CurriculumPage').then((m) => ({ default: m.CurriculumPage })),
 )
 const ClassesPage = lazy(() =>
   import('../features/classes/ClassesPage').then((m) => ({ default: m.ClassesPage })),
@@ -235,8 +240,11 @@ const ALIAS_REDIRECTS: [path: string, to: string][] = [
   ['master/students', '/students'],
   ['master/students/archive', '/students/archive'],
   ['master/students/alumni', '/students/alumni'],
-  ['master/teachers', '/teachers'],
-  ['master/teachers/archive', '/teachers/archive'],
+  ['master/teachers', '/employees'],
+  ['master/teachers/archive', '/employees?tab=archive'],
+  ['teachers', '/employees'],
+  ['teachers/archive', '/employees?tab=archive'],
+  ['teachers/attendance', '/attendance?tab=employees'],
   ['master/classes', '/classes'],
   ['master/academic-years', '/academic-years'],
   ['master/subjects', '/subjects'],
@@ -283,9 +291,7 @@ const ALIAS_REDIRECTS: [path: string, to: string][] = [
   ['point-rules', '/discipline?tab=rules'],
   ['point-reports', '/discipline?tab=notes'],
   ['suspensions', '/discipline?tab=suspension'],
-  ['teaching-load', '/teachers?tab=workload'],
-  ['teachers/archive', '/teachers?tab=archive'],
-  ['teachers/attendance', '/attendance?tab=teachers'],
+  ['teaching-load', '/employees?tab=workload'],
   ['attendance/machines', '/attendance?tab=machines'],
   ['grades/leger', '/grades?tab=ledger'],
   ['report-cards/archive', '/report-cards?tab=archive'],
@@ -364,7 +370,7 @@ export const appRouter = createBrowserRouter([
   {
     path: '/login',
     element: <PublicRoute />,
-    children: [{ index: true, element: <LoginPage /> }],
+    children: [{ index: true, element: <ErrorBoundary>{page(<LoginPage />)}</ErrorBoundary> }],
   },
   // Pemulihan kata sandi: ditempatkan seperti /login agar tetap terbuka saat
   // maintenance. Supabase membuat sesi sementara dari tautan recovery.
@@ -388,7 +394,7 @@ export const appRouter = createBrowserRouter([
           { path: 'warnings', ...guarded('warning:read', <WarningsPage />) },
           { path: 'discipline', ...guarded('discipline:read', <DisiplinPage />) },
           { path: 'students', ...guarded('students:read', <StudentsPage />) },
-          { path: 'teachers', ...guarded('teachers:read', <TeachersPage />) },
+          { path: 'employees', ...guarded('employees:read', <EmployeesPage />) },
           { path: 'classes', ...guarded('classes:read', <ClassesPage />) },
           { path: 'academic-years', ...guarded('academic_years:read', <YearsPage />) },
           { path: 'organization', ...guarded('organization:read', <OrganizationPage />) },
@@ -396,6 +402,7 @@ export const appRouter = createBrowserRouter([
           // Modul opsional — bisa dimatikan via flag module.* (tab Pengaturan Developer)
           { path: 'inventory', ...guarded('inventory:read', <ModuleGuard flag="module.inventory"><InventoryPage /></ModuleGuard>) },
           { path: 'schedules', ...guarded('schedules:read', <ModuleGuard flag="module.schedules"><SchedulesPage /></ModuleGuard>) },
+          { path: 'curriculum', ...guarded('curriculum:read', <CurriculumPage />) },
           { path: 'halaqah', ...guarded('halaqah:read', <ModuleGuard flag="module.halaqah"><HalaqahPage /></ModuleGuard>) },
           { path: 'extracurricular', ...guarded('ekskul:read', <ModuleGuard flag="module.ekskul"><ExtracurricularPage /></ModuleGuard>) },
           { path: 'library', ...guarded('library:read', <ModuleGuard flag="module.library"><LibraryPage /></ModuleGuard>) },

@@ -1,14 +1,22 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Drawer, Grid, Layout } from 'antd'
-import { DebugPanel } from '../shared/components/DebugPanel'
 import { MaintenanceGate } from '../shared/components/MaintenanceGate'
 import { DetailProvider } from '../features/students/DetailProvider'
 import { useDocumentTitle } from '../shared/hooks/useDocumentTitle'
+import { useFlag } from '../shared/hooks/useFeatureFlags'
 import { BottomNav } from './BottomNav'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
 
 const { Sider, Content } = Layout
+
+// Panel debug developer hanya hidup saat flag `system.debug_mode` aktif, tetapi
+// impor statisnya menyeret `antd Table` (rc-table + rc-virtual-list) ke chunk
+// awal untuk fitur yang jarang dipakai. Lazy + gate flag memindahkannya ke
+// chunk sendiri yang baru diunduh ketika developer benar-benar membukanya.
+const DebugPanel = lazy(() =>
+  import('../shared/components/DebugPanel').then((m) => ({ default: m.DebugPanel })),
+)
 
 export function MainLayout() {
   useDocumentTitle()
@@ -16,6 +24,7 @@ export function MainLayout() {
   const isMobile = !screens.lg
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
+  const debugEnabled = useFlag('system.debug_mode', false)
 
   return (
     <DetailProvider>
@@ -66,7 +75,11 @@ export function MainLayout() {
         </Content>
       </Layout>
       {isMobile && <BottomNav onOpenMore={() => setDrawerOpen(true)} />}
-      <DebugPanel />
+      {debugEnabled && (
+        <Suspense fallback={null}>
+          <DebugPanel />
+        </Suspense>
+      )}
     </Layout>
     </DetailProvider>
   )
