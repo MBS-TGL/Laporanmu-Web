@@ -160,6 +160,17 @@ describe('StudentForm — data santri sebelumnya tidak boleh tertinggal', () => 
     expectCleared()
   })
 
+  it('placeholder blok orang tua memakai istilah Indonesia', async () => {
+    render(<SwitchHarness />)
+
+    await waitFor(() => expect(valueOf('guardian_fields_father_name')).toBe('Ayah Futihah'))
+    const placeholder = (id: string) =>
+      (document.getElementById(id) as HTMLInputElement).placeholder
+    expect(placeholder('guardian_fields_father_name')).toBe('Nama ayah')
+    expect(placeholder('guardian_fields_mother_name')).toBe('Nama ibu')
+    expect(placeholder('guardian_fields_guardian_name')).toBe('Nama wali')
+  })
+
   it('tidak membawa data saat modal ditutup lalu dibuka untuk santri lain', async () => {
     render(<ReopenHarness />)
 

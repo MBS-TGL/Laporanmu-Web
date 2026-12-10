@@ -44,10 +44,10 @@ const WAFA_LEVEL_OPTIONS = WAFA_LEVEL_ORDER.map((level) => ({
 }))
 
 /** Blok Orang Tua: nama path form `guardian_fields.<relation>.<field>` */
-const GUARDIAN_BLOCKS: { relation: GuardianRelation; label: string }[] = [
-  { relation: 'father', label: 'Data Ayah' },
-  { relation: 'mother', label: 'Data Ibu' },
-  { relation: 'guardian', label: 'Data Wali' },
+const GUARDIAN_BLOCKS: { relation: GuardianRelation; label: string; noun: string }[] = [
+  { relation: 'father', label: 'Data Ayah', noun: 'ayah' },
+  { relation: 'mother', label: 'Data Ibu', noun: 'ibu' },
+  { relation: 'guardian', label: 'Data Wali', noun: 'wali' },
 ]
 
 type GuardianFieldKey = 'name' | 'nik' | 'birth_year' | 'phone' | 'education' | 'occupation' | 'income_range' | 'address'
@@ -225,13 +225,13 @@ export function StudentForm({ open, student, submitting, onCancel, onSubmit }: S
   }
 
   /** Field form di dalam blok Collapse: name={['guardian_fields', relation, field]} */
-  function guardianBlock(relation: GuardianRelation) {
+  function guardianBlock(relation: GuardianRelation, noun: string) {
     const name = (field: GuardianFieldKey) => ['guardian_fields', relation, field] as const
     return (
       <Row gutter={16}>
         <Col xs={24} sm={12}>
           <Form.Item name={[...name('name')]} label="Nama">
-            <Input placeholder={`Nama ${relation}`} maxLength={120} />
+            <Input placeholder={`Nama ${noun}`} maxLength={120} />
           </Form.Item>
         </Col>
         <Col xs={24} sm={12}>
@@ -491,12 +491,12 @@ export function StudentForm({ open, student, submitting, onCancel, onSubmit }: S
           <Col span={24}>
             <Collapse
               ghost
-              items={GUARDIAN_BLOCKS.map(({ relation, label }) => ({
+              items={GUARDIAN_BLOCKS.map(({ relation, label, noun }) => ({
                 key: relation,
                 label,
                 // forceRender agar nilai field tetap terkirim walau blok tak dibuka
                 forceRender: true,
-                children: guardianBlock(relation),
+                children: guardianBlock(relation, noun),
               }))}
             />
           </Col>
@@ -595,7 +595,7 @@ export function StudentForm({ open, student, submitting, onCancel, onSubmit }: S
           </Col>
 
           <Col span={24}>
-            <Form.Item name="tags" label="Tags">
+            <Form.Item name="tags" label="Label">
               <Select
                 mode="tags"
                 placeholder="Ketik tag lalu Enter (contoh: hafizh, ukhuwah)"
