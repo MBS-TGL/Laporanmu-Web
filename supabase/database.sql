@@ -1,3 +1,23 @@
+-- ============================================================
+-- SNAPSHOT BASI — JANGAN DIPAKAI SEBAGAI ACUAN MIGRASI
+--
+-- File ini dump lama untuk konteks, BUKAN skema terkini.
+-- Sumber kebenaran skema: supabase/migrations/** (termasuk _archive/).
+--
+-- Kondisi terukur (2026-12-10):
+--   - tabel di sini 94, tabel di migrasi 147 -> 54 tabel tidak ada di sini
+--   - 0 policy, 0 function, 0 trigger -> seluruh RLS tidak terwakili
+--
+-- Konsekuensi nyata: migrasi 0124 ditulis berdasarkan file ini dan GAGAL pada
+-- percobaan pertama (`column "deleted_at" does not exist`), karena kolom hasil
+-- migrasi lanjutan memang tidak ada di sini.
+--
+-- Butuh kolom/tabel? Baca migrasinya, atau jalankan
+-- `node scripts/audit-migrations.mjs` yang menyusun skema dari SELURUH migrasi.
+--
+-- Dijaga oleh `src/shared/databaseSnapshot.test.ts`: banner ini wajib ada
+-- selama file masih tertinggal dari migrasi.
+-- ============================================================
 -- WARNING: This schema is for context only and is not meant to be run.
 -- Table order and constraints may not be valid for execution.
 
