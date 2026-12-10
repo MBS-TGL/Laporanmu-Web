@@ -493,6 +493,40 @@ export async function saveCocurricularScores(rows: CocurricularScoreInput[]): Pr
   })
 }
 
+export interface CocurricularStats {
+  activeDims: number
+  subDims: number
+  semesterScores: number
+  meetingScores: number
+}
+
+/** Angka ringkas untuk tab Pengaturan Nilai (menghormati RLS). */
+export async function fetchCocurricularStats(): Promise<CocurricularStats> {
+  const [dims, subs, semester, meeting] = await Promise.all([
+    supabase
+      .from('cocurricular_dims')
+      .select('id', { count: 'exact', head: true })
+      .eq('is_active', true)
+      .is('deleted_at', null),
+    supabase
+      .from('cocurricular_sub_dims')
+      .select('id', { count: 'exact', head: true })
+      .is('deleted_at', null),
+    supabase.from('cocurricular_scores').select('id', { count: 'exact', head: true }),
+    supabase.from('cocurricular_meeting_scores').select('id', { count: 'exact', head: true }),
+  ])
+  if (dims.error) throw dims.error
+  if (subs.error) throw subs.error
+  if (semester.error) throw semester.error
+  if (meeting.error) throw meeting.error
+  return {
+    activeDims: dims.count ?? 0,
+    subDims: subs.count ?? 0,
+    semesterScores: semester.count ?? 0,
+    meetingScores: meeting.count ?? 0,
+  }
+}
+
 // ─── Nilai kokurikuler per pertemuan ────────────────────────────────────────
 
 export interface CocurricularMeetingInput extends CocurricularScoreInput {

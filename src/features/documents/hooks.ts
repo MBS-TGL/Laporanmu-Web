@@ -7,6 +7,7 @@ import {
   fetchCocurricularDims,
   fetchCocurricularMeetingScores,
   fetchCocurricularScores,
+  fetchCocurricularStats,
   fetchProfileDimensions,
   fetchSubDims,
   moveSubDim,
@@ -118,7 +119,16 @@ export function useSaveDims() {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['cocurricular-dims'] })
       void qc.invalidateQueries({ queryKey: ['profile-dimensions'] })
+      void qc.invalidateQueries({ queryKey: ['cocurricular-stats'] })
     },
+  })
+}
+
+export function useCocurricularStats() {
+  return useQuery({
+    queryKey: ['cocurricular-stats'],
+    queryFn: fetchCocurricularStats,
+    staleTime: 30_000,
   })
 }
 
@@ -127,6 +137,7 @@ export function useSaveDims() {
 function invalidateSubDims(qc: ReturnType<typeof useQueryClient>, dimensionCode: string) {
   void qc.invalidateQueries({ queryKey: ['cocurricular-sub-dims', dimensionCode] })
   void qc.invalidateQueries({ queryKey: ['profile-dimensions'] })
+  void qc.invalidateQueries({ queryKey: ['cocurricular-stats'] })
 }
 
 export function useSubDims(dimensionCode: string | null) {
@@ -201,7 +212,10 @@ export function useSaveCocurricularScores() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (rows: CocurricularScoreInput[]) => saveCocurricularScores(rows),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['cocurricular-scores'] }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['cocurricular-scores'] })
+      void qc.invalidateQueries({ queryKey: ['cocurricular-stats'] })
+    },
   })
 }
 
@@ -224,6 +238,9 @@ export function useSaveCocurricularMeetingScores() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (rows: CocurricularMeetingInput[]) => saveCocurricularMeetingScores(rows),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['cocurricular-meeting-scores'] }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['cocurricular-meeting-scores'] })
+      void qc.invalidateQueries({ queryKey: ['cocurricular-stats'] })
+    },
   })
 }
