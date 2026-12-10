@@ -6,6 +6,133 @@ File hidup untuk agent: catat **keputusan arsitektur** (dengan tanggal), **gotch
 
 ## Keputusan arsitektur
 
+### 2026-12-08: Boost performa — gerbang ukur, entry bersih, query agregat di DB
+
+Pemicu: pertanyaan pemilik soal "migrasi ke Rust" dan "berapa persen beda performa". Jawabannya bukan pindah bahasa (framework hanya ~9% payload; 78% kode adalah React+antd), melainkan memangkas jalur awal, render hot path, dan query. Baseline diukur, bukan ditebak.
+
+- **Alat ukur baru**: `scripts/measure-bundle.mjs` (Node murni, tanpa dependency). Membaca `dist/index.html`, menghitung raw + gzip level 9 untuk setiap aset first-load, dan memisahkan **entry inti** (`<script type="module">`) dari **chunk preload**. Entry inti = yang harus dieksekusi sebelum React render; chunk preload paralel dan tidak memblokir. Ini penting: setelah perbaikan, entry inti turun jauh lebih tajam daripada total.
+- **Baseline terukur (sebelum)**: entry JS 812,9 KB raw / 252,8 KB gz + chunk preload (TextArea 137,2 + select 23,9 + react 42ish) = **555,5 KB gz total**, CSS 9,2 KB gz, **64 chunk di-preload**.
+- **Sesudah**: entry inti 345,5 KB raw / **107,0 KB gz** (−58% dari entry lama 252,8), total preload **482,5 KB gz**, CSS **8,5 KB gz**. `tsc` 0, eslint 0, 1065 test lulus.
+- **Bocor yang ditutup** (semua impor statis untuk UI yang hanya hidup setelah klik):
+  - `MainLayout.tsx` mengimpor statis `DebugPanel` → menyeret `antd Table` (rc-table + rc-virtual-list) ke entry, padahal panelnya `return null` kecuali flag `system.debug_mode`. Kini `lazy()` + gate flag.
+  - `EntitySwitcher.tsx` mengimpor statis `EntityModal` → menyeret `Modal` + `AppModal` + `Form` + `Switch` + `Popconfirm`. Kini `lazy()` dengan **pola mount-setelah-pertama-dibuka** (`modalMounted`), bukan `{open && ...}` — pola yang sama dengan `ChatAssistant` karena render kondisional merusak animasi antd.
+  - `LoginPage` adalah satu-satunya route yang masih statis di `router.tsx`. Dijadikan lazy; ini yang membebaskan chunk antd berat (DatePicker/Upload/ColorPicker) dari preload entry.
+- **Font**: Amiri dipindah dari `main.tsx` ke pemakainya (`quran/arabicFont.ts` dan `report-cards/print/fonts.ts`), subset `arabic` saja. Sebelumnya 12 berkas (arabic + latin + latin-ext, woff + woff2) masuk CSS global semua halaman. CSS turun 9,2 → 8,5 KB gz.
+- **Subset Plus Jakarta TIDAK dipangkas** (koreksi dari rencana awal): `@fontsource-variable` memakai `unicode-range`, jadi browser hanya mengunduh subset yang karakternya dipakai. Memangkas cyrillic/vietnamese menghemat byte CSS, **bukan** byte jaringan. Tidak sepadan dengan risikonya; dicatat agar tidak dicoba lagi.
+- **`motion` masih di chunk `react`** (terverifikasi: `ProjectionNode`, `whileHover`, `layoutId`). Keluar dari entry inti, tetapi masih di preload karena `Sidebar` (selalu tampil) memakainya. Rencana mengganti ke CSS transition dibatalkan untuk putaran ini: `Sidebar` memakai `layoutId` rail indigo yang butuh pengukuran FLIP; menggantinya adalah pekerjaan visual berisiko yang harus diverifikasi mata pemilik, bukan uji otomatis.
+- **RPC agregat `student_stats()` (migration 0126)**: `fetchStudentStats` dulu menarik **seluruh** `students` aktif (19 kolom + embed classes) + **seluruh** `reports` seminggu, lalu mengagregasi di browser. Kini satu RPC `security invoker` (RLS SELECT tetap berlaku, isolasi entity tidak berubah). Klien memakai RPC lebih dulu dan **jatuh ke implementasi lama** bila RPC tidak ada, supaya tidak ada jendela rusak saat deploy.
+- **Angka wajib sinkron klien ↔ SQL**: `RISK_THRESHOLD = -30` (`students/api.ts:62`) dan `CRITICAL_CHECKS` (`completeness.ts`: NISN, NIK, Telepon, Alamat, Nama wali). Keduanya ditulis eksplisit di 0126 dengan komentar silang. Kalau daftar itu berubah di klien, **ubah juga di RPC**, jika tidak chip statistik dan filter "belum lengkap" akan berbeda angka.
+- **Index (0124) diturunkan dari query nyata, bukan tebakan**: `student_attendance(class_id, year, month)` (sebelumnya tanpa class_id sama sekali), `reports(student_id, reported_at)`, `students(total_points)`, `students(graduation_year)`, `spp_obligations/spp_payments(entity_id, created_at)`, `leave_permits(created_at)`, `official_letters(issued_date)` (index lama butuh `direction` yang tidak dipakai query), `gate_logs(direction, scanned_at)`, `mutabaah_logs(entity_id, log_date)`, `tahfidz_records(student_id, recorded_at)`.
+- **Trigram (0125)**: semua `ilike '%x%'` adalah seq scan. `pg_trgm` dipasang di schema `extensions` (README migrasi aturan 6) dan operator class dikualifikasi `extensions.gin_trgm_ops`. Index dibuat hanya untuk kolom yang benar-benar dicari: `students.name/registration_code/nisn`, `counseling_logs.complaint`, `books.title`. Tambah satu per satu setelah `EXPLAIN`, jangan borongan.
+- **Bug korektness yang ikut diperbaiki** (bukan sekadar perf):
+  - `counseling/api.ts` membangun query tanpa `{ count: 'exact' }`, sehingga `total` selalu 0 dan pagination daftar BK tampil kosong. Sekarang `buildFilteredQuery(filters, withCount)`.
+  - Query key rapor memakai `studentIds.length` + `studentIds[0]`: dua rombel berbeda dengan jumlah dan id pertama sama **berbagi cache**, sementara `queryFn` menutup array lain → data kelas salah tampil. Diganti sidik jari (`monthlyRowsKey`/`semesterRowsKey`) yang diekspor agar `InputPage` membangun key yang sama untuk `setQueryData`. Ini penting: key `InputPage` yang dibangun manual dulu bisa menyimpang.
+  - `finance/api.ts` memfilter tahun ajaran di JS setelah menarik 2.000 baris; sekarang lewat embed `!inner` + `.eq('obligation.academic_year_id', ...)`.
+  - `useNotifications` menjalankan 6 query setiap `visibilitychange` (pindah tab bolak-balik = 6 request/klik). Kini dibatasi ambang `POLL_INTERVAL`.
+- **Gerbang cipta**: script ukur sengaja **melaporkan** temuan modul berat di chunk preload tanpa menggagalkan build. Yang menggagalkan (`--check`) hanya modul berat di entry inti + budget ukuran. Alasannya: `react`/`select` selalu preload dan itu wajar; yang tidak boleh adalah kode tabel/motion masuk entry lagi.
+- **Migrasi 0124 GAGAL pada percobaan pertama** (`column "deleted_at" does not exist`). Akar: file itu ditulis dari `supabase/database.sql`, yang merupakan snapshot lama dan **tidak memuat** kolom hasil migrasi lanjutan. Koreksi dan aturan baru:
+  - `supabase/database.sql` **BUKAN** sumber kebenaran skema. Sumbernya `supabase/migrations/**` (termasuk `_archive/`).
+  - Tiga tabel sengaja **tanpa** `deleted_at`: `spp_payments` (dinyatakan eksplisit di `_archive/0046_keuangan_spp.sql:104`), `leave_permits`, dan `reports` (append-only). `student_attendance` juga tanpa `deleted_at` (lihat `_archive/0054_subject_attendance.sql:10`). Index partial `where deleted_at is null` **hanya** boleh untuk tabel yang benar-benar punya kolom itu.
+  - `gate_logs` memakai **`occurred_at`**, bukan `scanned_at` (`0005_gate.sql`). `spp_payments` memakai `paid_at`, bukan `created_at`.
+  - Kolom `entity_id` untuk banyak tabel **tidak ada** di `create table` aslinya; ia ditambahkan `_archive/0092_multitenant_hardening.sql`.
+  - Enum `student_status` di-rename `0021_english_naming.sql` (`aktif`→`active`, `lulus`→`graduated`). Jadi `status = 'active'` benar, meski `create table` menulis `'aktif'`.
+  - `books` **tidak** dicari lewat `ilike` (pencariannya di Select klien, `library/components/BookForm.tsx:94`), jadi tidak butuh index trigram.
+  - `mutabaah_logs` sudah punya `mutabaah_entity_date_idx` sejak `_archive/0103_five_tabs.sql:39`; index baru akan menduplikasi.
+- **Alat audit baru `scripts/audit-migrations.mjs`**: membangun peta `tabel → kolom` dari SELURUH file migrasi (`create table` + `alter table … add column`), lalu memeriksa setiap kolom yang dirujuk index, badan RPC, dan — sejak percobaan kedua — **cakupan kolom antar-CTE**. Dijalankan dengan `node scripts/audit-migrations.mjs`. **Jalankan sebelum menyerahkan migrasi apa pun.**
+  - Uji alat ini wajib: suntik bug yang diketahui (hapus `s.class_id` dari CTE) lalu pastikan muncul TEPAT satu kegagalan. Tanpa uji suntik, alat bisa "LULUS" karena tidak memeriksa apa pun — itu yang terjadi dua kali di sesi ini.
+  - **Pelajaran regex untuk SQL:** `select([\s\S]*?)from\s+(\w+)` TIDAK bisa dipakai memeriksa subselect bertingkat; ekspansi malas menelan subselect di dalamnya sehingga daftar pilih berisi tanda kurung dan pemeriksaan dilewati. Yang benar: pemindai karakter yang melacak kedalaman kurung (`scanWords`/`depthAt`/`collectSelects` di file itu).
+  - **Gotcha SQL:** `is not distinct from x` memakai kata `from` sebagai OPERATOR. Pemindai yang mencari klausa FROM harus melewati `from` yang didahului `distinct`, jika tidak `select ... from tabel where a is not distinct from b` salah dianggap bersumber `b` (menghasilkan positif palsu).
+  - `from a, b` (cross join) harus diperiksa terhadap GABUNGAN kolom kedua sumber, bukan sumber pertama saja.
+- **Paritas RPC vs klien (`supabase/tests/student_stats_parity.sql`)**: menghitung ulang setiap metrik dengan logika klien lalu membandingkan dengan `student_stats()`. Semua baris harus `SAMA`. Yang dibandingkan untuk `topPerformer`/`worstClass`/`worstCompleteness` adalah ADA/TIDAK ADA-nya, karena yang berisiko menyimpang adalah syarat kapan objek itu diisi.
+- **Dua koreksi RPC setelah migrasi diterapkan** (0126 perlu dijalankan ulang; `create or replace` aman berulang):
+  - `topPerformer` hanya diisi bila ada poin > 0 (klien: `> (topPerformer?.points ?? 0)`), bukan sekadar poin tertinggi.
+  - Kelengkapan memakai `nullif(btrim(x), '') is not null`, bukan `is not null`: klien memakai truthiness JS sehingga `''`/whitespace = belum lengkap. Form menormalkan `''` → `null`, **tetapi impor Excel tidak**, jadi `is not null` saja akan membuat `incompleteCount` berbeda setelah impor.
+- **`reports` memakai `reported_at`**, bukan `created_at`; klien `fetchStudentStats` diselaraskan agar angka fallback = angka RPC.
+
+### 2026-12-10: Phase 2 render hot path — tiga klaim plan terbukti salah
+
+Tiga perbaikan dari plan tidak dikerjakan karena setelah membaca kode, premisnya tidak benar. Ini dicatat supaya tidak diulang.
+
+- **`EntryGrid` memo TIDAK mati.** Plan menyebut `scores={criteria.map(...)}` mematikan `memo(ScoreRow)`. Ternyata `areRowPropsEqual` sudah membandingkan `scores` **elemen per elemen**, jadi array baru tidak menembus memo selama isinya sama. Yang benar-benar bocor: `isCellDisabled` tidak ikut dibandingkan sama sekali, padahal induk membuat closure baru per baris (`(key) => isCellDisabled(id, key)`). Akibatnya baris mempertahankan closure LAMA saat capaian juz berubah → sel yang seharusnya terkunci tetap bisa diketik. Perbaikan: `isCellDisabled` diteruskan sebagai fungsi induk utuh (`(studentId, key) => ...`), dipanggil dengan `student.id` dari dalam baris, dan **ditambahkan ke komparator**. Alokasi closure 40/baris per render ikut hilang.
+- **`PrintCard` TIDAK selalu di DOM.** Plan menyebut semua kartu rapor ter-mount. Faktanya sudah digerbangi `printTarget && printStudents.length > 0` (`PreviewPage.tsx:1461`). Tidak diubah.
+- **`PreviewPage` tidak boleh ditambah `useMemo` sembarangan.** File ini terkena `react-hooks/preserve-manual-memoization` (eslint-plugin-react-hooks v7). Pola yang dipakai: **fungsi biasa + cache eksplisit**, bukan `useMemo`. Contoh nyata: `criteriaCache` (Map per tanda juz) dan `indexById` dibangun sekali di render. Ini menurunkan alokasi `getPrintCriteria*` dari 2×N menjadi jumlah juz unik.
+
+Perubahan yang jadi:
+
+- **ExamPage**: `PaletteGrid` → `memo`. Ini yang paling besar: tick hitung mundur 1 detik membangun ulang 3 instance × ~150 tombol setiap detik. Ketiga `onPick` dijadikan `useCallback` stabil (`pickQuestion`, `pickFromDrawer`, `pickFromReview`) — tanpa itu memo tembus. Hitungan `answeredCount`/`flaggedCount` digabung jadi satu pass `useMemo`.
+  - **Gotcha**: hook-hook ini awalnya kutulis setelah blok `if (!examValid) return`, dan lint `rules-of-hooks` menangkapnya. Saat memindahkan hook ke komponen yang punya early return, taruh SEMUA hook sebelum return pertama.
+- **EntryGrid**: `scoresByStudent` Map dihitung sekali per render (bukan `.map` di dalam map santri), `EMPTY_SCORES` sebagai identitas stabil, dan `memo`/komparator diperbaiki seperti di atas.
+- **PreviewPage**: search di-`useDebounce(250)` — input tetap responsif, dua pass O(santri × kriteria) tidak lagi jalan tiap ketikan. `criteriaCache` per tanda juz. `indexById` menggantikan empat `students.indexOf()`/`findIndex()` yang O(n²) saat mencetak satu kelas.
+- **StudentForm**: `Form.useWatch('status')` dipindah dari root ke komponen `ClassField` (satu-satunya pemakainya, untuk aturan "Kelas wajib kecuali alumni"). Sebelumnya `useWatch` di level form berlangganan ke SEMUA nilai, sehingga setiap ketikan di 37 field me-render ulang seluruh form.
+- **AttendancePage**: `distData`/`distTotal` di-`useMemo`; `filledToday` diganti `reduce` satu pass tanpa array perantara. `useMemo` untuk `filledToday` DITOLAK `preserve-manual-memoization` (dependensi objek turunan) — sesuai aturan proyek, tidak dipaksa dengan `eslint-disable`.
+
+
+### 2026-12-10: Phase 3c — agregat server (dashboard, inventori, kelas, insights)
+
+Tujuan: menghapus pola "tarik seluruh baris lalu agregasi di browser". Semua memakai `security invoker` sehingga RLS tetap berlaku, dan **semua punya fallback ke query lama** agar tidak ada jendela rusak bila migrasi belum diterapkan di suatu lingkungan.
+
+- **`0128_dashboard_stats.sql`** — tiga fungsi:
+  - `dashboard_counts()` → satu panggilan untuk 4 kartu dashboard (students/employees/classes/dorms). Sebelumnya empat `count: 'exact', head: true` terpisah = empat round-trip.
+  - `inventory_stats()` → menggantikan scan seluruh `inventory_items` + `filter`/`reduce` di JS.
+  - `class_gender_counts()` → satu baris per kelas, menggantikan scan `students (class_id, gender)`.
+- **`0129_insights_overview.sql`** — 17 CTE menghasilkan satu baris JSON untuk seluruh `InsightsSnapshot` (classSizes, dormOccupancy, dormNegative, riskBreakdown, reportsDaily 14 hari, tabungan, buku terlambat, suspensi).
+  - **Ambang berbeda**: Insights memakai `-25`, chip halaman Santri memakai `-30`. Jangan diseragamkan tanpa keputusan produk.
+  - Urutan `classSizes` di SQL leksikografis ("10A" sebelum "9A"); klien mengurutkan ulang dengan `localeCompare(..., { numeric: true })` setelah menerima RPC agar urutan tampilan tidak berubah.
+- **Gotcha `employees` vs `teachers`**: migrasi `0127` me-rename tabel, tetapi urutan penerapan antar-lingkungan bisa berbeda. `dashboard_counts()` memilih tabel lewat `to_regclass()` dan `execute`, bukan mengandaikan salah satu — kalau tidak, fungsi **gagal dibuat** (42P01) di lingkungan yang belum menjalankan 0127.
+- **Gotcha `suspensions.status`**: `create table` menulis default `'aktif'`, tetapi `0021_english_naming.sql` mengubah datanya menjadi `'active'`. RPC dan klien sama-sama memakai `'active'`.
+- **Batas alat audit (penting)**: `scripts/audit-migrations.mjs` memeriksa (a) kolom tabel lewat alias — menangkap `st.nisnX`, dan (b) kolom polos pada daftar SELECT terhadap CTE sumbernya — menangkap `class_id` yang hilang. Ia **tidak** memeriksa referensi beralias ke CTE (`sw.poin`), karena regex global tidak sadar cakupan blok: `from hari h` dan `) h on ...` dianggap alias yang sama. Percobaan menambahkannya menghasilkan positif palsu, jadi dibatalkan dan dicatat. Untuk referensi beralias CTE, verifikasi manual + tes paritas.
+- **Kesalahan proses yang terulang**: saat memindahkan `fetchActiveCount` ke dalam `fetchDashboardCounts`, helper lama ikut terhapus padahal masih dipakai fallback — `tsc` menangkapnya. Pelajaran: mengganti blok kode besar, sisakan fallback utuh lebih dulu, baru hapus.
+
+### 2026-12-10: Keadaan data saat ini — semua nol operasional itu SAH
+
+Diverifikasi langsung di database (2026-12-10). Jangan menganggap angka 0 ini sebagai bug performa; sudah dicek dan memang kosong.
+
+| Tabel | Baris |
+|---|---|
+| `reports` | 0 |
+| `tahfidz_records` | 0 |
+| `savings_accounts` | 0 |
+| `book_loans` | 0 |
+| `suspensions` | 0 |
+| `students.total_points <> 0` | 0 (dari 207 santri aktif) |
+
+Konsekuensinya, dan ini **bukan** cacat RPC:
+
+- `insights_overview()` mengembalikan 0 untuk `reports7d`, `reportsDaily`, `tahfidz7d`, `savingsBalance`, `booksOverdue`, `suspensionsActive`.
+- `avgPoints` = 0 dan `riskCount` = 0 di semua kelas; `riskBreakdown` menaruh seluruh 207 santri di "Sehat".
+- `student_stats()` memberi `trend7d` null, `topPerformer` null, `worstClass` null.
+- **Jalur hitung `avgPoints` belum pernah dieksekusi dengan nilai bukan-nol**, jadi kesetaraannya dengan `Math.round` klien BELUM terbukti — baru "tidak bertentangan". Jangan klaim lebih dari itu sebelum ada data poin nyata.
+
+**Utang data (bukan performa):** `studentNoNisn` = 41, `studentNoPhone` = 50, `incompleteCount` = 56 pada `student_stats`. Puluhan santri hasil impor belum lengkap field inti; berdampak ke rapor, kartu santri (NIS/NISN), portal wali, dan pengiriman rapor via WhatsApp.
+
+### 2026-12-08: Dua jenis kartu santri (portal & pelajar) dari satu alur cetak
+
+- **Permintaan**: kartu santri seperti contoh kartu pelajar sekolah (header brand, foto, NIS, kelas, tahun ajaran, barcode). Ditawarkan sebagai **opsi kedua**, bukan menggantikan kartu portal yang dipakai wali.
+- **Satu alur, dua tampilan**: `CardModal` tetap satu pintu (`students/components/CardModal.tsx`). Radio `CardKind = 'portal' | 'pelajar'` memilih komponen; pemilih cakupan tetap `CardsModal`. Mesin cetak tidak disentuh: ID-1 85,6×54 mm, A4 10 kartu/lembar, portal ke `<body>` saat `printing-student-cards`. Aksi PIN hanya tampil untuk kartu portal (PIN = kunci portal; kartu pelajar tidak memuat PIN).
+- **Kartu pelajar**: `StudentIdCard` di `components/StudentCards.tsx`; isi NIS (fallback NISN), kelas, tahun ajaran, barcode Code128 NIS. Helper murni di `students/card.ts` (`barcodeValue`, `formatCode`, `yearLabel`, `checkUrl`) supaya bisa diuji tanpa render.
+- **Tahun ajaran = tahun aktif sekolah** (`useActiveYear`), satu nilai untuk seluruh lembar. Tahun per santri (`student_enrollments`) sengaja tidak dipakai: satu lembar cetak bisa berisi banyak angkatan dan query tambahan itu bisa kosong.
+- **Identitas sekolah dari `school_settings`** (`useSchoolSettings`): nama + `logo_url`. Tanpa logo → `BankOutlined`, bukan logo karangan (R-23). Warna **indigo #4f46e5** dari `DESIGN.md`, **bukan** biru + logo buku + watermark "Cazhcards" dari gambar contoh (R-30).
+- **Dependency baru**: `jsbarcode` untuk Code128. Instalasi `npm install jsbarcode --save` sempat **memangkas devDependency** (`vite` hilang dari `node_modules`) karena env `NODE_ENV=production`; dipulihkan dengan `npm install --include=dev`. Ingat pola ini saat menambah dependency.
+- **Gotcha jsbarcode**: merender ke elemen canvas/SVG; di React wajib `useEffect` + `ref`. Pakai SVG (bukan canvas) agar tajam saat cetak dan rasionya tidak dipaksa gepeng oleh CSS.
+- **Kelas CSS digeneralisasi**: `.student-id-card-avatar` → `.student-card-avatar`, kepala kartu kini flex berbrand (`.student-card-head-*`). Aturan `@media print` ikut diperbarui.
+- **BUG versi pertama (dilihat pemilik, 2026-12-08) — tiga cacat, satu akar**: (1) header tidak berwarna dan judul jatuh ke baris kedua; (2) barcode meluber dan angka NIS terpotong; (3) label "Tahun Ajaran" pecah dua baris. Akar (1): komponen memakai `student-card-head` sementara CSS mendefinisikan `.student-id-card-head` — **tidak ada yang gagal**, gaya hanya hilang. Akar (2): canvas dipaksa `width:100%` + `height:12mm` sehingga diregangkan dan dipotong; kini SVG dengan ukuran intrinsik, CSS hanya `max-width`/`max-height`. Akar (3): kolom label 13mm terlalu sempit untuk "Tahun Ajaran"; label jadi "Tahun" dan kolom 11mm.
+- **Penjaga baru `cardCss.test.ts`**: setiap kelas `student-*` yang dipakai `CardModal`/`StudentCards`/`NisBarcode` wajib punya definisi di `index.css`. Sumber komponen dibaca `?raw` (berkas `.tsx`), CSS dibaca lewat `fs` karena `import '*.css?raw'` mengembalikan modul **kosong** di Vite (semua asersi jadi `false`, bukan lolos). File itu memakai `// @vitest-environment node` (jsdom memblokir `node:fs`). Terbukti menangkap bug aslinya: 20× gagal sebelum diperbaiki.
+- **Larangan yang hampir kulanggar**: `setState` di dalam `useEffect` pada `NisBarcode` ditolak `react-hooks/set-state-in-effect`. Dihapus; kegagalan encode cukup dibiarkan kosong karena NIS tetap tercetak di baris identitas.
+- **`checkUrl` tidak lagi melempar di luar browser**: `window` dibaca dengan guard, sehingga pratinjau/uji Node tidak gagal `window is not defined`.
+- **Verifikasi**: `tsc` 0, eslint 0, `npm test src/features/students` 123/123. Pratinjau statis (render + `index.css` asli, screenshot `agent-browser`) membuktikan header indigo satu baris dan label tidak pecah. **Barcode & QR hanya digambar di klien (`useEffect`)**, jadi pratinjau statis tidak bisa membuktikannya — cek cetak A4 sungguhan tetap perlu oleh pemilik.
+- **Revisi pemilik (2026-12-08, setelah lihat hasil cetak)**: Tahun Ajaran → **NISN** (tahun berubah tiap tahun, NIS/NISN tidak); kelas dipendekkan jadi `9C`; barcode **bukan** NIS lagi melainkan **kode registrasi** (NIS tidak dijamin unik → dua kartu bisa ber-barcode sama); ditambah **TTL, Jenis Kelamin, Alamat**. Enam baris + footer barcode dipadatkan (head 1,9mm, body 2mm, gap baris 0,15mm) dan footer turun ke ~12mm.
+- **Gotcha locale (ditemukan lewat tes)**: `antd` ber-locale `id_ID`, tetapi **dayjs tidak**, sehingga `dayjs().format('MMMM')` mencetak "May" di dokumen resmi. Diperbaiki di `core/providers.tsx` (`dayjs.locale('id')` + import `dayjs/locale/id`); `birthLine` juga menyetel `.locale('id')` eksplisit agar hasil cetak tidak bergantung urutan impor. Dampak global: semua tampilan tanggal berbahasa Inggris di app ini ikut benar.
+- **Cara mengukur, bukan menebak**: overflow footer/barcode diukur lewat `agent-browser eval` (`getBoundingClientRect()`) di pratinjau statis. Tanda **minus** = masih di dalam batas; angka positif = terpotong. Ini menangkap barcode yang melewati footer 4 px saat teksnya belum terlihat terpotong di screenshot.
+- **`shortClassName` dipindah ke `shared/utils/className.ts`** dan dipakai kartu + nomor rapor. Bug lama: `'12 IPS 1'` → `12I` ("IPS" dibaca sebagai huruf kelas); diperbaiki dengan batas kata `(?![A-Za-z])`.
+- **Kop 3 baris + tanda tangan (2026-12-08, revisi pemilik)**: kop jadi logo sekolah kiri / "KARTU PELAJAR" + nama sekolah + alamat sekolah di tengah / logo lembaga kanan. Data baru lewat migrasi **0123** (`school_town`, `agency_logo_url`, `resolve_signer` mengembalikan `nbm`). Label "Santri" di foto dihapus (menutupi foto). Footer berlatar/border dihapus — barcode dan blok TTD kini **mengambang** di bawah data diri.
+- **BUG Title Case merusak akronim**: `'MBS Tanggul'` → `Mbs Tanggul`, `'RT 01/RW 01'` → `RT 01/Rw 01`. `toTitleCase` kini mempertahankan kata ALL-CAPS 2–5 huruf (MBS/MTS/NBM) dan mencocokkan RT/RW per potongan kata yang memuat `/`. Ditemukan oleh tes render, bukan typecheck.
+- **Ukuran kartu TIDAK dibesarkan**: 85,6 × 53,98 mm (ID-1, standar KTP/ATM) adalah ukuran baku kartu pelajar; printer kartu & holder lanyard mengikuti ukuran ini. Mencetak 8 per A4 tidak mengubah ukuran kartu — hanya menyisakan kertas kosong lebih banyak; A4 saat ini memuat 10 (2×5).
+- **Verifikasi**: 400/400 tes (students + organization + report-cards), `tsc` 0, eslint 0. Geometri diukur di browser: kartu 204 px, kop 42 px, body 118,8 px, area bawah 43,4 px — tidak ada overflow.
+- **Dua celah yang ditutup setelah pertanyaan pemilik "unggah logo di bagian mana?"**: (1) `agency_logo_url` tadinya hanya kolom URL yang harus diketik; sekarang baris "URL logo lembaga (kanan kop)" di tab **Identitas (Desain Rapor)** punya tombol **Unggah** yang memakai `LogoModal` + `uploadReportLogo` (bucket `report-logos`, kompresi otomatis). Tidak menambah slot ketiga di `LogoSlot` — itu akan merambat ke `LogoConfigPair`/`defaultLogoConfig`/seluruh kop rapor dengan risiko regresi besar untuk satu tombol. (2) **`CardModal` belum mengoper data kop/ttd sama sekali**, jadi mengisi pengaturan pun tidak berpengaruh. Sekarang ia mengoper `schoolAddress`, `institutionLogoUrl`, `printLocation`, `printDate` (hari cetak, format Indonesia), dan `principalName`/`principalNbm` dari `useActiveSigners()` (RPC `resolve_signer`). Bila jabatan belum ditetapkan, kartu mencetak garis kosong — bukan nama karangan.
+- **Pelajaran**: prop yang ada di komponen ≠ data yang sampai. Setelah menambah prop baru, periksa pemanggilnya (`grep` nama prop di komponen induk). Tes render komponen langsung tidak akan menangkap prop yang tidak pernah dioper.
+- **Logo kop diperbesar + preset logo lembaga dihapus (2026-12-08)**: crest 6,8 → **8 mm**, logo 5,4 → **6,4 mm** (ikon 4,8 mm). Kop jadi 12 mm; diukur di browser: kartu 204 px, kop 45,3 px, crest 30,2 px, body 122,3 px, area bawah 36,6 px, tanpa overflow. Kelas `student-card-head-crest`/`-logo` hanya dipakai kartu pelajar, jadi kop rapor tidak terpengaruh.
+- **BUG: logo kiri dan kanan kembar.** Tombol Unggah logo lembaga membuka `LogoModal` yang menampilkan mode **"Preset lokal"** berisi logo **sekolah** (`/logos/logo-mbs.png`, `logo-smp`, `logo-sma`), sehingga logo lembaga mudah terisi logo sekolah lagi. Diperbaiki dengan prop `hidePresets` pada `LogoModal` (default `false`, jadi kop rapor tidak berubah); slot logo lembaga kini hanya punya mode **Upload/URL** dan **Sembunyikan**.
+
 ### 2026-12-08: RBAC ditegakkan di DB, role kustom bisa dipakai, gating UI berbasis izin
 
 - **Celah yang dilaporkan**: sistem role "sudah bekerja?" Ternyata dua cacat nyata. (1) `profiles.role` bertipe enum `app_role`, jadi tombol "Tambah Role" menyimpan key ke tabel `roles` tetapi **menetapkannya ke akun gagal** dengan error tipe Postgres — fitur role kustom praktis mati. (2) `role_permissions` hanya dibaca klien; semua RLS memakai role keras (`is_staff_writer()`/`has_any_role`), sehingga izin yang dicabut di tab Peran **tidak menolak API langsung** — tombol hilang, data tetap bisa dihapus lewat REST.
@@ -2776,4 +2903,88 @@ File hidup untuk agent: catat **keputusan arsitektur** (dengan tanggal), **gotch
 - **Jangan hapus import `usePermissions`/`useState` saat mengganti blok filter** — dua kali kejadian di sesi ini (`ObligationsTab`, `AssignmentsTab`, `KelompokTab`), langsung tertangkap `tsc`/eslint. Jalankan `npx tsc -b` setelah tiap halaman, jangan menumpuk.
 - **Verifikasi akhir**: **1016/1016** tes lulus (126 file), eslint bersih pada semua folder tersentuh, `vite build` sukses.
 - **Sisa**: uji klik-through di browser (terblokir Device Guard, butuh kredensial), dan halaman yang filternya memang sengaja state sesi (modal, wizard, input nilai per sel).
+
+### 2026-12-08 — Restrukturisasi sidebar + tab (audit 003)
+- **Sumber keputusan**: `anti-slop/audit-003-2026-12-08.md`, 16 temuan. Semua dieksekusi. Ini pekerjaan **tanpa acuan PRD** atas permintaan pemilik; benturan dengan `audit-002` dicatat di dokumen itu.
+- **Sidebar sekarang 7 grup** (urusannya: `navItems.tsx` tetap sumber tunggal): Ringkasan, Kesantrian, **Pembinaan** (baru, 6 item), Akademik, Keuangan & Aset, **Data Induk**, **Administrasi**. "Kegiatan Santri" (3 item) bubar ke Pembinaan; "Sistem" diganti "Administrasi" (Persuratan + Pengumuman + Notifikasi & Kas + Panel Admin).
+- **Perpindahan item**: Santri → Kesantrian; Perpustakaan → Keuangan & Aset; urutan Akademik mengikuti alur guru (Jadwal → Nilai → Evaluasi → CBT → Rapor → Dokumen → Formulir). Ikon grup `care` = `HeartOutlined`, `TrophyOutlined` dihapus.
+- **Label yang berubah (dan judul halamannya ikut)**: Pusat Tugas → **Tugas Saya**, Penilaian → **Nilai & Leger**, Evaluasi → **Evaluasi & Asesmen**, Pengaturan → **Notifikasi & Kas**, Administrasi → **Panel Admin**. Dokumen Akademik tetap, tetapi tab "Rapor Kurikulum Merdeka" → **Cetak Rapor** (pintu tunggal Rapor = `/report-cards`).
+- **Dua tingkat tab** hanya pada halaman dengan 6+ tab, pola `AdminPage`: `DocumentsPage` (3 grup: Nilai / Buku & Yudisium / Kokurikuler) dan `HalaqahPage` (Kegiatan / Penilaian). Peta tab dipindah ke modul murni `docTabs.ts` & `halaqahTabs.ts` supaya bisa diuji tanpa memuat query.
+- **JEBakan KEY BERTABRAKAN**: penamaan grup tidak boleh sama dengan key sub. Sempat `key: 'cocurricular'` (grup) vs sub `cocurricular` → `?tab=cocurricular` ditulis ulang ke tab lain. Dijaga `src/shared/constants/tabGroups.test.ts`. Aturan: grup = himpunan terpisah dari sub.
+- **Santri sengaja TIDAK dinesting** walau 6 tab: halaman paling sering dipakai harian. Dipakai `TabBar` scroll (varian murah yang disebut audit 003 #14) sehingga tetap satu klik.
+- **Tab ke URL (kontrak satu jalur)**: BK (`setSearchParams` mentah → `useUrlTab`), Asrama (`defaultActiveKey` → `tab` masuk `DORM_CODEC`, key `tab=penempatan`), Absensi sub-view (`useState` → `?view=harian|rekap`). Sisa `useState` tab hanya di dalam drawer/modal (bukan kontrak halaman).
+- **Verifikasi**: `tsc -b` bersih, eslint bersih pada 12 file tersentuh, **253/253** tes pada suite terkait (constants, students, dorms, admin) lulus.
+- **Catatan verifikasi yang belum**: klik-through browser tetap terblokir Device Guard; klaim UI berbasis tes + tsc, bukan app asli. `matchMedia`/`scrollIntoView` wajib di-stub di tes yang merender `TabBar` (jsdom tidak punya).
+
+### 2026-12-08 — Rename `teachers` → `employees` (penuh: DB, izin, kode, route)
+- **Alasan**: halaman sudah memuat guru + pengabdian + karyawan; pemilik produk akan menambah kontrak kerja & payroll, jadi `employees` lebih jujur.
+- **Migrasi**: `0127_rename_teachers_to_employees.sql` (satu transaksi). Rollback di `supabase/rollback/0127_rollback_employees_to_teachers.sql` — **sengaja di luar `migrations/`**, kalau di dalam akan ikut dijalankan tool dan membatalkan rename seketika.
+- **Data terisi → semua pakai `alter ... rename`** (metadata-only), tidak ada drop-recreate.
+- **Yang di-rename**: tabel `teachers`→`employees`; `teacher_attendance`→`employee_attendance`; enum `teacher_status`→`employee_status`; `teacher_id`→`employee_id` di 11 tabel; `homeroom_teacher_id`→`homeroom_employee_id`; `original_/substitute_teacher_id`→`*_employee_id`; `coach_id`→`coach_employee_id`; `verified_by`→`verified_by_employee`; izin `teachers:*`→`employees:*` (data `role_permissions` + `role_overrides`).
+- **Jebakan yang sudah ditangani**:
+  1. **Nama constraint FK TIDAK ikut berubah** saat rename tabel/kolom, padahal PostgREST memakainya sebagai petunjuk embed. Migrasi me-rename `*_teacher_id_fkey` → `*_employee_id_fkey`; embed di kode ikut diganti.
+  2. **Fungsi SQL tidak ikut ter-rename**: `resolve_signer`, `is_homeroom_teacher`, `is_class_subject_teacher`, `save_class_subjects`, `save_teacher_assignments` dibuat ulang. **Signature & guard wajib dipertahankan** (`resolve_signer(p_position_key text, p_academic_year_id uuid)` + guard `is_staff()`; helper RLS join `profiles p on p.id = e.id`, bukan `profile_id`).
+  3. **Policy**: policy lama di-drop sebelum rename; policy baru menyalin 0052 (`is_staff_writer()` + filter `entity_id`), bukan versi sederhana.
+  4. **Nama policy tabel anak** (`teacher_attendance_select`, dst) tidak berubah saat rename tabel, jadi di-rename eksplisit.
+- **Kontrak yang dipertahankan**: `resolve_signer` tetap mengembalikan kunci `teacher_id` demi pemanggil cetak rapor (nilainya identitas pegawai), sekaligus menambah `employee_id`.
+- **Route**: `/employees` resmi; `/teachers`, `/teachers/archive`, `/teachers/attendance`, `/master/teachers`, `/teaching-load` tetap hidup sebagai alias redirect.
+- **Tidak di-rename (sengaja)**: nilai enum jenis tugas `guru|pengabdian|karyawan`; kolom peran `musyrif_id`; key role RBAC `'teacher'` (peran tersimpan di DB); `_archive/**`.
+- **Verifikasi**: `tsc -b` bersih, `vite build` sukses, **1065/1065** tes lulus (129 file), tidak ada sisa `from('teachers')`/`teachers!` di `src`.
+- **BELUM**: migrasi belum dijalankan ke DB (tidak ada akses dari sesi ini). Jalankan 0127 di SQL Editor, lalu cek `select count(*) from public.employees` dan `select table_name, column_name from information_schema.columns where column_name like '%teacher%'` (harus kosong).
+- **Peta baru untuk sesi berikutnya**: data pegawai = tabel `employees`; absensi pegawai = `employee_attendance`; folder = `src/features/employees/`; izin = `employees:*`; route = `/employees`. Jangan pakai nama `teachers` untuk kode baru.
+- **Gotcha migrasi 0127**: fungsi `language sql` divalidasi saat CREATE, jadi `alter ... rename` WAJIB mendahului `create or replace function`. Versi pertama gagal `42P01: relation "public.employees" does not exist` tepat karena urutannya terbalik. Migrasi sekarang punya guard "sudah pernah dijalankan" dengan pesan jelas.
+- **0127 sukses dijalankan 2026-12-08.** Langkah lanjutan yang ternyata WAJIB: `0128_sync_function_bodies.sql`.
+- **Kenapa 0128 ada**: rename tabel/kolom TIDAK mengubah identifier di **body fungsi lama** yang sudah tersimpan. Yang terbukti rusak: `portal_data()` (join `public.teachers`, `sch.teacher_id`), `task_center()` dan `admin_integrity_checks()` (`homeroom_teacher_id`, `public.teachers`), `is_halaqah_musyrif()`, `is_halaqah_musyrif_of_student()`, `is_class_subject_owner()`. Semua gagal saat runtime, bukan saat migrasi.
+- **Pola 0128 (pakai lagi kalau rename serupa)**: ambil definisi AKTUAL via `pg_get_functiondef(oid)` untuk fungsi yang `prosrc` cocok pola lama, ganti identifier, lalu `execute`. Ini menghindari drift karena tidak menyalin body dari migrasi lama. Penggantian hanya pada bentuk berkualifikasi (`.teacher_id`, `public.teachers`) supaya parameter RPC `p_teacher_id` tidak ikut berubah (kalau berubah, pemanggil `supabase.rpc` dengan named arg akan patah).
+- **Verifikasi**: `supabase/tests/verify_employees_rename.sql` — 8 cek, termasuk "tidak ada kolom/fungsi/view bernama lama" dan "izin sudah `employees:*`".
+- **Yang tidak di-rename dan aman**: alias embed `substitute_teacher`/`original_teacher` (itu nama keluaran query, bukan kolom) dan kunci insight `teachers_no_account` (string JSON, dipetakan UI).
+- **0129 (kerapian)**: 0127 hanya me-rename constraint FK yang dipakai sebagai petunjuk embed. Sisa constraint milik tabel itu sendiri (`teachers_pkey`, `teachers_profile_id_fkey`, `teachers_entity_id_fkey`, `teachers_employee_category_fkey`, `teacher_attendance_pkey`, `teacher_attendance_academic_year_id_fkey`, `teacher_attendance_created_by_fkey`, `teacher_attendance_entity_id_fkey`, `teacher_attendance_status_check`) **tidak berbahaya** karena tidak dirujuk kode, tetapi nama lama masih terlihat. `0129_rename_leftover_constraints.sql` menyapu constraint/index/sequence secara generik (`replace('teacher','employee')`), lalu menggagalkan transaksi bila masih ada constraint bernama lama.
+
+### 2026-12-08 — Sidebar "Kehadiran" + Absensi dua tingkat
+- **Grup baru `presence` ("Kehadiran")**: Absensi, Izin Keluar, Gerbang. Alasan: ini kehadiran & mobilitas harian, bukan data induk santri. Kesantrian menyusut ke Santri, PPDB, Asrama. Ikon grup `ClockCircleOutlined`.
+- **Absensi jadi dua tingkat** (pola `AdminPage`): grup **Kehadiran** (Santri, Mapel, Pegawai) dan grup **Perangkat** (Mesin, Pengaturan). Sebelumnya lima tab sejajar sehingga data harian dan infrastruktur terasa sederajat.
+- Key `?tab=` tetap key sub (`students/subjects/employees/machines/settings`) supaya deep link tidak berubah; label tab `Guru` → `Pegawai`.
+- Grup tanpa sub yang berhak (flag mesin/pengaturan mati) disembunyikan; sub yang pernah dibuka tetap ter-mount agar draf absensi tidak hilang saat pindah tab.
+- **Verifikasi**: `tsc -b` bersih, eslint bersih, `vite build` sukses, **1066/1066** tes lulus (bertambah 1 karena `it.each` ikon grup mengikuti jumlah grup).
+
+### 2026-12-08 — Tab dua tingkat: Santri, Pegawai, Disiplin, Kesehatan
+- **Pola seragam**: grup = `TabBar variant="underline"`, sub = `TabBar variant="pill"`, panel `hidden` + `role="tabpanel"`, sub yang pernah dibuka tetap ter-mount (pola `AdminPage`). Key `?tab=` TIDAK berubah, jadi deep link lama tetap jalan.
+- **Santri**: Data (Aktif, Rekap Prestasi, Hub Wali) / Riwayat (Arsip, Alumni, Tracer). Grup "Hub Wali" hilang otomatis bila role tak berhak (`canViewWali`).
+- **Pegawai**: Data & Penugasan (Data Pegawai, Wali Kelas, Beban Mengajar) / Arsip. `DataTab` yang memanggil `onNavigateTab('archive')` tetap bekerja karena grup diturunkan dari `tab`.
+- **Poin & Disiplin**: **Catatan & Sanksi** (Catatan, Skorsing) / **Aturan**. Label sengaja bukan "Pelanggaran": tab Catatan juga memuat prestasi (poin positif).
+- **Kesehatan**: Layanan (Rekam Medis, Observasi) / Obat (Stok Obat). Isi tab tidak dipindah; bar AntD disembunyikan dengan `renderTabBar={() => <></>}` (pola yang sudah dipakai `AttendanceSantriTab`) lalu diganti dua TabBar.
+- **Jebakan penamaan grup**: key grup tidak boleh sama dengan key sub (`students` pakai `data`/`history`, pegawai `main`/`archived`, disiplin `violations`/`policy`, kesehatan `service`/`medicine`). Dijaga `src/shared/constants/tabGroups.test.ts` untuk Documents/Halaqah; untuk halaman lain aturan ini manual.
+- **Tes yang menyesuaikan**: `StudentsPage.test.tsx` sekarang klik grup "Riwayat" dulu sebelum pill "Alumni" (tab dua tingkat).
+- **Tidak dikerjakan**: Keuangan (Kewajiban/Pembayaran/Tunggakan) — saran saya di situ bukan sub-tab melainkan menjadikan **Tunggakan sebagai filter** di Kewajiban. Itu perubahan perilaku, bukan perapian tab, jadi menunggu keputusan terpisah.
+- **Verifikasi**: `tsc -b` bersih, eslint bersih, `vite build` sukses, **1066/1066** tes lulus (129 file).
+
+### 2026-12-08 — Sub-tab baru dari data yang sudah ada (tanpa migrasi)
+- **Prinsip**: tab hanya ditambah kalau datanya ada dan pekerjaannya berbeda. Enam tab dibuat dari tabel yang sudah dipakai; **tidak ada migrasi**.
+- **Inventaris → Barang / Riwayat Mutasi**: `inventory_movements` lintas barang (`fetchAllMovements` + `useAllMovements`), filter jenis + pencarian. Sebelumnya riwayat hanya modal per barang.
+- **Jadwal & Kalender → Riwayat Substitusi**: `substitution_logs` dalam rentang tanggal (`fetchSubstitutionHistory` + `useSubstitutionHistory`). Sebelumnya hanya `useSubstitutionLogs(todayStr)`.
+- **Tabungan → Rekening / Transaksi**: `savings_transactions` lintas rekening (`fetchAllTxns` + `useAllSavingsTxns`), embed `savings_accounts(students(name, registration_code))`.
+- **Izin Keluar → Daftar Izin / Rekap per Kelas**: rekap dihitung dari `permits` yang sudah dimuat (tanpa query tambahan).
+- **Perpustakaan → Buku / Peminjaman / Denda**: tab Denda memfilter `fine_amount > 0` dari `allLoans` yang sudah dimuat; filter belum lunas/lunas.
+- **CBT → Bank Soal / Sesi Ujian / Hasil**: agregat lintas ujian dari `cbt_attempts` (`fetchAllCbtAttempts`, hanya `exam_id/status/score`, limit 5000) + `fetchCbtExams`. KKM tidak ada di `CbtExam`, jadi hanya rata-rata/peserta/antrean koreksi, bukan lulus/tidak.
+- **Mobile**: setiap tab baru memakai `CardList` di bawah `md` (docs/UI-PATTERN §8), desktop memakai `Table`.
+- **BELUM dikerjakan (butuh skema baru, bukan tab)**: `staff_leaves`, `staff_documents`, kurikulum, sarpras, prestasi/beasiswa terstruktur, koperasi/ZIS/RKAS, helpdesk. Payroll & LMS tetap non-goal MVP. Menambah tab yang membaca tabel belum ada akan merusak halaman.
+- **Perlu diuji di app asli**: embed baru `inventory_items(name)` dan `savings_accounts(students(...))`. Kalau PostgREST tidak menemukan relasinya, kolom nama tampil "—" tanpa error.
+
+### 2026-12-08 — Kepegawaian: Cuti & Izin + Dokumen & Kontrak (0130)
+- **Migrasi `0130_staff_leaves_documents.sql`** (belum dijalankan; wajib sebelum tabnya dipakai): dua tabel `staff_leaves` dan `staff_documents`, keduanya merujuk `employees.id` (bukan menduplikasi data pegawai).
+- **Kontrak arsip dipenuhi**: `entity_id` + `academic_year_id`, index aktif, trigger `set_updated_at`, trigger `guard_year('start_date'|'issued_date')` yang sekaligus MENGISI `academic_year_id` dan menolak tahun terkunci, serta trigger `set_entity_default` (WAJIB, tanpanya RLS `entity_scope` menolak insert).
+- **RLS**: select `is_staff()` + filter entity, tulis `is_staff_writer()`, `entity_scope` restrictive, RBAC restrictive memakai modul **`employees`** (tidak menambah modul di matriks Peran).
+- **UI**: dua tab baru di halaman Pegawai, grup "Data & Penugasan": **Cuti & Izin** (`LeavesTab`, ajukan + setujui/tolak + hapus) dan **Dokumen & Kontrak** (`DocumentsTab`, CRUD + penanda kedaluwarsa 30 hari).
+- **Jebakan yang ditemui**: `AuditAction` hanya punya `INSERT`/`UPDATE`/`DELETE`, bukan `CREATE`; `AppModal` memakai `confirmLoading`, bukan `okLoading`.
+- **Verifikasi kode**: `tsc -b` bersih, eslint bersih, `vite build` sukses, **1066/1066** tes lulus.
+- **Sisa roadmap "melampaui PRD"**: Kurikulum (silabus/modul ajar/supervisi), Sarpras (tiket kerusakan + peminjaman aset), Prestasi/Beasiswa terstruktur, Keuangan lanjutan (Koperasi/ZIS/RKAS), Helpdesk/Integrasi, Payroll, LMS. Semua butuh skema + migrasi sendiri; dikerjakan bertahap per domain.
+
+### 2026-12-08 — Kurikulum + Sarpras (0131)
+- **Migrasi `0131_curriculum_sarpras.sql`** (belum dijalankan): `curriculum_docs`, `supervisions`, `asset_tickets`, `asset_loans`. Semua memakai pola 0130: `entity_id` + `academic_year_id`, `set_entity_default`, `guard_year('kolom_tanggal')`, `set_updated_at`, RLS dasar + `entity_scope` restrictive + RBAC restrictive.
+- **Modul RBAC baru `curriculum`** (CRUD) di `MODULE_REGISTRY`; route `/curriculum` di `sections.ts`; guru mendapat `curriculum:read` lewat `READ_ONLY_MODULES`. Seed `0120` ikut disesuaikan (manager CRUD, teacher read) — dijaga `migration.test.ts`.
+- **Halaman baru `/curriculum`** (grup Akademik, ikon `BookOutlined`): tab **Dokumen Kurikulum** (silabus/ATP/modul ajar per mapel & tingkat) dan **Supervisi** (pengawas, pegawai dinilai, tanggal, nilai, temuan, tindak lanjut).
+- **Inventaris jadi 4 tab**: Barang / Riwayat Mutasi / **Tiket Kerusakan** / **Peminjaman Aset**. Tiket punya alur status baru→dikerjakan→selesai/ditolak; peminjaman punya tandai-kembali.
+- **Embed yang dipakai**: `subjects(id,name)`, `inventory_items(id,name)`, `employees(id,name)` dua kali di `supervisions` dengan petunjuk FK eksplisit (`supervisions_supervisor_id_fkey`, `supervisions_employee_id_fkey`).
+- **Verifikasi**: `tsc -b` bersih, eslint bersih, `vite build` sukses, **1066/1066** tes lulus.
+- **Berikutnya**: Prestasi & Beasiswa, Keuangan lanjutan (Koperasi/ZIS/RKAS), Helpdesk, Payroll, LMS.
 

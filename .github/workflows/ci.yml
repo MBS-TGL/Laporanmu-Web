@@ -21,6 +21,9 @@ jobs:
         run: npm run test
       - name: Build
         run: npm run build
+      - name: Ukur bundle first-load
+        run: node scripts/measure-bundle.mjs --check
+        continue-on-error: true
       - name: Lint (non-blocking, utang lama)
         run: npm run lint
         continue-on-error: true
