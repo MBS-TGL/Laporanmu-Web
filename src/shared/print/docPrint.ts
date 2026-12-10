@@ -31,8 +31,11 @@ export function docIdentity(school: SchoolSettings | undefined): DocIdentity {
  * sekolah (R-23). Bila belum ada, kop tetap terbaca sebagai teks.
  */
 export function docHeader(identity: DocIdentity, title: string, subtitle?: string): string {
+  // `logoUrl` berasal dari school_settings (teks bebas). Tanpa escape, satu
+  // karakter kutip di dalamnya menutup atribut `src` dan sisa teksnya menjadi
+  // atribut baru pada dokumen cetak. escapeHtml menangani & < > dan kutip ganda.
   const logo = identity.logoUrl
-    ? `<img src="${identity.logoUrl}" alt="" width="52" height="52" style="object-fit:contain" />`
+    ? `<img src="${escapeHtml(identity.logoUrl)}" alt="" width="52" height="52" style="object-fit:contain" />`
     : ''
 
   return `
