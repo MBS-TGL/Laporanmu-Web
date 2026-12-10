@@ -140,6 +140,8 @@ kini punya penjaga otomatis yang diuji dengan menyuntikkan kembali bug aslinya.
   teks menjadi atribut baru. Nilai kop lain sudah lewat `escapeHtml`, hanya logo
   yang terlewat. Diperbaiki di `shared/print/docPrint.ts`.
 
+- **deleteTahfidz hard delete pada tabel ber-deleted_at.** 	ahfidz_records punya deleted_at dan semua pembacaan halaqah memfilter deleted_at is null, tetapi hapusnya permanen. Riwayat capaian santri hilang dan tidak ada halaman Arsip untuk tahfidz. Diganti softDelete(). Penjaga baru src/shared/softDelete.test.ts membangun peta tabel->kolom dari SELURUH migrasi lalu menolak .delete() pada tabel ber-deleted_at; dari 36 titik hard delete hanya satu yang melanggar.
+
 - **Pemeriksaan yang HASILNYA NEGATIF (dicatat agar tidak diulang).**
   - Tidak ada satu pun `security definer` tanpa `set search_path` di seluruh
     migrasi (vektor privilege escalation sudah tertutup).
