@@ -96,6 +96,62 @@ select count(*) from public.student_semester_reports
 select public.lock_academic_year((select id from public.academic_years order by name desc limit 1));
 ```
 
+### Verifikasi khusus `0139_archive_guard_gaps.sql`
+
+```sql
+-- 1. Tidak ada lagi baris tanpa tahun pada tabel yang baru diperbaiki
+select 'student_achievements' as tabel, count(*) filter (where academic_year_id is null) as kosong
+  from public.student_achievements
+union all
+select 'mass_returns', count(*) filter (where academic_year_id is null)
+  from public.mass_returns
+union all
+select 'tahfidz_targets', count(*) filter (where academic_year_id is null)
+  from public.tahfidz_targets;
+
+-- 2. Ketiga trigger benar-benar terpasang
+select c.relname as tabel, t.tgname as trigger
+  from pg_trigger t
+  join pg_class c on c.oid = t.tgrelid
+  join pg_namespace n on n.oid = c.relnamespace
+ where n.nspname = 'public'
+   and t.tgname in ('trg_tahfidz_targets_year', 'trg_achievements_year', 'trg_mass_returns_year')
+ order by 1;
+
+-- 3. Tahun terkunci harus menolak (uji di staging, jangan di produksi)
+--    update public.tahfidz_targets set target_juz = target_juz
+--     where academic_year_id = (select id from public.academic_years where is_locked limit 1);
+--    -> diharapkan ERROR P0001 (tahun ajaran terkunci)
+```
+
+## Hasil audit kontrak (Desember 2026)
+
+Audit otomatis per tabel ada di `src/shared/archiveContract.test.ts`. Penjaga itu
+memeriksa setiap tabel era 0100+: punya `academic_year_id` berarti wajib punya
+trigger penjaga tahun **dan** index yang memuat `academic_year_id`.
+
+**Sudah ditutup di `0139_archive_guard_gaps.sql`:**
+- `tahfidz_targets`, `student_achievements`, `mass_returns` dibuat di `0103`
+  dengan `academic_year_id` tetapi **tidak pernah** dipasangi `guard_year` —
+  satu-satunya kata `guard_year` di berkas itu ada di komentar. Rapor mencetak
+  target tahfidz dan prestasi, jadi tanpa trigger ini cetak ulang arsip bisa
+  berbeda dari yang difinalkan.
+- Index tahun yang hilang: `asset_tickets`, `asset_loans`,
+  `helpdesk_tickets`, `lms_submissions`, `student_achievements`,
+  `mass_returns`.
+
+**Menunggu keputusan pemilik (sengaja belum diubah):**
+- `classes`, `time_slots`, `student_enrollments`, `cocurricular_scores`,
+  `graduation_checks` punya `academic_year_id` tetapi belum ber-trigger
+  penjaga. Menguncinya mengubah perilaku admin yang sudah berjalan (misalnya
+  memindahkan santri setelah tahun ditutup), jadi perlu persetujuan dulu.
+- `grade_configs` belum punya index tahun (murni performa).
+- `care_journals` tidak punya `academic_year_id` sama sekali, padahal `0103`
+  menyebutnya terikat waktu. Menambahkannya perlu backfill dari kolom tanggal
+  yang harus dipastikan dulu namanya.
+- `employee_categories` tidak punya `entity_id`; kemungkinan memang master
+  global, tetapi belum dikonfirmasi.
+
 ## Utang teknis (prioritas)
 
 **P1, wajib sebelum disebut matang**

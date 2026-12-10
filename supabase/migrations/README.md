@@ -21,9 +21,11 @@ riwayatnya (`git log -- supabase/migrations/_archive`).
    Satu pengecualian tercatat: `0121` dipakai bersama oleh migrasi perbaikan dan
    skrip **rollback**-nya, karena rollback bukan migrasi maju.
    Kembar pernah terjadi (2026-12-10) karena dua sesi menulis migrasi
-   bersamaan: `0128_dashboard_stats` vs `0128_sync_function_bodies`, dan
-   `0129_insights_overview` vs `0129_rename_leftover_constraints`. Yang
-   belakangan dipindah ke `0134`/`0135`.
+   bersamaan: `0128_dashboard_stats` vs `0128_sync_function_bodies`,
+   `0129_insights_overview` vs `0129_rename_leftover_constraints`, lalu
+   `0134_sync_function_bodies` vs `0134_privacy_asset_stock` (yang terakhir
+   muncul tiga menit setelahnya — bukti aturan di bawah belum cukup). Yang
+   belakangan selalu dipindah: hasil akhirnya `0135`, `0136`, dan seterusnya.
 
    **Aturan supaya tidak terulang:** ambil nomor **saat akan commit**, bukan
    saat mulai menulis. Dua sesi yang sama-sama mulai dari nomor yang terlihat
