@@ -15,6 +15,22 @@ riwayatnya (`git log -- supabase/migrations/_archive`).
    catatan sejarah. Mereka sudah diterapkan ke database produksi.
 3. Migrasi baru ditulis di root folder ini, nomor lanjut dari `0118_…`.
    Cek dulu tidak ada nomor kembar: `glob supabase/migrations/*.sql`.
+
+   **Nomor WAJIB unik.** Dijaga otomatis oleh `src/shared/migrations.test.ts`
+   (gagal bila ada dua file aktif berprefiks sama; `_archive/` tidak diperiksa).
+   Satu pengecualian tercatat: `0121` dipakai bersama oleh migrasi perbaikan dan
+   skrip **rollback**-nya, karena rollback bukan migrasi maju.
+   Kembar pernah terjadi (2026-12-10) karena dua sesi menulis migrasi
+   bersamaan: `0128_dashboard_stats` vs `0128_sync_function_bodies`, dan
+   `0129_insights_overview` vs `0129_rename_leftover_constraints`. Yang
+   belakangan dipindah ke `0134`/`0135`.
+
+   **Aturan supaya tidak terulang:** ambil nomor **saat akan commit**, bukan
+   saat mulai menulis. Dua sesi yang sama-sama mulai dari nomor yang terlihat
+   "kosong" akan bertabrakan. Kalau melihat nomor sudah dipakai, jangan
+   rename file yang mungkin sudah ter-apply — pindahkan file **kamu sendiri**
+   ke nomor berikutnya (rename migrasi yang sudah dijalankan = dijalankan
+   ulang).
 4. Sebagian migrasi lama diterapkan **manual** lewat Supabase SQL Editor, bukan
    `supabase db push` (lihat `_archive/ORDER.md` §alasan). Jangan mengandalkan
    replay dari nol tanpa memeriksa urutan di `_archive/ORDER.md`.
