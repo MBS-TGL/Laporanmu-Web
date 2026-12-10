@@ -140,6 +140,18 @@ trigger penjaga tahun **dan** index yang memuat `academic_year_id`.
   `helpdesk_tickets`, `lms_submissions`, `student_achievements`,
   `mass_returns`.
 
+**Status penerapan: SUDAH DIJALANKAN dan DIVERIFIKASI (2026-12-10).**
+Hasil verifikasi di database: 0 baris tanpa tahun pada ketiga tabel, ketiga
+trigger penjaga ada (`trg_tahfidz_targets_year`, `trg_achievements_year`,
+`trg_mass_returns_year`), dan keenam index tahun ada.
+
+Karena trigger kini aktif, simpan ke ketiga tabel bisa DITOLAK pada tahun yang
+dikunci. Semua jalur tulisnya sudah memberi pesan gagal:
+`AchievementTab`, `DetailAchievementsTab`, `TahfidzTargetsTab` (dua jalur).
+`mass_returns` belum punya UI pemakai (`useSaveMassReturn`/`useDeleteMassReturn`
+baru dideklarasikan, belum dipanggil), jadi tidak ada jalur yang perlu diberi
+pesan untuk tabel itu.
+
 **Menunggu keputusan pemilik (sengaja belum diubah):**
 - `classes`, `time_slots`, `student_enrollments`, `cocurricular_scores`,
   `graduation_checks` punya `academic_year_id` tetapi belum ber-trigger
