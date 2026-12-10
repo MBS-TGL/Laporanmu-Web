@@ -1149,7 +1149,10 @@ export async function fetchGuardianFamilies(): Promise<GuardianFamilyRow[]> {
     .from('student_guardians')
     .select(
       'id, name, relation, phone, occupation, address, ' +
-        'students!student_guardians_student_id_fkey(id, name, registration_code, deleted_at, classes!students_class_id_fkey(name))',
+        // `!inner` wajib: tanpa itu `.is('students.deleted_at', null)` hanya
+        // menyaring sisi embed, bukan baris wali — wali dari santri yang sudah
+        // dihapus tetap ikut tampil.
+        'students!student_guardians_student_id_fkey!inner(id, name, registration_code, deleted_at, classes!students_class_id_fkey(name))',
     )
     .is('deleted_at', null)
     .is('students.deleted_at', null)

@@ -100,15 +100,32 @@ export async function generateSppObligations(params: {
   periods: string[]
   dueDate: string | null
 }): Promise<number> {
-  // target santri: kelas spesifik atau semua kelas se-tingkat
+  // Target santri: kelas spesifik, atau semua kelas pada tingkat tertentu.
+  //
+  // JANGAN memakai `.eq('classes.grade', …)`. `classes` bukan embed di select
+  // ini, dan filter pada relasi tanpa `!inner` tidak menyaring baris induk —
+  // PostgREST hanya menyaring sisi embed-nya. Akibatnya tingkat yang dipilih
+  // diabaikan dan kewajiban dibuat untuk SEMUA santri aktif, termasuk kelas
+  // lain. Kelas yang cocok dicari dulu, lalu disaring lewat `class_id`.
   let studentQuery = supabase
     .from('students')
     .select('id, class_id')
     .eq('status', 'active')
     .is('deleted_at', null)
     .limit(2000)
-  if (params.classId) studentQuery = studentQuery.eq('class_id', params.classId)
-  else if (params.grade) studentQuery = studentQuery.eq('classes.grade', params.grade)
+  if (params.classId) {
+    studentQuery = studentQuery.eq('class_id', params.classId)
+  } else if (params.grade) {
+    const { data: classRows, error: cErr } = await supabase
+      .from('classes')
+      .select('id')
+      .eq('grade', params.grade)
+      .is('deleted_at', null)
+    if (cErr) throw cErr
+    const classIds = (classRows ?? []).map((c) => c.id as string)
+    if (classIds.length === 0) return 0
+    studentQuery = studentQuery.in('class_id', classIds)
+  }
   const { data: students, error: sErr } = await studentQuery
   if (sErr) throw sErr
   const targets = (students ?? []) as { id: string; class_id: string | null }[]
@@ -168,18 +185,26 @@ export async function deleteSppObligation(id: string): Promise<void> {
 // Pembayaran
 // ------------------------------------------------------------
 export async function fetchSppPayments(academicYearId?: string): Promise<SppPayment[]> {
-  let query = supabase
-    .from('spp_payments')
-    .select(academicYearId ? PAYMENT_SELECT_YEAR : PAYMENT_SELECT)
-    .order('paid_at', { ascending: false })
-    .limit(2000)
-  // Filter tahun ajaran sebelumnya dijalankan di JS setelah 2.000 baris ditarik
-  // beserta seluruh embed-nya. Kolomnya ada di tabel induk (spp_obligations),
-  // jadi PostgREST menyaringnya lewat embed `!inner` di atas.
-  if (academicYearId) query = query.eq('obligation.academic_year_id', academicYearId)
-  const { data, error } = await query
-  if (error) throw error
-  return (data ?? []) as unknown as SppPayment[]
+  // Diambil bertahap sampai habis. Sebelumnya dibatasi 2.000 baris, dan itu
+  // TIDAK cukup: 207 santri × 12 bulan = 2.484 pembayaran per tahun, sehingga
+  // daftar dan totalnya terpotong diam-diam. Filter tahun dijalankan di SQL
+  // lewat embed `!inner` pada `obligation` (lihat PAYMENT_SELECT_YEAR).
+  const PAGE = 1000
+  const out: SppPayment[] = []
+  for (let from = 0; ; from += PAGE) {
+    let query = supabase
+      .from('spp_payments')
+      .select(academicYearId ? PAYMENT_SELECT_YEAR : PAYMENT_SELECT)
+      .order('paid_at', { ascending: false })
+      .range(from, from + PAGE - 1)
+    if (academicYearId) query = query.eq('obligation.academic_year_id', academicYearId)
+    const { data, error } = await query
+    if (error) throw error
+    const batch = (data ?? []) as unknown as SppPayment[]
+    out.push(...batch)
+    if (batch.length < PAGE) break
+  }
+  return out
 }
 
 export async function createSppPayment(values: PaymentFormValues, createdBy: string | null): Promise<SppPayment> {
