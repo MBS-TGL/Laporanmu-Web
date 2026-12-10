@@ -31,3 +31,17 @@ export function localDateOnly(date: Date = new Date()): string {
 export function utcDateOnly(date: Date): string {
   return date.toISOString().slice(0, 10)
 }
+
+/**
+ * Batas atas INKLUSIF untuk kolom `timestamptz` yang difilter dengan tanggal.
+ *
+ * `.lte('occurred_at', '2026-12-10')` berarti `< 2026-12-10 00:00`, sehingga
+ * seluruh aktivitas hari itu hilang dari laporan. Nilai yang sudah memuat jam
+ * (mis. hasil `dayjs().endOf('day').format()`) dibiarkan apa adanya.
+ *
+ * Tanpa offset, sama seperti `gte` pada query yang sama — jadi batas atas dan
+ * bawah tetap konsisten satu sama lain.
+ */
+export function endOfDayInclusive(value: string): string {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T23:59:59.999` : value
+}

@@ -1,4 +1,5 @@
 import { supabase } from '../../lib/supabase'
+import { endOfDayInclusive } from '../../shared/utils/dateOnly'
 import type { TahfidzSummaryRow } from './recordSummary'
 import type {
   BehaviorItem,
@@ -59,7 +60,7 @@ export async function unfinalizeReportCards(args: Omit<FinalizeReportsArgs, 'sna
 export async function fetchReportCardClasses(): Promise<ReportCardClass[]> {
   const { data, error } = await supabase
     .from('classes')
-    .select('id, name, grade, homeroom_teacher_id, academic_year_id, homeroom_teacher:teachers!classes_homeroom_teacher_id_fkey(name)')
+    .select('id, name, grade, homeroom_employee_id, academic_year_id, homeroom_employee:employees!classes_homeroom_employee_id_fkey(name)')
     .is('deleted_at', null)
     .order('name')
 
@@ -279,7 +280,7 @@ export async function fetchBehaviorForMonth(
     .select('student_id, points, notes, reported_at, rule:point_rules(name)')
     .in('student_id', studentIds)
     .gte('reported_at', startDate)
-    .lte('reported_at', endDate)
+    .lte('reported_at', endOfDayInclusive(endDate))
     .order('reported_at', { ascending: false })
 
   if (error) throw error

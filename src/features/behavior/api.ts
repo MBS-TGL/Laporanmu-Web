@@ -1,5 +1,6 @@
 import { supabase } from '../../lib/supabase'
 import { ilikeTerm } from '../../shared/utils/postgrestFilter'
+import { endOfDayInclusive } from '../../shared/utils/dateOnly'
 import type {
   BehaviorReport,
   PointRule,
@@ -132,7 +133,9 @@ export async function fetchReports(
   if (kind === 'positive') query = query.gt('points', 0)
   if (academicYearId) query = query.eq('academic_year_id', academicYearId)
   if (from) query = query.gte('reported_at', from)
-  if (to) query = query.lte('reported_at', to)
+  // `to` bisa datang dari URL sebagai 'YYYY-MM-DD'. Tanpa penyesuaian,
+  // `.lte` berarti pukul 00:00 dan seluruh catatan hari itu hilang.
+  if (to) query = query.lte('reported_at', endOfDayInclusive(to))
 
   const { data, count, error } = await query
     .order('reported_at', { ascending: false })

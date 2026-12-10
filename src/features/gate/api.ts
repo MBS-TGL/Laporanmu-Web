@@ -1,6 +1,7 @@
 import dayjs from 'dayjs'
 import Papa from 'papaparse'
 import { supabase } from '../../lib/supabase'
+import { endOfDayInclusive } from '../../shared/utils/dateOnly'
 import type {
   BulkInsertResult,
   GateDirection,
@@ -34,7 +35,7 @@ export async function fetchGateLogs(
   if (search) query = query.ilike('students.name', `%${search}%`)
   if (direction) query = query.eq('direction', direction)
   if (from) query = query.gte('occurred_at', from)
-  if (to) query = query.lte('occurred_at', to)
+  if (to) query = query.lte('occurred_at', endOfDayInclusive(to))
 
   const { data, count, error } = await query
     .order('occurred_at', { ascending: false })
@@ -70,7 +71,7 @@ export async function fetchGateLogsForExport(
   if (search) query = query.ilike('students.name', `%${search}%`)
   if (direction) query = query.eq('direction', direction)
   if (from) query = query.gte('occurred_at', from)
-  if (to) query = query.lte('occurred_at', to)
+  if (to) query = query.lte('occurred_at', endOfDayInclusive(to))
 
   const { data, error } = await query.order('occurred_at', { ascending: true })
   if (error) throw error

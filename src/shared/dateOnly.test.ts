@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { localDateOnly, utcDateOnly } from './utils/dateOnly'
+import { localDateOnly, utcDateOnly, endOfDayInclusive } from './utils/dateOnly'
 
 /**
  * Penjaga: `toISOString().slice(0, 10)` TIDAK BOLEH dipakai untuk kolom `date`.
@@ -31,11 +31,11 @@ const ALLOWED = new Set(['src/shared/utils/dateOnly.ts'])
 
 const BAD = /toISOString\(\)\s*\.\s*(?:slice\s*\(\s*0\s*,\s*10\s*\)|split\s*\(\s*['"]T['"]\s*\)\s*\[\s*0\s*\])/
 
-function walk(dir: string, out: string[] = []): string[] {
+function walk(dir: string, out: string[] = [], exts = ['.ts', '.tsx']): string[] {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name)
-    if (statSync(p).isDirectory()) walk(p, out)
-    else if (/\.(ts|tsx)$/.test(p) && !/\.test\./.test(p)) out.push(p)
+    if (statSync(p).isDirectory()) walk(p, out, exts)
+    else if (exts.some((e) => p.endsWith(e)) && !/\.test\./.test(p)) out.push(p)
   }
   return out
 }
@@ -55,6 +55,14 @@ describe('tanggal lokal, bukan UTC', () => {
     expect(utcDateOnly(new Date(Date.UTC(2026, 0, 1)))).toBe('2026-01-01')
   })
 
+  it('endOfDayInclusive menutup seluruh hari terakhir', () => {
+    // Tanggal polos akan dibaca sebagai pukul 00:00 -> seluruh hari hilang.
+    expect(endOfDayInclusive('2026-12-10')).toBe('2026-12-10T23:59:59.999')
+    // Nilai yang sudah memuat jam dibiarkan apa adanya.
+    expect(endOfDayInclusive('2026-12-10T23:59:59+07:00')).toBe('2026-12-10T23:59:59+07:00')
+    expect(endOfDayInclusive('2026-12-10T08:00:00Z')).toBe('2026-12-10T08:00:00Z')
+  })
+
   it('tidak ada toISOString().slice(0,10) di src', () => {
     const offenders: string[] = []
     for (const file of walk(join(ROOT, 'src'))) {
@@ -66,4 +74,45 @@ describe('tanggal lokal, bukan UTC', () => {
     }
     expect(offenders).toEqual([])
   })
+
+  it('batas atas timestamptz memakai akhir hari, bukan tanggal polos', () => {
+    // `.lte('occurred_at', '2026-12-10')` = < 2026-12-10 00:00 -> sehari hilang.
+    const types = columnTypes()
+    const offenders: string[] = []
+    for (const file of walk(join(ROOT, 'src'))) {
+      const rel = file.slice(ROOT.length + 1).split(/[\\/]/).join('/')
+      const src = readFileSync(file, 'utf8')
+      const froms = [...src.matchAll(/\.from\('(\w+)'\)/g)]
+      for (const m of src.matchAll(/\.lte\('(\w+)',\s*([^)]*)\)/g)) {
+        const [col, arg] = [m[1], m[2]]
+        let table = ''
+        for (const f of froms) if ((f.index ?? 0) < m.index) table = f[1]
+        if (types.get(`${table}.${col}`) !== 'timestamptz') continue
+        // Sudah memuat jam, atau sudah dinormalisasi?
+        if (/\bT\d{2}:\d{2}/.test(arg) || arg.includes('endOfDayInclusive')) continue
+        const line = src.slice(0, m.index).split('\n').length
+        offenders.push(`${rel}:${line} .lte(${col}, ${arg.trim()})`)
+      }
+    }
+    expect(offenders).toEqual([])
+  })
 })
+
+/** Tipe kolom dari seluruh migrasi: 'timestamptz' | 'date' | 'time' | 'unknown'. */
+function columnTypes(): Map<string, string> {
+  const out = new Map<string, string>()
+  const sql = walk(join(ROOT, 'supabase', 'migrations'), [], ['.sql']).sort()
+  for (const file of sql) {
+    let table = ''
+    for (const line of readFileSync(file, 'utf8').split('\n')) {
+      const ct = /^\s*create\s+table\s+(?:if\s+not\s+exists\s+)?(?:public\.)?(\w+)/i.exec(line)
+      if (ct) {
+        table = ct[1]
+        continue
+      }
+      const col = /^\s*(\w+)\s+(timestamptz|timestamp\s+with\s+time\s+zone|date|time)\b/i.exec(line)
+      if (table && col) out.set(`${table}.${col[1]}`, col[2].toLowerCase().replace(/\s+/g, ' '))
+    }
+  }
+  return out
+}
