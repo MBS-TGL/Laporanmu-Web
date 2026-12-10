@@ -1,5 +1,6 @@
 import { supabase } from '../../lib/supabase'
 import { callAi } from '../../shared/lib/ai'
+import { localDateOnly } from '../../shared/utils/dateOnly'
 import type { DailyReportCount, DormNegative, InsightsSnapshot, InsightPreset, RiskBucket } from './types'
 
 /** Ambang santri berisiko di halaman Insights (konsisten dengan chip "Poin Berisiko") */
@@ -90,7 +91,7 @@ export async function fetchSnapshot(): Promise<InsightsSnapshot> {
       supabase
         .from('tahfidz_records')
         .select('id', { count: 'exact', head: true })
-        .gte('recorded_at', weekAgo.toISOString().slice(0, 10)),
+        .gte('recorded_at', localDateOnly(weekAgo)),
       fetchAllPages<{ balance: number | string | null; status: string | null }>((from, to) =>
         supabase.from('savings_accounts').select('balance, status').is('deleted_at', null).range(from, to),
       ),
@@ -114,7 +115,7 @@ export async function fetchSnapshot(): Promise<InsightsSnapshot> {
   const dorms = dormsRes.data ?? []
   const accounts = savingsRes
   const reportRows = (reportsRes.data ?? []) as { points: number; reported_at: string }[]
-  const todayStr = today.toISOString().slice(0, 10)
+  const todayStr = localDateOnly(today)
 
   // Agregasi poin per kelas (avg + risiko) — dasar grafik & prompt
   const classPoints = new Map<string, { sum: number; count: number; risk: number }>()
@@ -174,7 +175,7 @@ export async function fetchSnapshot(): Promise<InsightsSnapshot> {
   for (let i = 0; i < 14; i++) {
     const d = new Date(twoWeeksAgo)
     d.setDate(d.getDate() + i)
-    const key = d.toISOString().slice(0, 10)
+    const key = localDateOnly(d)
     dailyMap.set(key, { date: key, pelanggaran: 0, prestasi: 0 })
   }
   for (const r of reportRows) {
@@ -184,7 +185,7 @@ export async function fetchSnapshot(): Promise<InsightsSnapshot> {
     else day.prestasi += 1
   }
   const reportsDaily = [...dailyMap.values()].sort((a, b) => a.date.localeCompare(b.date))
-  const weekAgoStr = weekAgo.toISOString().slice(0, 10)
+  const weekAgoStr = localDateOnly(weekAgo)
   const reports7d = reportRows.filter((r) => r.reported_at.slice(0, 10) >= weekAgoStr).length
 
   const dormOccupancy = dorms.map((d) => ({

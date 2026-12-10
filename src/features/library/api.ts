@@ -1,4 +1,5 @@
 import { supabase } from '../../lib/supabase'
+import { localDateOnly } from '../../shared/utils/dateOnly'
 import { computeFine, type Book, type BookFormValues, type BookLoan, type ItemCondition, type LoanFormValues } from './types'
 
 const LOAN_SELECT =
@@ -116,7 +117,9 @@ export async function returnLoan(
   id: string,
   options?: { condition?: ItemCondition | null; dueDate?: string | null },
 ): Promise<void> {
-  const returnedAt = new Date().toISOString().slice(0, 10)
+  // Tanggal LOKAL: `toISOString()` bergeser sehari untuk pengembalian pagi
+  // (00:00–06:59 WIB), dan denda dihitung dari tanggal itu.
+  const returnedAt = localDateOnly()
   const fine = options?.dueDate ? computeFine(options.dueDate, returnedAt) : 0
   const { error } = await supabase
     .from('book_loans')

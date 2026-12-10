@@ -1,6 +1,7 @@
 import { supabase } from '../../lib/supabase'
 import { softDelete } from '../../shared/api/crud'
 import { logAudit } from '../../shared/utils/auditLogger'
+import { localDateOnly } from '../../shared/utils/dateOnly'
 import type {
   HalaqahAssessment,
   HalaqahAssessmentDraft,
@@ -201,7 +202,7 @@ export async function fetchTahfidzStats(studentIds?: string[]): Promise<TahfidzS
 
   const weekAgo = new Date()
   weekAgo.setDate(weekAgo.getDate() - 6)
-  const weekAgoStr = weekAgo.toISOString().slice(0, 10)
+  const weekAgoStr = localDateOnly(weekAgo)
 
   const [total, ziyadah, murojaah, week] = await Promise.all([
     base(),

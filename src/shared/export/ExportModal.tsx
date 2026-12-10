@@ -1,3 +1,4 @@
+import { localDateOnly } from '../utils/dateOnly'
 import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
@@ -184,7 +185,7 @@ export function ExportModal<T>({
   const lastExport = useLastExport(auditTable, open)
 
   const baseName = scope ? (typeof filename === 'function' ? filename(scope.key) : filename) : 'data'
-  const defaultName = `${baseName}-${new Date().toISOString().slice(0, 10)}`
+  const defaultName = `${baseName}-${localDateOnly()}`
   const nameInvalid = customName.trim() !== '' && ILLEGAL_FILENAME.test(customName)
   const resolvedName = customName.trim() !== '' && !nameInvalid ? customName.trim() : defaultName
 

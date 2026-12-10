@@ -1,4 +1,5 @@
 import type { SubjectAttendanceEntry } from './api'
+import { utcDateOnly } from '../../shared/utils/dateOnly'
 
 /**
  * Analitik absensi mapel (murni, tanpa I/O) — P2 Attendance Center.
@@ -37,7 +38,10 @@ export function weekStartOf(date: string): string {
   const d = new Date(date + 'T00:00:00Z')
   const dow = d.getUTCDay() === 0 ? 7 : d.getUTCDay()
   d.setUTCDate(d.getUTCDate() - (dow - 1))
-  return d.toISOString().slice(0, 10)
+  // Aritmetika minggu ini sengaja berbasis UTC (getUTCDay/setUTCDate) agar
+  // hasilnya tidak bergantung zona waktu mesin; karena itu pemformatan
+  // tanggalnya juga UTC.
+  return utcDateOnly(d)
 }
 
 export interface SubjectHeatRow {

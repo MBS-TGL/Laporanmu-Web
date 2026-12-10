@@ -1,4 +1,5 @@
 import { supabase } from '../../lib/supabase'
+import { localDateOnly } from '../../shared/utils/dateOnly'
 import type { AccountFormValues, SavingsAccount, SavingsStatus, SavingsTxn, TxnValues } from './types'
 
 const ACCOUNT_SELECT =
@@ -37,7 +38,7 @@ export async function createAccount(values: AccountFormValues): Promise<SavingsA
 export async function setAccountStatus(id: string, status: SavingsStatus): Promise<void> {
   const { error } = await supabase
     .from('savings_accounts')
-    .update({ status, closed_at: status === 'closed' ? new Date().toISOString().slice(0, 10) : null })
+    .update({ status, closed_at: status === 'closed' ? localDateOnly() : null })
     .eq('id', id)
   if (error) throw error
 }
@@ -57,6 +58,25 @@ export async function fetchTxns(
   const { data, error } = await query.limit(limit)
   if (error) throw error
   return (data ?? []) as unknown as SavingsTxn[]
+}
+
+/** Satu transaksi + nama santri pemilik rekening (untuk tab "Transaksi"). */
+export interface SavingsTxnRow extends SavingsTxn {
+  savings_accounts?: {
+    students?: { name: string; registration_code: string } | null
+  } | null
+}
+
+/** Transaksi lintas rekening — daftar kerja, bukan riwayat satu santri. */
+export async function fetchAllTxns(limit = 300): Promise<SavingsTxnRow[]> {
+  const { data, error } = await supabase
+    .from('savings_transactions')
+    .select('*, profiles(name), savings_accounts(students(name, registration_code))')
+    .order('occurred_at', { ascending: false })
+    .order('created_at', { ascending: false })
+    .limit(limit)
+  if (error) throw error
+  return (data ?? []) as unknown as SavingsTxnRow[]
 }
 
 export async function verifyStaffPin(pin: string): Promise<boolean> {

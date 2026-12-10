@@ -6,6 +6,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
+import { localDateOnly } from '../utils/dateOnly'
 
 export interface NotificationAction {
   label: string
@@ -163,7 +164,9 @@ export function useNotifications() {
     const prevMonthStr = BULAN.find((b) => b.id === prevMonth)?.str ?? ''
 
     const startOfMonth = `${year}-${String(month).padStart(2, '0')}-01`
-    const endOfMonth = new Date(year, month, 0).toISOString().split('T')[0]
+    // `new Date(y, m, 0)` adalah tengah malam LOKAL hari terakhir bulan. Kalau
+    // diformat dengan toISOString (UTC), bulan 31 hari menghasilkan tanggal 30.
+    const endOfMonth = localDateOnly(new Date(year, month, 0))
 
     try {
       // Semua pemeriksaan berjalan paralel — saling independen
