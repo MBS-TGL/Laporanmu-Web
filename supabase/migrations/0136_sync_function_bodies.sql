@@ -1,10 +1,10 @@
 -- ============================================================
--- 0134: selaraskan body fungsi lama dengan nama baru (employees)
+-- 0136: selaraskan body fungsi lama dengan nama baru (employees)
 -- ============================================================
 -- Catatan penomoran: file ini sebelumnya bernama 0128_..., dan nomor 0128
 -- sudah dipakai `0128_dashboard_stats.sql`. Dua sesi menulis migrasi secara
 -- bersamaan sehingga nomornya bertabrakan; berkas ini dipindah ke ujung depan
--- (0128 -> 0134) agar unik. Isi SQL tidak berubah. Urutan relatif terhadap
+-- (0128 -> 0136) agar unik. Isi SQL tidak berubah. Urutan relatif terhadap
 -- 0127 tetap benar, dan skripnya idempoten sehingga aman dijalankan ulang
 -- maupun sesudah migrasi lain.
 -- 0127 me-rename tabel & kolom. Fungsi yang body-nya masih menyebut nama
