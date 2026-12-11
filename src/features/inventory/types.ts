@@ -117,6 +117,7 @@ export interface ProcurementItem {
   quantity: number
   unit_price: number
   total: number
+  received_at: string | null
 }
 
 export interface ProcurementRequest {

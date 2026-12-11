@@ -265,7 +265,7 @@ export async function createMovement(input: {
 // Pengadaan (0142)
 // ─────────────────────────────────────────────────────────────
 const PROCUREMENT_SELECT =
-  'id, title, description, item_name, category, quantity, unit_price, total, status, requested_at, rkas_item_id, rkas:rkas_items(label), requester:profiles(name), items:procurement_items(id, item_name, category, quantity, unit_price, total)'
+  'id, title, description, item_name, category, quantity, unit_price, total, status, requested_at, rkas_item_id, rkas:rkas_items(label), requester:profiles(name), items:procurement_items(id, item_name, category, quantity, unit_price, total, received_at)'
 
 export async function fetchProcurementRequests(): Promise<ProcurementRequest[]> {
   const { data, error } = await supabase
@@ -346,9 +346,59 @@ export async function setProcurementStatus(
   if (error) throw error
 }
 
-export async function receiveProcurement(id: string): Promise<void> {
-  const { error } = await supabase.rpc('procurement_receive', { p_id: id })
+export async function receiveProcurement(id: string, itemIds?: string[]): Promise<void> {
+  const { error } = await supabase.rpc('procurement_receive', {
+    p_id: id,
+    p_item_ids: itemIds && itemIds.length > 0 ? itemIds : null,
+  })
   if (error) throw error
+}
+
+/** Ubah usulan yang belum disetujui: induk + ganti seluruh baris barang. */
+export async function updateProcurementRequest(
+  id: string,
+  values: ProcurementFormValues,
+): Promise<void> {
+  const items = values.items.map((item) => {
+    const quantity = Math.max(1, Number(item.quantity) || 1)
+    const unitPrice = Number(item.unit_price) || 0
+    return {
+      item_name: item.item_name.trim(),
+      category: item.category?.trim() || null,
+      quantity,
+      unit_price: unitPrice,
+      total: quantity * unitPrice,
+    }
+  })
+  const total = items.reduce((sum, item) => sum + item.total, 0)
+  const quantity = items.reduce((sum, item) => sum + item.quantity, 0)
+  const first = items[0]
+
+  const { error } = await supabase
+    .from('procurement_requests')
+    .update({
+      title: values.title.trim(),
+      description: values.description?.trim() || null,
+      item_name: first?.item_name ?? values.title.trim(),
+      category: first?.category ?? null,
+      quantity,
+      unit_price: first?.unit_price ?? 0,
+      total,
+      rkas_item_id: values.rkas_item_id || null,
+    })
+    .eq('id', id)
+  if (error) throw error
+
+  const { error: deleteError } = await supabase
+    .from('procurement_items')
+    .delete()
+    .eq('request_id', id)
+  if (deleteError) throw deleteError
+
+  const { error: insertError } = await supabase
+    .from('procurement_items')
+    .insert(items.map((item) => ({ ...item, request_id: id })))
+  if (insertError) throw insertError
 }
 
 export async function softDeleteProcurement(id: string): Promise<void> {

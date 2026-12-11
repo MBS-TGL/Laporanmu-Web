@@ -133,3 +133,38 @@ export function overpaidObligations(
   }
   return [...map.values()].filter((row) => row.paid > row.amount)
 }
+
+export interface OrphanedPayment {
+  id: string
+  name: string
+  component: string
+  amount: number
+  paid_at: string
+}
+
+/**
+ * Rekonsiliasi: pembayaran yang menempel pada kewajiban yang sudah
+ * di-soft-delete. Uangnya tetap tercatat, tetapi tagihannya tidak lagi aktif.
+ */
+export function orphanedPayments(
+  payments: {
+    id: string
+    amount: number
+    paid_at: string
+    obligation?: {
+      deleted_at?: string | null
+      student?: { name: string } | null
+      component?: { name: string } | null
+    } | null
+  }[],
+): OrphanedPayment[] {
+  return payments
+    .filter((payment) => payment.obligation?.deleted_at)
+    .map((payment) => ({
+      id: payment.id,
+      name: payment.obligation?.student?.name ?? '—',
+      component: payment.obligation?.component?.name ?? '—',
+      amount: Number(payment.amount ?? 0),
+      paid_at: payment.paid_at,
+    }))
+}

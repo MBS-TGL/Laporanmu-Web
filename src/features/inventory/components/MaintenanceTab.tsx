@@ -18,9 +18,10 @@ import {
   theme,
   type TableColumnsType,
 } from 'antd'
-import { CheckOutlined, CloseOutlined, DeleteOutlined, DownloadOutlined, PlusOutlined, ToolOutlined } from '@ant-design/icons'
+import { CheckOutlined, CloseOutlined, DeleteOutlined, DownloadOutlined, PlusOutlined, PrinterOutlined, ToolOutlined } from '@ant-design/icons'
 import dayjs, { type Dayjs } from 'dayjs'
 import { downloadCsvRows } from '../../../shared/import/readFile'
+import { printTable } from '../../../shared/utils/printTable'
 import { AppModal } from '../../../shared/components/AppModal'
 import { CardList } from '../../../shared/components/CardList'
 import { usePermissions } from '../../../shared/hooks/useProfile'
@@ -97,6 +98,33 @@ export function MaintenanceTab() {
         MAINTENANCE_STATUS_LABEL[row.status],
       ]),
     )
+  }
+
+  const printRows = () => {
+    try {
+      printTable(
+        'Rekap Perawatan Aset',
+        `${rows.length} jadwal`,
+        [
+          { label: 'Barang' },
+          { label: 'Pekerjaan' },
+          { label: 'Jadwal' },
+          { label: 'Petugas' },
+          { label: 'Biaya', align: 'right' },
+          { label: 'Status' },
+        ],
+        rows.map((row) => [
+          row.items?.name ?? '',
+          row.title,
+          dayjs(row.scheduled_at).format('DD/MM/YYYY'),
+          row.assignee?.name ?? '',
+          rupiah(Number(row.cost)),
+          MAINTENANCE_STATUS_LABEL[row.status],
+        ]),
+      )
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal mencetak')
+    }
   }
 
   const itemOptions = useMemo(
@@ -239,6 +267,9 @@ export function MaintenanceTab() {
         />
         <Button icon={<DownloadOutlined />} onClick={exportRows} disabled={rows.length === 0}>
           Ekspor
+        </Button>
+        <Button icon={<PrinterOutlined />} onClick={printRows} disabled={rows.length === 0}>
+          Cetak
         </Button>
         {canWrite && (
           <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)}>

@@ -13,14 +13,14 @@ import type {
 const OBLIGATION_SELECT = `*,
   student:students(id, name, registration_code, class:classes!students_class_id_fkey(id, name)),
   component:spp_components(id, name, frequency)`
-const PAYMENT_EMBED = `obligation:spp_obligations(id, period, amount, academic_year_id,
+const PAYMENT_EMBED = `obligation:spp_obligations(id, period, amount, academic_year_id, deleted_at,
     component:spp_components(name),
     student:students(id, name, registration_code, class:classes!students_class_id_fkey(name))),
   creator:profiles(name)`
 const PAYMENT_SELECT = `*, ${PAYMENT_EMBED}`
 // `!inner` membuat filter pada kolom induk (academic_year_id) menyaring baris
 // pembayaran itu sendiri, bukan hanya objek embed-nya.
-const PAYMENT_SELECT_YEAR = `*, obligation:spp_obligations!inner(id, period, amount, academic_year_id,
+const PAYMENT_SELECT_YEAR = `*, obligation:spp_obligations!inner(id, period, amount, academic_year_id, deleted_at,
     component:spp_components(name),
     student:students(id, name, registration_code, class:classes!students_class_id_fkey(name))),
   creator:profiles(name)`

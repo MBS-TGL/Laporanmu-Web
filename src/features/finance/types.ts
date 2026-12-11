@@ -59,6 +59,7 @@ export interface SppPayment {
     period: string | null
     amount: number
     academic_year_id: string
+    deleted_at?: string | null
     component?: { name: string } | null
     student?: {
       id: string

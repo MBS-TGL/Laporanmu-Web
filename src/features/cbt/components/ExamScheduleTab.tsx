@@ -18,9 +18,10 @@ import {
   theme,
   type TableColumnsType,
 } from 'antd'
-import { DeleteOutlined, DownloadOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons'
+import { DeleteOutlined, DownloadOutlined, EditOutlined, PlusOutlined, PrinterOutlined } from '@ant-design/icons'
 import dayjs, { type Dayjs } from 'dayjs'
 import { downloadCsvRows } from '../../../shared/import/readFile'
+import { printTable } from '../../../shared/utils/printTable'
 import { AppModal } from '../../../shared/components/AppModal'
 import { CardList } from '../../../shared/components/CardList'
 import { usePermissions } from '../../../shared/hooks/useProfile'
@@ -107,6 +108,37 @@ export function ExamScheduleTab() {
         row.supervisor?.name ?? '',
       ]),
     )
+  }
+
+  const printRows = () => {
+    try {
+      printTable(
+        'Jadwal Ujian',
+        `${rows.length} sesi`,
+        [
+          { label: 'Tanggal' },
+          { label: 'Jam' },
+          { label: 'Jenis' },
+          { label: 'Kegiatan' },
+          { label: 'Kelas' },
+          { label: 'Mapel' },
+          { label: 'Ruang' },
+          { label: 'Pengawas' },
+        ],
+        rows.map((row) => [
+          dayjs(row.exam_date).format('DD/MM/YYYY'),
+          `${row.start_time.slice(0, 5)}-${row.end_time.slice(0, 5)}`,
+          EXAM_TYPE_LABEL[row.exam_type],
+          row.title,
+          row.classes?.name ?? '',
+          row.subjects?.name ?? '',
+          row.room ?? '',
+          row.supervisor?.name ?? '',
+        ]),
+      )
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal mencetak')
+    }
   }
 
   const classOptions = useMemo(
@@ -273,6 +305,9 @@ export function ExamScheduleTab() {
         />
         <Button icon={<DownloadOutlined />} onClick={exportRows} disabled={rows.length === 0}>
           Ekspor
+        </Button>
+        <Button icon={<PrinterOutlined />} onClick={printRows} disabled={rows.length === 0}>
+          Cetak
         </Button>
         {canWrite && (
           <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>

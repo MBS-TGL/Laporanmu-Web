@@ -15,9 +15,10 @@ import {
   theme,
   type TableColumnsType,
 } from 'antd'
-import { CheckOutlined, ClockCircleOutlined, DownloadOutlined, PlusOutlined } from '@ant-design/icons'
+import { CheckOutlined, ClockCircleOutlined, DownloadOutlined, PlusOutlined, PrinterOutlined } from '@ant-design/icons'
 import dayjs, { type Dayjs } from 'dayjs'
 import { downloadCsvRows } from '../../../shared/import/readFile'
+import { printTable } from '../../../shared/utils/printTable'
 import { AppModal } from '../../../shared/components/AppModal'
 import { CardList } from '../../../shared/components/CardList'
 import { StudentSelect } from '../../../shared/components/StudentSelect'
@@ -87,6 +88,31 @@ export function ReservationsTab() {
         RESERVATION_STATUS_LABEL[row.status],
       ]),
     )
+  }
+
+  const printRows = () => {
+    try {
+      printTable(
+        'Rekap Reservasi Buku',
+        `${rows.length} reservasi`,
+        [
+          { label: 'Buku' },
+          { label: 'Santri' },
+          { label: 'Kelas' },
+          { label: 'Direservasi' },
+          { label: 'Status' },
+        ],
+        rows.map((row) => [
+          row.books?.title ?? '',
+          row.student?.name ?? '',
+          row.student?.classes?.name ?? '',
+          dayjs(row.reserved_at).format('DD/MM/YYYY'),
+          RESERVATION_STATUS_LABEL[row.status],
+        ]),
+      )
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal mencetak')
+    }
   }
 
   const bookOptions = useMemo(
@@ -202,6 +228,9 @@ export function ReservationsTab() {
         />
         <Button icon={<DownloadOutlined />} onClick={exportRows} disabled={rows.length === 0}>
           Ekspor
+        </Button>
+        <Button icon={<PrinterOutlined />} onClick={printRows} disabled={rows.length === 0}>
+          Cetak
         </Button>
         {canWrite && (
           <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)}>

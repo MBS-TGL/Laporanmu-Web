@@ -1,15 +1,17 @@
 import { useMemo, useState } from 'react'
 import { App, Alert, Button, Grid, Popconfirm, Space, Table, Tooltip } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { DeleteOutlined, ExportOutlined, PlusOutlined, PrinterOutlined, ReloadOutlined } from '@ant-design/icons'
+import { DeleteOutlined, DownloadOutlined, ExportOutlined, PlusOutlined, PrinterOutlined, ReloadOutlined } from '@ant-design/icons'
 import { ShellItem } from '../../../shared/components/ShellMotion'
 import { StatChip } from '../../../shared/components/StatChip'
 import { useTabActions } from '../../../shared/components/ActionsSlot'
 import { usePermissions } from '../../../shared/hooks/useProfile'
 import { useTablePagination } from '../../../shared/hooks/useTablePagination'
 import { useDeleteSppPayment, useSppWithPayments } from '../hooks'
-import { formatRupiah, overpaidObligations, periodLabel } from '../sppUtil'
+import { formatRupiah, orphanedPayments, overpaidObligations, periodLabel } from '../sppUtil'
 import { METHOD_LABEL, type SppPayment } from '../types'
+import { downloadCsvRows } from '../../../shared/import/readFile'
+import dayjs from 'dayjs'
 import { PaymentModal } from '../components/PaymentModal'
 import { PaymentCards } from '../components/FinanceCards'
 import { ExportModal } from '../components/ExportModal'
@@ -33,6 +35,27 @@ export function PaymentsTab({ active }: { active: boolean }) {
   // Rekonsiliasi: kewajiban yang total bayarnya melebihi tagihan.
   const overpaid = useMemo(() => overpaidObligations(payments), [payments])
   const excessTotal = overpaid.reduce((sum, row) => sum + (row.paid - row.amount), 0)
+
+  // Rekonsiliasi: pembayaran yang menempel pada kewajiban terhapus.
+  const orphaned = useMemo(() => orphanedPayments(payments), [payments])
+
+  const exportReconciliation = () => {
+    const rows: (string | number)[][] = [
+      ...overpaid.map((row) => [
+        'Kelebihan bayar',
+        row.name,
+        row.component,
+        row.paid - row.amount,
+        '',
+      ]),
+      ...orphaned.map((row) => ['Kewajiban terhapus', row.name, row.component, row.amount, row.paid_at]),
+    ]
+    downloadCsvRows(
+      `rekonsiliasi-${dayjs().format('YYYYMMDD')}.csv`,
+      ['Jenis', 'Santri', 'Komponen', 'Nominal', 'Tanggal'],
+      rows,
+    )
+  }
   const pg = useTablePagination(payments.length, { label: 'pembayaran', showSizeChanger: false, defaultPageSize: 15 })
 
   const receiptPayment = payments.find((p) => p.id === receiptId) ?? null
@@ -138,6 +161,11 @@ export function PaymentsTab({ active }: { active: boolean }) {
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
         <StatChip icon={<ExportOutlined />} label="Total Pemasukan" value={formatRupiah(total)} loading={loading} />
         <StatChip icon={<PlusOutlined />} label="Transaksi" value={payments.length} color="sky" />
+        {(overpaid.length > 0 || orphaned.length > 0) && (
+          <Button icon={<DownloadOutlined />} onClick={exportReconciliation}>
+            Ekspor Selisih
+          </Button>
+        )}
       </div>
 
       {overpaid.length > 0 && (
@@ -154,6 +182,25 @@ export function PaymentsTab({ active }: { active: boolean }) {
                 </div>
               ))}
               {overpaid.length > 5 && <div>…dan {overpaid.length - 5} lainnya</div>}
+            </div>
+          }
+        />
+      )}
+
+      {orphaned.length > 0 && (
+        <Alert
+          type="error"
+          showIcon
+          style={{ marginBottom: 12 }}
+          message={`Rekonsiliasi: ${orphaned.length} pembayaran menempel pada kewajiban yang sudah dihapus`}
+          description={
+            <div style={{ fontSize: 12.5 }}>
+              {orphaned.slice(0, 5).map((row) => (
+                <div key={row.id}>
+                  {row.name} · {row.component}: {formatRupiah(row.amount)} ({dayjs(row.paid_at).format('DD/MM/YYYY')})
+                </div>
+              ))}
+              {orphaned.length > 5 && <div>…dan {orphaned.length - 5} lainnya</div>}
             </div>
           }
         />

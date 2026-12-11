@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   App,
   Button,
   Card,
+  Drawer,
   Empty,
   Form,
   Grid,
@@ -14,6 +15,7 @@ import {
   Table,
   Tag,
   Tooltip,
+  Typography,
   theme,
   type TableColumnsType,
 } from 'antd'
@@ -22,12 +24,16 @@ import {
   CloseOutlined,
   DeleteOutlined,
   DownloadOutlined,
+  EditOutlined,
+  EyeOutlined,
   InboxOutlined,
   MinusCircleOutlined,
   PlusOutlined,
+  PrinterOutlined,
 } from '@ant-design/icons'
 import dayjs from 'dayjs'
 import { downloadCsvRows } from '../../../shared/import/readFile'
+import { printTable } from '../../../shared/utils/printTable'
 import { AppModal } from '../../../shared/components/AppModal'
 import { CardList } from '../../../shared/components/CardList'
 import { usePermissions } from '../../../shared/hooks/useProfile'
@@ -38,6 +44,7 @@ import {
   useProcurementRequests,
   useReceiveProcurement,
   useSetProcurementStatus,
+  useUpdateProcurement,
 } from '../hooks'
 import {
   PROCUREMENT_STATUS_LABEL,
@@ -83,11 +90,14 @@ export function ProcurementTab() {
   const createMutation = useCreateProcurement()
   const statusMutation = useSetProcurementStatus()
   const receiveMutation = useReceiveProcurement()
+  const updateMutation = useUpdateProcurement()
   const deleteMutation = useDeleteProcurement()
 
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<ProcurementStatus | undefined>()
   const [open, setOpen] = useState(false)
+  const [editing, setEditing] = useState<ProcurementRequest | null>(null)
+  const [detail, setDetail] = useState<ProcurementRequest | null>(null)
   const [form] = Form.useForm<FormState>()
 
   const rows = useMemo(() => {
@@ -119,6 +129,33 @@ export function ProcurementTab() {
     )
   }
 
+  const printRows = () => {
+    try {
+      printTable(
+        'Rekap Pengadaan',
+        `${rows.length} usulan`,
+        [
+          { label: 'Usulan' },
+          { label: 'Barang' },
+          { label: 'Qty', align: 'right' },
+          { label: 'Total', align: 'right' },
+          { label: 'Status' },
+          { label: 'Tanggal' },
+        ],
+        rows.map((row) => [
+          row.title,
+          itemSummary(row),
+          row.quantity,
+          rupiah(Number(row.total)),
+          PROCUREMENT_STATUS_LABEL[row.status],
+          dayjs(row.requested_at).format('DD/MM/YYYY'),
+        ]),
+      )
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal mencetak')
+    }
+  }
+
   const rkasOptions = useMemo(
     () => (rkasQuery.data ?? []).map((row) => ({ value: row.id, label: row.label })),
     [rkasQuery.data],
@@ -126,23 +163,53 @@ export function ProcurementTab() {
 
   const submit = async () => {
     const values = await form.validateFields()
-    createMutation.mutate(
-      {
-        title: values.title,
-        description: values.description,
-        rkas_item_id: values.rkas_item_id,
-        items: values.items,
-      },
-      {
-        onSuccess: () => {
-          message.success('Pengadaan diajukan')
-          setOpen(false)
-          form.resetFields()
-        },
-        onError: (err: Error) => message.error(err.message || 'Gagal menyimpan pengadaan'),
-      },
-    )
+    const payload = {
+      title: values.title,
+      description: values.description,
+      rkas_item_id: values.rkas_item_id,
+      items: values.items,
+    }
+    const onSuccess = () => {
+      message.success(editing ? 'Pengadaan diperbarui' : 'Pengadaan diajukan')
+      setOpen(false)
+      setEditing(null)
+      form.resetFields()
+    }
+    const onError = (err: Error) => message.error(err.message || 'Gagal menyimpan pengadaan')
+
+    if (editing) updateMutation.mutate({ id: editing.id, values: payload }, { onSuccess, onError })
+    else createMutation.mutate(payload, { onSuccess, onError })
   }
+
+  const openCreate = () => {
+    setEditing(null)
+    setOpen(true)
+  }
+
+  const openEdit = (row: ProcurementRequest) => {
+    setEditing(row)
+    setOpen(true)
+  }
+
+  useEffect(() => {
+    if (!open) return
+    if (editing) {
+      form.setFieldsValue({
+        title: editing.title,
+        description: editing.description ?? undefined,
+        rkas_item_id: editing.rkas_item_id ?? undefined,
+        items: (editing.items ?? []).map((item) => ({
+          item_name: item.item_name,
+          category: item.category ?? undefined,
+          quantity: item.quantity,
+          unit_price: Number(item.unit_price),
+        })),
+      })
+    } else {
+      form.resetFields()
+      form.setFieldsValue({ items: [{ quantity: 1, unit_price: 0 }] })
+    }
+  }, [open, editing, form])
 
   const changeStatus = (id: string, status: ProcurementStatus) => {
     statusMutation.mutate(
@@ -154,15 +221,26 @@ export function ProcurementTab() {
     )
   }
 
-  const receive = (id: string) => {
-    receiveMutation.mutate(id, {
-      onSuccess: () => message.success('Barang masuk inventaris dan realisasi RKAS diperbarui'),
-      onError: (err: Error) => message.error(err.message || 'Gagal menerima pengadaan'),
-    })
+  const receive = (id: string, itemIds?: string[]) => {
+    receiveMutation.mutate(
+      { id, itemIds },
+      {
+        onSuccess: () => message.success('Barang masuk inventaris dan realisasi RKAS diperbarui'),
+        onError: (err: Error) => message.error(err.message || 'Gagal menerima pengadaan'),
+      },
+    )
   }
 
   const actions = (row: ProcurementRequest) => (
     <Space size={0} wrap>
+      <Tooltip title="Rincian barang">
+        <Button type="text" icon={<EyeOutlined />} onClick={() => setDetail(row)} />
+      </Tooltip>
+      {canWrite && (row.status === 'draft' || row.status === 'submitted') && (
+        <Tooltip title="Ubah usulan">
+          <Button type="text" icon={<EditOutlined />} onClick={() => openEdit(row)} />
+        </Tooltip>
+      )}
       {canWrite && row.status === 'submitted' && (
         <>
           <Tooltip title="Setujui">
@@ -181,11 +259,13 @@ export function ProcurementTab() {
           </Tooltip>
         </>
       )}
-      {canWrite && row.status === 'approved' && (
-        <Button size="small" type="primary" onClick={() => receive(row.id)} loading={receiveMutation.isPending}>
-          Terima
-        </Button>
-      )}
+      {canWrite &&
+        row.status === 'approved' &&
+        (row.items ?? []).some((item) => item.received_at === null) && (
+          <Button size="small" type="primary" onClick={() => receive(row.id)} loading={receiveMutation.isPending}>
+            Terima
+          </Button>
+        )}
       {canDelete && row.status !== 'purchased' && (
         <Popconfirm
           title="Hapus pengadaan ini?"
@@ -272,8 +352,11 @@ export function ProcurementTab() {
         <Button icon={<DownloadOutlined />} onClick={exportRows} disabled={rows.length === 0}>
           Ekspor
         </Button>
+        <Button icon={<PrinterOutlined />} onClick={printRows} disabled={rows.length === 0}>
+          Cetak
+        </Button>
         {canWrite && (
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)}>
+          <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
             Usul Pengadaan
           </Button>
         )}
@@ -315,16 +398,109 @@ export function ProcurementTab() {
         />
       )}
 
+      <Drawer
+        title={detail?.title ?? 'Rincian Pengadaan'}
+        open={detail !== null}
+        onClose={() => setDetail(null)}
+        width={isMobile ? '100%' : 540}
+        destroyOnHidden
+      >
+        {detail && (
+          <div style={{ display: 'grid', gap: 16 }}>
+            <Space wrap>
+              <Tag color={STATUS_COLOR[detail.status]}>{PROCUREMENT_STATUS_LABEL[detail.status]}</Tag>
+              <Tag>{dayjs(detail.requested_at).format('DD/MM/YYYY')}</Tag>
+              {detail.rkas?.label && <Tag color="blue">{detail.rkas.label}</Tag>}
+            </Space>
+
+            {detail.description && (
+              <Typography.Paragraph type="secondary" style={{ margin: 0 }}>
+                {detail.description}
+              </Typography.Paragraph>
+            )}
+
+            <div>
+              <div style={{ fontWeight: 600, marginBottom: 8 }}>Daftar Barang</div>
+              {(detail.items ?? []).map((item) => (
+                <div
+                  key={item.id}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                    padding: '10px 0',
+                    borderTop: `1px solid ${token.colorBorderSecondary}`,
+                  }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: 13 }}>{item.item_name}</div>
+                    <div style={{ fontSize: 12, color: token.colorTextSecondary }}>
+                      {item.quantity} × {rupiah(Number(item.unit_price))}
+                      {item.category ? ` · ${item.category}` : ''}
+                    </div>
+                  </div>
+                  <div style={{ textAlign: 'right' }}>
+                    <div style={{ fontVariantNumeric: 'tabular-nums' }}>{rupiah(Number(item.total))}</div>
+                    {item.received_at ? (
+                      <Tag color="green" style={{ marginTop: 4 }}>
+                        Diterima
+                      </Tag>
+                    ) : canWrite && detail.status === 'approved' ? (
+                      <Button
+                        size="small"
+                        style={{ marginTop: 4 }}
+                        onClick={() => {
+                          receive(detail.id, [item.id])
+                          setDetail(null)
+                        }}
+                      >
+                        Terima
+                      </Button>
+                    ) : (
+                      <Tag style={{ marginTop: 4 }}>Menunggu</Tag>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 600 }}>
+              <span>Total</span>
+              <span style={{ fontVariantNumeric: 'tabular-nums' }}>{rupiah(Number(detail.total))}</span>
+            </div>
+
+            {canWrite &&
+              detail.status === 'approved' &&
+              (detail.items ?? []).some((item) => item.received_at === null) && (
+                <Button
+                  type="primary"
+                  block
+                  loading={receiveMutation.isPending}
+                  onClick={() => {
+                    receive(detail.id)
+                    setDetail(null)
+                  }}
+                >
+                  Terima Semua Barang
+                </Button>
+              )}
+          </div>
+        )}
+      </Drawer>
+
       <AppModal
-        title="Usul Pengadaan"
+        title={editing ? 'Ubah Usulan Pengadaan' : 'Usul Pengadaan'}
         subtitle="Setelah disetujui dan diterima, barang otomatis masuk inventaris."
         icon={<InboxOutlined />}
         open={open}
-        onCancel={() => setOpen(false)}
+        onCancel={() => {
+          setOpen(false)
+          setEditing(null)
+        }}
         onOk={() => void submit()}
-        okText="Ajukan"
+        okText={editing ? 'Simpan' : 'Ajukan'}
         cancelText="Batal"
-        confirmLoading={createMutation.isPending}
+        confirmLoading={createMutation.isPending || updateMutation.isPending}
         destroyOnHidden
       >
         <Form

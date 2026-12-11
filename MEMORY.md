@@ -3145,6 +3145,7 @@ kini punya penjaga otomatis yang diuji dengan menyuntikkan kembali bug aslinya.
 - **Nilai per pertemuan**: tabel `cocurricular_meeting_scores` (unique santri x dimensi x tahun x semester x tanggal), guard tahun + entity scope + policy `documents:*`. Tab nilai menampilkan DatePicker hanya pada mode meeting dan menyimpan ke tabel yang sesuai.
 - **Gotcha**: jangan menambah update yang menyentuh `name/description/is_active/deleted_at` pada sub dimensi terkunci; trigger menolak seluruh transaksi. Untuk mengurutkan, cukup ubah `sort_order`.
 - **Migrasi**: `0150_cocurricular_reference.sql` (belum dijalankan saat catatan ini ditulis).
+- **Rapor semester**: `RaporTab` kini menambahkan blok Kokurikuler (Profil Lulusan) di layar dan di modal cetak. Sumber: `cocurricular_scores` per santri; bila ringkasan semester untuk sebuah dimensi belum ada (mode pertemuan), dipakai capaian pertemuan terakhir per dimensi (`buildRaporCocurricularRows`). PTS/PAS tidak disentuh karena keduanya komponen nilai mapel.
 
 ### 2026-12-08 — Rapikan & kunci (0147 + polish)
 - **Guard stok obat**: `guard_medicine_stock` menolak perubahan `health_medicines.stock` di luar ledger. `apply_medicine_movement` menandai transaksi lewat `set_config('app.medicine_move','on',true)`. Form edit obat tidak lagi mengirim stok (field dinonaktifkan); tambah obat menulis mutasi `in` "Stok awal"; impor yang mengubah stok menulis `adjustment`/`out`.
@@ -3181,4 +3182,12 @@ kini punya penjaga otomatis yang diuji dengan menyuntikkan kembali bug aslinya.
 - **Pengadaan multi-item (0151)**: tabel `procurement_items`, backfill dari kolom induk, `procurement_receive` membuat satu barang inventaris + mutasi per baris dan menjumlahkan total untuk RKAS. UI memakai `Form.List`.
 - **Rollback**: jika insert barang anak gagal, usulan di-soft-delete (bukan hard delete) — `softDelete.test.ts` menjaga aturan ini.
 - **Verifikasi**: `tsc` bersih, eslint bersih, **188 tes** lulus (inventory, warnings, shared, finance), `vite build` sukses. Skrip: `supabase/tests/verify_procurement_multi_badge.sql`.
+
+### 2026-12-08 — Pengadaan lanjutan, cetak, portal, rekonsiliasi
+- **Terima sebagian (0153)**: `procurement_items.received_at`; `procurement_receive(p_id, p_item_ids)` menerima semua atau barang terpilih, menambah RKAS per barang, dan status menjadi `purchased` hanya bila semua diterima. Signature lama `(uuid)` dibuang agar tidak ambigu.
+- **Edit usulan**: hanya untuk status `draft`/`submitted`. `updateProcurementRequest` mengganti induk + seluruh baris barang (baris anak dihapus lalu ditulis ulang). Drawer rincian menampilkan status terima per barang.
+- **Cetak**: util `shared/utils/printTable.ts`; tombol Cetak di Pengadaan, Perawatan, Reservasi, dan Jadwal Ujian (CSV sudah ada sebelumnya).
+- **Portal wali**: tombol **Muat ulang**, skeleton saat muat pertama, Alert saat gagal, dan empty state eksplisit (tidak lagi menyembunyikan kartu).
+- **Rekonsiliasi lanjutan**: `orphanedPayments()` mendeteksi pembayaran pada kewajiban ter-soft-delete; panel Pembayaran menampilkan alert dan tombol **Ekspor Selisih** (kelebihan bayar + kewajiban terhapus).
+- **Verifikasi**: `tsc` bersih, eslint bersih (1 warning lama), **246 tes** lulus pada 42 file terdampak, `vite build` sukses. Skrip: `supabase/tests/verify_procurement_partial.sql`.
 

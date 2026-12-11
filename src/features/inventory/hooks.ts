@@ -19,6 +19,7 @@ import {
   softDeleteAssetTicket,
   softDeleteMaintenance,
   softDeleteProcurement,
+  updateProcurementRequest,
 } from './api'
 import type {
   AssetLoanFormValues,
@@ -276,8 +277,9 @@ export function useSetProcurementStatus() {
 export function useReceiveProcurement() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) => receiveProcurement(id),
-    onSuccess: (_void, id) => {
+    mutationFn: (input: { id: string; itemIds?: string[] }) =>
+      receiveProcurement(input.id, input.itemIds),
+    onSuccess: (_void, input) => {
       void qc.invalidateQueries({ queryKey: PROCUREMENT_KEY })
       void qc.invalidateQueries({ queryKey: ['inventory'] })
       void qc.invalidateQueries({ queryKey: ['finance'] })
@@ -286,8 +288,26 @@ export function useReceiveProcurement() {
         action: 'UPDATE',
         source: 'MASTER',
         tableName: 'procurement_requests',
-        recordId: id,
-        newData: { status: 'purchased' },
+        recordId: input.id,
+        newData: { received_items: input.itemIds?.length ?? 'all' },
+      })
+    },
+  })
+}
+
+export function useUpdateProcurement() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { id: string; values: ProcurementFormValues }) =>
+      updateProcurementRequest(input.id, input.values),
+    onSuccess: (_void, input) => {
+      void qc.invalidateQueries({ queryKey: PROCUREMENT_KEY })
+      void qc.invalidateQueries({ queryKey: ['inventory'] })
+      void logAudit({
+        action: 'UPDATE',
+        source: 'MASTER',
+        tableName: 'procurement_requests',
+        recordId: input.id,
       })
     },
   })

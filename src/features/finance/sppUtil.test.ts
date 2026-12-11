@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   monthRange,
   obligationStatus,
+  orphanedPayments,
   outstandingOf,
   overpaidObligations,
   periodLabel,
@@ -76,5 +77,26 @@ describe('overpaidObligations', () => {
 
   it('mengabaikan pembayaran tanpa embed kewajiban', () => {
     expect(overpaidObligations([{ obligation_id: 'x', amount: 100 }])).toEqual([])
+  })
+})
+
+describe('orphanedPayments', () => {
+  it('hanya mengembalikan pembayaran pada kewajiban terhapus', () => {
+    const rows = orphanedPayments([
+      {
+        id: 'p1',
+        amount: 500,
+        paid_at: '2026-07-01',
+        obligation: { deleted_at: '2026-07-02', student: { name: 'A' }, component: { name: 'SPP' } },
+      },
+      {
+        id: 'p2',
+        amount: 300,
+        paid_at: '2026-07-03',
+        obligation: { deleted_at: null, student: { name: 'B' }, component: { name: 'SPP' } },
+      },
+    ])
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ id: 'p1', name: 'A', component: 'SPP', amount: 500 })
   })
 })

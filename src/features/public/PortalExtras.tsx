@@ -1,7 +1,13 @@
 import { useEffect, useState } from 'react'
-import { Button, Card, Empty, Space, Tag, Typography, theme } from 'antd'
+import { Alert, Button, Card, Empty, Skeleton, Space, Tag, Typography, theme } from 'antd'
 import { Link } from 'react-router-dom'
-import { BookOutlined, FileDoneOutlined, NotificationOutlined, WalletOutlined } from '@ant-design/icons'
+import {
+  BookOutlined,
+  FileDoneOutlined,
+  NotificationOutlined,
+  ReloadOutlined,
+  WalletOutlined,
+} from '@ant-design/icons'
 import dayjs from 'dayjs'
 import { supabase } from '../../lib/supabase'
 
@@ -77,6 +83,7 @@ export function PortalExtras({ code, pin }: { code: string; pin: string }) {
   const { token } = theme.useToken()
   const [data, setData] = useState<PortalExtrasData | null>(null)
   const [loading, setLoading] = useState(true)
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
     let alive = true
@@ -87,36 +94,51 @@ export function PortalExtras({ code, pin }: { code: string; pin: string }) {
         p_pin: pin,
       })
       if (!alive) return
-      if (error) setData({})
+      if (error) setData({ error: error.message })
       else setData((result ?? {}) as PortalExtrasData)
       setLoading(false)
     })()
     return () => {
       alive = false
     }
-  }, [code, pin])
+  }, [code, pin, reloadKey])
 
   const announcements = data?.announcements ?? []
   const assignments = data?.assignments ?? []
   const invoices = data?.invoices ?? []
   const permits = data?.permits ?? []
   const totalOutstanding = invoices.reduce((sum, row) => sum + (Number(row.amount) - Number(row.paid)), 0)
-
-  if (loading) return null
-  if (!data || data.error) return null
-
   const hasAnything =
     announcements.length > 0 || assignments.length > 0 || invoices.length > 0 || permits.length > 0
-  if (!hasAnything) return null
 
   const divider = <div style={{ borderTop: `1px solid ${token.colorBorderSecondary}`, margin: '16px 0' }} />
 
   return (
     <Card
       title="Informasi & Tagihan"
+      extra={
+        <Button
+          size="small"
+          icon={<ReloadOutlined />}
+          loading={loading}
+          onClick={() => setReloadKey((key) => key + 1)}
+        >
+          Muat ulang
+        </Button>
+      }
       styles={{ body: { padding: 20 } }}
       style={{ borderRadius: 12 }}
     >
+      {loading && !data ? (
+        <Skeleton active paragraph={{ rows: 3 }} />
+      ) : data?.error ? (
+        <Alert type="error" showIcon message="Gagal memuat ringkasan" description={data.error} />
+      ) : !hasAnything ? (
+        <Empty
+          image={Empty.PRESENTED_IMAGE_SIMPLE}
+          description="Belum ada pengumuman, tugas, tagihan, atau izin baru"
+        />
+      ) : (
       <Space direction="vertical" size={0} style={{ width: '100%' }}>
         {announcements.length > 0 && (
           <div>
@@ -223,11 +245,8 @@ export function PortalExtras({ code, pin }: { code: string; pin: string }) {
             </Space>
           </div>
         )}
-
-        {!hasAnything && (
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Belum ada informasi baru" />
-        )}
       </Space>
+      )}
     </Card>
   )
 }
