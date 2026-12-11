@@ -36,6 +36,13 @@ import { usePermissions } from '../../../shared/hooks/useProfile'
 import { DocPrintModal } from '../components/DocPrintModal'
 import { RaporRadarChart } from '../components/RaporRadarChart'
 import { autoDescription, predikatLabel, predikatOf } from '../raporUtil'
+import {
+  fetchCocurricularDims,
+  fetchStudentCocurricularMeetings,
+  fetchStudentCocurricularScores,
+} from '../api'
+import { buildRaporCocurricularRows } from '../raporCocurricular'
+import { cleanAcademicYearName } from '../../report-cards/print/adapters'
 
 const AI_SYSTEM =
   'Kamu guru madrasah Indonesia. Perbaiki kalimat deskripsi capaian mapel agar mengalir, ' +
@@ -85,6 +92,22 @@ export function RaporTab() {
     queryFn: () => fetchSemesterScoresForClass(classId!, ayId!, Number(semester) as 1 | 2),
     enabled: Boolean(classId) && Boolean(ayId),
   })
+
+  const semesterType = semester === '1' ? 'Odd' : 'Even'
+  const cocurricularQuery = useQuery({
+    queryKey: ['rapor-cocurricular', studentId, ayId, semester],
+    queryFn: async () => {
+      const [dims, semesterRows, meetingRows] = await Promise.all([
+        fetchCocurricularDims(),
+        fetchStudentCocurricularScores(studentId!, ayId!, semesterType),
+        fetchStudentCocurricularMeetings(studentId!, ayId!, semesterType),
+      ])
+      return buildRaporCocurricularRows(dims, semesterRows, meetingRows)
+    },
+    enabled: Boolean(studentId) && Boolean(ayId),
+  })
+  const cocurricularRows = cocurricularQuery.data ?? []
+
   const student = students.find((s) => s.id === studentId)
 
   const rows = useMemo<SubjectRow[]>(() => {
@@ -270,6 +293,51 @@ export function RaporTab() {
                   ))}
                 </div>
               </div>
+
+              {cocurricularRows.length > 0 && (
+                <div style={{ marginTop: 16 }}>
+                  <Typography.Text strong style={{ fontSize: 12.5 }}>
+                    Kokurikuler (Profil Lulusan)
+                  </Typography.Text>
+                  <Table
+                    rowKey="code"
+                    size="small"
+                    pagination={false}
+                    style={{ marginTop: 8 }}
+                    dataSource={cocurricularRows}
+                    columns={[
+                      { title: 'Dimensi', dataIndex: 'name', key: 'name' },
+                      {
+                        title: 'Predikat',
+                        dataIndex: 'predicate',
+                        key: 'predicate',
+                        width: 130,
+                      },
+                      { title: 'Deskripsi', dataIndex: 'description', key: 'description' },
+                    ]}
+                  />
+                </div>
+              )}
+
+              {cocurricularQuery.isError ? (
+                <Typography.Text
+                  type="danger"
+                  style={{ display: 'block', marginTop: 8, fontSize: 12 }}
+                >
+                  Gagal memuat nilai kokurikuler.
+                </Typography.Text>
+              ) : (
+                studentId &&
+                !cocurricularQuery.isPending &&
+                cocurricularRows.length === 0 && (
+                  <Typography.Text
+                    type="secondary"
+                    style={{ display: 'block', marginTop: 16, fontSize: 12 }}
+                  >
+                    Belum ada nilai kokurikuler untuk santri ini pada semester yang dipilih.
+                  </Typography.Text>
+                )
+              )}
             </Card>
           </Col>
 
@@ -287,7 +355,7 @@ export function RaporTab() {
         open={printOpen}
         onClose={() => setPrintOpen(false)}
         title="RAPORT CAPAIAN PEMBELAJARAN"
-        subtitle={`Semester ${semester === '1' ? '1 (Ganjil)' : '2 (Genap)'}${activeYear.data?.name ? ` · Tahun Ajaran ${activeYear.data.name}` : ''}`}
+        subtitle={`Semester ${semester === '1' ? '1 (Ganjil)' : '2 (Genap)'}${activeYear.data?.name ? ` · Tahun Ajaran ${cleanAcademicYearName(activeYear.data.name)}` : ''}`}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
           <div style={{ fontSize: 12 }}>Nama: <b>{student?.name ?? ''}</b></div>
@@ -337,6 +405,41 @@ export function RaporTab() {
           </tbody>
         </table>
         {avg !== null && <div style={{ fontSize: 11.5, marginTop: 8 }}>Rata-rata: <b>{avg}</b></div>}
+
+        {cocurricularRows.length > 0 && (
+          <>
+            <div style={{ fontSize: 11, fontWeight: 700, color: '#334155', marginTop: 14 }}>
+              KOKURIKULER (PROFIL LULUSAN)
+            </div>
+            <table
+              style={{
+                width: '100%',
+                borderCollapse: 'collapse',
+                fontSize: 11.5,
+                marginTop: 4,
+              }}
+            >
+              <thead>
+                <tr style={{ background: '#f1f5f9' }}>
+                  <th style={thStyle}>No</th>
+                  <th style={thStyle}>Dimensi</th>
+                  <th style={thStyle}>Predikat</th>
+                  <th style={thStyle}>Deskripsi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {cocurricularRows.map((row, index) => (
+                  <tr key={row.code}>
+                    <td style={tdStyle}>{index + 1}</td>
+                    <td style={tdStyle}>{row.name}</td>
+                    <td style={tdStyle}>{row.predicate}</td>
+                    <td style={tdStyle}>{row.description || '-'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        )}
       </DocPrintModal>
     </div>
   )

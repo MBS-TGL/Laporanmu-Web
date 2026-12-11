@@ -441,6 +441,7 @@ export interface CocurricularScoreRow {
   semester: 'Odd' | 'Even'
   predicate: string
   description: string | null
+  meeting_date?: string | null
   created_at?: string
   updated_at?: string
 }
@@ -567,6 +568,39 @@ export async function saveCocurricularMeetingScores(
     tableName: 'cocurricular_meeting_scores',
     newData: { count: rows.length, meeting_date: rows[0]?.meeting_date },
   })
+}
+
+// ─── Nilai satu santri (dipakai rapor semester) ─────────────────────────────
+
+export async function fetchStudentCocurricularScores(
+  studentId: string,
+  academicYearId: string,
+  semester: 'Odd' | 'Even',
+): Promise<CocurricularScoreRow[]> {
+  const { data, error } = await supabase
+    .from('cocurricular_scores')
+    .select('*')
+    .eq('student_id', studentId)
+    .eq('academic_year_id', academicYearId)
+    .eq('semester', semester)
+  if (error) throw error
+  return (data ?? []) as CocurricularScoreRow[]
+}
+
+export async function fetchStudentCocurricularMeetings(
+  studentId: string,
+  academicYearId: string,
+  semester: 'Odd' | 'Even',
+): Promise<CocurricularScoreRow[]> {
+  const { data, error } = await supabase
+    .from('cocurricular_meeting_scores')
+    .select('*')
+    .eq('student_id', studentId)
+    .eq('academic_year_id', academicYearId)
+    .eq('semester', semester)
+    .order('meeting_date', { ascending: false })
+  if (error) throw error
+  return (data ?? []) as CocurricularScoreRow[]
 }
 
 // ─── Yudisium ────────────────────────────────────────────────────────────────
