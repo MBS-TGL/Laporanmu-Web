@@ -30,6 +30,7 @@ import { resolveLogoConfig, resolveLogoSource } from './logo'
 import { SignatureBlock } from './SignatureBlock'
 import { titleCaseName } from './text'
 import { translitClassToAr, translitToAr } from './translit'
+import type { RaporCocurricularRow } from '../../documents/raporCocurricular'
 
 interface PrintCardProps {
   student: PrintStudent
@@ -38,6 +39,8 @@ interface PrintCardProps {
   extra: PrintExtra
   /** Penilaian halaqah santri ini; null = tidak dicetak walau bloknya aktif. */
   halaqah?: PrintHalaqahPayload | null
+  /** Ringkasan kokurikuler santri; hanya dicetak pada rapor Umum. */
+  cocurricular?: RaporCocurricularRow[]
   settings: PrintSettings
   reportType: V1ReportType
   flags: PrintFlags
@@ -64,6 +67,7 @@ export function PrintCard({
   scores,
   extra,
   halaqah = null,
+  cocurricular = [],
   settings: rawSettings,
   reportType,
   flags,
@@ -814,6 +818,45 @@ export function PrintCard({
             </tfoot>
           )}
         </table>
+
+        {reportType === 'umum' && cocurricular.length > 0 && (
+          <div style={{ marginTop: 6 }}>
+            <div style={{ fontWeight: 700, fontSize: '11pt', margin: '0 0 4px' }}>
+              {isAr ? 'كوكوريكولير (ملف الخريج)' : 'Kokurikuler (Profil Lulusan)'}
+            </div>
+            <table
+              style={{
+                width: '100%',
+                borderCollapse: 'collapse',
+                tableLayout: 'fixed',
+                fontSize: '10pt',
+              }}
+            >
+              <thead>
+                <tr>
+                  <th style={{ ...headerCell, width: '7%' }}>{isAr ? 'رقم' : 'No'}</th>
+                  <th style={{ ...headerCell, width: '27%' }}>
+                    {isAr ? 'البعد' : 'Dimensi'}
+                  </th>
+                  <th style={{ ...headerCell, width: '16%' }}>
+                    {isAr ? 'التقدير' : 'Predikat'}
+                  </th>
+                  <th style={headerCell}>{isAr ? 'الوصف' : 'Deskripsi'}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {cocurricular.map((row, index) => (
+                  <tr key={row.code}>
+                    <td style={{ ...bodyCell, textAlign: 'center' }}>{index + 1}</td>
+                    <td style={bodyCell}>{row.name}</td>
+                    <td style={bodyCell}>{row.predicate}</td>
+                    <td style={bodyCell}>{row.description || '-'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
         </Block>
 
         <Block {...blockConfig('summary')}>

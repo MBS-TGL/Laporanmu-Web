@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useDebounce } from '../../shared/hooks/useDebounce'
 import {
   App,
@@ -95,6 +96,16 @@ import {
 } from './hooks'
 import { buildReportSnapshot, readSnapshot, resolveOralJuz } from './snapshot'
 import type { ReportCardStudent, ReportCardType, SemesterType } from './types'
+import {
+  fetchClassCocurricularMeetings,
+  fetchCocurricularDims,
+  fetchCocurricularScores,
+  type CocurricularScoreRow,
+} from '../documents/api'
+import {
+  buildRaporCocurricularRows,
+  type RaporCocurricularRow,
+} from '../documents/raporCocurricular'
 
 type ViewMode = 'card' | 'rekap'
 type StatusFilter = 'all' | 'complete' | 'incomplete'
@@ -406,6 +417,46 @@ export function PreviewPage() {
   const finalizedCount = periodRows.filter((row) => row.finalized_at).length
   const allFinalized = students.length > 0 && finalizedCount >= students.length
 
+  const cocurricularQuery = useQuery({
+    queryKey: ['official-rapor-cocurricular', classId, effectiveAy, semester],
+    queryFn: async () => {
+      const semesterType = semester === 1 ? 'Odd' : 'Even'
+      const [dims, semesterRows, meetingRows] = await Promise.all([
+        fetchCocurricularDims(),
+        fetchCocurricularScores(classId!, effectiveAy, semesterType),
+        fetchClassCocurricularMeetings(classId!, effectiveAy, semesterType),
+      ])
+      const semesterByStudent = new Map<string, CocurricularScoreRow[]>()
+      for (const row of semesterRows) {
+        const list = semesterByStudent.get(row.student_id) ?? []
+        list.push(row)
+        semesterByStudent.set(row.student_id, list)
+      }
+      const meetingByStudent = new Map<string, CocurricularScoreRow[]>()
+      for (const row of meetingRows) {
+        const list = meetingByStudent.get(row.student_id) ?? []
+        list.push(row)
+        meetingByStudent.set(row.student_id, list)
+      }
+      const result = new Map<string, RaporCocurricularRow[]>()
+      for (const studentId of new Set([
+        ...semesterByStudent.keys(),
+        ...meetingByStudent.keys(),
+      ])) {
+        result.set(
+          studentId,
+          buildRaporCocurricularRows(
+            dims,
+            semesterByStudent.get(studentId) ?? [],
+            meetingByStudent.get(studentId) ?? [],
+          ),
+        )
+      }
+      return result
+    },
+    enabled: Boolean(classId && effectiveAy) && !isMonthly && v1Type === 'umum',
+  })
+
   const handleFinalize = () => {
     if (!canWrite || students.length === 0) return
     modal.confirm({
@@ -541,6 +592,7 @@ export function PreviewPage() {
       criteria: cardCriteria,
       scores: payload.scores,
       extra: payload.extra,
+      cocurricular: cocurricularQuery.data?.get(student.id) ?? [],
       // Grade dibekukan saat finalisasi supaya batas "Mengulang" (SMP vs SMA)
       // tidak bergeser bila santri sudah naik kelas saat rapor dicetak ulang.
       // Snapshot lama belum menyimpannya; untuk itu pakai grade sekarang.
