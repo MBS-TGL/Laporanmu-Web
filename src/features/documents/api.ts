@@ -603,6 +603,173 @@ export async function fetchStudentCocurricularMeetings(
   return (data ?? []) as CocurricularScoreRow[]
 }
 
+export async function fetchClassCocurricularMeetings(
+  classId: string,
+  academicYearId: string,
+  semester: 'Odd' | 'Even',
+): Promise<CocurricularScoreRow[]> {
+  const { data, error } = await supabase
+    .from('cocurricular_meeting_scores')
+    .select('*, students!inner(class_id)')
+    .eq('students.class_id', classId)
+    .eq('academic_year_id', academicYearId)
+    .eq('semester', semester)
+    .order('meeting_date', { ascending: false })
+  if (error) throw error
+  return (data ?? []) as unknown as CocurricularScoreRow[]
+}
+
+// ─── Jurnal kegiatan kokurikuler ────────────────────────────────────────────
+
+export interface CocurricularActivity {
+  id: string
+  title: string
+  description: string
+  activity_date: string
+  semester: 'Odd' | 'Even'
+  is_active: boolean
+  supervisor_id: string | null
+  supervisor?: { name: string } | null
+  cocurricular_activity_classes: { class_id: string }[]
+  cocurricular_activity_sub_dims: { sub_dim_id: string }[]
+  deleted_at?: string | null
+}
+
+export interface ActivityInput {
+  academic_year_id: string
+  semester: 'Odd' | 'Even'
+  title: string
+  description: string
+  activity_date: string
+  supervisor_id: string | null
+  is_active: boolean
+  class_ids: string[]
+  sub_dim_ids: string[]
+}
+
+export async function fetchCocurricularActivities(
+  academicYearId: string,
+  semester: 'Odd' | 'Even',
+): Promise<CocurricularActivity[]> {
+  const { data, error } = await supabase
+    .from('cocurricular_activities')
+    .select(
+      '*, supervisor:employees(name), cocurricular_activity_classes(class_id), cocurricular_activity_sub_dims(sub_dim_id)',
+    )
+    .eq('academic_year_id', academicYearId)
+    .eq('semester', semester)
+    .is('deleted_at', null)
+    .order('activity_date', { ascending: false })
+    .order('title')
+  if (error) throw error
+  return (data ?? []) as unknown as CocurricularActivity[]
+}
+
+export async function fetchAllSubDims(): Promise<SubDim[]> {
+  const { data, error } = await supabase
+    .from('cocurricular_sub_dims')
+    .select('*')
+    .is('deleted_at', null)
+    .order('sort_order')
+    .order('name')
+  if (error) throw error
+  return (data ?? []) as SubDim[]
+}
+
+async function replaceActivityLinks(
+  activityId: string,
+  classIds: string[],
+  subDimIds: string[],
+): Promise<void> {
+  const { error: classErr } = await supabase
+    .from('cocurricular_activity_classes')
+    .delete()
+    .eq('activity_id', activityId)
+  if (classErr) throw classErr
+  const { error: subErr } = await supabase
+    .from('cocurricular_activity_sub_dims')
+    .delete()
+    .eq('activity_id', activityId)
+  if (subErr) throw subErr
+
+  if (classIds.length > 0) {
+    const { error } = await supabase
+      .from('cocurricular_activity_classes')
+      .insert(classIds.map((classId) => ({ activity_id: activityId, class_id: classId })))
+    if (error) throw error
+  }
+  if (subDimIds.length > 0) {
+    const { error } = await supabase
+      .from('cocurricular_activity_sub_dims')
+      .insert(subDimIds.map((subDimId) => ({ activity_id: activityId, sub_dim_id: subDimId })))
+    if (error) throw error
+  }
+}
+
+export async function createCocurricularActivity(values: ActivityInput): Promise<string> {
+  const { data, error } = await supabase
+    .from('cocurricular_activities')
+    .insert({
+      academic_year_id: values.academic_year_id,
+      semester: values.semester,
+      title: values.title,
+      description: values.description,
+      activity_date: values.activity_date,
+      supervisor_id: values.supervisor_id,
+      is_active: values.is_active,
+    })
+    .select('id')
+    .single()
+  if (error) throw error
+  const id = (data as { id: string }).id
+  await replaceActivityLinks(id, values.class_ids, values.sub_dim_ids)
+  void logAudit({
+    action: 'INSERT',
+    source: 'MASTER',
+    tableName: 'cocurricular_activities',
+    recordId: id,
+    newData: { title: values.title, classes: values.class_ids.length, sub_dims: values.sub_dim_ids.length },
+  })
+  return id
+}
+
+export async function updateCocurricularActivity(
+  id: string,
+  values: ActivityInput,
+): Promise<void> {
+  const { error } = await supabase
+    .from('cocurricular_activities')
+    .update({
+      academic_year_id: values.academic_year_id,
+      semester: values.semester,
+      title: values.title,
+      description: values.description,
+      activity_date: values.activity_date,
+      supervisor_id: values.supervisor_id,
+      is_active: values.is_active,
+    })
+    .eq('id', id)
+  if (error) throw error
+  await replaceActivityLinks(id, values.class_ids, values.sub_dim_ids)
+  void logAudit({
+    action: 'UPDATE',
+    source: 'MASTER',
+    tableName: 'cocurricular_activities',
+    recordId: id,
+    newData: { title: values.title, classes: values.class_ids.length, sub_dims: values.sub_dim_ids.length },
+  })
+}
+
+export async function deleteCocurricularActivity(id: string): Promise<void> {
+  await softDelete('cocurricular_activities', id)
+  void logAudit({
+    action: 'DELETE',
+    source: 'MASTER',
+    tableName: 'cocurricular_activities',
+    recordId: id,
+  })
+}
+
 // ─── Yudisium ────────────────────────────────────────────────────────────────
 
 export interface GraduationCheckRow {

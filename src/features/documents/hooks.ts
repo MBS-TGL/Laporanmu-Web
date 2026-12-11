@@ -2,8 +2,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabase'
 import type { AcademicYear } from '../academic-years/types'
 import {
+  createCocurricularActivity,
   createSubDim,
+  deleteCocurricularActivity,
   deleteSubDim,
+  fetchAllSubDims,
+  fetchClassCocurricularMeetings,
+  fetchCocurricularActivities,
   fetchCocurricularDims,
   fetchCocurricularMeetingScores,
   fetchCocurricularScores,
@@ -14,7 +19,9 @@ import {
   saveCocurricularDims,
   saveCocurricularMeetingScores,
   saveCocurricularScores,
+  updateCocurricularActivity,
   updateSubDim,
+  type ActivityInput,
   type CocurricularMeetingInput,
   type CocurricularScoreInput,
   type DimensionUpdate,
@@ -242,5 +249,84 @@ export function useSaveCocurricularMeetingScores() {
       void qc.invalidateQueries({ queryKey: ['cocurricular-meeting-scores'] })
       void qc.invalidateQueries({ queryKey: ['cocurricular-stats'] })
     },
+  })
+}
+
+// ─── Rekap pertemuan ───────────────────────────────────────────────────────
+
+export interface MeetingDateSummary {
+  date: string
+  count: number
+}
+
+export function useCocurricularMeetingDates(
+  classId: string | undefined,
+  academicYearId: string | undefined,
+  semester: 'Odd' | 'Even',
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: ['cocurricular-meeting-scores', 'dates', classId, academicYearId, semester],
+    queryFn: async () => {
+      const rows = await fetchClassCocurricularMeetings(classId!, academicYearId!, semester)
+      const counts = new Map<string, number>()
+      for (const row of rows) {
+        if (!row.meeting_date) continue
+        counts.set(row.meeting_date, (counts.get(row.meeting_date) ?? 0) + 1)
+      }
+      return [...counts.entries()]
+        .map(([date, count]) => ({ date, count }))
+        .sort((a, b) => b.date.localeCompare(a.date))
+    },
+    enabled: Boolean(classId && academicYearId) && enabled,
+  })
+}
+
+// ─── Jurnal kegiatan ───────────────────────────────────────────────────────
+
+export function useCocurricularActivities(
+  academicYearId: string | undefined,
+  semester: 'Odd' | 'Even',
+) {
+  return useQuery({
+    queryKey: ['cocurricular-activities', academicYearId, semester],
+    queryFn: () => fetchCocurricularActivities(academicYearId!, semester),
+    enabled: Boolean(academicYearId),
+  })
+}
+
+export function useAllSubDims() {
+  return useQuery({
+    queryKey: ['cocurricular-sub-dims', 'all'],
+    queryFn: fetchAllSubDims,
+  })
+}
+
+function invalidateActivities(qc: ReturnType<typeof useQueryClient>) {
+  void qc.invalidateQueries({ queryKey: ['cocurricular-activities'] })
+}
+
+export function useCreateActivity() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (values: ActivityInput) => createCocurricularActivity(values),
+    onSuccess: () => invalidateActivities(qc),
+  })
+}
+
+export function useUpdateActivity() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (vars: { id: string; values: ActivityInput }) =>
+      updateCocurricularActivity(vars.id, vars.values),
+    onSuccess: () => invalidateActivities(qc),
+  })
+}
+
+export function useDeleteActivity() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => deleteCocurricularActivity(id),
+    onSuccess: () => invalidateActivities(qc),
   })
 }

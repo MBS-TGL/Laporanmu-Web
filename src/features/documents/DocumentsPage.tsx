@@ -11,6 +11,7 @@ import { YudisiumTab } from './tabs/YudisiumTab'
 import { DimensionsTab } from './tabs/DimensionsTab'
 import { CocurricularTab } from './tabs/CocurricularTab'
 import { AssessmentSettingsTab } from './tabs/AssessmentSettingsTab'
+import { ActivitiesTab } from './tabs/ActivitiesTab'
 import {
   DOC_GROUPS,
   DOC_TAB_KEYS,
@@ -63,6 +64,8 @@ export function DocumentsPage() {
         return <DimensionsTab active={tab === 'dimensions'} />
       case 'assessment-settings':
         return <AssessmentSettingsTab active={tab === 'assessment-settings'} />
+      case 'activities':
+        return <ActivitiesTab active={tab === 'activities'} />
       case 'cocurricular':
         return <CocurricularTab active={tab === 'cocurricular'} />
       default:

@@ -26,7 +26,7 @@ with expected(tbl) as (
     ('health_logs'), ('health_medicines'), ('dorms'), ('gate_logs'),
     ('reports'), ('point_rules'), ('announcements'), ('graduation_checks'),
     ('cocurricular_dims'), ('cocurricular_scores'), ('cocurricular_sub_dims'),
-    ('cocurricular_meeting_scores'), ('worship_items'),
+    ('cocurricular_meeting_scores'), ('cocurricular_activities'), ('worship_items'),
     ('worship_scores'), ('worship_mastery'), ('schedules'), ('instruments'),
     ('instrument_responses'), ('student_monthly_reports'), ('student_semester_reports')
 ),

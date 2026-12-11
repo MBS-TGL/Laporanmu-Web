@@ -4,6 +4,7 @@ import {
   App,
   Button,
   Card,
+  Checkbox,
   DatePicker,
   Empty,
   Grid,
@@ -12,16 +13,19 @@ import {
   Space,
   Table,
   Tag,
+  Tooltip,
   Typography,
   type TableColumnsType,
 } from 'antd'
-import { SaveOutlined } from '@ant-design/icons'
+import { CopyOutlined, DownloadOutlined, SaveOutlined } from '@ant-design/icons'
+import { downloadXlsx } from '../../../shared/export/download'
 import { usePermissions } from '../../../shared/hooks/useProfile'
 import { useTablePagination } from '../../../shared/hooks/useTablePagination'
 import { useAppSetting } from '../../../shared/hooks/useAppSettings'
 import {
   useActiveAcademicYear,
   useCocurricularDims,
+  useCocurricularMeetingDates,
   useCocurricularMeetingScores,
   useCocurricularScores,
   useSaveCocurricularMeetingScores,
@@ -31,6 +35,7 @@ import { useReportCardClasses, useReportCardStudents } from '../../report-cards/
 import { CocurricularListMobile } from '../components/CocurricularListMobile'
 import {
   COCURRICULAR_PREDICATES,
+  fetchCocurricularMeetingScores,
   type CocurricularMeetingInput,
   type CocurricularPredicate,
   type CocurricularScoreInput,
@@ -54,6 +59,8 @@ export function CocurricularTab({ active }: { active: boolean }) {
   const [semester, setSemester] = useState<Semester>('Odd')
   const [dimId, setDimId] = useState<string | undefined>()
   const [meetingDate, setMeetingDate] = useState(() => dayjs().format('YYYY-MM-DD'))
+  const [onlyUnassessed, setOnlyUnassessed] = useState(false)
+  const [copying, setCopying] = useState(false)
   /** Kunci `${studentId}:${dimId}` → predikat & deskripsi lokal */
   const [drafts, setDrafts] = useState<Map<string, { predicate: CocurricularPredicate; description: string }>>(new Map())
 
@@ -72,6 +79,12 @@ export function CocurricularTab({ active }: { active: boolean }) {
     ayId,
     semester,
     meetingDate,
+    mode === 'meeting',
+  )
+  const meetingDatesQuery = useCocurricularMeetingDates(
+    classId,
+    ayId,
+    semester,
     mode === 'meeting',
   )
   const saveSemesterMutation = useSaveCocurricularScores()
@@ -106,6 +119,76 @@ export function CocurricularTab({ active }: { active: boolean }) {
   }
 
   const dirtyCount = drafts.size
+  const showDimensionPicker = screens.md !== false
+  const meetingDates = meetingDatesQuery.data ?? []
+  const assessedCount = selectedDim
+    ? students.filter((student) => Boolean(cellValue(student.id, selectedDim.id)?.predicate))
+        .length
+    : 0
+  const visibleStudents =
+    selectedDim && onlyUnassessed && showDimensionPicker
+      ? students.filter((student) => !cellValue(student.id, selectedDim.id)?.predicate)
+      : students
+
+  const handleCopyPrevious = async () => {
+    if (!classId || !ayId) return
+    const previous = meetingDates
+      .filter((item) => item.date < meetingDate)
+      .sort((a, b) => b.date.localeCompare(a.date))[0]
+    if (!previous) {
+      message.info('Belum ada pertemuan sebelumnya untuk disalin')
+      return
+    }
+    setCopying(true)
+    try {
+      const rows = await fetchCocurricularMeetingScores(
+        classId,
+        ayId,
+        semester,
+        previous.date,
+      )
+      if (rows.length === 0) {
+        message.info('Pertemuan sebelumnya tidak punya nilai')
+        return
+      }
+      const next = new Map(drafts)
+      for (const row of rows) {
+        next.set(`${row.student_id}:${row.dim_id}`, {
+          predicate: row.predicate as CocurricularPredicate,
+          description: row.description ?? '',
+        })
+      }
+      setDrafts(next)
+      message.success(
+        `${rows.length} nilai disalin dari ${previous.date}. Simpan untuk menerapkan.`,
+      )
+    } catch (err) {
+      message.error((err as Error).message || 'Gagal menyalin pertemuan sebelumnya')
+    } finally {
+      setCopying(false)
+    }
+  }
+
+  const handleExport = async () => {
+    if (!classId || students.length === 0) return
+    const className = classesQuery.data?.find((item) => item.id === classId)?.name ?? 'kelas'
+    const headers = ['Santri', 'Kode Registrasi', ...dims.map((dim) => dim.name)]
+    const rows = students.map((student) => [
+      student.name,
+      student.registration_code ?? '',
+      ...dims.map((dim) => cellValue(student.id, dim.id)?.predicate ?? ''),
+    ])
+    try {
+      await downloadXlsx(
+        `nilai-kokurikuler-${className}${mode === 'meeting' ? `-${meetingDate}` : ''}`,
+        'Nilai Kokurikuler',
+        headers,
+        rows,
+      )
+    } catch (err) {
+      message.error((err as Error).message || 'Gagal mengekspor nilai')
+    }
+  }
 
   const handleSave = () => {
     if (!ayId) {
@@ -149,7 +232,7 @@ export function CocurricularTab({ active }: { active: boolean }) {
     })
   }
 
-  const pg = useTablePagination(students.length, { label: 'santri', defaultPageSize: 15 })
+  const pg = useTablePagination(visibleStudents.length, { label: 'santri', defaultPageSize: 15 })
 
   const columns: TableColumnsType<StudentRow> = [
     {
@@ -212,8 +295,10 @@ export function CocurricularTab({ active }: { active: boolean }) {
     return <Empty description="Belum ada dimensi kokurikuler. Atur di tab Profil Lulusan." />
   }
 
-  const showDimensionPicker = screens.md !== false
-  const pageStudents = students.slice((pg.page - 1) * pg.pageSize, pg.page * pg.pageSize)
+  const pageStudents = visibleStudents.slice(
+    (pg.page - 1) * pg.pageSize,
+    pg.page * pg.pageSize,
+  )
 
   return (
     <div style={{ display: 'grid', gap: 14 }}>
@@ -254,6 +339,38 @@ export function CocurricularTab({ active }: { active: boolean }) {
               }}
             />
           )}
+          {mode === 'meeting' && meetingDates.length > 0 && (
+            <Select
+              placeholder="Pertemuan tersimpan"
+              style={{ minWidth: 200 }}
+              value={meetingDates.some((item) => item.date === meetingDate) ? meetingDate : undefined}
+              options={meetingDates.map((item) => ({
+                value: item.date,
+                label: `${new Date(`${item.date}T00:00:00`).toLocaleDateString('id-ID', {
+                  day: 'numeric',
+                  month: 'short',
+                  year: 'numeric',
+                })} · ${item.count}`,
+              }))}
+              onChange={(value) => {
+                setMeetingDate(value)
+                setDrafts(new Map())
+              }}
+              aria-label="Pertemuan tersimpan"
+            />
+          )}
+          {mode === 'meeting' && (
+            <Tooltip title="Salin nilai dari pertemuan sebelumnya">
+              <Button
+                icon={<CopyOutlined />}
+                loading={copying}
+                onClick={() => void handleCopyPrevious()}
+                disabled={!classId}
+              >
+                Salin sebelumnya
+              </Button>
+            </Tooltip>
+          )}
           {showDimensionPicker && (
             <Select
               showSearch
@@ -265,6 +382,28 @@ export function CocurricularTab({ active }: { active: boolean }) {
               aria-label="Pilih dimensi"
             />
           )}
+          {showDimensionPicker && selectedDim && (
+            <Tag color={students.length > 0 && assessedCount === students.length ? 'green' : 'default'}>
+              {assessedCount}/{students.length} santri dinilai
+            </Tag>
+          )}
+          {showDimensionPicker && selectedDim && (
+            <Checkbox
+              checked={onlyUnassessed}
+              onChange={(event) => setOnlyUnassessed(event.target.checked)}
+            >
+              Belum dinilai
+            </Checkbox>
+          )}
+          <Tooltip title="Ekspor rekap nilai ke Excel">
+            <Button
+              icon={<DownloadOutlined />}
+              onClick={() => void handleExport()}
+              disabled={!classId || students.length === 0}
+            >
+              Ekspor
+            </Button>
+          </Tooltip>
           <Tag color={dirtyCount > 0 ? 'orange' : 'default'}>{dirtyCount} perubahan belum disimpan</Tag>
           <Button
             type="primary"

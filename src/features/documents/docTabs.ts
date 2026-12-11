@@ -10,6 +10,7 @@ export type DocTabKey =
   | 'register'
   | 'clearance'
   | 'assessment-settings'
+  | 'activities'
   | 'cocurricular'
   | 'dimensions'
 
@@ -27,7 +28,7 @@ export const DOC_GROUPS: { key: string; label: string; subs: DocTabKey[] }[] = [
   { key: 'records', label: 'Buku & Yudisium', subs: ['register', 'clearance'] },
   // Key grup TIDAK boleh sama dengan key sub mana pun: grup ditulis ulang ke
   // sub pertamanya, jadi `?tab=cocurricular` akan tampak seperti nama grup.
-  { key: 'kokurikuler', label: 'Kokurikuler', subs: ['assessment-settings', 'dimensions', 'cocurricular'] },
+  { key: 'kokurikuler', label: 'Kokurikuler', subs: ['assessment-settings', 'dimensions', 'activities', 'cocurricular'] },
 ]
 
 export const DOC_TAB_KEYS: readonly DocTabKey[] = DOC_GROUPS.flatMap((group) => group.subs)
@@ -60,6 +61,10 @@ export const DOC_TAB_META: Record<DocTabKey, { title: string; subtitle: string }
   'assessment-settings': {
     title: 'Pengaturan Nilai',
     subtitle: 'Cara pencatatan nilai kokurikuler',
+  },
+  activities: {
+    title: 'Kegiatan',
+    subtitle: 'Jurnal kegiatan kokurikuler per semester',
   },
   cocurricular: {
     title: 'Nilai Kokurikuler',
