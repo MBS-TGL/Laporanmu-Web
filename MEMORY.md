@@ -3147,6 +3147,16 @@ kini punya penjaga otomatis yang diuji dengan menyuntikkan kembali bug aslinya.
 - **Migrasi**: `0150_cocurricular_reference.sql` (belum dijalankan saat catatan ini ditulis).
 - **Rapor semester**: `RaporTab` kini menambahkan blok Kokurikuler (Profil Lulusan) di layar dan di modal cetak. Sumber: `cocurricular_scores` per santri; bila ringkasan semester untuk sebuah dimensi belum ada (mode pertemuan), dipakai capaian pertemuan terakhir per dimensi (`buildRaporCocurricularRows`). PTS/PAS tidak disentuh karena keduanya komponen nilai mapel.
 
+### 2026-12-11 — Rapor resmi, rekap pertemuan, ekspor, jurnal kegiatan (0156)
+- **Rapor resmi**: `PrintCard` tipe `umum` mencetak blok Kokurikuler setelah tabel nilai. `PreviewPage` memuat nilai kelas sekali dan mengirim peta per santri, hanya untuk tipe `umum`.
+- **Rekap pertemuan**: tab Nilai punya daftar tanggal tersimpan (Select + count) dan tombol "Salin sebelumnya" yang mengisi draft tanggal aktif; belum tersimpan sampai Simpan.
+- **Progress & filter**: chip `x/y santri dinilai` per dimensi + checkbox "Belum dinilai" (desktop); pagination mengikuti daftar terfilter.
+- **Ekspor**: tombol Ekspor menghasilkan `.xlsx` matriks santri x dimensi untuk mode/tanggal aktif.
+- **Jurnal kegiatan (0156)**: `cocurricular_activities` + junction kelas/sub dimensi. Tab **Kegiatan** di grup Kokurikuler: daftar, cari, tambah/ubah/hapus, sub kelas per tingkat, sub dimensi per Collapse, pembina dari employees. Belum terhubung otomatis ke pengisian nilai.
+- **Data dobel santri**: `supabase/tests/audit_duplicate_students.sql` hanya membaca dan mendaftar duplikat nama+kode registrasi; template soft delete di dalamnya masih dikomentari dan belum dijalankan.
+- **Migrasi**: `0156_cocurricular_activities.sql` (0151 dipakai sesi lain untuk procurement). Belum diterapkan saat catatan ini ditulis.
+- **Verifikasi**: `tsc` bersih, eslint bersih, `vite build` sukses, **274 tes** (documents + report-cards + guard) lulus.
+
 ### 2026-12-08 — Rapikan & kunci (0147 + polish)
 - **Guard stok obat**: `guard_medicine_stock` menolak perubahan `health_medicines.stock` di luar ledger. `apply_medicine_movement` menandai transaksi lewat `set_config('app.medicine_move','on',true)`. Form edit obat tidak lagi mengirim stok (field dinonaktifkan); tambah obat menulis mutasi `in` "Stok awal"; impor yang mengubah stok menulis `adjustment`/`out`.
 - **Bentrok jadwal ujian**: `guard_exam_schedule_conflict` menolak ruang atau pengawas yang sama pada jam beririsan di tanggal yang sama; jadwal terhapus diabaikan.
@@ -3190,4 +3200,12 @@ kini punya penjaga otomatis yang diuji dengan menyuntikkan kembali bug aslinya.
 - **Portal wali**: tombol **Muat ulang**, skeleton saat muat pertama, Alert saat gagal, dan empty state eksplisit (tidak lagi menyembunyikan kartu).
 - **Rekonsiliasi lanjutan**: `orphanedPayments()` mendeteksi pembayaran pada kewajiban ter-soft-delete; panel Pembayaran menampilkan alert dan tombol **Ekspor Selisih** (kelebihan bayar + kewajiban terhapus).
 - **Verifikasi**: `tsc` bersih, eslint bersih (1 warning lama), **246 tes** lulus pada 42 file terdampak, `vite build` sukses. Skrip: `supabase/tests/verify_procurement_partial.sql`.
+
+### 2026-12-08 — Integrasi relational lintas modul
+- **Denda perpustakaan → tabungan (0154)**: `book_loans.fine_paid_at/fine_method`; RPC `pay_library_fine` memotong tabungan secara atomik (validasi saldo) atau menandai tunai. `fine_paid` hanya berubah lewat RPC. UI FinesTab punya tombol Bayar + pilihan metode.
+- **Payroll → keuangan**: tab **Pengeluaran** di Biaya & Tagihan menggabungkan payroll final, pengadaan diterima, dan perawatan selesai. Tanpa tabel baru — tiga sumber yang sudah ada disatukan.
+- **LMS → mapel (0155)**: `lms_materials.subject_id`; form materi memilih mapel dan tabel menampilkan kolom Mapel.
+- **Jadwal ujian → CBT (0155)**: `exam_schedules.exam_id`; form jadwal bisa menautkan sesi `cbt_exams`, tabel menampilkan kolom Ujian CBT.
+- **Catatan build**: `tsc -b` sempat memakai cache lama setelah file sesi paralel berubah; `tsc -b --force` menyelesaikan false positive.
+- **Verifikasi**: `tsc` bersih, **59 tes** (library, cbt, finance, curriculum, public) lulus, `vite build` sukses. Skrip: `supabase/tests/verify_integration_links.sql`.
 

@@ -6,6 +6,7 @@ import {
   deleteLoan,
   fetchBooks,
   fetchLoans,
+  payLibraryFine,
   returnLoan,
   softDeleteBook,
   updateBook,
@@ -105,6 +106,26 @@ export function useReturnLoan() {
       })
       void qc.invalidateQueries({ queryKey: ['book-loans'] })
       void qc.invalidateQueries({ queryKey: ['dashboard'] })
+    },
+  })
+}
+
+export function usePayLibraryFine() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { loanId: string; method: 'savings' | 'cash' }) =>
+      payLibraryFine(input.loanId, input.method),
+    onSuccess: (_data, input) => {
+      void qc.invalidateQueries({ queryKey: ['library'] })
+      void qc.invalidateQueries({ queryKey: ['savings'] })
+      void qc.invalidateQueries({ queryKey: ['dashboard'] })
+      void logAudit({
+        action: 'UPDATE',
+        source: 'MASTER',
+        tableName: 'book_loans',
+        recordId: input.loanId,
+        newData: { fine_paid: true, fine_method: input.method },
+      })
     },
   })
 }

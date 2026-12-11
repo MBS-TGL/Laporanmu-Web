@@ -22,6 +22,7 @@ import { AppModal } from '../../../shared/components/AppModal'
 import { CardList } from '../../../shared/components/CardList'
 import { usePermissions } from '../../../shared/hooks/useProfile'
 import { useClassesBrief } from '../../students/hooks'
+import { useSubjectsBrief } from '../../subjects/hooks'
 import { useCreateLmsMaterial, useDeleteLmsMaterial, useLmsMaterials } from '../hooks'
 import { LMS_KIND_LABEL, type LmsKind, type LmsMaterial } from '../types'
 
@@ -36,6 +37,7 @@ interface FormState {
   published_at: Dayjs
   due_at?: Dayjs
   class_id?: string
+  subject_id?: string
   file_url?: string
   description?: string
 }
@@ -50,6 +52,7 @@ export function MaterialsTab() {
 
   const query = useLmsMaterials()
   const classesQuery = useClassesBrief()
+  const subjectsQuery = useSubjectsBrief()
   const createMutation = useCreateLmsMaterial()
   const deleteMutation = useDeleteLmsMaterial()
 
@@ -78,6 +81,12 @@ export function MaterialsTab() {
       key: 'class',
       width: 130,
       render: (_, row) => row.classes?.name ?? 'Semua',
+    },
+    {
+      title: 'Mapel',
+      key: 'subject',
+      width: 150,
+      render: (_, row) => row.subjects?.name ?? '—',
     },
     {
       title: 'Terbit',
@@ -131,6 +140,7 @@ export function MaterialsTab() {
         published_at: values.published_at.format('YYYY-MM-DD'),
         due_at: values.due_at?.format('YYYY-MM-DD'),
         class_id: values.class_id,
+        subject_id: values.subject_id,
         file_url: values.file_url,
         description: values.description,
       },
@@ -239,6 +249,16 @@ export function MaterialsTab() {
               placeholder="Semua kelas"
               options={(classesQuery.data ?? []).map((c) => ({ value: c.id, label: c.name }))}
               loading={classesQuery.isPending}
+            />
+          </Form.Item>
+          <Form.Item name="subject_id" label="Mata pelajaran">
+            <Select
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              placeholder="Tanpa mapel"
+              options={(subjectsQuery.data ?? []).map((s) => ({ value: s.id, label: s.name }))}
+              loading={subjectsQuery.isPending}
             />
           </Form.Item>
           <Form.Item name="file_url" label="Tautan berkas">

@@ -123,7 +123,7 @@ export async function softDeleteSupervision(id: string): Promise<void> {
 export async function fetchLmsMaterials(): Promise<LmsMaterial[]> {
   const { data, error } = await supabase
     .from('lms_materials')
-    .select('id, title, description, file_url, kind, published_at, due_at, class_id, classes(name)')
+    .select('id, title, description, file_url, kind, published_at, due_at, class_id, subject_id, classes(name), subjects(name)')
     .is('deleted_at', null)
     .order('published_at', { ascending: false })
     .limit(500)
@@ -140,6 +140,7 @@ export async function createLmsMaterial(values: LmsMaterialFormValues): Promise<
     published_at: values.published_at || null,
     due_at: values.due_at || null,
     class_id: values.class_id || null,
+    subject_id: values.subject_id || null,
   })
   if (error) throw error
 }

@@ -78,7 +78,9 @@ export interface LmsMaterial {
   published_at: string
   due_at: string | null
   class_id: string | null
+  subject_id: string | null
   classes?: { name: string } | null
+  subjects?: { name: string } | null
 }
 
 export interface LmsMaterialFormValues {
@@ -89,6 +91,7 @@ export interface LmsMaterialFormValues {
   published_at?: string
   due_at?: string
   class_id?: string
+  subject_id?: string
 }
 
 export interface LmsSubmission {

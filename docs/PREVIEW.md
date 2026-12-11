@@ -45,20 +45,20 @@ Panduan klik-klik untuk memeriksa seluruh fitur. Semua URL relatif ke
 | Jadwal | `/schedules` | Grid per hari, substitusi, riwayat |
 | Nilai & Leger | `/grades` | Nilai Kelas, Leger |
 | Evaluasi & Asesmen | `/instruments` | Kelola, Hasil |
-| CBT | `/cbt` | **Jadwal Ujian**, Bank Soal, Ujian, **Hasil** |
+| CBT | `/cbt` | **Jadwal Ujian** (bisa ditautkan ke sesi CBT), Bank Soal, Ujian, **Hasil** |
 | Rapor | `/report-cards` | Rapor per kelas, Arsip |
 | Dokumen | `/documents` | Cetak Rapor, KHS, Transkrip, Buku Induk, Yudisium, Dimensi, Nilai Kokurikuler |
 | Formulir | `/forms` | Formulir cetak per jenis |
-| **Kurikulum** | `/curriculum` | Dokumen, Supervisi, **Materi Ajar**, **Pengumpulan** |
+| **Kurikulum** | `/curriculum` | Dokumen, Supervisi, **Materi Ajar** (kelas + mapel), **Pengumpulan** |
 
 ## 4. Keuangan & Aset
 
 | Halaman | URL | Tab yang dicek |
 |---|---|---|
-| Biaya & Tagihan | `/finance` | Kewajiban (filter **Tunggakan**), Pembayaran (+**rekonsiliasi**), **Koperasi**, **ZIS**, **RKAS** |
+| Biaya & Tagihan | `/finance` | Kewajiban (filter **Tunggakan**), Pembayaran (+**rekonsiliasi**), **Pengeluaran**, **Koperasi**, **ZIS**, **RKAS** |
 | Tabungan | `/savings` | Akun, **Transaksi** |
 | Inventaris | `/inventory` | Barang, Riwayat Mutasi, **Tiket Kerusakan**, **Peminjaman Aset**, **Pengadaan**, **Perawatan** |
-| Perpustakaan | `/library` | Buku, Peminjaman, **Denda**, **Reservasi** |
+| Perpustakaan | `/library` | Buku, Peminjaman, **Denda** (bayar tabungan/tunai), **Reservasi** |
 
 Uji khusus aset: pinjam 3 unit → stok turun; kembalikan → stok naik; pinjam
 melebihi stok → toast "Stok … tidak cukup".

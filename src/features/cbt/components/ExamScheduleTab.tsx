@@ -28,6 +28,7 @@ import { usePermissions } from '../../../shared/hooks/useProfile'
 import { useClassesBrief } from '../../students/hooks'
 import { useSubjectsBrief } from '../../subjects/hooks'
 import { useEmployeesBrief } from '../../employees/hooks'
+import { useCbtExams } from '../hooks'
 import {
   EXAM_TYPE_LABEL,
   useCreateExamSchedule,
@@ -55,6 +56,7 @@ interface FormState {
   end_time: Dayjs
   room?: string
   supervisor_id?: string
+  exam_id?: string
   note?: string
 }
 
@@ -70,6 +72,7 @@ export function ExamScheduleTab() {
   const classesQuery = useClassesBrief()
   const subjectsQuery = useSubjectsBrief()
   const employeesQuery = useEmployeesBrief()
+  const examsQuery = useCbtExams()
   const createMutation = useCreateExamSchedule()
   const updateMutation = useUpdateExamSchedule()
   const deleteMutation = useDeleteExamSchedule()
@@ -178,6 +181,7 @@ export function ExamScheduleTab() {
       end_time: dayjs(`2000-01-01T${row.end_time}`),
       room: row.room ?? undefined,
       supervisor_id: row.supervisor_id ?? undefined,
+      exam_id: row.exam_id ?? undefined,
       note: row.note ?? undefined,
     })
     setOpen(true)
@@ -195,6 +199,7 @@ export function ExamScheduleTab() {
       end_time: values.end_time.format('HH:mm:ss'),
       room: values.room,
       supervisor_id: values.supervisor_id,
+      exam_id: values.exam_id,
       note: values.note,
     }
 
@@ -241,6 +246,7 @@ export function ExamScheduleTab() {
     { title: 'Kegiatan', dataIndex: 'title', key: 'title' },
     { title: 'Kelas', key: 'class', width: 130, render: (_, row) => row.classes?.name ?? '—' },
     { title: 'Mapel', key: 'subject', width: 140, render: (_, row) => row.subjects?.name ?? '—' },
+    { title: 'Ujian CBT', key: 'exam', width: 160, render: (_, row) => row.exam?.title ?? '—' },
     { title: 'Ruang', dataIndex: 'room', key: 'room', width: 100, render: (v: string | null) => v || '—' },
     {
       title: 'Pengawas',
@@ -408,6 +414,16 @@ export function ExamScheduleTab() {
           </Form.Item>
           <Form.Item name="subject_id" label="Mata pelajaran">
             <Select allowClear showSearch optionFilterProp="label" options={subjectOptions} loading={subjectsQuery.isPending} />
+          </Form.Item>
+          <Form.Item name="exam_id" label="Sesi CBT (opsional)">
+            <Select
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              placeholder="Tidak ditautkan"
+              options={(examsQuery.data ?? []).map((exam) => ({ value: exam.id, label: exam.title }))}
+              loading={examsQuery.isPending}
+            />
           </Form.Item>
           <Form.Item name="exam_date" label="Tanggal" rules={[{ required: true }]}>
             <DatePicker format="DD-MM-YYYY" style={{ width: '100%' }} />

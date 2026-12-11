@@ -22,10 +22,12 @@ export interface ExamSchedule {
   end_time: string
   room: string | null
   supervisor_id: string | null
+  exam_id: string | null
   note: string | null
   classes?: { name: string } | null
   subjects?: { name: string } | null
   supervisor?: { name: string } | null
+  exam?: { title: string } | null
 }
 
 export interface ExamScheduleFormValues {
@@ -38,13 +40,14 @@ export interface ExamScheduleFormValues {
   end_time: string
   room?: string
   supervisor_id?: string
+  exam_id?: string
   note?: string
 }
 
 const KEY = ['cbt', 'exam-schedules']
 
 const SELECT =
-  'id, title, exam_type, class_id, subject_id, exam_date, start_time, end_time, room, supervisor_id, note, classes(name), subjects(name), supervisor:employees(name)'
+  'id, title, exam_type, class_id, subject_id, exam_date, start_time, end_time, room, supervisor_id, exam_id, note, classes(name), subjects(name), supervisor:employees(name), exam:cbt_exams(title)'
 
 export async function fetchExamSchedules(): Promise<ExamSchedule[]> {
   const { data, error } = await supabase
@@ -76,6 +79,7 @@ export function useCreateExamSchedule() {
         end_time: values.end_time,
         room: values.room?.trim() || null,
         supervisor_id: values.supervisor_id || null,
+        exam_id: values.exam_id || null,
         note: values.note?.trim() || null,
       })
       if (error) throw error
@@ -109,6 +113,7 @@ export function useUpdateExamSchedule() {
           end_time: input.values.end_time,
           room: input.values.room?.trim() || null,
           supervisor_id: input.values.supervisor_id || null,
+          exam_id: input.values.exam_id || null,
           note: input.values.note?.trim() || null,
         })
         .eq('id', input.id)

@@ -143,6 +143,18 @@ export async function returnLoan(
   if (error) throw error
 }
 
+export async function payLibraryFine(
+  loanId: string,
+  method: 'savings' | 'cash',
+): Promise<{ amount: number; savings_balance: number | null }> {
+  const { data, error } = await supabase.rpc('pay_library_fine', {
+    p_loan_id: loanId,
+    p_method: method,
+  })
+  if (error) throw error
+  return data as { amount: number; savings_balance: number | null }
+}
+
 export async function deleteLoan(id: string): Promise<void> {
   const { error } = await supabase.from('book_loans').delete().eq('id', id)
   if (error) throw error

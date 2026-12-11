@@ -25,6 +25,8 @@ export interface BookLoan {
   /** Denda keterlambatan (0069) */
   fine_amount: number
   fine_paid: boolean
+  fine_paid_at?: string | null
+  fine_method?: 'savings' | 'cash' | null
   condition_on_return: ItemCondition | null
   created_at?: string
   updated_at?: string

@@ -1,8 +1,24 @@
 import { useMemo, useState } from 'react'
-import { Card, Empty, Grid, Input, Segmented, Table, Tag, theme, type TableColumnsType } from 'antd'
+import {
+  App,
+  Button,
+  Card,
+  Empty,
+  Grid,
+  Input,
+  Segmented,
+  Select,
+  Table,
+  Tag,
+  theme,
+  type TableColumnsType,
+} from 'antd'
 import { SearchOutlined } from '@ant-design/icons'
 import dayjs from 'dayjs'
 import { CardList } from '../../../shared/components/CardList'
+import { AppModal } from '../../../shared/components/AppModal'
+import { usePermissions } from '../../../shared/hooks/useProfile'
+import { usePayLibraryFine } from '../hooks'
 import { formatRupiah } from '../meta'
 import type { BookLoan } from '../types'
 
@@ -14,10 +30,33 @@ type FineFilter = '' | 'unpaid' | 'paid'
  */
 export function FinesTab({ loans }: { loans: BookLoan[] }) {
   const { token } = theme.useToken()
+  const { message } = App.useApp()
+  const { canWrite } = usePermissions()
   const screens = Grid.useBreakpoint()
   const isMobile = !screens.md
   const [filter, setFilter] = useState<FineFilter>('unpaid')
   const [search, setSearch] = useState('')
+  const [paying, setPaying] = useState<BookLoan | null>(null)
+  const [method, setMethod] = useState<'savings' | 'cash'>('savings')
+  const payMutation = usePayLibraryFine()
+
+  const submitPayment = () => {
+    if (!paying) return
+    payMutation.mutate(
+      { loanId: paying.id, method },
+      {
+        onSuccess: (result) => {
+          const balance =
+            result.savings_balance === null
+              ? ''
+              : ` · sisa tabungan ${formatRupiah(Number(result.savings_balance))}`
+          message.success(`Denda ${formatRupiah(Number(result.amount))} lunas${balance}`)
+          setPaying(null)
+        },
+        onError: (err: Error) => message.error(err.message || 'Gagal membayar denda'),
+      },
+    )
+  }
 
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -77,6 +116,24 @@ export function FinesTab({ loans }: { loans: BookLoan[] }) {
       render: (paid: boolean) =>
         paid ? <Tag color="green">Lunas</Tag> : <Tag color="red">Belum lunas</Tag>,
     },
+    {
+      title: 'Aksi',
+      key: 'actions',
+      width: 100,
+      render: (_, row) =>
+        canWrite && !row.fine_paid ? (
+          <Button
+            size="small"
+            type="primary"
+            onClick={() => {
+              setMethod('savings')
+              setPaying(row)
+            }}
+          >
+            Bayar
+          </Button>
+        ) : null,
+    },
   ]
 
   return (
@@ -129,6 +186,17 @@ export function FinesTab({ loans }: { loans: BookLoan[] }) {
               <div style={{ fontSize: 12.5, color: token.colorTextSecondary }}>
                 {row.books?.title ?? '—'} · {formatRupiah(row.fine_amount ?? 0)}
               </div>
+              {canWrite && !row.fine_paid && (
+                <Button
+                  size="small"
+                  onClick={() => {
+                    setMethod('savings')
+                    setPaying(row)
+                  }}
+                >
+                  Bayar
+                </Button>
+              )}
             </div>
           )}
         />
@@ -152,6 +220,46 @@ export function FinesTab({ loans }: { loans: BookLoan[] }) {
           }}
         />
       )}
+
+      <AppModal
+        title="Bayar Denda"
+        subtitle={
+          paying
+            ? `${paying.students?.name ?? 'Santri'} · ${paying.books?.title ?? 'Buku'}`
+            : undefined
+        }
+        open={paying !== null}
+        onCancel={() => setPaying(null)}
+        onOk={submitPayment}
+        okText="Bayar"
+        cancelText="Batal"
+        confirmLoading={payMutation.isPending}
+        destroyOnHidden
+      >
+        {paying && (
+          <div style={{ display: 'grid', gap: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 600 }}>
+              <span>Denda</span>
+              <span style={{ fontVariantNumeric: 'tabular-nums' }}>
+                {formatRupiah(paying.fine_amount ?? 0)}
+              </span>
+            </div>
+            <Select
+              value={method}
+              onChange={(value: 'savings' | 'cash') => setMethod(value)}
+              options={[
+                { value: 'savings', label: 'Potong tabungan santri' },
+                { value: 'cash', label: 'Tunai' },
+              ]}
+            />
+            <span style={{ fontSize: 12.5, color: token.colorTextSecondary }}>
+              {method === 'savings'
+                ? 'Saldo tabungan santri dipotong dan tercatat sebagai transaksi tabungan.'
+                : 'Pembayaran tunai hanya menandai denda lunas, tanpa memotong tabungan.'}
+            </span>
+          </div>
+        )}
+      </AppModal>
     </Card>
   )
 }
