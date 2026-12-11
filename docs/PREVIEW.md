@@ -55,7 +55,7 @@ Panduan klik-klik untuk memeriksa seluruh fitur. Semua URL relatif ke
 
 | Halaman | URL | Tab yang dicek |
 |---|---|---|
-| Biaya & Tagihan | `/finance` | Kewajiban (filter **Tunggakan**), Pembayaran (+**rekonsiliasi**), **Pengeluaran**, **Koperasi**, **ZIS**, **RKAS** |
+| Biaya & Tagihan | `/finance` | Kewajiban (filter **Tunggakan**), Pembayaran (+**rekonsiliasi**), **Kas**, **Pengeluaran**, **Koperasi**, **ZIS**, **RKAS** |
 | Tabungan | `/savings` | Akun, **Transaksi** |
 | Inventaris | `/inventory` | Barang, Riwayat Mutasi, **Tiket Kerusakan**, **Peminjaman Aset**, **Pengadaan**, **Perawatan** |
 | Perpustakaan | `/library` | Buku, Peminjaman, **Denda** (bayar tabungan/tunai), **Reservasi** |

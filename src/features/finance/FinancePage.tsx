@@ -11,10 +11,12 @@ import { CoopTab } from './components/CoopTab'
 import { ZisTab } from './components/ZisTab'
 import { RkasTab } from './components/RkasTab'
 import { ExpensesTab } from './components/ExpensesTab'
+import { CashTab } from './components/CashTab'
 
 const TABS = [
   { key: 'obligations', label: 'Kewajiban' },
   { key: 'payments', label: 'Pembayaran' },
+  { key: 'cash', label: 'Kas' },
   { key: 'expenses', label: 'Pengeluaran' },
   { key: 'coop', label: 'Koperasi' },
   { key: 'zis', label: 'ZIS' },
@@ -24,6 +26,7 @@ const TABS = [
 const TAB_META: Record<string, { subtitle: string }> = {
   obligations: { subtitle: 'Komponen biaya dan tagihan santri' },
   payments: { subtitle: 'Riwayat pembayaran tagihan dan rekonsiliasi' },
+  cash: { subtitle: 'Ringkasan uang masuk dan keluar dari semua sumber' },
   expenses: { subtitle: 'Gaji, pengadaan, dan perawatan sebagai pengeluaran operasional' },
   coop: { subtitle: 'Produk dan penjualan koperasi sekolah' },
   zis: { subtitle: 'Penerimaan zakat, infak, dan sedekah' },
@@ -75,6 +78,7 @@ export function FinancePage() {
             items={[
               { key: 'obligations', label: 'Kewajiban', children: <ObligationsTab active={tab === 'obligations'} /> },
               { key: 'payments', label: 'Pembayaran', children: <PaymentsTab active={tab === 'payments'} /> },
+              { key: 'cash', label: 'Kas', children: <CashTab /> },
               { key: 'expenses', label: 'Pengeluaran', children: <ExpensesTab /> },
               { key: 'coop', label: 'Koperasi', children: <CoopTab /> },
               { key: 'zis', label: 'ZIS', children: <ZisTab /> },

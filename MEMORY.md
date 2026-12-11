@@ -3209,3 +3209,9 @@ kini punya penjaga otomatis yang diuji dengan menyuntikkan kembali bug aslinya.
 - **Catatan build**: `tsc -b` sempat memakai cache lama setelah file sesi paralel berubah; `tsc -b --force` menyelesaikan false positive.
 - **Verifikasi**: `tsc` bersih, **59 tes** (library, cbt, finance, curriculum, public) lulus, `vite build` sukses. Skrip: `supabase/tests/verify_integration_links.sql`.
 
+### 2026-12-08 — Ringkasan kas (ZIS masuk satu tempat)
+- Tab **Kas** di Biaya & Tagihan menyatukan uang masuk: pembayaran tagihan, setoran tabungan, penjualan koperasi, **ZIS**, denda perpustakaan; dan uang keluar: gaji final, pengadaan diterima, perawatan selesai, penarikan tabungan.
+- Tanpa tabel baru: semua angka dibaca dari sumber yang sudah ada. Denda yang dibayar dari tabungan dan penarikan tabungan saling meniadakan (transfer internal), jadi selisih kas tetap benar.
+- Batas: ini ringkasan arus, bukan pembukuan akuntansi (tanpa jurnal, tanpa saldo awal).
+- **Verifikasi**: `tsc` bersih, **160 tes** (finance, shared) lulus, `vite build` sukses.
+
