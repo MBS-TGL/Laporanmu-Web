@@ -23,7 +23,7 @@
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.9",
     "jsqr": "^1.4.0",
-    "motion": "^14.13.0",
+    "motion": "^14.14.0",
     "papaparse": "^5.7.0",
     "qrcode.react": "^4.2.0",
     "react": "^19.3.1",
