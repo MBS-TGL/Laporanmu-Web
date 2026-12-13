@@ -3274,3 +3274,9 @@ kini punya penjaga otomatis yang diuji dengan menyuntikkan kembali bug aslinya.
 - Lebar tetap hanya 48 + 140 + 110 + 108 = 406px, sisanya dibagi Santri/Prestasi, jadi tidak ada scroll horizontal di lebar konten saat ini.
 - **Verifikasi**: `tsc` bersih, eslint bersih, **162 tes** students lulus, `vite build` sukses.
 
+### 2026-12-13 — Form Prestasi berlabel + unggah lampiran (0159)
+- **Akar masalah UUID**: `StudentSelect` merender nilai mentah saat opsi terpilih tidak ada di daftar remote. Solusi: kirim `initialOptions` dari baris yang diedit (Nama + NIS) di Rekap Prestasi dan Beasiswa.
+- **Modal Prestasi**: diubah dari input lepas menjadi AntD Form `layout="vertical"` dengan label (Santri, Nama prestasi, Kategori, Jenis, Tingkat, Peringkat, Penyelenggara, Tanggal, Lampiran, Catatan). Grid dua kolom di desktop, satu kolom di mobile.
+- **Lampiran**: kini `Upload` (JPG/PNG/WebP/PDF, maks 5 MB) ke bucket publik `achievement-files` (migrasi `0159`), URL disimpan tetap di `student_achievements.attachment_url`. Lampiran lama tampil sebagai file terpilih saat edit; hapus = kosongkan URL. `student_achievements.attachment_url` masuk `MEDIA_REF_SOURCES`.
+- **Verifikasi**: `tsc` bersih, eslint bersih, **162 tes** students lulus, `vite build` sukses.
+
