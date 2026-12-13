@@ -47,6 +47,10 @@ describe('outstanding & status', () => {
     expect(obligationStatus({ amount: 100, paid: 30 })).toBe('kurang')
     expect(obligationStatus({ amount: 100, paid: 0 })).toBe('belum')
   })
+
+  it('tagihan yang tertutup penuh beasiswa dianggap lunas', () => {
+    expect(obligationStatus({ amount: 0, paid: 0 })).toBe('lunas')
+  })
 })
 
 describe('summarizeObligations', () => {

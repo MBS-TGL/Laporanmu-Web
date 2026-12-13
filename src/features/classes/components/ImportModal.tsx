@@ -48,7 +48,7 @@ export function ImportModal({ open, onClose, existingClasses }: ImportModalProps
       entityLabel="kelas"
       columns={IMPORT_COLUMNS}
       template={{
-        filename: 'template-impor-kelas',
+        filename: 'Template Impor Kelas',
         headers: CLASS_IMPORT_HEADERS,
         exampleRows: [
           ['7A', '7', 'Tahfidz', '', '2025/2026'],

@@ -37,7 +37,7 @@ export function ArchiveExport({ open, onClose, filteredRows, selectedRows }: Arc
       open={open}
       onClose={onClose}
       title="Ekspor Arsip Santri"
-      filename="arsip-santri"
+      filename="Arsip Santri"
       sheetName="Arsip Santri"
       columns={COLUMNS}
       auditTable="students"

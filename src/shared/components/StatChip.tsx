@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { theme } from 'antd'
+import { WarningOutlined } from '@ant-design/icons'
 import { motion } from 'motion/react'
 import { pageShellItemTransition, pageShellItemVariants } from '../motion'
 
@@ -25,6 +26,8 @@ interface StatChipProps {
   onClick?: () => void
   /** Sembunyikan chip saat nilai 0 — chip kosong tidak boleh menyandera perhatian. */
   hideIfZero?: boolean
+  /** Nilai gagal dimuat: tampilkan "Gagal", bukan angka yang bisa disalahartikan. */
+  error?: boolean
 }
 
 const MotionChip = motion.create('button')
@@ -38,13 +41,14 @@ export function StatChip({
   active = false,
   onClick,
   hideIfZero = false,
+  error = false,
 }: StatChipProps) {
   const { token } = theme.useToken()
   const [hovered, setHovered] = useState(false)
   const c = CHIP_COLORS[color]
   const interactive = Boolean(onClick)
 
-  if (hideIfZero && !loading && (value === 0 || value === '0')) return null
+  if (hideIfZero && !loading && !error && (value === 0 || value === '0')) return null
 
   return (
     <MotionChip
@@ -98,6 +102,20 @@ export function StatChip({
               animation: 'ant-skeleton-loading 1.4s ease infinite',
             }}
           />
+        ) : error ? (
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 4,
+              fontSize: 12.5,
+              fontWeight: 600,
+              color: token.colorError,
+            }}
+          >
+            <WarningOutlined aria-hidden="true" />
+            Gagal
+          </span>
         ) : (
           value
         )}

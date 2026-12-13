@@ -77,7 +77,7 @@ export function ExportModal({
       size="xl"
       title="Export Jadwal KBM"
       subtitle="Unduh data jadwal mengajar dalam format Excel atau CSV"
-      filename={(scopeKey) => `jadwal-kbm-${scopeKey}`}
+      filename={(scopeKey) => `Jadwal KBM-${scopeKey}`}
       sheetName="Jadwal KBM"
       columns={columns}
       scopes={scopes}

@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { Form, Input, InputNumber, Radio, Select } from 'antd'
 import { WalletOutlined } from '@ant-design/icons'
 import { AppModal } from '../../../shared/components/AppModal'
-import { FREQUENCY_LABEL, type ComponentFormValues, type SppComponent, type SppFrequency } from '../types'
+import { FREQUENCY_LABEL, CATEGORY_LABEL, type ComponentFormValues, type SppCategory, type SppComponent, type SppFrequency } from '../types'
 
 interface ComponentModalProps {
   open: boolean
@@ -23,10 +23,17 @@ export function ComponentModal({ open, onClose, initial, onSave }: ComponentModa
         name: initial.name,
         amount: initial.amount,
         frequency: initial.frequency,
+        category: initial.category ?? 'other',
         grade: initial.grade ?? undefined,
       })
     } else {
-      form.setFieldsValue({ name: '', amount: undefined, frequency: 'bulanan', grade: undefined })
+      form.setFieldsValue({
+        name: '',
+        amount: undefined,
+        frequency: 'bulanan',
+        category: 'other',
+        grade: undefined,
+      })
     }
   }, [open, initial, form])
 
@@ -85,6 +92,19 @@ export function ComponentModal({ open, onClose, initial, onSave }: ComponentModa
                 { value: '8', label: 'Kelas 8' },
                 { value: '9', label: 'Kelas 9' },
               ]}
+            />
+          </Form.Item>
+          <Form.Item
+            name="category"
+            label="Kategori"
+            style={{ width: 160, marginBottom: 16 }}
+            extra="Beasiswa target SPP hanya memotong kategori SPP"
+          >
+            <Select
+              options={(Object.keys(CATEGORY_LABEL) as SppCategory[]).map((key) => ({
+                value: key,
+                label: CATEGORY_LABEL[key],
+              }))}
             />
           </Form.Item>
         </div>

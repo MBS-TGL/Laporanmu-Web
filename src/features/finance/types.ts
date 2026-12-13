@@ -2,11 +2,20 @@
 
 export type SppFrequency = 'sekali' | 'bulanan' | 'semester'
 export type SppMethod = 'tunai' | 'transfer' | 'qris'
+export type SppCategory = 'spp' | 'building' | 'uniform' | 'activity' | 'other'
 
 export const FREQUENCY_LABEL: Record<SppFrequency, string> = {
   sekali: 'Sekali',
   bulanan: 'Bulanan',
   semester: 'Per Semester',
+}
+
+export const CATEGORY_LABEL: Record<SppCategory, string> = {
+  spp: 'SPP',
+  building: 'Uang Gedung',
+  uniform: 'Seragam',
+  activity: 'Kegiatan',
+  other: 'Lainnya',
 }
 
 export const METHOD_LABEL: Record<SppMethod, string> = {
@@ -21,6 +30,7 @@ export interface SppComponent {
   name: string
   amount: number
   frequency: SppFrequency
+  category: SppCategory
   grade: '7' | '8' | '9' | null
   created_at: string
   academic_year?: { id: string; name: string } | null
@@ -32,6 +42,10 @@ export interface SppObligation {
   component_id: string
   academic_year_id: string
   amount: number
+  /** Nilai dasar sebelum potongan beasiswa (migrasi 0158). */
+  gross_amount?: number
+  /** Potongan beasiswa yang sedang berlaku (migrasi 0158). */
+  discount_amount?: number
   period: string | null
   due_date: string | null
   created_at: string
@@ -41,7 +55,12 @@ export interface SppObligation {
     registration_code: string
     class: { id: string; name: string } | null
   } | null
-  component?: { id: string; name: string; frequency: SppFrequency } | null
+  component?: {
+    id: string
+    name: string
+    frequency: SppFrequency
+    category?: SppCategory | null
+  } | null
   /** Diisi client-side setelah agregasi pembayaran */
   paid?: number
 }
@@ -77,6 +96,7 @@ export interface ComponentFormValues {
   name: string
   amount: number
   frequency: SppFrequency
+  category?: SppCategory
   grade?: '7' | '8' | '9' | null
 }
 

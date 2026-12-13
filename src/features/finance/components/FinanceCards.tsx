@@ -272,6 +272,18 @@ export function ObligationCards({
               <SppStatusTag status={statusOf(o)} />
             </div>
 
+            {(o.discount_amount ?? 0) > 0 && (
+              <div
+                style={{
+                  fontSize: 11.5,
+                  color: token.colorSuccess,
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                Beasiswa − {formatRupiah(o.discount_amount ?? 0)}
+              </div>
+            )}
+
             {paid > 0 && (
               <Progress
                 percent={pct}

@@ -17,11 +17,11 @@ import type { HealthLog, HealthMedicine } from './types'
 type Cell = string | number
 
 export function rekamFileName(today: string, ext: string): string {
-  return `rekam-medis-${today}.${ext}`
+  return `Rekam Medis-${today}.${ext}`
 }
 
 export function stokFileName(today: string, ext: string): string {
-  return `stok-obat-${today}.${ext}`
+  return `Stok Obat-${today}.${ext}`
 }
 
 /** Baris detail rekam medis: No, Tanggal, Jam, Santri, Kelas, … */

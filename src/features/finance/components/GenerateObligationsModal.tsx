@@ -89,7 +89,11 @@ export function GenerateObligationsModal({ open, onClose, component }: GenerateO
       maskClosable={false}
     >
       <Form layout="vertical" requiredMark={false}>
-        <Form.Item label="Komponen biaya" required>
+        <Form.Item
+          label="Komponen biaya"
+          required
+          extra="Beasiswa aktif otomatis memotong tagihan yang cocok"
+        >
           <Select
             showSearch
             placeholder="Pilih komponen"

@@ -39,7 +39,7 @@ export function ImportModal({
       entityLabel="Soal"
       columns={IMPORT_COLUMNS}
       template={{
-        filename: 'template-impor-bank-soal-cbt',
+        filename: 'Template Impor Bank Soal CBT',
         headers: IMPORT_COLUMNS.map((c) => c.header),
         exampleRows: [
           ['Ibu kota Provinsi Jawa Timur adalah...', 'Surabaya', 'Malang', 'Kediri', 'Jember', '', 'A', '1'],

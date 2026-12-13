@@ -18,7 +18,7 @@ export function ExportModal({ open, onClose, rows, allRows, selected }: ExportMo
       open={open}
       onClose={onClose}
       title="Export Bank Soal"
-      filename="bank-soal-cbt"
+      filename="Bank Soal CBT"
       auditTable="cbt_questions"
       scopes={[
         {

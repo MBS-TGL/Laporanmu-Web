@@ -5,17 +5,22 @@ import {
   EyeOutlined,
   IdcardOutlined,
   InboxOutlined,
+  ManOutlined,
   MoreOutlined,
+  WomanOutlined,
 } from '@ant-design/icons'
 import { ClassChip } from '../../../shared/components/ClassChip'
 import { StudentName } from '../../../shared/components/StudentName'
 import { WhatsAppButton } from '../../../shared/components/WhatsAppButton'
 import { formatDisplayName } from '../../../shared/utils/displayName'
+import { GENDER_LABEL } from '../status'
 import type { Student } from '../types'
 
 interface ActiveCardsProps {
   rows: Student[]
   loading: boolean
+  /** Daftar gagal dimuat: jangan tulis "belum ada santri" (UI-PATTERN §10). */
+  error?: boolean
   privacy: boolean
   selectedIds: string[]
   setSelectedIds: Dispatch<SetStateAction<string[]>>
@@ -33,6 +38,7 @@ interface ActiveCardsProps {
 export function ActiveCards({
   rows,
   loading,
+  error = false,
   privacy,
   selectedIds,
   setSelectedIds,
@@ -45,7 +51,12 @@ export function ActiveCards({
   const selected = new Set(selectedIds)
 
   if (!loading && rows.length === 0) {
-    return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Belum ada santri yang cocok" />
+    return (
+      <Empty
+        image={Empty.PRESENTED_IMAGE_SIMPLE}
+        description={error ? 'Data santri gagal dimuat' : 'Belum ada santri yang cocok'}
+      />
+    )
   }
 
   return (
@@ -100,8 +111,39 @@ export function ActiveCards({
                   {row.total_points} poin
                 </Tag>
               </div>
-              <div style={{ fontSize: 12, color: token.colorTextTertiary, marginTop: 2 }}>
-                {privacy ? 'Data disembunyikan' : (row.registration_code ?? row.nisn ?? 'Tanpa kode registrasi')}
+              <div
+                style={{
+                  fontSize: 12,
+                  color: token.colorTextTertiary,
+                  marginTop: 2,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 4,
+                }}
+              >
+                {row.gender && (
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 3,
+                      color: token.colorTextSecondary,
+                    }}
+                  >
+                    {row.gender === 'L' ? (
+                      <ManOutlined aria-hidden="true" style={{ color: token.blue }} />
+                    ) : (
+                      <WomanOutlined aria-hidden="true" style={{ color: token.magenta }} />
+                    )}
+                    {GENDER_LABEL[row.gender]}
+                  </span>
+                )}
+                {row.gender && <span aria-hidden="true">·</span>}
+                <span>
+                  {privacy
+                    ? 'Data disembunyikan'
+                    : (row.registration_code ?? row.nisn ?? 'Tanpa kode registrasi')}
+                </span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 4 }}>
                 <Button

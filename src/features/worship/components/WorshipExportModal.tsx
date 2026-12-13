@@ -55,7 +55,7 @@ export function WorshipExportModal({
       open={open}
       onClose={onClose}
       title="Ekspor Kemahiran Ibadah"
-      filename={`kemahiran-${category}-${className.toLowerCase().replace(/\s+/g, '-') || 'kelas'}`}
+      filename={`Kemahiran-${category}-${className.toLowerCase().replace(/\s+/g, '-') || 'kelas'}`}
       columns={[
         { key: 'santri', header: 'Santri', value: (r: ExportRow) => r.santri },
         { key: 'kelas', header: 'Kelas', value: (r: ExportRow) => r.kelas },

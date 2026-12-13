@@ -176,6 +176,7 @@ export function useStudentPageState() {
   /** 'selection' = kartu untuk semua siswa terpilih; Student = kartu satu siswa dari aksi baris */
   const [cardStudents, setCardStudents] = useState<Student[] | null>(null)
   const [bulkCardOpen, setBulkCardOpen] = useState(false)
+  const [labelOpen, setLabelOpen] = useState(false)
   const [scanOpen, setScanOpen] = useState(false)
   const [editing, setEditing] = useState<Student | null>(null)
   const [detail, setDetail] = useState<Student | null>(null)
@@ -449,6 +450,7 @@ export function useStudentPageState() {
     moveOpen, setMoveOpen, graduateOpen, setGraduateOpen,
     waOpen, setWaOpen,
     cardStudents, setCardStudents, bulkCardOpen, setBulkCardOpen,
+    labelOpen, setLabelOpen,
     scanOpen, setScanOpen, editing, setEditing, detail, setDetail,
     // Query
     classesQuery, dormsQuery, statsQuery, studentsQuery,

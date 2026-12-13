@@ -856,7 +856,7 @@ export function LibraryPage() {
         open={exportBooksOpen}
         onClose={() => setExportBooksOpen(false)}
         title="Ekspor Katalog Buku"
-        filename="katalog-buku"
+        filename="Katalog Buku"
         auditTable="books"
         columns={[
           { key: 'code', header: 'Kode', value: (b) => b.code ?? '' },
@@ -884,7 +884,7 @@ export function LibraryPage() {
         open={exportLoansOpen}
         onClose={() => setExportLoansOpen(false)}
         title="Ekspor Peminjaman"
-        filename="peminjaman-buku"
+        filename="Peminjaman Buku"
         auditTable="book_loans"
         columns={[
           { key: 'book', header: 'Judul Buku', value: (l) => l.books?.title ?? '' },

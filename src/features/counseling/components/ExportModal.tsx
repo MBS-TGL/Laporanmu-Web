@@ -63,7 +63,7 @@ export function ExportModal({
       open={open}
       onClose={onClose}
       title="Export Sesi BK"
-      filename="sesi-bk"
+      filename="Sesi Bimbingan Konseling"
       sheetName="Sesi BK"
       columns={columns}
       scopes={scopes}

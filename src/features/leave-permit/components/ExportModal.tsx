@@ -53,7 +53,7 @@ export function ExportModal({ open, onClose, filteredRows, selectedIds, defaultS
       open={open}
       onClose={onClose}
       title="Export Data Izin Keluar"
-      filename="data-izin"
+      filename="Data Izin Keluar"
       sheetName="Izin Keluar"
       columns={columns}
       scopes={scopes}

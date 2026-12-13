@@ -258,7 +258,7 @@ export function PaymentsTab({ active }: { active: boolean }) {
         open={exportOpen}
         onClose={() => setExportOpen(false)}
         title="Export Pembayaran Tagihan"
-        filename="pembayaran-spp"
+        filename="Pembayaran SPP"
         auditTable="spp_payments"
         rows={payments}
         columns={[

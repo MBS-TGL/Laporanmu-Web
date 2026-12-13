@@ -1,5 +1,5 @@
 import { memo } from 'react'
-import { Popover, theme } from 'antd'
+import { Button, Popover, theme } from 'antd'
 import {
   BookOutlined,
   CrownFilled,
@@ -9,6 +9,7 @@ import {
   KeyOutlined,
   ManOutlined,
   RiseOutlined,
+  SyncOutlined,
   TeamOutlined,
   TrophyOutlined,
   UserOutlined,
@@ -22,6 +23,9 @@ import type { Gender, MissingField, PointMode, StudentStats, WafaMode } from '..
 interface StatsRowProps {
   stats: StudentStats | undefined
   loading: boolean
+  /** Statistik gagal dimuat: chip menulis "Gagal", bukan "–" yang bisa dibaca nol. */
+  error?: boolean
+  onRetry?: () => void
   gender?: Gender
   pointMode?: PointMode
   missing?: MissingField
@@ -42,6 +46,8 @@ interface StatsRowProps {
 export const StatsRow = memo(function StatsRow({
   stats,
   loading,
+  error = false,
+  onRetry,
   gender,
   pointMode,
   missing,
@@ -69,6 +75,7 @@ export const StatsRow = memo(function StatsRow({
           value={stats?.total ?? '–'}
           color="indigo"
           loading={loading}
+          error={error}
         />
         <StatChip
           icon={<ManOutlined />}
@@ -76,6 +83,7 @@ export const StatsRow = memo(function StatsRow({
           value={stats?.male ?? '–'}
           color="sky"
           loading={loading}
+          error={error}
           active={gender === 'L'}
           onClick={() => onGenderToggle('L')}
         />
@@ -85,6 +93,7 @@ export const StatsRow = memo(function StatsRow({
           value={stats?.female ?? '–'}
           color="rose"
           loading={loading}
+          error={error}
           active={gender === 'P'}
           onClick={() => onGenderToggle('P')}
         />
@@ -94,6 +103,7 @@ export const StatsRow = memo(function StatsRow({
           value={stats?.unknownGender ?? (loading ? '–' : 0)}
           color="slate"
           loading={loading}
+          error={error}
           hideIfZero
         />
         <StatChip
@@ -102,6 +112,7 @@ export const StatsRow = memo(function StatsRow({
           value={stats ? (stats.avgPoints > 0 ? `+${stats.avgPoints}` : stats.avgPoints) : '–'}
           color="emerald"
           loading={loading}
+          error={error}
           hideIfZero
           active={pointMode === 'positive'}
           onClick={() => onPointMode('positive')}
@@ -112,6 +123,7 @@ export const StatsRow = memo(function StatsRow({
           value={stats?.riskCount ?? '–'}
           color="rose"
           loading={loading}
+          error={error}
           hideIfZero
           active={pointMode === 'negative'}
           onClick={() => onPointMode('negative')}
@@ -122,6 +134,7 @@ export const StatsRow = memo(function StatsRow({
           value={stats?.incompleteCount ?? '–'}
           color="amber"
           loading={loading}
+          error={error}
           active={missing === 'any'}
           onClick={() => onMissing('any')}
         />
@@ -155,7 +168,14 @@ export const StatsRow = memo(function StatsRow({
             value={trend > 0 ? `+${trend}` : trend}
             color="purple"
             loading={loading}
+            error={error}
           />
+        )}
+
+        {error && onRetry && (
+          <Button size="small" icon={<SyncOutlined />} onClick={onRetry}>
+            Muat ulang statistik
+          </Button>
         )}
 
         {/* Insight Terbaik / Terendah / Kelengkapan — sejajar di baris chip, bukan band terpisah */}
