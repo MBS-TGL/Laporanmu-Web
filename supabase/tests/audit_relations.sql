@@ -1,8 +1,9 @@
 -- ============================================================
 -- Audit relasi lintas modul. Read-only.
 --
--- Bagian 1: relasi putus (TEGAS = harus 0, PERINGATAN = pantau).
--- Bagian 2: cakupan keterkaitan (berapa data yang sudah tertaut).
+-- Satu hasil gabungan:
+--   bagian TEMUAN   → relasi putus/data janggal (TEGAS harus OK)
+--   bagian CAKUPAN  → berapa data yang sudah tertaut
 --
 -- Jalankan setelah migrasi 0150-0156.
 -- ============================================================
@@ -91,39 +92,59 @@ with findings as (
          (select count(*) from public.spp_payments p
            join public.spp_obligations o on o.id = p.obligation_id
           where o.deleted_at is not null)
+),
+coverage as (
+  select 'Materi punya mapel' as metrik,
+         count(*) filter (where subject_id is not null) as tertaut,
+         count(*) as total
+    from public.lms_materials where deleted_at is null
+  union all
+  select 'Jadwal ujian tertaut sesi CBT',
+         count(*) filter (where exam_id is not null), count(*)
+    from public.exam_schedules where deleted_at is null
+  union all
+  select 'Pengadaan punya baris barang',
+         (select count(*) from public.procurement_requests r
+           where r.deleted_at is null
+             and exists (select 1 from public.procurement_items i where i.request_id = r.id)),
+         (select count(*) from public.procurement_requests where deleted_at is null)
+  union all
+  select 'Kewajiban punya tahun ajaran',
+         count(*) filter (where academic_year_id is not null), count(*)
+    from public.spp_obligations where deleted_at is null
+  union all
+  select 'Denda lunas punya metode',
+         count(*) filter (where fine_method is not null), count(*)
+    from public.book_loans where fine_paid
 )
-select level,
-       temuan,
-       jumlah,
-       case
-         when level = 'TEGAS' then case when jumlah = 0 then 'OK' else 'PERIKSA' end
-         else case when jumlah = 0 then 'OK' else 'PANTAU' end
-       end as status
-  from findings
- order by case level when 'TEGAS' then 1 else 2 end, jumlah desc, temuan;
-
--- ------------------------------------------------------------
--- Cakupan keterkaitan (makin tinggi makin baik)
--- ------------------------------------------------------------
-select 'Materi punya mapel' as metrik,
-       count(*) filter (where subject_id is not null) as tertaut,
-       count(*) as total
-  from public.lms_materials where deleted_at is null
-union all
-select 'Jadwal ujian tertaut sesi CBT',
-       count(*) filter (where exam_id is not null), count(*)
-  from public.exam_schedules where deleted_at is null
-union all
-select 'Pengadaan punya baris barang',
-       (select count(*) from public.procurement_requests r
-         where r.deleted_at is null
-           and exists (select 1 from public.procurement_items i where i.request_id = r.id)),
-       (select count(*) from public.procurement_requests where deleted_at is null)
-union all
-select 'Kewajiban punya tahun ajaran',
-       count(*) filter (where academic_year_id is not null), count(*)
-  from public.spp_obligations where deleted_at is null
-union all
-select 'Denda lunas punya metode',
-       count(*) filter (where fine_method is not null), count(*)
-  from public.book_loans where fine_paid;
+select bagian,
+       level,
+       item,
+       tertaut,
+       total,
+       status
+  from (
+    select 1 as urut_bagian,
+           case level when 'TEGAS' then 1 else 2 end as urut_level,
+           'TEMUAN'::text as bagian,
+           level,
+           temuan as item,
+           jumlah as tertaut,
+           null::bigint as total,
+           case
+             when level = 'TEGAS' then case when jumlah = 0 then 'OK' else 'PERIKSA' end
+             else case when jumlah = 0 then 'OK' else 'PANTAU' end
+           end as status,
+           temuan as urut_item
+      from findings
+    union all
+    select 2, 0, 'CAKUPAN', 'INFO', metrik, tertaut, total,
+           case
+             when total = 0 then 'KOSONG'
+             when tertaut = total then 'OK'
+             else 'SEBAGIAN'
+           end,
+           metrik
+      from coverage
+  ) combined
+ order by urut_bagian, urut_level, urut_item;
