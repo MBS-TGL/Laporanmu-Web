@@ -19,6 +19,17 @@ export const ACHIEVEMENT_TYPE_OPTIONS = [
   { value: 'non_akademik', label: 'Non-Akademik' },
 ]
 
+/** Saran peringkat untuk AutoComplete di form prestasi. */
+export const ACHIEVEMENT_RANK_OPTIONS = [
+  'Juara 1',
+  'Juara 2',
+  'Juara 3',
+  'Juara Harapan 1',
+  'Juara Harapan 2',
+  'Juara Harapan 3',
+  'Finalis',
+].map((value) => ({ value }))
+
 export function achievementCategoryLabel(category: string): string {
   return ACHIEVEMENT_CATEGORY_META[category]?.label ?? category
 }
@@ -26,4 +37,12 @@ export function achievementCategoryLabel(category: string): string {
 export function achievementLevelLabel(level: string | null | undefined): string {
   if (!level) return ''
   return ACHIEVEMENT_LEVEL_LABEL[level] ?? level
+}
+
+/** Urutan tingkat dari rendah ke tinggi; dipakai sorter tabel. */
+export function achievementLevelRank(level: string | null): number {
+  if (!level) return 0
+  const order = Object.keys(ACHIEVEMENT_LEVEL_LABEL)
+  const index = order.indexOf(level)
+  return index < 0 ? order.length + 1 : index + 1
 }

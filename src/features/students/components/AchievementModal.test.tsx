@@ -56,7 +56,7 @@ describe('AchievementModal', () => {
     fireEvent.click(screen.getByText('Kelompok'))
 
     expect(screen.getByTestId('group-slot')).toBeTruthy()
-    expect(screen.getByText('Prestasi ini dicatat untuk 3 santri.')).toBeTruthy()
+    expect(screen.getByText(/3 santri/)).toBeTruthy()
   })
 
   it('menyimpan dengan mode kelompok meneruskan mode ke pemanggil', async () => {

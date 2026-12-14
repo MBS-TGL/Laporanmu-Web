@@ -139,6 +139,23 @@ textarea {
   align-items: center;
 }
 
+/* Multi-select santri satu baris: nama panjang tidak boleh membuat field
+   tumbuh ke bawah. Tag memendek dengan ellipsis, chip "+N lainnya" tetap
+   utuh. `flex-wrap` bawaan antd adalah wrap, jadi butuh !important. */
+.ant-select.student-multi-select .ant-select-selection-overflow {
+  flex-wrap: nowrap !important;
+  overflow: hidden;
+}
+
+.ant-select.student-multi-select .ant-select-selection-overflow-item {
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+.ant-select.student-multi-select .ant-select-selection-overflow-item-suffix {
+  flex-shrink: 0;
+}
+
 /* Angka statistik lebih rapat */
 .ant-statistic-content {
   letter-spacing: -0.02em;

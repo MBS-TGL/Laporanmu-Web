@@ -1,9 +1,11 @@
 import { Button, Drawer, Grid, Image, Popconfirm, Tag, Typography, theme } from 'antd'
 import {
+  DeleteOutlined,
   EditOutlined,
   FileOutlined,
   FilePdfOutlined,
   InboxOutlined,
+  UndoOutlined,
 } from '@ant-design/icons'
 import dayjs from 'dayjs'
 import { formatDisplayName } from '../../../shared/utils/displayName'
@@ -22,6 +24,10 @@ interface AchievementDrawerProps {
   canWrite: boolean
   canDelete: boolean
   archiving: boolean
+  /** Mode arsip: footer menawarkan Pulihkan, bukan Arsipkan/Edit. */
+  archived?: boolean
+  onRestore?: (row: Achievement) => void
+  onHardDelete?: (row: Achievement) => void
   onEdit: (row: Achievement) => void
   onArchive: (row: Achievement) => void
 }
@@ -36,6 +42,9 @@ export function AchievementDrawer({
   canWrite,
   canDelete,
   archiving,
+  archived = false,
+  onRestore,
+  onHardDelete,
   onEdit,
   onArchive,
 }: AchievementDrawerProps) {
@@ -63,7 +72,7 @@ export function AchievementDrawer({
       styles={{ body: { padding: 0 } }}
       footer={
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {row && canDelete && (
+          {row && !archived && canDelete && (
             <Popconfirm
               title="Arsipkan prestasi ini?"
               description="Data hilang dari rekap dan tetap tersimpan sebagai arsip."
@@ -76,9 +85,19 @@ export function AchievementDrawer({
               </Button>
             </Popconfirm>
           )}
+          {row && archived && canDelete && onHardDelete && (
+            <Button danger icon={<DeleteOutlined />} onClick={() => onHardDelete(row)}>
+              Hapus permanen
+            </Button>
+          )}
           <div style={{ flex: 1 }} />
           <Button onClick={onClose}>Tutup</Button>
-          {row && canWrite && (
+          {row && archived && canWrite && onRestore && (
+            <Button type="primary" icon={<UndoOutlined />} onClick={() => onRestore(row)}>
+              Pulihkan
+            </Button>
+          )}
+          {row && !archived && canWrite && (
             <Button type="primary" icon={<EditOutlined />} onClick={() => onEdit(row)}>
               Edit Data
             </Button>
@@ -105,6 +124,7 @@ export function AchievementDrawer({
                 {meta.label}
               </Tag>
             )}
+            {archived && <Tag style={{ marginInlineEnd: 0 }}>Terarsip</Tag>}
             <Typography.Text type="secondary" style={{ fontSize: 13.5 }}>
               {studentName}
               {className ? ` · ${className}` : ''}

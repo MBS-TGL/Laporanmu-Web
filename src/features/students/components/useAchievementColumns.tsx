@@ -1,13 +1,15 @@
-import { Button, Space, Tag, Tooltip, theme, type TableColumnsType } from 'antd'
+import { Button, Space, Tooltip, theme, type TableColumnsType } from 'antd'
 import {
+  DeleteOutlined,
   EditOutlined,
   EyeOutlined,
   InboxOutlined,
-  PaperClipOutlined,
+  UndoOutlined,
 } from '@ant-design/icons'
 import dayjs from 'dayjs'
 import { SortIcon } from '../../../shared/components/SortIcon'
-import { ACHIEVEMENT_CATEGORY_META, ACHIEVEMENT_LEVEL_LABEL } from '../achievementMeta'
+import { achievementLevelRank } from '../achievementMeta'
+import { AchievementLevelCell, AchievementTitleCell } from './achievementCells'
 import type { Achievement } from '../../extras/api'
 
 interface AchievementColumnsOptions {
@@ -15,6 +17,11 @@ interface AchievementColumnsOptions {
   pageSize: number
   canWrite: boolean
   canDelete: boolean
+  /** Mode arsip: aksi baris menjadi Pulihkan, bukan Edit/Arsipkan. */
+  archived?: boolean
+  onRestore?: (row: Achievement) => void
+  /** Hapus permanen, hanya ditawarkan di mode arsip. */
+  onHardDelete?: (row: Achievement) => void
   onDetail: (row: Achievement) => void
   onEdit: (row: Achievement) => void
   onArchive: (row: Achievement) => void
@@ -26,6 +33,9 @@ export function useAchievementColumns({
   pageSize,
   canWrite,
   canDelete,
+  archived = false,
+  onRestore,
+  onHardDelete,
   onDetail,
   onEdit,
   onArchive,
@@ -36,11 +46,6 @@ export function useAchievementColumns({
   const sortIcon = ({ sortOrder }: { sortOrder?: 'ascend' | 'descend' | null }) => (
     <SortIcon sortOrder={sortOrder} />
   )
-  const levelRank = (level: string | null) => {
-    if (!level) return 0
-    const index = Object.keys(ACHIEVEMENT_LEVEL_LABEL).indexOf(level)
-    return index < 0 ? Object.keys(ACHIEVEMENT_LEVEL_LABEL).length + 1 : index + 1
-  }
 
   return [
     {
@@ -89,70 +94,14 @@ export function useAchievementColumns({
       key: 'title',
       sorter: (a, b) => a.title.localeCompare(b.title),
       sortIcon,
-      render: (_, r) => {
-        const meta = ACHIEVEMENT_CATEGORY_META[r.category] ?? ACHIEVEMENT_CATEGORY_META.lainnya
-        return (
-          <div style={{ minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-              <span
-                title={r.title}
-                style={{
-                  flex: '1 1 auto',
-                  minWidth: 0,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {r.title}
-              </span>
-              {r.attachment_url && (
-                <Tooltip title="Buka lampiran">
-                  <a
-                    href={r.attachment_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label="Buka lampiran prestasi"
-                    style={{ flexShrink: 0 }}
-                  >
-                    <PaperClipOutlined />
-                  </a>
-                </Tooltip>
-              )}
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, marginTop: 2 }}>
-              <Tag
-                color={meta.color}
-                style={{
-                  marginInlineEnd: 0,
-                  flexShrink: 0,
-                  fontSize: 11,
-                  lineHeight: '16px',
-                  paddingInline: 6,
-                }}
-              >
-                {meta.label}
-              </Tag>
-              {r.organizer && (
-                <span
-                  title={r.organizer}
-                  style={{
-                    flex: '1 1 auto',
-                    minWidth: 0,
-                    fontSize: 12,
-                    color: token.colorTextTertiary,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {r.organizer}
-                </span>
-              )}
-            </div>
-          </div>
-        )
-      },
+      render: (_, r) => (
+        <AchievementTitleCell
+          title={r.title}
+          category={r.category}
+          organizer={r.organizer}
+          attachmentUrl={r.attachment_url}
+        />
+      ),
     },
     {
       title: 'Tingkat',
@@ -160,29 +109,9 @@ export function useAchievementColumns({
       // 150px memberi 118px isi: "Kabupaten/Kota" dan "Juara Harapan 1" utuh.
       width: 150,
       responsive: ['lg'],
-      sorter: (a, b) => levelRank(a.level) - levelRank(b.level),
+      sorter: (a, b) => achievementLevelRank(a.level) - achievementLevelRank(b.level),
       sortIcon,
-      render: (_, r) => (
-        <div style={{ minWidth: 0 }}>
-          <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {r.level ? ACHIEVEMENT_LEVEL_LABEL[r.level] ?? r.level : '—'}
-          </div>
-          {r.rank && (
-            <div
-              title={r.rank}
-              style={{
-                fontSize: 12,
-                color: token.colorTextTertiary,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {r.rank}
-            </div>
-          )}
-        </div>
-      ),
+      render: (_, r) => <AchievementLevelCell level={r.level} rank={r.rank} />,
     },
     {
       title: 'Tanggal',
@@ -214,25 +143,51 @@ export function useAchievementColumns({
               onClick={() => onDetail(r)}
             />
           </Tooltip>
-          {canWrite && (
-            <Tooltip title="Edit prestasi">
-              <Button
-                type="text"
-                aria-label="Edit prestasi"
-                icon={<EditOutlined />}
-                onClick={() => onEdit(r)}
-              />
-            </Tooltip>
-          )}
-          {canDelete && (
-            <Tooltip title="Arsipkan prestasi">
-              <Button
-                type="text"
-                aria-label="Arsipkan prestasi"
-                icon={<InboxOutlined />}
-                onClick={() => onArchive(r)}
-              />
-            </Tooltip>
+          {archived ? (
+            <>
+              <Tooltip title="Pulihkan prestasi">
+                <Button
+                  type="text"
+                  aria-label="Pulihkan prestasi"
+                  icon={<UndoOutlined />}
+                  onClick={() => onRestore?.(r)}
+                />
+              </Tooltip>
+              {canDelete && (
+                <Tooltip title="Hapus permanen">
+                  <Button
+                    type="text"
+                    danger
+                    aria-label="Hapus permanen prestasi"
+                    icon={<DeleteOutlined />}
+                    onClick={() => onHardDelete?.(r)}
+                  />
+                </Tooltip>
+              )}
+            </>
+          ) : (
+            <>
+              {canWrite && (
+                <Tooltip title="Edit prestasi">
+                  <Button
+                    type="text"
+                    aria-label="Edit prestasi"
+                    icon={<EditOutlined />}
+                    onClick={() => onEdit(r)}
+                  />
+                </Tooltip>
+              )}
+              {canDelete && (
+                <Tooltip title="Arsipkan prestasi">
+                  <Button
+                    type="text"
+                    aria-label="Arsipkan prestasi"
+                    icon={<InboxOutlined />}
+                    onClick={() => onArchive(r)}
+                  />
+                </Tooltip>
+              )}
+            </>
           )}
         </Space>
       ),

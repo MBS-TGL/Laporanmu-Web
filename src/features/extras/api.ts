@@ -1,5 +1,5 @@
 import { supabase } from '../../lib/supabase'
-import { softDelete } from '../../shared/api/crud'
+import { softDelete, softDeleteMany, hardDeleteMany } from '../../shared/api/crud'
 
 /**
  * Data layer lima fitur tab (migrasi 0103). Satu file agar pola query/mutasi
@@ -317,6 +317,8 @@ export interface AchievementRecapFilters {
   achievementType?: string | null
   category?: string | null
   level?: string | null
+  /** true = hanya baris terarsip (deleted_at terisi). */
+  archived?: boolean
 }
 
 /** Batas baris rekap. Dipakai UI untuk memperingatkan daftar yang terpotong. */
@@ -345,9 +347,12 @@ export async function fetchAchievementRecap(
     .select(
       'id, student_id, academic_year_id, semester, achievement_type, title, category, level, rank, achieved_at, organizer, attachment_url, note, deleted_at, students!inner (id, name, nis, class_id, classes!students_class_id_fkey (name))',
     )
-    .is('deleted_at', null)
-    .order('achieved_at', { ascending: false })
     .limit(ACHIEVEMENT_RECAP_LIMIT)
+
+  // Arsip diurutkan menurut waktu diarsipkan: itu yang dicari saat memulihkan.
+  q = filters.archived
+    ? q.not('deleted_at', 'is', null).order('deleted_at', { ascending: false })
+    : q.is('deleted_at', null).order('achieved_at', { ascending: false })
 
   if (filters.academicYearId) q = q.eq('academic_year_id', filters.academicYearId)
   if (filters.semester) q = q.eq('semester', filters.semester)
@@ -384,6 +389,58 @@ export async function updateAchievement(id: string, value: AchievementUpsert): P
 /** Arsip prestasi (soft delete) — tetap ada di DB dan bisa dipulihkan manual. */
 export async function deleteAchievement(id: string): Promise<void> {
   await softDelete('student_achievements', id)
+}
+
+/**
+ * Field bersama satu lomba. Dipakai aksi massal: hanya field yang benar-benar
+ * diubah pengguna yang dikirim, sisanya tidak disentuh.
+ */
+export interface AchievementSharedPatch {
+  title?: string
+  category?: string
+  achievement_type?: string | null
+  level?: string | null
+  rank?: string | null
+  organizer?: string | null
+  achieved_at?: string
+  /** Null agar trigger `guard_year` menurunkan tahun dari `achieved_at`. */
+  academic_year_id?: string | null
+}
+
+/** Arsipkan banyak prestasi sekaligus (satu baris per santri). */
+export async function archiveAchievements(ids: string[]): Promise<void> {
+  await softDeleteMany('student_achievements', ids)
+}
+
+/**
+ * Pulihkan prestasi terarsip. Tetap melalui trigger `guard_year`: baris dari
+ * tahun ajaran terkunci ditolak, sama seperti arsip/ubah.
+ */
+export async function restoreAchievements(ids: string[]): Promise<void> {
+  if (ids.length === 0) return
+  const { error } = await supabase
+    .from('student_achievements')
+    .update({ deleted_at: null })
+    .in('id', ids)
+  if (error) throw error
+}
+
+/**
+ * Hapus permanen prestasi terarsip. Hanya boleh dipanggil dari mode arsip dan
+ * untuk baris yang sudah soft-delete; gate `canDelete` ada di UI.
+ */
+export async function hardDeleteAchievements(ids: string[]): Promise<void> {
+  await hardDeleteMany('student_achievements', ids)
+}
+
+/** Ubah field bersama pada banyak prestasi sekaligus. */
+export async function updateAchievements(
+  ids: string[],
+  patch: AchievementSharedPatch,
+): Promise<void> {
+  if (ids.length === 0 || Object.keys(patch).length === 0) return
+  const { error } = await supabase.from('student_achievements').update(patch).in('id', ids)
+  if (error) throw error
 }
 
 // ─── 4. Kepulangan massal (tab Izin Keluar) ────────────────────────────────

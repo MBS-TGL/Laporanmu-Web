@@ -1,10 +1,12 @@
-import { Button, Card, Empty, Pagination, Spin, Tag, theme } from 'antd'
+import { Button, Card, Checkbox, Empty, Pagination, Spin, Tag, theme } from 'antd'
 import {
+  DeleteOutlined,
   EditOutlined,
   EyeOutlined,
   InboxOutlined,
   PaperClipOutlined,
   PlusOutlined,
+  UndoOutlined,
 } from '@ant-design/icons'
 import dayjs from 'dayjs'
 import { ACHIEVEMENT_CATEGORY_META, ACHIEVEMENT_LEVEL_LABEL } from '../achievementMeta'
@@ -20,6 +22,13 @@ interface AchievementCardsProps {
   canWrite: boolean
   canDelete: boolean
   hasActiveFilters: boolean
+  /** Tanpa props ini kartu tampil seperti sebelumnya (tanpa pemilihan). */
+  selectedIds?: string[]
+  onToggleSelect?: (id: string, checked: boolean) => void
+  /** Mode arsip: aksi jadi Pulihkan/Hapus permanen, bukan Edit/Arsip. */
+  archived?: boolean
+  onRestore?: (row: Achievement) => void
+  onHardDelete?: (row: Achievement) => void
   onDetail: (row: Achievement) => void
   onEdit: (row: Achievement) => void
   onArchive: (row: Achievement) => void
@@ -38,6 +47,11 @@ export function AchievementCards({
   canWrite,
   canDelete,
   hasActiveFilters,
+  selectedIds,
+  onToggleSelect,
+  archived = false,
+  onRestore,
+  onHardDelete,
   onDetail,
   onEdit,
   onArchive,
@@ -78,6 +92,7 @@ export function AchievementCards({
       <div style={{ display: 'grid', gap: 10 }}>
         {rows.map((row) => {
           const meta = ACHIEVEMENT_CATEGORY_META[row.category] ?? ACHIEVEMENT_CATEGORY_META.lainnya
+          const checked = selectedIds?.includes(row.id) ?? false
           return (
             <Card
               key={row.id}
@@ -85,11 +100,23 @@ export function AchievementCards({
               style={{ borderColor: token.colorBorderSecondary, borderRadius: 10 }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontWeight: 600 }}>{row.students?.name ?? '—'}</div>
-                  <div style={{ fontSize: 12, color: token.colorTextSecondary }}>
-                    {[row.students?.nis, row.students?.classes?.name].filter(Boolean).join(' · ') ||
-                      '—'}
+                <div style={{ display: 'flex', gap: 6, minWidth: 0 }}>
+                  {onToggleSelect && (
+                    <div style={{ display: 'grid', placeItems: 'center', minWidth: 44 }}>
+                      <Checkbox
+                        checked={checked}
+                        onChange={(event) => onToggleSelect(row.id, event.target.checked)}
+                        aria-label={`Pilih ${row.title}`}
+                      />
+                    </div>
+                  )}
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 600 }}>{row.students?.name ?? '—'}</div>
+                    <div style={{ fontSize: 12, color: token.colorTextSecondary }}>
+                      {[row.students?.nis, row.students?.classes?.name]
+                        .filter(Boolean)
+                        .join(' · ') || '—'}
+                    </div>
                   </div>
                 </div>
                 <Tag color={meta.color} style={{ marginInlineEnd: 0, flexShrink: 0 }}>
@@ -153,27 +180,55 @@ export function AchievementCards({
                 >
                   Detail
                 </Button>
-                {canWrite && (
-                  <Button
-                    type="text"
-                    icon={<EditOutlined />}
-                    onClick={() => onEdit(row)}
-                    style={{ height: 44 }}
-                  >
-                    Edit
-                  </Button>
-                )}
-                {canDelete && (
-                  <Button
-                    type="text"
-                    danger
-                    icon={<InboxOutlined />}
-                    onClick={() => onArchive(row)}
-                    style={{ height: 44 }}
-                  >
-                    Arsip
-                  </Button>
-                )}
+                {archived ? (
+                  <>
+                    {canWrite && onRestore && (
+                      <Button
+                        type="text"
+                        icon={<UndoOutlined />}
+                        onClick={() => onRestore(row)}
+                        style={{ height: 44 }}
+                      >
+                        Pulihkan
+                      </Button>
+                    )}
+                    {canDelete && onHardDelete && (
+                      <Button
+                        type="text"
+                        danger
+                        icon={<DeleteOutlined />}
+                        onClick={() => onHardDelete(row)}
+                        style={{ height: 44 }}
+                      >
+                        Hapus
+                      </Button>
+                    )}
+                  </>
+                ) : (
+                    <>
+                      {canWrite && (
+                        <Button
+                          type="text"
+                          icon={<EditOutlined />}
+                          onClick={() => onEdit(row)}
+                          style={{ height: 44 }}
+                        >
+                          Edit
+                        </Button>
+                      )}
+                      {canDelete && (
+                        <Button
+                          type="text"
+                          danger
+                          icon={<InboxOutlined />}
+                          onClick={() => onArchive(row)}
+                          style={{ height: 44 }}
+                        >
+                          Arsip
+                        </Button>
+                      )}
+                    </>
+                  )}
               </div>
             </Card>
           )

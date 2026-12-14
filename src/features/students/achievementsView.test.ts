@@ -48,6 +48,42 @@ describe('ACHIEVEMENTS_CODEC', () => {
     expect(params.get('prestasi_tingkat')).toBe('provinsi')
   })
 
+  it('membaca dan menulis tampilan per lomba', () => {
+    expect(parse('').grouped).toBe(false)
+    expect(parse('prestasi_grup=1').grouped).toBe(true)
+    expect(parse('prestasi_grup=0').grouped).toBe(false)
+
+    const grouped = ACHIEVEMENTS_CODEC.serialize(
+      { ...ACHIEVEMENTS_CODEC.defaults(), grouped: true },
+      new URLSearchParams(),
+    )
+    expect(grouped.get('prestasi_grup')).toBe('1')
+
+    const flat = ACHIEVEMENTS_CODEC.serialize(
+      { ...ACHIEVEMENTS_CODEC.defaults(), grouped: false },
+      grouped,
+    )
+    expect(flat.has('prestasi_grup')).toBe(false)
+  })
+
+  it('membaca dan menulis mode arsip', () => {
+    expect(parse('').archived).toBe(false)
+    expect(parse('prestasi_arsip=1').archived).toBe(true)
+    expect(parse('prestasi_arsip=0').archived).toBe(false)
+
+    const arsip = ACHIEVEMENTS_CODEC.serialize(
+      { ...ACHIEVEMENTS_CODEC.defaults(), archived: true },
+      new URLSearchParams(),
+    )
+    expect(arsip.get('prestasi_arsip')).toBe('1')
+
+    const aktif = ACHIEVEMENTS_CODEC.serialize(
+      { ...ACHIEVEMENTS_CODEC.defaults(), archived: false },
+      arsip,
+    )
+    expect(aktif.has('prestasi_arsip')).toBe(false)
+  })
+
   it('setiap kunci yang ditulis terdaftar sebagai owned param', () => {
     const next = ACHIEVEMENTS_CODEC.serialize(
       {
@@ -59,6 +95,8 @@ describe('ACHIEVEMENTS_CODEC', () => {
         category: 'lomba',
         level: 'kabupaten',
         page: 2,
+        grouped: true,
+        archived: false,
       },
       new URLSearchParams(),
     )

@@ -38,11 +38,15 @@ const BASE_FILTERS: AchievementFilterValues = {
 
 function renderToolbar(options: {
   showAdvanced?: boolean
+  grouped?: boolean
+  archived?: boolean
   filters?: Partial<AchievementFilterValues>
 } = {}) {
   const onFilterChange = vi.fn()
   const onClearFilters = vi.fn()
   const onToggleAdvanced = vi.fn()
+  const onToggleGrouped = vi.fn()
+  const onToggleArchived = vi.fn()
   render(
     <AchievementToolbar
       filters={{ ...BASE_FILTERS, ...options.filters }}
@@ -53,14 +57,13 @@ function renderToolbar(options: {
       classes={[{ value: 'k', label: '7A' }]}
       showAdvanced={options.showAdvanced ?? true}
       onToggleAdvanced={onToggleAdvanced}
-      exportDisabled={false}
-      onExport={vi.fn()}
-      onImport={vi.fn()}
-      canWrite
-      onCreate={vi.fn()}
+      grouped={options.grouped ?? false}
+      onToggleGrouped={onToggleGrouped}
+      archived={options.archived ?? false}
+      onToggleArchived={onToggleArchived}
     />,
   )
-  return { onFilterChange, onClearFilters, onToggleAdvanced }
+  return { onFilterChange, onClearFilters, onToggleAdvanced, onToggleGrouped, onToggleArchived }
 }
 
 describe('AchievementToolbar', () => {
@@ -87,5 +90,19 @@ describe('AchievementToolbar', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Hapus semua filter' }))
     expect(onClearFilters).toHaveBeenCalled()
+  })
+
+  it('toggle tampilan per lomba memanggil handler', () => {
+    const { onToggleGrouped } = renderToolbar()
+
+    fireEvent.click(screen.getByText('Per lomba'))
+    expect(onToggleGrouped).toHaveBeenCalledWith(true)
+  })
+
+  it('tombol Arsip meminta mode terarsip', () => {
+    const { onToggleArchived } = renderToolbar()
+
+    fireEvent.click(screen.getByRole('button', { name: /Arsip/ }))
+    expect(onToggleArchived).toHaveBeenCalledWith(true)
   })
 })

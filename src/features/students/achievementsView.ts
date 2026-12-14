@@ -10,6 +10,10 @@ export interface AchievementsView {
   category: string
   level: string
   page: number
+  /** Tampilan per lomba (grup) alih-alih per santri. */
+  grouped: boolean
+  /** Menampilkan prestasi terarsip (deleted_at terisi). */
+  archived: boolean
 }
 
 export const ACHIEVEMENTS_VIEW_PARAMS = [
@@ -20,6 +24,8 @@ export const ACHIEVEMENTS_VIEW_PARAMS = [
   'prestasi_jenis',
   'prestasi_kategori',
   'prestasi_tingkat',
+  'prestasi_grup',
+  'prestasi_arsip',
   'pHal',
 ] as const
 
@@ -42,6 +48,8 @@ export const ACHIEVEMENTS_CODEC: UrlViewCodec<AchievementsView> = {
       category: params.get('prestasi_kategori') ?? '',
       level: params.get('prestasi_tingkat') ?? '',
       page: Number.isFinite(page) && page > 0 ? page : 1,
+      grouped: params.get('prestasi_grup') === '1',
+      archived: params.get('prestasi_arsip') === '1',
     }
   },
   serialize: (view, prev) => {
@@ -57,6 +65,8 @@ export const ACHIEVEMENTS_CODEC: UrlViewCodec<AchievementsView> = {
     setOrDelete('prestasi_jenis', view.type)
     setOrDelete('prestasi_kategori', view.category)
     setOrDelete('prestasi_tingkat', view.level)
+    setOrDelete('prestasi_grup', view.grouped ? '1' : '')
+    setOrDelete('prestasi_arsip', view.archived ? '1' : '')
     setOrDelete('pHal', view.page > 1 ? String(view.page) : '')
     return next
   },
@@ -69,5 +79,7 @@ export const ACHIEVEMENTS_CODEC: UrlViewCodec<AchievementsView> = {
     category: '',
     level: '',
     page: 1,
+    grouped: false,
+    archived: false,
   }),
 }

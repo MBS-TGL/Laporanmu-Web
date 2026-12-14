@@ -15,6 +15,8 @@ interface BaseProps {
   /** Daftar tetap (mis. anggota kelompok musyrif) — mematikan pencarian remote. */
   fixedOptions?: Option[]
   disabled?: boolean
+  /** Opsi yang baru dipilih — dipakai ringkasan di luar nilai form. */
+  onOptionChange?: (option?: Option) => void
 }
 
 /** Pencarian santri remote (nama / kode registrasi) dengan debounce.
@@ -59,6 +61,7 @@ export function StudentSelect({
   disabled,
   value,
   onChange,
+  onOptionChange,
 }: BaseProps & { value?: string; onChange?: (v: string) => void }) {
   const { options: remote, loading, onSearch } = useStudentOptions()
 
@@ -83,6 +86,7 @@ export function StudentSelect({
       options={options}
       value={value}
       onChange={onChange}
+      onSelect={(_next, option) => onOptionChange?.(option as Option)}
       style={{ width: '100%' }}
     />
   )
@@ -93,9 +97,15 @@ export function StudentMultiSelect({
   placeholder = 'Cari dan pilih beberapa santri',
   initialOptions,
   disabled,
+  maxTagCount = 2,
   value,
   onChange,
-}: BaseProps & { value?: string[]; onChange?: (v: string[]) => void }) {
+}: BaseProps & {
+  value?: string[]
+  onChange?: (v: string[]) => void
+  /** Jumlah tag yang tampil sebelum diringkas menjadi "+N lainnya". */
+  maxTagCount?: number
+}) {
   const { options: remote, loading, onSearch } = useStudentOptions()
 
   const options = useMemo(() => {
@@ -106,6 +116,7 @@ export function StudentMultiSelect({
 
   return (
     <Select
+      className="student-multi-select"
       mode="multiple"
       showSearch
       filterOption={false}
@@ -123,7 +134,7 @@ export function StudentMultiSelect({
       // Maksimal 2 tag + "+N lainnya" agar baris tetap satu tinggi.rc-select
       // menandai tag ringkasan lewat `isMaxTag` dan mengirim `closable: false`;
       // keduanya wajib dihormati, kalau tidak tag "+N" ikut dapat tombol hapus.
-      maxTagCount={2}
+      maxTagCount={maxTagCount}
       maxTagPlaceholder={(omitted) => `+${omitted.length} lainnya`}
       tagRender={({ label, closable, isMaxTag, onClose }) => {
         const fullLabel = typeof label === 'string' ? label : ''
@@ -140,6 +151,8 @@ export function StudentMultiSelect({
               gap: 4,
               maxWidth: '100%',
               minWidth: 0,
+              // Tag biasa boleh memendek agar muat satu baris; chip "+N" tetap utuh.
+              flexShrink: isMaxTag ? 0 : 1,
               marginInlineEnd: 4,
               padding: '0 6px',
               borderRadius: 4,

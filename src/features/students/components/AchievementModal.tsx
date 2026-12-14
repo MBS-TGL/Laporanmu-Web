@@ -1,6 +1,30 @@
-import { useState, type ReactNode } from 'react'
-import { App, AutoComplete, Button, DatePicker, Form, Grid, Input, Segmented, Select, Upload, theme } from 'antd'
-import { EditOutlined, PlusOutlined, TeamOutlined, UploadOutlined, UserOutlined } from '@ant-design/icons'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  App,
+  AutoComplete,
+  Button,
+  DatePicker,
+  Form,
+  Grid,
+  Input,
+  Segmented,
+  Select,
+  Tooltip,
+  Upload,
+  theme,
+} from 'antd'
+import {
+  DeleteOutlined,
+  EditOutlined,
+  EyeOutlined,
+  FileOutlined,
+  FilePdfOutlined,
+  InboxOutlined,
+  PlusOutlined,
+  SwapOutlined,
+  TeamOutlined,
+  UserOutlined,
+} from '@ant-design/icons'
 import type { RcFile, UploadFile } from 'antd/es/upload/interface'
 import dayjs, { type Dayjs } from 'dayjs'
 import { AppModal } from '../../../shared/components/AppModal'
@@ -106,19 +130,37 @@ export function AchievementModal({
     note: initial?.note ?? '',
   }
 
+  // Object URL thumbnail harus dicabut saat diganti atau modal ditutup.
+  const previewBlobRef = useRef<string | null>(null)
+  useEffect(
+    () => () => {
+      if (previewBlobRef.current) URL.revokeObjectURL(previewBlobRef.current)
+    },
+    [],
+  )
+  const setPreviewBlob = (url?: string) => {
+    if (previewBlobRef.current) URL.revokeObjectURL(previewBlobRef.current)
+    previewBlobRef.current = url ?? null
+  }
+
   const beforeUpload = (file: RcFile) => {
     const invalid = validateAchievementFile(file)
     if (invalid) {
       message.error(invalid)
       return Upload.LIST_IGNORE
     }
+    // Thumbnail dibuat sendiri: daftar bawaan antd disembunyikan karena kartu
+    // preview kita menggantikan dropzone, bukan tampil sebagai kotak kedua.
+    const thumbUrl = file.type.startsWith('image/') ? URL.createObjectURL(file) : undefined
+    setPreviewBlob(thumbUrl)
     setFileList([
-      { uid: `${Date.now()}`, name: file.name, status: 'done', originFileObj: file },
+      { uid: `${Date.now()}`, name: file.name, status: 'done', originFileObj: file, thumbUrl },
     ])
     return false
   }
 
   const removeFile = () => {
+    setPreviewBlob(undefined)
     setFileList([])
     setAttachmentUrl('')
   }
@@ -173,6 +215,27 @@ export function AchievementModal({
     }
   }
 
+  const currentFile = fileList[0]
+  const currentSrc = currentFile?.url ?? currentFile?.thumbUrl ?? null
+  const currentIsImage = currentFile
+    ? (currentFile.type ?? '').startsWith('image/') || /\.(jpe?g|png|webp)$/i.test(currentFile.name)
+    : false
+
+  const sectionLabel = (text: string) => (
+    <div
+      style={{
+        fontSize: 11,
+        fontWeight: 600,
+        letterSpacing: '0.06em',
+        textTransform: 'uppercase',
+        color: token.colorTextTertiary,
+        marginBottom: 10,
+      }}
+    >
+      {text}
+    </div>
+  )
+
   return (
     <AppModal
       open
@@ -184,122 +247,253 @@ export function AchievementModal({
       }
       icon={initial ? <EditOutlined /> : <PlusOutlined />}
       onCancel={onClose}
-      onOk={() => void submit()}
-      confirmLoading={saving || uploading}
-      okButtonProps={{ disabled: uploading }}
+      footer={
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span style={{ fontSize: 12, color: token.colorTextTertiary }}>* Wajib diisi</span>
+          <div style={{ flex: 1 }} />
+          <Button onClick={onClose}>Batal</Button>
+          <Button
+            type="primary"
+            loading={saving || uploading}
+            disabled={uploading}
+            onClick={() => void submit()}
+          >
+            Simpan
+          </Button>
+        </div>
+      }
       destroyOnHidden
-      width={560}
+      width={720}
     >
       <Form form={form} layout="vertical" initialValues={initialValues}>
-        {groupSlot && !initial && (
-          <Form.Item label="Penerima prestasi" style={{ marginBottom: 12 }}>
-            <Segmented
-              block
-              value={entryMode}
-              onChange={(value) => setEntryMode(value as AchievementEntryMode)}
-              options={[
-                { value: 'single', label: 'Individu', icon: <UserOutlined /> },
-                { value: 'group', label: 'Kelompok', icon: <TeamOutlined /> },
-              ]}
-            />
-          </Form.Item>
-        )}
-
         {(studentSlot || groupSlot) && (
-          <Form.Item label={effectiveMode === 'group' ? 'Anggota kelompok' : 'Santri'} required>
-            {effectiveMode === 'group' ? groupSlot : studentSlot}
-            {effectiveMode === 'group' && (
-              <div style={{ fontSize: 12, color: token.colorTextSecondary, marginTop: 6 }}>
-                {groupCount > 0
-                  ? `Prestasi ini dicatat untuk ${groupCount} santri.`
-                  : 'Pilih santri yang ikut beregu.'}
-              </div>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns:
+                screens.md === false || !(groupSlot && !initial) ? '1fr' : '1fr 1fr',
+              columnGap: 12,
+            }}
+          >
+            {groupSlot && !initial && (
+              <Form.Item label="Penerima prestasi" style={{ marginBottom: 12 }}>
+                <Segmented
+                  block
+                  value={entryMode}
+                  onChange={(value) => setEntryMode(value as AchievementEntryMode)}
+                  options={[
+                    { value: 'single', label: 'Individu', icon: <UserOutlined /> },
+                    { value: 'group', label: 'Kelompok', icon: <TeamOutlined /> },
+                  ]}
+                />
+              </Form.Item>
             )}
-          </Form.Item>
+            <Form.Item
+              label={
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  {effectiveMode === 'group' ? 'Anggota kelompok' : 'Santri'}
+                  {effectiveMode === 'group' && groupCount > 0 && (
+                    <span style={{ color: token.colorTextTertiary, fontWeight: 400 }}>
+                      · {groupCount} santri
+                    </span>
+                  )}
+                </span>
+              }
+              required
+              style={{ marginBottom: 12 }}
+            >
+              {effectiveMode === 'group' ? groupSlot : studentSlot}
+            </Form.Item>
+          </div>
         )}
-
-        <Form.Item
-          name="title"
-          label="Nama prestasi"
-          rules={[{ required: true, message: 'Isi nama prestasi' }]}
-        >
-          <Input placeholder="Juara 1 Olimpiade Matematika" maxLength={120} />
-        </Form.Item>
 
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: screens.md === false ? '1fr' : '1fr 1fr',
-            columnGap: 12,
+            gridTemplateColumns: screens.md === false ? '1fr' : 'minmax(0, 1fr) 280px',
+            columnGap: 24,
+            rowGap: 8,
+            alignItems: 'start',
           }}
         >
-          <Form.Item name="category" label="Kategori">
-            <Select
-              options={Object.entries(ACHIEVEMENT_CATEGORY_META).map(([value, meta]) => ({
-                value,
-                label: meta.label,
-              }))}
-            />
-          </Form.Item>
-          <Form.Item name="achievement_type" label="Jenis">
-            <Select allowClear placeholder="Pilih jenis" options={ACHIEVEMENT_TYPE_OPTIONS} />
-          </Form.Item>
-          <Form.Item name="level" label="Tingkat">
-            <Select
-              allowClear
-              placeholder="Pilih tingkat"
-              options={Object.entries(ACHIEVEMENT_LEVEL_LABEL).map(([value, label]) => ({
-                value,
-                label,
-              }))}
-            />
-          </Form.Item>
-          <Form.Item
-            name="rank"
-            label="Peringkat"
-            rules={[{ max: 40, message: 'Peringkat maksimal 40 karakter' }]}
-          >
-            <AutoComplete
-              options={RANK_OPTIONS}
-              filterOption={(input, option) =>
-                String(option?.value ?? '').toLowerCase().includes(input.toLowerCase())
-              }
-              placeholder="mis. Juara 1"
-              allowClear
-            />
-          </Form.Item>
-          <Form.Item name="organizer" label="Penyelenggara">
-            <Input placeholder="Nama lembaga atau panitia" maxLength={120} />
-          </Form.Item>
-          <Form.Item
-            name="achieved_at"
-            label="Tanggal"
-            rules={[{ required: true, message: 'Pilih tanggal' }]}
-          >
-            <DatePicker format="DD MMM YYYY" style={{ width: '100%' }} allowClear={false} />
-          </Form.Item>
-        </div>
+          <div>
+            {sectionLabel('Detail prestasi')}
 
-        <Form.Item label="Lampiran" style={{ marginBottom: 8 }}>
-          <Upload
-            accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
-            listType="picture"
-            maxCount={1}
-            fileList={fileList}
-            beforeUpload={beforeUpload}
-            onRemove={removeFile}
-            onPreview={previewAttachment}
-          >
-            <Button icon={<UploadOutlined />}>Pilih file</Button>
-          </Upload>
-          <div style={{ fontSize: 12, color: token.colorTextTertiary, marginTop: 6 }}>
-            Sertifikat atau foto. JPG, PNG, WebP, atau PDF, maksimal 5 MB.
+            <Form.Item
+              name="title"
+              label="Nama prestasi"
+              rules={[{ required: true, message: 'Isi nama prestasi' }]}
+            >
+              <Input placeholder="Juara 1 Olimpiade Matematika" maxLength={120} />
+            </Form.Item>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: screens.md === false ? '1fr' : '1fr 1fr',
+                columnGap: 12,
+              }}
+            >
+              <Form.Item name="category" label="Kategori">
+                <Select
+                  options={Object.entries(ACHIEVEMENT_CATEGORY_META).map(([value, meta]) => ({
+                    value,
+                    label: meta.label,
+                  }))}
+                />
+              </Form.Item>
+              <Form.Item name="achievement_type" label="Jenis">
+                <Select allowClear placeholder="Pilih jenis" options={ACHIEVEMENT_TYPE_OPTIONS} />
+              </Form.Item>
+              <Form.Item name="level" label="Tingkat">
+                <Select
+                  allowClear
+                  placeholder="Pilih tingkat"
+                  options={Object.entries(ACHIEVEMENT_LEVEL_LABEL).map(([value, label]) => ({
+                    value,
+                    label,
+                  }))}
+                />
+              </Form.Item>
+              <Form.Item
+                name="rank"
+                label="Peringkat"
+                rules={[{ max: 40, message: 'Peringkat maksimal 40 karakter' }]}
+              >
+                <AutoComplete
+                  options={RANK_OPTIONS}
+                  filterOption={(input, option) =>
+                    String(option?.value ?? '').toLowerCase().includes(input.toLowerCase())
+                  }
+                  placeholder="mis. Juara 1"
+                  allowClear
+                />
+              </Form.Item>
+              <Form.Item name="organizer" label="Penyelenggara">
+                <Input placeholder="Nama lembaga atau panitia" maxLength={120} />
+              </Form.Item>
+              <Form.Item
+                name="achieved_at"
+                label="Tanggal"
+                rules={[{ required: true, message: 'Pilih tanggal' }]}
+              >
+                <DatePicker format="DD MMM YYYY" style={{ width: '100%' }} allowClear={false} />
+              </Form.Item>
+            </div>
           </div>
-        </Form.Item>
 
-        <Form.Item name="note" label="Catatan">
-          <Input.TextArea rows={2} maxLength={300} placeholder="Opsional" />
-        </Form.Item>
+          <div>
+            {sectionLabel('Bukti & catatan')}
+
+            <Form.Item label="Lampiran" style={{ marginBottom: 16 }}>
+              {currentFile ? (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: 8,
+                    border: `1px solid ${token.colorBorderSecondary}`,
+                    borderRadius: 10,
+                  }}
+                >
+                  {currentIsImage && currentSrc ? (
+                    <img
+                      src={currentSrc}
+                      alt=""
+                      width={44}
+                      height={44}
+                      style={{ objectFit: 'cover', borderRadius: 6, flexShrink: 0 }}
+                    />
+                  ) : (
+                    <span
+                      style={{
+                        display: 'grid',
+                        placeItems: 'center',
+                        width: 44,
+                        height: 44,
+                        flexShrink: 0,
+                      }}
+                    >
+                      {/\.pdf$/i.test(currentFile.name) ? (
+                        <FilePdfOutlined style={{ fontSize: 20, color: token.colorError }} />
+                      ) : (
+                        <FileOutlined style={{ fontSize: 20, color: token.colorTextSecondary }} />
+                      )}
+                    </span>
+                  )}
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div
+                      title={currentFile.name}
+                      style={{
+                        fontSize: 13,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {currentFile.name}
+                    </div>
+                    <div style={{ fontSize: 12, color: token.colorTextTertiary }}>Terlampir</div>
+                  </div>
+                  <Tooltip title="Lihat lampiran">
+                    <Button
+                      type="text"
+                      aria-label="Lihat lampiran"
+                      icon={<EyeOutlined />}
+                      onClick={() => previewAttachment(currentFile)}
+                    />
+                  </Tooltip>
+                  <Tooltip title="Ganti lampiran">
+                    <Upload
+                      accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
+                      showUploadList={false}
+                      maxCount={1}
+                      beforeUpload={beforeUpload}
+                    >
+                      <Button type="text" aria-label="Ganti lampiran" icon={<SwapOutlined />} />
+                    </Upload>
+                  </Tooltip>
+                  <Tooltip title="Hapus lampiran">
+                    <Button
+                      type="text"
+                      danger
+                      aria-label="Hapus lampiran"
+                      icon={<DeleteOutlined />}
+                      onClick={removeFile}
+                    />
+                  </Tooltip>
+                </div>
+              ) : (
+                <Upload.Dragger
+                  accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
+                  maxCount={1}
+                  showUploadList={false}
+                  beforeUpload={beforeUpload}
+                  style={{ borderRadius: 10 }}
+                >
+                  <p className="ant-upload-drag-icon" style={{ marginBottom: 4 }}>
+                    <InboxOutlined style={{ fontSize: 22, color: token.colorTextTertiary }} />
+                  </p>
+                  <p className="ant-upload-text" style={{ fontSize: 13 }}>
+                    Klik atau seret berkas ke sini
+                  </p>
+                  <p className="ant-upload-hint" style={{ fontSize: 12 }}>
+                    Sertifikat atau foto (JPG, PNG, WebP, PDF). Maks 5 MB.
+                  </p>
+                </Upload.Dragger>
+              )}
+            </Form.Item>
+
+            <Form.Item name="note" label="Catatan">
+              <Input.TextArea
+                rows={5}
+                maxLength={300}
+                placeholder="Opsional, mis. keterangan tambahan atau pembimbing"
+              />
+            </Form.Item>
+          </div>
+        </div>
       </Form>
     </AppModal>
   )

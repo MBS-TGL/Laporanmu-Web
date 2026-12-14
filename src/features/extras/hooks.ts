@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  archiveAchievements,
   createAchievement,
   createAchievements,
   createKaihItem,
@@ -18,12 +19,16 @@ import {
   fetchMutabaah,
   fetchMutabaahDay,
   fetchTahfidzTargets,
+  hardDeleteAchievements,
+  restoreAchievements,
   saveCareJournal,
   saveMassReturn,
   saveTahfidzTarget,
   updateAchievement,
+  updateAchievements,
   updateKaihItem,
   upsertMutabaah,
+  type AchievementSharedPatch,
   type AchievementUpsert,
   type AchievementRecapFilters,
   type CareJournalUpsert,
@@ -204,6 +209,7 @@ export function useAchievementRecap(
       filters.achievementType ?? 'all',
       filters.category ?? 'all',
       filters.level ?? 'all',
+      filters.archived ? 'arsip' : 'aktif',
     ] as const,
     queryFn: () => fetchAchievementRecap(filters),
     enabled,
@@ -243,6 +249,65 @@ export function useDeleteAchievement() {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['achievements'] })
       void qc.invalidateQueries({ queryKey: ['achievement-recap'] })
+    },
+  })
+}
+
+/**
+ * Arsip banyak prestasi (satu baris per santri). Pemanggil memecah id per
+ * tahun ajaran: `guard_year` menolak update baris dari tahun terkunci.
+ */
+export function useArchiveAchievements() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (ids: string[]) => archiveAchievements(ids),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['achievements'] })
+      void qc.invalidateQueries({ queryKey: ['achievement-recap'] })
+      void qc.invalidateQueries({ queryKey: ['dashboard'] })
+    },
+  })
+}
+
+/**
+ * Pulihkan prestasi terarsip. Pemanggil memecah id per tahun ajaran karena
+ * `guard_year` juga menolak update pada tahun terkunci.
+ */
+export function useRestoreAchievements() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (ids: string[]) => restoreAchievements(ids),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['achievements'] })
+      void qc.invalidateQueries({ queryKey: ['achievement-recap'] })
+      void qc.invalidateQueries({ queryKey: ['dashboard'] })
+    },
+  })
+}
+
+/** Hapus permanen prestasi terarsip. Gate `canDelete` ada di UI. */
+export function useHardDeleteAchievements() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (ids: string[]) => hardDeleteAchievements(ids),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['achievements'] })
+      void qc.invalidateQueries({ queryKey: ['achievement-recap'] })
+      void qc.invalidateQueries({ queryKey: ['dashboard'] })
+    },
+  })
+}
+
+/** Ubah field bersama banyak prestasi sekaligus (payload sudah dibersihkan pemanggil). */
+export function useUpdateAchievements() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ ids, patch }: { ids: string[]; patch: AchievementSharedPatch }) =>
+      updateAchievements(ids, patch),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['achievements'] })
+      void qc.invalidateQueries({ queryKey: ['achievement-recap'] })
+      void qc.invalidateQueries({ queryKey: ['dashboard'] })
     },
   })
 }

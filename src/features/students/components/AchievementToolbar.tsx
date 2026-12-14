@@ -1,9 +1,7 @@
-import { Badge, Button, Input, Select, theme } from 'antd'
+import { Badge, Button, Input, Segmented, Select, Tooltip, theme } from 'antd'
 import {
   CloseOutlined,
-  ExportOutlined,
-  ImportOutlined,
-  PlusOutlined,
+  InboxOutlined,
   SearchOutlined,
   SlidersOutlined,
 } from '@ant-design/icons'
@@ -57,11 +55,12 @@ interface AchievementToolbarProps {
   classesLoading?: boolean
   showAdvanced: boolean
   onToggleAdvanced: () => void
-  exportDisabled: boolean
-  onExport: () => void
-  onImport: () => void
-  canWrite: boolean
-  onCreate: () => void
+  /** Tampilan per lomba (satu baris = satu lomba) alih-alih per santri. */
+  grouped: boolean
+  onToggleGrouped: (grouped: boolean) => void
+  /** Menampilkan prestasi terarsip, bukan yang aktif. */
+  archived: boolean
+  onToggleArchived: (archived: boolean) => void
 }
 
 /** Toolbar Rekap Prestasi: filter utama, filter lanjutan, dan chip filter aktif. */
@@ -76,11 +75,10 @@ export function AchievementToolbar({
   classesLoading,
   showAdvanced,
   onToggleAdvanced,
-  exportDisabled,
-  onExport,
-  onImport,
-  canWrite,
-  onCreate,
+  grouped,
+  onToggleGrouped,
+  archived,
+  onToggleArchived,
 }: AchievementToolbarProps) {
   const { token } = theme.useToken()
 
@@ -191,6 +189,27 @@ export function AchievementToolbar({
           onChange={(event) => onSearchChange(event.target.value)}
           style={{ flex: '1 1 220px', minWidth: 180 }}
         />
+        <Segmented
+          aria-label="Tampilan rekap prestasi"
+          value={grouped ? 'lomba' : 'santri'}
+          onChange={(value) => onToggleGrouped(value === 'lomba')}
+          options={[
+            { value: 'santri', label: 'Per santri' },
+            { value: 'lomba', label: 'Per lomba' },
+          ]}
+        />
+        <Tooltip
+          title={archived ? 'Kembali ke prestasi aktif' : 'Tampilkan prestasi terarsip'}
+        >
+          <Button
+            icon={<InboxOutlined />}
+            type={archived ? 'primary' : 'default'}
+            aria-pressed={archived}
+            onClick={() => onToggleArchived(!archived)}
+          >
+            Arsip
+          </Button>
+        </Tooltip>
         <Badge count={advancedFilterCount} size="small" offset={[-6, 6]}>
           <Button
             icon={<SlidersOutlined />}
@@ -200,19 +219,6 @@ export function AchievementToolbar({
             Lainnya
           </Button>
         </Badge>
-        {canWrite && (
-          <Button icon={<ImportOutlined />} onClick={onImport}>
-            Impor
-          </Button>
-        )}
-        <Button icon={<ExportOutlined />} disabled={exportDisabled} onClick={onExport}>
-          Ekspor
-        </Button>
-        {canWrite && (
-          <Button type="primary" icon={<PlusOutlined />} onClick={onCreate}>
-            Tambah Prestasi
-          </Button>
-        )}
       </div>
 
       {showAdvanced && (
