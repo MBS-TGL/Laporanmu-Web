@@ -33,6 +33,7 @@ export const LABEL = {
     class: 'الفصل',
     year: 'العام الدراسي',
     subject: 'جوانب التقييم',
+    subjectExam: 'المواد الدراسية',
     score: 'النقاط',
     grade: 'التقدير',
     num: 'الرقم',
@@ -65,6 +66,7 @@ export const LABEL = {
     class: 'Kelas',
     year: 'Tahun Ajaran',
     subject: 'Aspek Penilaian',
+    subjectExam: 'Mata Pelajaran',
     score: 'Nilai',
     grade: 'Predikat',
     num: 'No',
@@ -139,6 +141,13 @@ export interface ReportLabels extends Record<StaticLabelKey, ReportLabelPair> {
   role_pengasuh: ReportLabelPair
   top_label_mengetahui: ReportLabelPair
   absen_number_label: ReportLabelPair
+  class_name_label: ReportLabelPair
+  ranking_label: ReportLabelPair
+  oral_exam_result: ReportLabelPair
+  written_exam_result: ReportLabelPair
+  oral_exam_title: ReportLabelPair
+  written_exam_title: ReportLabelPair
+  majelis_line: ReportLabelPair
   day_suffix: ReportLabelPair
   footer_portal: ReportLabelPair
   footer_qr_manual: ReportLabelPair
@@ -165,7 +174,7 @@ export const DEFAULT_REPORT_LABELS: ReportLabels = {
   semester_ganjil: { id: 'Ganjil', ar: 'الأول' },
   semester_genap: { id: 'Genap', ar: 'الثاني' },
   period_prefix_lisan: { id: 'Semester', ar: 'للفصل الدراسي' },
-  period_prefix_pondok: { id: 'Semester', ar: 'للفصل الدراسي' },
+  period_prefix_pondok: { id: 'Semester', ar: 'لآخر السنة للفصل الدراسى' },
   period_prefix_general: { id: 'Semester', ar: 'الفصل الدراسي' },
   section_perilaku: { id: 'KETERTIBAN', ar: 'ملاحظات السلوك' },
   pelanggaran_label: { id: 'Pelanggaran', ar: 'المخالفات' },
@@ -177,6 +186,16 @@ export const DEFAULT_REPORT_LABELS: ReportLabels = {
   role_pengasuh: { id: 'Pengasuh', ar: 'المشرف' },
   top_label_mengetahui: { id: 'Mengetahui,', ar: '' },
   absen_number_label: { id: 'No. Absen', ar: 'رقم الطالب' },
+  class_name_label: { id: 'Nama Kelas', ar: 'الفصل' },
+  ranking_label: { id: 'Ranking', ar: 'الرتبة' },
+  oral_exam_result: { id: 'Hasil Ujian Lisan', ar: 'نتيجة الاختبار الشفهي' },
+  written_exam_result: { id: 'Hasil Ujian Tulis', ar: 'نتيجة الإختبار' },
+  oral_exam_title: { id: 'Ujian Lisan', ar: 'الاختبار الشفهي' },
+  written_exam_title: { id: 'Ujian Tulis', ar: 'الاختبار للدراسة الإسلامية' },
+  majelis_line: {
+    id: 'Majelis Pendidikan Dasar dan Menengah Pimpinan Cabang Muhammadiyah',
+    ar: 'المجلس التعليمي للمرحلتين الابتدائية والمتوسطة التابع للرئاسة الفرعية للجمعية المحمدية',
+  },
   day_suffix: { id: 'hari', ar: 'يَوْم' },
   footer_portal: { id: 'LaporanMu Academic Portal', ar: 'بوابة LaporanMu الأكاديمية' },
   footer_qr_manual: { id: 'Pindai QR untuk verifikasi keaslian raport', ar: 'امسح الرمز للتحقق من صحة التقرير' },

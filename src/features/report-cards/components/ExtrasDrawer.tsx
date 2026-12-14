@@ -108,8 +108,13 @@ export function ExtrasDrawer({
   // Label tombol footer diringkas di layar sempit agar tiga tombol tetap satu baris.
   const isMobile = screens.md === false
   const isMonthly = type === 'monthly'
-  // Keikutsertaan ekskul santri — hanya relevan untuk raport semester
-  const ekskulQuery = useActivityByStudent(!isMonthly && open ? student?.id : undefined)
+  // Fisik/kehadiran/sholat hanya bagian rapor bulanan & umum. Rapor Ujian Lisan
+  // dan Ujian Tulis hanya menilai ujian, jadi isian itu tidak ditampilkan.
+  const showsSupport = isMonthly || type === 'general'
+  // Ekstrakurikuler hanya relevan untuk rapor Umum (Kurikulum Merdeka).
+  const showsEkskul = type === 'general'
+  // Keikutsertaan ekskul santri — hanya relevan untuk rapor Umum
+  const ekskulQuery = useActivityByStudent(showsEkskul && open ? student?.id : undefined)
 
   // Nilai hidup form dibaca langsung dari store antd (tanpa state cermin),
   // dipakai titik status, rata-rata, dan peringatan lunak.
@@ -171,7 +176,7 @@ export function ExtrasDrawer({
 
   // Auto-append keikutsertaan ekskul dari DB yang belum ada di draf (tidak menimpa catatan)
   useEffect(() => {
-    if (isMonthly || !open || !ekskulQuery.data) return
+    if (!showsEkskul || !open || !ekskulQuery.data) return
     const current = ((form.getFieldValue('ekskul') ?? []) as { name?: string }[]).filter(
       (r) => r && r.name,
     )
@@ -184,7 +189,7 @@ export function ExtrasDrawer({
       // Tambahan otomatis ini bukan suntingan pengguna; jangan dianggap perubahan.
       baselineRef.current = JSON.stringify(form.getFieldsValue())
     }
-  }, [ekskulQuery.data, open, isMonthly, form])
+  }, [ekskulQuery.data, open, showsEkskul, form])
 
   // Terapkan isian form ke draf induk (yang lalu dijadwalkan autosave).
   // Gerbang memakai perbandingan snapshot, bukan isFieldsTouched(): setFieldValue
@@ -210,9 +215,10 @@ export function ExtrasDrawer({
       }
       onSaveMonthly(student.id, draft)
     } else {
-      // Baris ekskul tanpa nama dibuang agar jsonb raport tidak berisi sampah
+      // Baris ekskul tanpa nama dibuang agar jsonb raport tidak berisi sampah.
+      // Tipe ujian tidak punya isian ekskul; jangan menimpa data lama dengan [].
       const draft = values as SemesterDraft
-      draft.ekskul = (draft.ekskul ?? []).filter((r) => r && r.name?.trim())
+      if (draft.ekskul) draft.ekskul = draft.ekskul.filter((r) => r && r.name?.trim())
       onSaveSemester(student.id, draft)
     }
     baselineRef.current = JSON.stringify(values)
@@ -361,7 +367,7 @@ export function ExtrasDrawer({
       title={
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            Data Pendukung — {formatDisplayName(student?.name)}
+            Data {isMonthly || type === 'general' ? 'Pendukung' : type === 'pondok_oral' ? 'Capaian Juz' : 'Catatan'} — {formatDisplayName(student?.name)}
           </span>
           {isMonthly && average !== null ? (
             <Typography.Text
@@ -508,6 +514,8 @@ export function ExtrasDrawer({
               </Typography.Text>
             </div>
           ) : null}
+          {showsSupport && (
+            <>
           <SectionDivider extra={dot('fisik', 'Fisik')}>Fisik</SectionDivider>
           <Row gutter={12}>
             <Col span={12}>
@@ -614,6 +622,8 @@ export function ExtrasDrawer({
           <Form.Item name="sholat" style={{ marginBottom: 12 }}>
             <Input placeholder="Contoh: Berjamaah teratur" maxLength={120} />
           </Form.Item>
+            </>
+          )}
 
           {type === 'pondok_oral' && (
             <>
@@ -624,6 +634,7 @@ export function ExtrasDrawer({
               </Typography.Paragraph>
               <Form.Item name="oral_juz" style={{ marginBottom: 12 }}>
                 <Select
+                  id="extras-first-field"
                   mode="multiple"
                   allowClear
                   placeholder="Belum dipilih (Juz 30–26)"
@@ -635,7 +646,7 @@ export function ExtrasDrawer({
             </>
           )}
 
-          {!isMonthly && (
+          {showsEkskul && (
             <>
               <SectionDivider>Ekstrakurikuler</SectionDivider>
               <Form.List name="ekskul">

@@ -24,6 +24,7 @@ import {
 import type { PrintCriterion, PrintFlags } from './criteria'
 import type { PrintHalaqahPayload } from './halaqah'
 import { HalaqahBlock } from './HalaqahBlock'
+import { ExamCard } from './ExamCard'
 import { Block } from './Block'
 import { isBlockApplicable, resolveTemplate, type BlockConfig, type ReportBlockId } from './template'
 import { resolveLogoConfig, resolveLogoSource } from './logo'
@@ -53,6 +54,8 @@ interface PrintCardProps {
   lang: 'id' | 'ar'
   pageSize: 'a4' | 'f4'
   studentIndex: number
+  /** Peringkat kelas untuk rapor Ujian Tulis; null = belum ada rata-rata. */
+  rank?: number | null
   reportNo: string
   verifyUrl: string
   signMode: 'basah' | 'qrcode'
@@ -80,6 +83,7 @@ export function PrintCard({
   lang,
   pageSize,
   studentIndex,
+  rank = null,
   reportNo,
   verifyUrl,
   signMode,
@@ -91,7 +95,8 @@ export function PrintCard({
   // Label statis tetap dibaca per bahasa dari hasil resolver, supaya bisa di-edit.
   const L = {
     studentName: RL.studentName[lang], room: RL.room[lang], class: RL.class[lang],
-    year: RL.year[lang], subject: RL.subject[lang], score: RL.score[lang],
+    year: RL.year[lang], subject: RL.subject[lang], subjectExam: RL.subjectExam[lang],
+    score: RL.score[lang],
     grade: RL.grade[lang], num: RL.num[lang], weight: RL.weight[lang],
     height: RL.height[lang], ziyadah: RL.ziyadah[lang], murojaah: RL.murojaah[lang],
     totalHafalan: RL.totalHafalan[lang], sick: RL.sick[lang], home: RL.home[lang],
@@ -101,7 +106,8 @@ export function PrintCard({
     avgLisan: RL.avgLisan[lang], guardianLisan: RL.guardianLisan[lang],
     practicalTitle: RL.practicalTitle[lang], practicalSubject: RL.practicalSubject[lang],
     practicalPredicate: RL.practicalPredicate[lang], gradeSystem: RL.gradeSystem[lang],
-    hafalanLisan: RL.hafalanLisan[lang],
+    hafalanLisan: RL.hafalanLisan[lang], classNameLabel: RL.class_name_label[lang],
+    ranking: RL.ranking_label[lang],
   } as const
   // Template khusus tipe rapor ini; jika belum ada, pakai template dasar.
   const template = resolveTemplate(settings.report_template, reportType)
@@ -137,6 +143,12 @@ export function PrintCard({
   const isLisan = reportType === 'pondok_lisan'
   const isMapelPondok = reportType === 'pondok_mapel'
   const isSemesterExam = isLisan || isMapelPondok
+  // Kolom label identitas dilebarkan pada rapor ujian agar "Tahun Ajaran"
+  // tidak terpotong menjadi dua baris.
+  const infoLabelW = isSemesterExam ? '16%' : '14%'
+  const infoValueW = isSemesterExam ? '36%' : '38%'
+  const infoLabel2W = isSemesterExam ? '16%' : '14%'
+  const infoValue2W = isSemesterExam ? '32%' : '34%'
   const kkmScore = 50
   const monthObj = BULAN[bulan - 1] ?? BULAN[0]
 
@@ -148,7 +160,7 @@ export function PrintCard({
   // Ujian Lisan: materi praktik dicetak di bagian sendiri dan tidak ikut jumlah/rata-rata
   const lisanCriteria = isLisan ? criteria.filter((criterion) => !criterion.practical) : criteria
   const practicalCriteria = isLisan ? criteria.filter((criterion) => criterion.practical) : []
-  const subjectHeaderKey = isLisan ? 'subjectLisan' : 'subject'
+  const subjectHeaderKey = isSemesterExam ? 'subjectExam' : isLisan ? 'subjectLisan' : 'subject'
   const subjectHeader = L[subjectHeaderKey]
 
   const displayName = isAr
@@ -224,9 +236,9 @@ export function PrintCard({
   const reportTitleKey = reportType === 'bulanan'
     ? 'monthly_report'
     : isLisan
-      ? 'ujian_lisan_report'
+      ? 'oral_exam_result'
       : isMapelPondok
-        ? 'ujian_pondok_report'
+        ? 'written_exam_result'
         : 'general_report'
   const periodTitleKey = reportType === 'bulanan'
     ? 'month'
@@ -243,12 +255,12 @@ export function PrintCard({
         : RL.monthly_report.id
       : isLisan
         ? isAr
-          ? RL.ujian_lisan_report.ar
-          : RL.ujian_lisan_report.id
+          ? RL.oral_exam_result.ar
+          : RL.oral_exam_result.id
         : isMapelPondok
           ? isAr
-            ? RL.ujian_pondok_report.ar
-            : RL.ujian_pondok_report.id
+            ? RL.written_exam_result.ar
+            : RL.written_exam_result.id
           : isAr
             ? RL.general_report.ar
             : RL.general_report.id
@@ -396,11 +408,13 @@ export function PrintCard({
         },
       ]
 
-  // Ringkasan Ujian Lisan seperti di Excel: Ujian Praktik + Predikat Praktik (kiri) | Sistem Penilaian (kanan)
-  const lisanSummary = isLisan
+  // Ringkasan Ujian seperti di Excel:
+  // Ujian Lisan → Ujian Praktik + Predikat Praktik (kiri) | Sistem Penilaian (kanan)
+  // Ujian Tulis → Predikat A/B/C (kiri) | Sistem Penilaian (kanan)
+  const examSummary = isSemesterExam
     ? (() => {
         const numFmt = (value: number | string) => (isAr ? toArabicNum(value) : String(value))
-        // Samakan ukuran sel dengan tabel Ujian Lisan: header pakai headerCell (sama),
+        // Samakan ukuran sel dengan tabel nilai: header pakai headerCell (sama),
         // isi pakai line-height agar tinggi baris = tinggi baris isi tabel utama
         // (baris utama dipicu teks mapel Arab berukuran arMainFontSize).
         const miniFontSize = isAr ? 13.5 : 10.5
@@ -430,13 +444,15 @@ export function PrintCard({
             {numFmt(text)}
           </span>
         )
-        const hasPractical = practicalCriteria.length > 0
+        const hasPractical = isLisan && practicalCriteria.length > 0
         const blockBox = (flex: string): CSSProperties => ({
           flex,
           minWidth: 0,
           display: 'flex',
           flexDirection: 'column',
         })
+        const letterTitle = isLisan ? L.practicalPredicate : L.grade
+        const letterTitleKey = isLisan ? 'practicalPredicate' : 'grade'
 
         return (
           <div
@@ -449,60 +465,68 @@ export function PrintCard({
               marginBottom: isA4 ? 4 : 6,
             }}
           >
-            {hasPractical && (
-              <div style={blockBox('1.3 1 0')}>
-                <table style={miniTable}>
-                  <colgroup>
-                    <col style={{ width: '12%' }} />
-                    <col />
-                    <col style={{ width: '24%' }} />
-                  </colgroup>
-                  <thead>
-                    <tr>
-                      <th data-label-key="num" style={miniHead}>{L.num}</th>
-                      <th data-label-key="practicalSubject" style={miniHead}>{L.practicalSubject}</th>
-                      <th data-label-key="score" style={miniHead}>{L.score}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {practicalCriteria.map((criterion, index) => {
-                      const value = scores[criterion.key] ?? null
-                      return (
-                        <tr key={criterion.key}>
-                          <td style={miniCell}>{numFmt(index + 1)}</td>
-                          <td style={miniLabel}>
-                            {isAr ? criterion.ar ?? criterion.id : criterion.id}
-                          </td>
-                          <td style={{ ...miniCell, fontWeight: 700 }}>{displayVal(value)}</td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-
-                <table style={{ ...miniTable, marginBottom: 0 }}>
-                  <colgroup>
-                    <col style={{ width: '50%' }} />
-                    <col style={{ width: '50%' }} />
-                  </colgroup>
-                  <thead>
-                    <tr>
-                      <th data-label-key="practicalPredicate" colSpan={2} style={miniHead}>{L.practicalPredicate}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {ORAL_PRACTICAL_SCALE.map((row) => (
-                      <tr key={row.id}>
-                        <td style={{ ...miniCell, fontWeight: 700 }}>{isAr ? row.ar : row.id}</td>
-                        <td style={miniCell}>{ltr(row.range)}</td>
+            <div style={blockBox(hasPractical ? '1.3 1 0' : '1 1 0')}>
+              {hasPractical && (
+                <>
+                  <div
+                    data-label-key="practicalTitle"
+                    style={{ ...miniHead, borderBottom: border, padding: '2px 0', marginBottom: -1 }}
+                  >
+                    {L.practicalTitle}
+                  </div>
+                  <table style={miniTable}>
+                    <colgroup>
+                      <col style={{ width: '12%' }} />
+                      <col />
+                      <col style={{ width: '24%' }} />
+                    </colgroup>
+                    <thead>
+                      <tr>
+                        <th data-label-key="num" style={miniHead}>{L.num}</th>
+                        <th data-label-key="practicalSubject" style={miniHead}>{L.practicalSubject}</th>
+                        <th data-label-key="score" style={miniHead}>{L.score}</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+                    </thead>
+                    <tbody>
+                      {practicalCriteria.map((criterion, index) => {
+                        const value = scores[criterion.key] ?? null
+                        return (
+                          <tr key={criterion.key}>
+                            <td style={miniCell}>{numFmt(index + 1)}</td>
+                            <td style={miniLabel}>
+                              {isAr ? criterion.ar ?? criterion.id : criterion.id}
+                            </td>
+                            <td style={{ ...miniCell, fontWeight: 700 }}>{displayVal(value)}</td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </>
+              )}
 
-            <div style={blockBox(hasPractical ? '1 1 0' : '1 1 100%')}>
+              <table style={{ ...miniTable, marginBottom: 0 }}>
+                <colgroup>
+                  <col style={{ width: '50%' }} />
+                  <col style={{ width: '50%' }} />
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th data-label-key={letterTitleKey} colSpan={2} style={miniHead}>{letterTitle}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ORAL_PRACTICAL_SCALE.map((row) => (
+                    <tr key={row.id}>
+                      <td style={{ ...miniCell, fontWeight: 700 }}>{isAr ? row.ar : row.id}</td>
+                      <td style={miniCell}>{ltr(row.range)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div style={blockBox(hasPractical ? '1 1 0' : '1 1 0')}>
               <table style={{ ...miniTable, marginBottom: 0 }}>
                 <colgroup>
                   <col style={{ width: '50%' }} />
@@ -527,6 +551,186 @@ export function PrintCard({
         )
       })()
     : null
+
+  /**
+   * Tabel nilai ujian: satu kolom "Mata Pelajaran" saja (nama Indonesia atau
+   * Arab sesuai bahasa kartu), tanpa KKM, persis seperti sheet Raport Reguler /
+   * Boarding. Jumlah, rata-rata, dan ranking menjadi footer tabel yang sama.
+   */
+  const examTable = isSemesterExam
+    ? (() => {
+        const summaryRows = [
+          { key: 'total', label: RL.total_label, keyName: 'total_label', value: filledScores.length ? total : '—' },
+          {
+            key: 'avg',
+            label: RL.avg_label,
+            keyName: 'avg_label',
+            value: averageText,
+          },
+          ...(isMapelPondok
+            ? [{ key: 'rank', label: RL.ranking_label, keyName: 'ranking_label', value: rank ?? '—' }]
+            : []),
+        ]
+        const formatValue = (value: number | string) =>
+          value === '—' ? '—' : isAr ? toArabicNum(value) : String(value)
+        const subjectCell: CSSProperties = {
+          ...bodyCell,
+          textAlign: isAr ? 'right' : 'left',
+          padding: `${cellPadding} 10px`,
+          fontFamily: isAr ? RAPORT_AR_FONT : 'inherit',
+          fontSize: isAr ? `${lc.arMainFontSize}pt` : '10.5pt',
+        }
+        const examTitle = isAr
+          ? isLisan
+            ? RL.oral_exam_title.ar
+            : RL.written_exam_title.ar
+          : isLisan
+            ? RL.oral_exam_title.id
+            : RL.written_exam_title.id
+
+        return (
+          <>
+            <div
+              data-label-key={isLisan ? 'oral_exam_title' : 'written_exam_title'}
+              style={{
+                ...sectionTitleStyle,
+                borderBottom: border,
+                marginBottom: -1,
+                padding: '2px 10px',
+                textAlign: isAr ? 'right' : 'left',
+                textTransform: 'none',
+                letterSpacing: 'normal',
+                fontSize: isAr ? '13.5pt' : '10pt',
+              }}
+            >
+              {examTitle}
+            </div>
+            <table
+              style={{
+                width: '100%',
+                borderCollapse: 'collapse',
+                tableLayout: 'fixed',
+                fontSize: '10.5pt',
+                marginBottom: compactSignature ? 6 : 12,
+              }}
+            >
+              <thead>
+                <tr>
+                  {isAr ? (
+                    <>
+                      <th data-label-key="grade" style={{ ...headerCell, width: '20%' }}>{L.grade}</th>
+                      <th data-label-key="score" style={{ ...headerCell, width: '14%' }}>{L.score}</th>
+                      <th data-label-key={subjectHeaderKey} style={headerCell}>{subjectHeader}</th>
+                      <th data-label-key="num" style={{ ...headerCell, width: '7%' }}>{L.num}</th>
+                    </>
+                  ) : (
+                    <>
+                      <th data-label-key="num" style={{ ...headerCell, width: '7%' }}>{L.num}</th>
+                      <th data-label-key={subjectHeaderKey} style={headerCell}>{subjectHeader}</th>
+                      <th data-label-key="score" style={{ ...headerCell, width: '14%' }}>{L.score}</th>
+                      <th data-label-key="grade" style={{ ...headerCell, width: '20%' }}>{L.grade}</th>
+                    </>
+                  )}
+                </tr>
+              </thead>
+              <tbody>
+                {lisanCriteria.map((criterion, index) => {
+                  const value = scores[criterion.key] ?? null
+                  const subject = isAr ? (criterion.ar ?? criterion.id) : criterion.id
+                  return (
+                    <tr key={criterion.key}>
+                      {isAr ? (
+                        <>
+                          <td style={{ ...bodyCell, textAlign: 'center', padding: `${cellPadding} 8px`, fontWeight: 700 }}>
+                            {gradeLabel(value, criterion.key)}
+                          </td>
+                          <td style={{ ...bodyCell, textAlign: 'center', padding: `${cellPadding} 6px`, fontWeight: 700 }}>
+                            {displayVal(value)}
+                          </td>
+                          <td style={subjectCell}>{subject}</td>
+                          <td style={{ ...bodyCell, textAlign: 'center', padding: `${cellPadding} 6px`, fontFamily: RAPORT_AR_FONT, fontSize: `${lc.arValueFontSize}pt` }}>
+                            {toArabicNum(index + 1)}
+                          </td>
+                        </>
+                      ) : (
+                        <>
+                          <td style={{ ...bodyCell, textAlign: 'center', padding: `${cellPadding} 6px` }}>{index + 1}</td>
+                          <td style={subjectCell}>{subject}</td>
+                          <td style={{ ...bodyCell, textAlign: 'center', padding: `${cellPadding} 6px`, fontWeight: 700 }}>
+                            {displayVal(value)}
+                          </td>
+                          <td style={{ ...bodyCell, textAlign: 'center', padding: `${cellPadding} 8px`, fontWeight: 700 }}>
+                            {gradeLabel(value, criterion.key)}
+                          </td>
+                        </>
+                      )}
+                    </tr>
+                  )
+                })}
+              </tbody>
+              <tfoot>
+                {summaryRows.map((row) => (
+                  <tr key={row.key}>
+                    {isAr ? (
+                      <>
+                        <td style={footCell} />
+                        <td style={{ ...footCell, padding: `${cellPadding} 6px`, textAlign: 'center', fontWeight: 700 }}>
+                          {formatValue(row.value)}
+                        </td>
+                        <td
+                          colSpan={2}
+                          style={{ ...footCell, padding: `${cellPadding} 10px`, textAlign: 'right', fontWeight: 700, background: '#f0f4f8', fontFamily: RAPORT_AR_FONT }}
+                        >
+                          <span data-label-key={row.keyName}>{row.label.ar}</span>
+                        </td>
+                      </>
+                    ) : (
+                      <>
+                        <td
+                          colSpan={2}
+                          style={{ ...footCell, padding: `${cellPadding} 10px`, textAlign: 'left', fontWeight: 700, background: '#f0f4f8' }}
+                        >
+                          <span data-label-key={row.keyName}>{row.label.id}</span>
+                        </td>
+                        <td style={{ ...footCell, padding: `${cellPadding} 6px`, textAlign: 'center', fontWeight: 700 }}>
+                          {formatValue(row.value)}
+                        </td>
+                        <td style={footCell} />
+                      </>
+                    )}
+                  </tr>
+                ))}
+              </tfoot>
+            </table>
+          </>
+        )
+      })()
+    : null
+
+  // Rapor Ujian Lisan & Ujian Tulis memakai kartu tersendiri yang mengikuti
+  // layout file Excel PAS. Rapor bulanan/umum tetap memakai jalur lama di bawah.
+  if (reportType === 'pondok_lisan' || reportType === 'pondok_mapel') {
+    return (
+      <ExamCard
+        student={student}
+        criteria={criteria}
+        scores={scores}
+        settings={rawSettings}
+        reportType={reportType}
+        semester={semester}
+        academicYear={academicYear}
+        className={className}
+        musyrif={musyrif}
+        lang={lang}
+        pageSize={pageSize}
+        studentIndex={studentIndex}
+        rank={rank}
+        verifyUrl={verifyUrl}
+        signMode={signMode}
+        layoutConfig={layoutConfig}
+      />
+    )
+  }
   return (
     <div
       className="raport-card"
@@ -569,66 +773,152 @@ export function PrintCard({
 
       <div className="raport-card-body">
         <Block {...blockConfig('kop')}>
-        {/* Kop sekolah */}
+        {/* Kop sekolah — ujian memakai kop ringkas agar judul & kelas langsung terlihat */}
         <div style={{ marginBottom: compactLisan ? 3 : isA4 ? 6 : 12 }}>
           <table style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse', border: 'none', margin: '0 0 10px 0' }}>
             <tbody>
               <tr>
                 <td
                   data-logo-slot="unit"
-                  style={{ width: logoPt, verticalAlign: 'middle', textAlign: 'center' }}
+                  style={{ width: isSemesterExam ? '50pt' : logoPt, verticalAlign: 'middle', textAlign: 'center' }}
                 >
                   {unitLogo && (
                     <img
                       src={unitLogo}
                       alt="Logo unit"
-                      width={logoPx}
-                      height={logoPx}
-                      style={{ maxWidth: logoPt, maxHeight: logoPt, objectFit: 'contain', display: 'block', margin: '0 auto' }}
+                      width={isSemesterExam ? 64 : logoPx}
+                      height={isSemesterExam ? 64 : logoPx}
+                      style={{ maxWidth: isSemesterExam ? '50pt' : logoPt, maxHeight: isSemesterExam ? '50pt' : logoPt, objectFit: 'contain', display: 'block', margin: '0 auto' }}
                     />
                   )}
                 </td>
                 <td style={{ padding: '0 10px', verticalAlign: 'middle', textAlign: 'center' }}>
                   {settings.school_subtitle_ar && (
-                    <div data-label-key="identity:school_subtitle_ar" style={{ fontSize: '12.5pt', color: '#444', direction: 'rtl', marginBottom: 2, fontFamily: RAPORT_AR_FONT, fontWeight: 700, lineHeight: 1.3 }}>
+                    <div data-label-key="identity:school_subtitle_ar" style={{ fontSize: isSemesterExam ? '9pt' : '12.5pt', color: '#444', direction: 'rtl', marginBottom: 2, fontFamily: RAPORT_AR_FONT, fontWeight: 700, lineHeight: 1.3 }}>
                       {settings.school_subtitle_ar}
                     </div>
                   )}
-                  <div data-label-key="identity:school_name_ar" style={{ fontSize: '30pt', fontWeight: 900, color: settings.report_color_primary, direction: 'rtl', fontFamily: RAPORT_AR_FONT, lineHeight: 1.05, marginBottom: 4 }}>
+                  <div data-label-key="identity:school_name_ar" style={{ fontSize: isSemesterExam ? '19pt' : '30pt', fontWeight: 900, color: settings.report_color_primary, direction: 'rtl', fontFamily: RAPORT_AR_FONT, lineHeight: 1.05, marginBottom: isSemesterExam ? 2 : 4 }}>
                     {settings.school_name_ar}
                   </div>
-                  <div data-label-key="identity:school_name_id" style={{ fontSize: '15pt', fontWeight: 800, letterSpacing: 0.8, color: '#111', marginTop: 2 }}>
+                  <div data-label-key="identity:school_name_id" style={{ fontSize: isSemesterExam ? '10.5pt' : '15pt', fontWeight: 800, letterSpacing: 0.8, color: '#111', marginTop: 2 }}>
                     {settings.school_name_id}
                   </div>
-                  <div style={{ fontSize: '8.5pt', color: '#666', marginTop: 4, lineHeight: 1.3, fontWeight: 400, fontFamily: RAPORT_SANS }}>
+                  <div style={{ fontSize: isSemesterExam ? '7.5pt' : '8.5pt', color: '#666', marginTop: isSemesterExam ? 2 : 4, lineHeight: 1.3, fontWeight: 400, fontFamily: RAPORT_SANS }}>
                     <div data-label-key="identity:school_address_line1">{settings.school_address_line1}</div>
                     <div data-label-key="identity:school_address_line2">{settings.school_address_line2}</div>
                   </div>
                 </td>
                 <td
                   data-logo-slot="pondok"
-                  style={{ width: logoPt, verticalAlign: 'middle', textAlign: 'center' }}
+                  style={{ width: isSemesterExam ? '50pt' : logoPt, verticalAlign: 'middle', textAlign: 'center' }}
                 >
                   {pondokLogo && (
                     <img
                       src={pondokLogo}
                       alt="Logo pondok"
-                      width={logoPx}
-                      height={logoPx}
-                      style={{ maxWidth: logoPt, maxHeight: logoPt, objectFit: 'contain', display: 'block', margin: '0 auto' }}
+                      width={isSemesterExam ? 64 : logoPx}
+                      height={isSemesterExam ? 64 : logoPx}
+                      style={{ maxWidth: isSemesterExam ? '50pt' : logoPt, maxHeight: isSemesterExam ? '50pt' : logoPt, objectFit: 'contain', display: 'block', margin: '0 auto' }}
                     />
                   )}
                 </td>
               </tr>
             </tbody>
           </table>
-          <div data-label-key="identity:report_color_primary" style={{ height: 3, background: `linear-gradient(90deg, ${settings.report_color_primary}, ${settings.report_color_secondary}, ${settings.report_color_primary})` }} />
-          <div data-label-key="identity:report_color_secondary" style={{ borderBottom: `3px double ${settings.report_color_primary}`, marginTop: 3 }} />
+          {isSemesterExam ? (
+            <>
+              <div data-label-key="identity:report_color_primary" style={{ borderBottom: `2px solid ${settings.report_color_primary}` }} />
+              <div data-label-key="identity:report_color_secondary" style={{ borderBottom: `1px solid ${settings.report_color_primary}`, marginTop: 1 }} />
+            </>
+          ) : (
+            <>
+              <div data-label-key="identity:report_color_primary" style={{ height: 3, background: `linear-gradient(90deg, ${settings.report_color_primary}, ${settings.report_color_secondary}, ${settings.report_color_primary})` }} />
+              <div data-label-key="identity:report_color_secondary" style={{ borderBottom: `3px double ${settings.report_color_primary}`, marginTop: 3 }} />
+            </>
+          )}
         </div>
         </Block>
 
         <Block {...blockConfig('title')}>
-        {/* Judul laporan */}
+        {isSemesterExam ? (
+          /* Judul ujian ala Excel: kelas di kiri, judul di tengah, no. absen di kanan */
+          <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', margin: isA4 ? '4px 0 6px' : '6px 0 8px' }}>
+            <tbody>
+              <tr>
+                <td
+                  style={{
+                    width: '24%',
+                    verticalAlign: 'middle',
+                    textAlign: isAr ? 'right' : 'left',
+                    fontFamily: isAr ? RAPORT_AR_FONT : 'inherit',
+                    paddingRight: 8,
+                  }}
+                >
+                  <div
+                    data-label-key="class_name_label"
+                    style={{ fontSize: '7.5pt', fontWeight: 700, color: '#555', letterSpacing: '0.04em', textTransform: 'uppercase', lineHeight: 1.2 }}
+                  >
+                    {L.classNameLabel}
+                  </div>
+                  <div style={{ fontSize: isAr ? '15pt' : '13pt', fontWeight: 900, lineHeight: 1.2 }}>
+                    {displayClassName}
+                  </div>
+                </td>
+                <td style={{ verticalAlign: 'middle', textAlign: 'center', fontFamily: isAr ? RAPORT_AR_FONT : 'inherit' }}>
+                  <div
+                    style={{
+                      fontSize: isAr ? '20pt' : '17pt',
+                      fontWeight: 900,
+                      direction: isAr ? 'rtl' : 'ltr',
+                      lineHeight: 1.12,
+                      textTransform: isAr ? undefined : 'uppercase',
+                    }}
+                  >
+                    <span data-label-key={reportTitleKey}>{reportTitle}</span>
+                  </div>
+                  <div
+                    style={{
+                      fontSize: isAr ? '15pt' : '11.5pt',
+                      fontWeight: 700,
+                      direction: isAr ? 'rtl' : 'ltr',
+                      marginTop: isAr ? 2 : 3,
+                      lineHeight: 1.2,
+                    }}
+                  >
+                    <span data-label-key={periodTitleKey}>{periodTitle}</span>
+                  </div>
+                </td>
+                <td
+                  style={{
+                    width: '18%',
+                    verticalAlign: 'middle',
+                    textAlign: isAr ? 'left' : 'right',
+                    paddingLeft: 8,
+                  }}
+                >
+                  <div
+                    data-label-key="absen_number_label"
+                    style={{ fontSize: '7.5pt', fontWeight: 700, color: '#555', letterSpacing: '0.04em', textTransform: 'uppercase', lineHeight: 1.2 }}
+                  >
+                    {isAr ? RL.absen_number_label.ar : RL.absen_number_label.id}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: '15pt',
+                      fontWeight: 900,
+                      fontFamily: isAr ? RAPORT_AR_FONT : 'inherit',
+                      lineHeight: 1.2,
+                    }}
+                  >
+                    {isAr ? toArabicNum(studentIndex) : studentIndex}
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        ) : (
+        /* Judul laporan */
         <div style={{ textAlign: 'center', margin: compactLisan ? '3px 0 5px' : isA4 ? '6px 0 8px' : '12px 0 16px', fontFamily: isAr ? RAPORT_AR_FONT : 'inherit' }}>
           <div style={{ fontSize: isAr ? (compactLisan ? '24pt' : '28pt') : '18pt', fontWeight: 900, direction: isAr ? 'rtl' : 'ltr', lineHeight: isAr ? 1.15 : 1.3, textTransform: isAr ? undefined : 'uppercase' }}>
             <span data-label-key={reportTitleKey}>{reportTitle}</span>
@@ -637,6 +927,7 @@ export function PrintCard({
             <span data-label-key={periodTitleKey}>{periodTitle}</span>
           </div>
         </div>
+        )}
         </Block>
 
         <Block {...blockConfig('studentInfo')}>
@@ -644,42 +935,42 @@ export function PrintCard({
         <table style={{ width: '100%', marginBottom: isA4 ? 6 : 10, fontSize: isAr ? '10.5pt' : '11.5pt', borderCollapse: 'collapse', tableLayout: 'fixed', direction: isAr ? 'rtl' : 'ltr' }}>
           <tbody>
             <tr style={{ borderBottom: '1px solid #ccc' }}>
-              <td style={{ width: '14%', verticalAlign: 'middle', padding: rowPadding }}>
+              <td style={{ width: infoLabelW, verticalAlign: 'middle', padding: rowPadding }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', paddingRight: isAr ? 0 : '10px' }}>
                   <span data-label-key="studentName">{L.studentName}</span>
                   <span>:</span>
                 </div>
               </td>
-              <td style={{ width: '38%', verticalAlign: 'middle', fontWeight: 700, padding: rowPadding, paddingRight: isAr ? 0 : '18px', textAlign: isAr ? 'right' : 'left', fontFamily: isAr ? RAPORT_AR_FONT : 'inherit', fontSize: isAr ? '16pt' : '12pt', lineHeight: 1.25 }}>
+              <td style={{ width: infoValueW, verticalAlign: 'middle', fontWeight: 700, padding: rowPadding, paddingRight: isAr ? 0 : '18px', textAlign: isAr ? 'right' : 'left', fontFamily: isAr ? RAPORT_AR_FONT : 'inherit', fontSize: isAr ? '16pt' : '12pt', lineHeight: 1.25 }}>
                 {displayName}
               </td>
-              <td style={{ width: '14%', verticalAlign: 'middle', padding: rowPadding }}>
+              <td style={{ width: infoLabelW, verticalAlign: 'middle', padding: rowPadding }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', paddingRight: isAr ? 0 : '10px' }}>
                   <span data-label-key={isSemesterExam ? 'class' : 'room'}>{isSemesterExam ? L.class : L.room}</span>
                   <span>:</span>
                 </div>
               </td>
-              <td style={{ width: '34%', verticalAlign: 'middle', fontWeight: 700, padding: rowPadding, textAlign: isAr ? 'right' : 'left', fontFamily: isAr ? RAPORT_AR_FONT : 'inherit', fontSize: isAr ? '16pt' : '12pt' }}>
+              <td style={{ width: infoValue2W, verticalAlign: 'middle', fontWeight: 700, padding: rowPadding, textAlign: isAr ? 'right' : 'left', fontFamily: isAr ? RAPORT_AR_FONT : 'inherit', fontSize: isAr ? '16pt' : '12pt' }}>
                 {isSemesterExam ? displayClassName : displayRoom || '—'}
               </td>
             </tr>
             <tr style={{ borderBottom: '1px solid #ccc' }}>
-              <td style={{ width: '14%', verticalAlign: 'middle', padding: rowPadding }}>
+              <td style={{ width: infoLabel2W, verticalAlign: 'middle', padding: rowPadding }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', paddingRight: isAr ? 0 : '10px' }}>
                   <span data-label-key={isSemesterExam ? 'absen_number_label' : 'class'}>{isSemesterExam ? (isAr ? RL.absen_number_label.ar : RL.absen_number_label.id) : L.class}</span>
                   <span>:</span>
                 </div>
               </td>
-              <td style={{ width: '38%', verticalAlign: 'middle', fontWeight: 700, padding: rowPadding, paddingRight: isAr ? 0 : '18px', textAlign: isAr ? 'right' : 'left', fontFamily: isAr ? RAPORT_AR_FONT : 'inherit', fontSize: isAr ? '16pt' : '12pt' }}>
+              <td style={{ width: infoValueW, verticalAlign: 'middle', fontWeight: 700, padding: rowPadding, paddingRight: isAr ? 0 : '18px', textAlign: isAr ? 'right' : 'left', fontFamily: isAr ? RAPORT_AR_FONT : 'inherit', fontSize: isAr ? '16pt' : '12pt' }}>
                 {isSemesterExam ? (isAr ? toArabicNum(studentIndex) : studentIndex) : displayClassName}
               </td>
-              <td style={{ width: '14%', verticalAlign: 'middle', padding: rowPadding }}>
+              <td style={{ width: infoLabel2W, verticalAlign: 'middle', padding: rowPadding }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', paddingRight: isAr ? 0 : '10px' }}>
                   <span data-label-key="year">{L.year}</span>
                   <span>:</span>
                 </div>
               </td>
-              <td style={{ width: '34%', verticalAlign: 'middle', fontWeight: 700, padding: rowPadding, textAlign: isAr ? 'right' : 'left', fontFamily: isAr ? RAPORT_AR_FONT : 'inherit', fontSize: isAr ? '16pt' : '12pt' }}>
+              <td style={{ width: infoValue2W, verticalAlign: 'middle', fontWeight: 700, padding: rowPadding, textAlign: isAr ? 'right' : 'left', fontFamily: isAr ? RAPORT_AR_FONT : 'inherit', fontSize: isAr ? '16pt' : '12pt' }}>
                 {yearDisplay}
               </td>
             </tr>
@@ -688,7 +979,8 @@ export function PrintCard({
         </Block>
 
         <Block {...blockConfig('scores')}>
-        {/* Tabel nilai */}
+        {/* Tabel nilai — ujian memakai tabel baru (4 kolom + footer), tipe lain tetap */}
+        {isSemesterExam ? examTable : (
         <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', fontSize: '10.5pt', marginBottom: compactSignature ? 6 : 12 }}>
           <thead>
             <tr>
@@ -818,6 +1110,7 @@ export function PrintCard({
             </tfoot>
           )}
         </table>
+        )}
 
         {reportType === 'umum' && cocurricular.length > 0 && (
           <div style={{ marginTop: 6 }}>
@@ -860,39 +1153,6 @@ export function PrintCard({
         </Block>
 
         <Block {...blockConfig('summary')}>
-        {isSemesterExam && !isLisan && filledScores.length > 0 && (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '10.5pt', marginBottom: 6, marginTop: -1, direction: isAr ? 'rtl' : 'ltr' }}>
-            <tbody>
-              <tr>
-                {isAr ? (
-                  <>
-                    <td style={{ border, padding: '4px 16px', textAlign: 'center', fontWeight: 700, background: '#f0f4f8', width: '25%', fontFamily: RAPORT_AR_FONT }}>{toArabicNum(total)}</td>
-                    <td data-label-key="total_label" style={{ border, padding: '4px 14px', textAlign: 'right', fontFamily: RAPORT_AR_FONT, fontWeight: 700 }}><span data-label-key="total_label">{RL.total_label.ar}</span></td>
-                  </>
-                ) : (
-                  <>
-                    <td data-label-key="total_label" style={{ border, padding: '4px 14px', textAlign: 'left', fontWeight: 700 }}><span data-label-key="total_label">{RL.total_label.id}</span></td>
-                    <td style={{ border, padding: '4px 16px', textAlign: 'center', fontWeight: 700, background: '#f0f4f8', width: '25%' }}>{total}</td>
-                  </>
-                )}
-              </tr>
-              <tr>
-                {isAr ? (
-                  <>
-                    <td style={{ border, padding: '4px 16px', textAlign: 'center', fontWeight: 700, background: '#f0f4f8', width: '25%', fontFamily: RAPORT_AR_FONT }}>{toArabicNum(averageText === '—' ? '0' : averageText)}</td>
-                    <td data-label-key="avg_label" style={{ border, padding: '4px 14px', textAlign: 'right', fontFamily: RAPORT_AR_FONT, fontWeight: 700 }}><span data-label-key="avg_label">{RL.avg_label.ar}</span></td>
-                  </>
-                ) : (
-                  <>
-                    <td data-label-key="avg_label" style={{ border, padding: '4px 14px', textAlign: 'left', fontWeight: 700 }}><span data-label-key="avg_label">{RL.avg_label.id}</span></td>
-                    <td style={{ border, padding: '4px 16px', textAlign: 'center', fontWeight: 700, background: '#f0f4f8', width: '25%' }}>{averageText}</td>
-                  </>
-                )}
-              </tr>
-            </tbody>
-          </table>
-        )}
-
         {isLisan && extra.hafalan_note ? (
           <table
             style={{
@@ -934,7 +1194,7 @@ export function PrintCard({
           </table>
         ) : null}
 
-        {lisanSummary}
+        {examSummary}
         </Block>
 
         <Block {...blockConfig('halaqah')}>

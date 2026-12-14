@@ -95,6 +95,7 @@ import {
   useUnfinalizeReports,
 } from './hooks'
 import { buildReportSnapshot, readSnapshot, resolveOralJuz } from './snapshot'
+import { rankAverages } from './ranking'
 import type { ReportCardStudent, ReportCardType, SemesterType } from './types'
 import {
   fetchClassCocurricularMeetings,
@@ -186,9 +187,9 @@ export function PreviewPage() {
   const debouncedSearch = useDebounce(search, 250)
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [zoomMode, setZoomMode] = useState<'fit' | 'custom'>('fit')
+  const [zoomModes, setZoomModes] = useState<Record<string, 'fit' | 'custom'>>({})
   const [fitZoom, setFitZoom] = useState(0.65)
-  const [customZoom, setCustomZoom] = useState(0.65)
+  const [customZooms, setCustomZooms] = useState<Record<string, number>>({})
   const [printTarget, setPrintTarget] = useState<'all' | string | null>(null)
   const [exportOpen, setExportOpen] = useState(false)
   const [langOverride, setLangOverride] = useState<'id' | 'ar' | null>(null)
@@ -220,6 +221,7 @@ export function PreviewPage() {
   const semester = (searchParams.get('semester') === '2' ? 2 : 1) as 1 | 2
   const ay = searchParams.get('ay') ?? ''
   const musyrif = searchParams.get('musyrif') ?? ''
+  const isExamPreview = type === 'pondok_oral' || type === 'pondok_subject'
 
   const classesQuery = useReportCardClasses()
   const classRow = (classesQuery.data ?? []).find((c) => c.id === classId)
@@ -380,6 +382,35 @@ export function PreviewPage() {
       ),
     )
   }
+
+  // Rata-rata per santri dipakai dua kali (rekap & peringkat rapor tulis).
+  // Dihitung sekali agar angka di layar dan di kertas tidak mungkin berbeda.
+  const averageById = new Map<string, number | null>()
+  for (const student of students) {
+    const juz = oralJuzByStudent.get(student.id)
+    averageById.set(
+      student.id,
+      calcAverage(
+        type,
+        scoresByStudent.get(student.id) ?? {},
+        grade,
+        classRow?.name,
+        undefined,
+        juz ? { oral_juz: juz } : null,
+      ),
+    )
+  }
+  // Peringkat hanya dicetak pada rapor Ujian Tulis, dihitung dari seluruh
+  // kelas (bukan hasil pencarian) supaya peringkat tidak berubah saat difilter.
+  const rankById =
+    type === 'pondok_subject'
+      ? rankAverages(
+          students.map((student) => ({
+            id: student.id,
+            average: averageById.get(student.id) ?? null,
+          })),
+        )
+      : new Map<string, number>()
 
   const completedCount = students.reduce(
     (count, student) => count + (completeById.get(student.id) ? 1 : 0),
@@ -612,6 +643,7 @@ export function PreviewPage() {
       lang,
       pageSize,
       studentIndex,
+      rank: rankById.get(student.id) ?? null,
       reportNo,
       verifyUrl,
       signMode,
@@ -640,15 +672,7 @@ export function PreviewPage() {
       key: 'avg',
       width: 90,
       render: (_: unknown, row: ReportCardStudent) => {
-        const juz = oralJuzByStudent.get(row.id)
-        const average = calcAverage(
-          type,
-          scoresByStudent.get(row.id) ?? {},
-          grade,
-          classRow?.name,
-          undefined,
-          juz ? { oral_juz: juz } : null,
-        )
+        const average = averageById.get(row.id) ?? null
         return <Typography.Text strong>{average ?? '—'}</Typography.Text>
       },
     },
@@ -656,20 +680,7 @@ export function PreviewPage() {
       title: 'Predikat',
       key: 'pred',
       width: 130,
-      render: (_: unknown, row: ReportCardStudent) => {
-        const juz = oralJuzByStudent.get(row.id)
-        return getPredicate(
-          type,
-          calcAverage(
-            type,
-            scoresByStudent.get(row.id) ?? {},
-            grade,
-            classRow?.name,
-            undefined,
-            juz ? { oral_juz: juz } : null,
-          ),
-        )
-      },
+      render: (_: unknown, row: ReportCardStudent) => getPredicate(type, averageById.get(row.id) ?? null),
     },
   ]
 
@@ -713,20 +724,7 @@ export function PreviewPage() {
     {
       key: 'pred',
       header: 'Predikat',
-      value: (row) => {
-        const juz = getOralJuz(row.id)
-        return getPredicate(
-          type,
-          calcAverage(
-            type,
-            scoresByStudent.get(row.id) ?? {},
-            grade,
-            classRow?.name,
-            undefined,
-            juz ? { oral_juz: juz } : null,
-          ),
-        )
-      },
+      value: (row) => getPredicate(type, averageById.get(row.id) ?? null),
     },
   ]
 
@@ -735,10 +733,19 @@ export function PreviewPage() {
     return `/report-cards/input/${classId}?${sp.toString()}`
   }, [searchParams, classId])
 
+  // Rapor ujian default dibuka pada 100%, bukan Fit: pada panel selebar ini
+  // mode Fit mengecilkan kartu sampai ~50%, sehingga terlihat jauh lebih kecil
+  // dari file Excel. Rapor bulanan/umum tetap memakai Fit seperti sebelumnya.
+  // Zoom disimpan per jenis rapor supaya nilainya tidak bocor antar jenis.
+  const zoomMode = zoomModes[type] ?? (isExamPreview && !isMobile ? 'custom' : 'fit')
+  const customZoom = customZooms[type] ?? (isExamPreview ? 1 : 0.65)
   const zoom = zoomMode === 'fit' ? fitZoom : customZoom
+  const setZoomMode = (mode: 'fit' | 'custom') =>
+    setZoomModes((prev) => ({ ...prev, [type]: mode }))
   const setZoom = (value: number) => {
-    setZoomMode('custom')
-    setCustomZoom(Number(Math.max(0.3, Math.min(1.4, value)).toFixed(2)))
+    const next = Number(Math.max(0.3, Math.min(1.4, value)).toFixed(2))
+    setZoomModes((prev) => ({ ...prev, [type]: 'custom' }))
+    setCustomZooms((prev) => ({ ...prev, [type]: next }))
   }
 
   // Ukur tinggi kartu nyata. Rapor bisa memanjang (banyak baris juz), jadi

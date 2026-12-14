@@ -64,6 +64,18 @@ export function printBaseCss(pageSize: 'a4' | 'f4'): string {
       page-break-after: auto;
       break-after: auto;
     }
+    /*
+     * Rapor ujian memakai margin cetak yang lebih dekat ke file Excel
+     * (kiri 18mm, kanan 9mm, atas 8-10mm, bawah 0). Rapor bulanan/umum tetap
+     * memakai padding dasar di atas.
+     */
+    .raport-card.raport-card-exam {
+      padding: ${pageSize === 'f4' ? '10mm 9mm 0 18mm' : '8mm 9mm 0 18mm'} !important;
+    }
+    .raport-card-exam .exam-signatures {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
     /* Jangan memenggal satu baris tabel di tengah; header tabel diulang
        otomatis karena memakai <thead>. */
     .raport-card-body table tr { page-break-inside: avoid; break-inside: avoid; }

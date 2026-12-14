@@ -22,11 +22,11 @@ export const ORAL_GRADE_SCALE = [
   { min: 0, max: 49, ar: 'راسب', id: 'Tidak Lulus' },
 ] as const
 
-/** Predikat Praktik (A/B/C) */
+/** Predikat Praktik (A/B/C) — rentang mengikuti file rapor Excel */
 export const ORAL_PRACTICAL_SCALE = [
-  { ar: 'أ', id: 'A', range: '90 - 100' },
+  { ar: 'أ', id: 'A', range: '90 - 95' },
   { ar: 'ب', id: 'B', range: '80 - 89' },
-  { ar: 'ج', id: 'C', range: '0 - 79' },
+  { ar: 'ج', id: 'C', range: '< 79' },
 ] as const
 
 export function toV1ReportType(type: ReportCardType): V1ReportType {
@@ -110,9 +110,11 @@ export function getGradePredicate(
     return { label: 'راسب', id: 'Tidak Lulus', bg: '#ef444415', border: '#ef444440', uiColor: '#ef4444', color: '#ef4444', letter: 'هـ' }
   }
 
-  if (value >= 90) return { label: 'ممتاز جدا', id: 'Sangat Baik', bg: '#10b98115', border: '#10b98140', uiColor: '#10b981', color: '#000', letter: 'أ' }
-  if (value >= 80) return { label: 'جيد جدا', id: 'Baik', bg: '#3b82f615', border: '#3b82f640', uiColor: '#3b82f6', color: '#000', letter: 'ب' }
-  if (value >= 60) return { label: 'جيد', id: 'Cukup', bg: '#6366f115', border: '#6366f140', uiColor: '#6366f1', color: '#000', letter: 'ج' }
-  if (value >= 50) return { label: 'مقبول', id: 'Kurang', bg: '#f59e0b15', border: '#f59e0b40', uiColor: '#f59e0b', color: '#000', letter: 'د' }
-  return { label: 'ضعيف', id: 'Kurang Baik', bg: '#ef444415', border: '#ef444440', uiColor: '#ef4444', color: '#ef4444', letter: 'هـ' }
+  // Ujian Tulis memakai band yang sama dengan Ujian Lisan di Excel
+  // (Istimewa 90-100, Sangat Baik 80-89, Baik 60-79, Cukup 50-59, Tidak Lulus 0-49).
+  if (value >= 90) return { label: 'ممتاز', id: 'Istimewa', bg: '#10b98115', border: '#10b98140', uiColor: '#10b981', color: '#000', letter: 'أ' }
+  if (value >= 80) return { label: 'جيد جدا', id: 'Sangat Baik', bg: '#3b82f615', border: '#3b82f640', uiColor: '#3b82f6', color: '#000', letter: 'ب' }
+  if (value >= 60) return { label: 'جيد', id: 'Baik', bg: '#6366f115', border: '#6366f140', uiColor: '#6366f1', color: '#000', letter: 'ج' }
+  if (value >= 50) return { label: 'مقبول', id: 'Cukup', bg: '#f59e0b15', border: '#f59e0b40', uiColor: '#f59e0b', color: '#000', letter: 'د' }
+  return { label: 'راسب', id: 'Tidak Lulus', bg: '#ef444415', border: '#ef444440', uiColor: '#ef4444', color: '#ef4444', letter: 'هـ' }
 }

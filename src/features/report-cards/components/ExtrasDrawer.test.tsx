@@ -79,4 +79,21 @@ describe('ExtrasDrawer — pemilih capaian juz', () => {
     renderDrawer('pondok_subject')
     expect(screen.queryByText('Capaian Juz (Rapor Lisan)')).toBeNull()
   })
+
+  it('rapor lisan & tulis tidak menampilkan Fisik, Kehadiran, Sholat, atau Ekskul', () => {
+    for (const type of ['pondok_oral', 'pondok_subject'] as const) {
+      renderDrawer(type)
+      for (const label of ['Fisik', 'Kehadiran (hari)', 'Sholat', 'Ekstrakurikuler']) {
+        expect(screen.queryByText(label)).toBeNull()
+      }
+      cleanup()
+    }
+  }, TIMEOUT)
+
+  it('rapor bulanan tetap menampilkan Fisik, Kehadiran, dan Sholat', () => {
+    renderDrawer('monthly')
+    expect(screen.getByText('Fisik')).toBeTruthy()
+    expect(screen.getByText('Kehadiran (hari)')).toBeTruthy()
+    expect(screen.getByText('Sholat')).toBeTruthy()
+  }, TIMEOUT)
 })

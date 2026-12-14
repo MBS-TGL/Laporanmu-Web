@@ -44,6 +44,8 @@ const TITLE_FIELDS: LabelFieldMeta[] = [
   { key: 'monthly_report', label: 'Judul Evaluasi Harian', group: 'title', types: ['bulanan'] },
   { key: 'ujian_lisan_report', label: 'Judul Ujian Lisan', group: 'title', types: ['pondok_lisan'] },
   { key: 'ujian_pondok_report', label: 'Judul Ujian Tulis', group: 'title', types: ['pondok_mapel'] },
+  { key: 'oral_exam_result', label: 'Hasil Ujian Lisan', group: 'title', types: ['pondok_lisan'] },
+  { key: 'written_exam_result', label: 'Hasil Ujian Tulis', group: 'title', types: ['pondok_mapel'] },
   { key: 'general_report', label: 'Judul Rapor Umum', group: 'title', types: ['umum'] },
 ]
 
@@ -60,13 +62,17 @@ const TABLE_FIELDS: LabelFieldMeta[] = [
   { key: 'kkm_label', label: 'KKM', group: 'table', types: ['pondok_mapel'] },
   { key: 'total_label', label: 'Jumlah Nilai', group: 'table', types: ['pondok_lisan', 'pondok_mapel'] },
   { key: 'avg_label', label: 'Rata-rata', group: 'table', types: ['pondok_lisan', 'pondok_mapel'] },
+  { key: 'ranking_label', label: 'Ranking', group: 'table', types: ['pondok_mapel'] },
   { key: 'num', label: 'Nomor urut', group: 'table' },
   { key: 'subject', label: 'Aspek penilaian', group: 'table' },
+  { key: 'subjectExam', label: 'Mata pelajaran ujian', group: 'table', types: ['pondok_lisan', 'pondok_mapel'] },
   { key: 'subjectLisan', label: 'Materi ujian', group: 'table', types: ['pondok_lisan'] },
+  { key: 'oral_exam_title', label: 'Judul tabel ujian lisan', group: 'table', types: ['pondok_lisan'] },
+  { key: 'written_exam_title', label: 'Judul tabel ujian tulis', group: 'table', types: ['pondok_mapel'] },
   { key: 'score', label: 'Nilai', group: 'table' },
   { key: 'grade', label: 'Predikat', group: 'table' },
   { key: 'gradeScale', label: 'Skala penilaian', group: 'table' },
-  { key: 'gradeSystem', label: 'Sistem penilaian', group: 'table', types: ['pondok_lisan'] },
+  { key: 'gradeSystem', label: 'Sistem penilaian', group: 'table', types: ['pondok_lisan', 'pondok_mapel'] },
 ]
 
 const SUPPORT_FIELDS: LabelFieldMeta[] = [
@@ -107,6 +113,8 @@ const STATIC_FIELDS: LabelFieldMeta[] = [
   { key: 'class', label: 'Kelas', group: 'static' },
   { key: 'year', label: 'Tahun ajaran', group: 'static' },
   { key: 'absen_number_label', label: 'No. absen', group: 'static', types: ['pondok_lisan', 'pondok_mapel'] },
+  { key: 'class_name_label', label: 'Nama kelas', group: 'static', types: ['pondok_lisan', 'pondok_mapel'] },
+  { key: 'majelis_line', label: 'Baris majelis di kop ujian', group: 'static', types: ['pondok_lisan', 'pondok_mapel'] },
   { key: 'weight', label: 'Berat badan', group: 'static', types: ['bulanan', 'umum'] },
   { key: 'height', label: 'Tinggi badan', group: 'static', types: ['bulanan', 'umum'] },
   { key: 'ziyadah', label: 'Ziyadah', group: 'static', types: ['bulanan'] },

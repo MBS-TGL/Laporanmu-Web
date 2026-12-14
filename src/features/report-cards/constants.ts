@@ -445,6 +445,39 @@ export function applyCriterionLabels(
   })
 }
 
+/**
+ * Mata pelajaran Ujian Tulis mengikuti PROGRAM KELAS, bukan tingkat SMP/SMA.
+ * Sumber: sheet cetak "Raport Reguler (ID)" dan "Raport Boarding" pada
+ * RAPOR TULIS PAS 2026-2027.
+ * - Reguler: 5 mapel inti (termasuk B. Arab).
+ * - Boarding: 8 mapel; B. Arab tidak dicetak pada rapor boarding.
+ */
+export const PONDOK_SUBJECT_REGULER: Criterion[] = [
+  { key: 'aqidah', label: 'Aqidah' },
+  { key: 'akhlaq', label: 'Akhlaq' },
+  { key: 'b_arab', label: 'B. Arab' },
+  { key: 'fiqih', label: 'Fiqih' },
+  { key: 'hadits', label: 'Hadits' },
+]
+
+export const PONDOK_SUBJECT_BOARDING: Criterion[] = [
+  { key: 'aqidah', label: 'Aqidah' },
+  { key: 'akhlaq', label: 'Akhlaq' },
+  { key: 'fiqih', label: 'Fiqih' },
+  { key: 'u_quran', label: "Ulumul Qur'an" },
+  { key: 'hadits', label: 'Hadits' },
+  { key: 'nahwu', label: 'Nahwu' },
+  { key: 'shorof', label: 'Shorof' },
+  { key: 'tarikh', label: 'Tarikh' },
+]
+
+/** Daftar mapel Ujian Tulis untuk satu kelas (lihat getOralProgram). */
+export function getSubjectCriteria(className?: string | null): Criterion[] {
+  return getOralProgram(className) === 'regular'
+    ? PONDOK_SUBJECT_REGULER
+    : PONDOK_SUBJECT_BOARDING
+}
+
 // Kriteria raport semester — SMP = tingkat 7-9, SMA = 10-12
 export const SEMESTER_CRITERIA: Record<SemesterType, { smp: Criterion[]; sma: Criterion[] }> = {
   pondok_oral: {
@@ -452,27 +485,8 @@ export const SEMESTER_CRITERIA: Record<SemesterType, { smp: Criterion[]; sma: Cr
     sma: PONDOK_ORAL_CRITERIA_BY_GRADE[10],
   },
   pondok_subject: {
-    smp: [
-      { key: 'aqidah', label: 'Aqidah' },
-      { key: 'akhlaq', label: 'Akhlaq' },
-      { key: 'b_arab', label: 'B. Arab' },
-      { key: 'fiqih', label: 'Fiqih' },
-      { key: 'quran', label: 'Quran' },
-      { key: 'hadits', label: 'Hadits' },
-      { key: 'nahwu', label: 'Nahwu (Al-Qawaid)' },
-      { key: 'shorof', label: 'Shorof' },
-      { key: 'tarikh', label: 'Tarikh' },
-    ],
-    sma: [
-      { key: 'aqidah', label: 'Aqidah' },
-      { key: 'akhlaq', label: 'Akhlaq' },
-      { key: 'tarjih', label: 'Tarjih' },
-      { key: 'fiqih', label: 'Fiqih' },
-      { key: 'u_quran', label: "Ulumul Qur'an" },
-      { key: 'hadits', label: 'Hadits' },
-      { key: 'qawaid', label: 'Qawaid (Nahwu-Shorof)' },
-      { key: 'imla', label: "Imla'" },
-    ],
+    smp: PONDOK_SUBJECT_BOARDING,
+    sma: PONDOK_SUBJECT_BOARDING,
   },
   general: {
     smp: [
@@ -507,6 +521,7 @@ export function getCriteria(
 ): Criterion[] {
   if (type === 'monthly') return BULANAN_CRITERIA
   if (type === 'pondok_oral') return getOralCriteria(grade, className)
+  if (type === 'pondok_subject') return getSubjectCriteria(className)
   const level = isSmaClass(grade) ? 'sma' : 'smp'
   return SEMESTER_CRITERIA[type as SemesterType][level]
 }
@@ -546,6 +561,7 @@ export function getCriteriaEnhanced(
     return getGeneralCriteriaFromSubjects(subjectsList)
   }
   if (type === 'pondok_oral') return getOralCriteria(grade, className)
+  if (type === 'pondok_subject') return getSubjectCriteria(className)
   const level = isSmaClass(grade) ? 'sma' : 'smp'
   return SEMESTER_CRITERIA[type as SemesterType][level]
 }
@@ -828,7 +844,9 @@ export function getGradePredicateOral(score: number | null): string {
 
 export function getPredicate(type: ReportCardType, score: number | null): string {
   if (type === 'monthly') return getGradePredicateMonthly(score)
-  if (type === 'pondok_oral') return getGradePredicateOral(score)
+  // Ujian Lisan & Ujian Tulis memakai band yang sama, mengikuti "Sistem
+  // Penilaian" pada file rapor Excel (90/80/60/50).
+  if (type === 'pondok_oral' || type === 'pondok_subject') return getGradePredicateOral(score)
   return getGradePredicateSemester(score)
 }
 

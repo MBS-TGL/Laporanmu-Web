@@ -44,6 +44,8 @@ export function BulkFillModal({ open, type, criteria, maxScore, onClose, onApply
   const [form] = Form.useForm()
   const isMonthly = type === 'monthly'
   const isOral = type === 'pondok_oral'
+  // Fisik/kehadiran/sholat hanya untuk rapor bulanan & umum, bukan rapor ujian.
+  const showsSupport = isMonthly || type === 'general'
   // Ujian lisan: fisik/kehadiran tidak dicetak — disembunyikan, kecuali catatan musyrif.
   const valueCriteria = criteria.filter((c) => !isPracticalKey(c.key))
   const practicalCriteria = criteria.filter((c) => isPracticalKey(c.key))
@@ -129,7 +131,7 @@ export function BulkFillModal({ open, type, criteria, maxScore, onClose, onApply
           </>
         )}
 
-        {!isOral && (
+        {showsSupport && (
           <>
             <SectionDivider>Kehadiran (hari)</SectionDivider>
             <div
@@ -153,7 +155,7 @@ export function BulkFillModal({ open, type, criteria, maxScore, onClose, onApply
           </>
         )}
 
-        {!isOral && (
+        {showsSupport && (
           <>
             <SectionDivider>{isMonthly ? 'Hafalan & Ibadah' : 'Fisik'}</SectionDivider>
             <div

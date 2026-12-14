@@ -488,7 +488,15 @@ const ScoreRow = memo(function ScoreRow({
           {/* Satu pintu untuk semua data pendukung. Untuk rapor lisan, drawer
               ini juga memuat pemilih capaian juz. Tombol buku (catatan hafalan
               di luar juz) sudah dihapus: cakupan juz kini satu tempat. */}
-          <Tooltip title={type === 'pondok_oral' ? 'Capaian juz, fisik, kehadiran, catatan' : 'Data pendukung (fisik, kehadiran, catatan)'}>
+          <Tooltip
+            title={
+              type === 'pondok_oral'
+                ? 'Capaian juz & catatan'
+                : type === 'pondok_subject'
+                  ? 'Catatan'
+                  : 'Data pendukung (fisik, kehadiran, catatan)'
+            }
+          >
             <Button
               type="text"
               size="small"

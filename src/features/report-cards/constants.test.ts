@@ -14,6 +14,7 @@ import {
   getCriteriaForStudent,
   getOralCriteriaFor,
   getOralProgram,
+  getSubjectCriteria,
   groupCriteria,
   hasCopySuggestion,
   isComplete,
@@ -38,6 +39,43 @@ function scoresFor(
   for (const criterion of criteria) scores[criterion.key] = fill(criterion.key)
   return scores
 }
+
+describe('mata pelajaran Ujian Tulis per program', () => {
+  it('reguler hanya punya 5 mapel inti', () => {
+    expect(getSubjectCriteria('7A Reguler').map((c) => c.key)).toEqual([
+      'aqidah',
+      'akhlaq',
+      'b_arab',
+      'fiqih',
+      'hadits',
+    ])
+    expect(getCriteria('pondok_subject', '7', '7A Reguler')).toHaveLength(5)
+  })
+
+  it('boarding punya 8 mapel tanpa B. Arab, sesuai sheet cetak', () => {
+    expect(getSubjectCriteria('7A Boarding').map((c) => c.key)).toEqual([
+      'aqidah',
+      'akhlaq',
+      'fiqih',
+      'u_quran',
+      'hadits',
+      'nahwu',
+      'shorof',
+      'tarikh',
+    ])
+    expect(getCriteria('pondok_subject', '12', '12A Boarding')).toHaveLength(8)
+  })
+
+  it('tanpa nama kelas jatuh ke daftar boarding', () => {
+    expect(getSubjectCriteria(null)).toEqual(getSubjectCriteria('7A Boarding'))
+  })
+
+  it('daftar mapel sama untuk SMP dan SMA (mengikuti program, bukan tingkat)', () => {
+    expect(getCriteria('pondok_subject', '7', '7A Boarding')).toEqual(
+      getCriteria('pondok_subject', '12', '12A Boarding'),
+    )
+  })
+})
 
 describe('getOralProgram', () => {
   it('mengenali kelas reguler dari nama', () => {

@@ -96,8 +96,8 @@ describe('PrintCard — footer di dalam alur isi', () => {
    * Karena itu test ini memeriksa urutan pada level ANAK LANGSUNG kontainer body,
    * tempat CSS `order` benar-benar bekerja.
    */
-  it('pembungkus footer berada di urutan terakhir di antara anak kontainer body', () => {
-    const { container } = renderCard('pondok_lisan')
+  it('pembungkus footer berada di urutan terakhir di antara anak kontainer body (jalur blok)', () => {
+    const { container } = renderCard('bulanan')
     const body = container.querySelector('.raport-card-body')!
 
     const children = Array.from(body.children) as HTMLElement[]
@@ -117,6 +117,12 @@ describe('PrintCard — footer di dalam alur isi', () => {
       ...children.filter((_, i) => i !== footerIndex).map((el) => orderOf(el)),
     )
     expect(footerOrder).toBeGreaterThan(maxOther)
+  })
+
+  it('rapor ujian menaruh tanda tangan sebagai anak terakhir body (urutan DOM)', () => {
+    const { container } = renderCard('pondok_lisan')
+    const body = container.querySelector('.raport-card-body')!
+    expect(body.lastElementChild?.classList.contains('raport-card-footer')).toBe(true)
   })
 
   it('tanda tangan tidak muncul sebelum tabel nilai di DOM', () => {
@@ -162,13 +168,13 @@ describe('PrintCard rapor lisan — tetap satu kolom', () => {
     const table = container.querySelector('table:has(tfoot)')
     expect(table).not.toBeNull()
     const headerCells = table!.querySelectorAll('thead tr th')
-    // Satu set: num, mapel (colSpan 2), score, grade.
+    // Satu set: num, mapel, score, grade — tanpa kolom Arab kedua & KKM.
     expect(headerCells).toHaveLength(4)
     let totalCols = 0
     for (const cell of Array.from(headerCells)) {
       totalCols += Number(cell.getAttribute('colspan') ?? 1)
     }
-    expect(totalCols).toBe(5)
+    expect(totalCols).toBe(4)
   })
 
   it('satu item lisan = satu baris (tidak digabung dua per baris)', () => {
@@ -178,7 +184,7 @@ describe('PrintCard rapor lisan — tetap satu kolom', () => {
     expect(table!.querySelectorAll('tbody tr')).toHaveLength(2)
   })
 
-  it('footer total/rata-rata menutup tepat 5 kolom', () => {
+  it('footer Jumlah/Rata-rata hanya menutup tiga kolom, kolom Predikat dibiarkan kosong', () => {
     const { container } = renderCard('pondok_lisan')
     const table = container.querySelector('table:has(tfoot)')
     for (const row of Array.from(table!.querySelectorAll('tfoot tr'))) {
@@ -186,7 +192,39 @@ describe('PrintCard rapor lisan — tetap satu kolom', () => {
       for (const cell of Array.from(row.querySelectorAll('td'))) {
         total += Number(cell.getAttribute('colspan') ?? 1)
       }
-      expect(total).toBe(5)
+      // label (No+Mapel) + Nilai = 3 kolom; Predikat sengaja tidak punya sel.
+      expect(total).toBe(3)
+      expect(row.querySelectorAll('td')).toHaveLength(2)
+    }
+  })
+})
+
+describe('PrintCard rapor tulis', () => {
+  it('mencetak Ranking dan tidak lagi memakai kolom KKM', () => {
+    const { container } = renderCard('pondok_mapel')
+    const table = container.querySelector('table:has(tfoot)')
+    expect(table).not.toBeNull()
+    expect(table!.textContent).toContain('Ranking')
+    expect(table!.textContent).not.toContain('KKM')
+  })
+
+  it('tabel nilai memakai 4 kolom; footer hanya 3 kolom', () => {
+    const { container } = renderCard('pondok_mapel')
+    const table = container.querySelector('table:has(tfoot)')!
+    expect(table.querySelectorAll('thead tr th')).toHaveLength(4)
+    for (const row of Array.from(table.querySelectorAll('tbody tr'))) {
+      let total = 0
+      for (const cell of Array.from(row.querySelectorAll('td'))) {
+        total += Number(cell.getAttribute('colspan') ?? 1)
+      }
+      expect(total).toBe(4)
+    }
+    for (const row of Array.from(table.querySelectorAll('tfoot tr'))) {
+      let total = 0
+      for (const cell of Array.from(row.querySelectorAll('td'))) {
+        total += Number(cell.getAttribute('colspan') ?? 1)
+      }
+      expect(total).toBe(3)
     }
   })
 })

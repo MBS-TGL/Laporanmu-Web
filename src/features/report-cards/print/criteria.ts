@@ -33,7 +33,7 @@ const AR_BY_KEY: Record<string, string> = {
   fiqih: 'الفقه',
   quran: 'القرآن',
   hadits: 'الحديث',
-  nahwu: 'القواعد',
+  nahwu: 'النحو',
   shorof: 'الصرف',
   tarikh: 'التاريخ الإسلامي',
   tarjih: 'الترجيح',
@@ -132,7 +132,9 @@ export function getPrintFlags(type: ReportCardType): PrintFlags {
   if (type === 'monthly') {
     return { hasFisik: true, hasHafalan: true, hasAttendance: true, hasCatatan: true }
   }
-  if (type === 'pondok_oral') {
+  if (type === 'pondok_oral' || type === 'pondok_subject') {
+    // Ujian Lisan & Ujian Tulis hanya berisi nilai ujian. Fisik, kehadiran,
+    // sholat, dan ekskul tidak dinilai pada periode ujian.
     return { hasFisik: false, hasHafalan: false, hasAttendance: false, hasCatatan: true }
   }
   return { hasFisik: true, hasHafalan: false, hasAttendance: true, hasCatatan: true }
