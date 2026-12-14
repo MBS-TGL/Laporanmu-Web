@@ -3215,3 +3215,10 @@ kini punya penjaga otomatis yang diuji dengan menyuntikkan kembali bug aslinya.
 - Batas: ini ringkasan arus, bukan pembukuan akuntansi (tanpa jurnal, tanpa saldo awal).
 - **Verifikasi**: `tsc` bersih, **160 tes** (finance, shared) lulus, `vite build` sukses.
 
+### 2026-12-08 — Regresi penuh + audit relasi
+- **Regresi**: `tsc -b --force` bersih, eslint 0 error (1 warning lama), **1201 tes / 158 file** lulus, `vite build` sukses.
+- **`supabase/tests/audit_relations.sql`**: audit read-only dua bagian.
+  - TEGAS (harus 0): pengadaan diajukan tanpa barang, komponen payroll tanpa periode, payroll final tanpa komponen, pengumpulan pada materi terhapus, reservasi pada buku terhapus, peminjaman aktif pada barang terhapus.
+  - PERINGATAN (pantau): santri tanpa kelas, kelas tanpa wali, tugas tanpa kelas/mapel atau tanpa tenggat, denda lunas tanpa metode, pengumuman publik belum terbit, perawatan/jadwal ujian lewat, tiket helpdesk > 7 hari, pembayaran pada kewajiban terhapus.
+  - Cakupan: materi ber-mapel, jadwal tertaut CBT, pengadaan berbaris barang, kewajiban bertahun ajaran, denda bermetode.
+
