@@ -1831,6 +1831,10 @@ textarea {
   color: #64748b;
 }
 
+.import-dropzone-action {
+  margin-top: 10px;
+}
+
 /* ── WizardSteps: stepper bernomor + garis penghubung ─────────────────────── */
 .wizard-steps {
   display: flex;

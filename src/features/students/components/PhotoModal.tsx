@@ -1,13 +1,24 @@
 import { useMemo, useState } from 'react'
-import { App, Button, Progress, Segmented, Select, Tag, theme, Tooltip, Typography, Upload } from 'antd'
+import {
+  App,
+  AutoComplete,
+  Button,
+  Grid,
+  Pagination,
+  Progress,
+  Segmented,
+  Select,
+  Tag,
+  theme,
+  Tooltip,
+  Typography,
+  Upload,
+} from 'antd'
 import {
   CameraOutlined,
-  CheckCircleOutlined,
   CloseOutlined,
   LoadingOutlined,
   PlusOutlined,
-  UserOutlined,
-  WarningOutlined,
 } from '@ant-design/icons'
 import { AppModal } from '../../../shared/components/AppModal'
 import { ModalFooter } from '../../../shared/components/ModalFooter'
@@ -17,6 +28,46 @@ import { useStudents, useUpdateStudentPhoto } from '../hooks'
 import type { Student } from '../types'
 
 const { Text } = Typography
+
+/** Sisi terpanjang thumbnail preview; cukup tajam untuk kartu grid tanpa berat. */
+const PREVIEW_MAX_PX = 480
+const PREVIEW_QUALITY = 0.7
+
+/**
+ * Preview memakai thumbnail kecil, bukan file asli (foto ponsel bisa 3-10 MB
+ * per file). File asli tetap disimpan untuk kompresi + upload.
+ */
+async function makePreview(file: File): Promise<string> {
+  try {
+    if (typeof createImageBitmap !== 'function') return URL.createObjectURL(file)
+    const bitmap = await createImageBitmap(file)
+    const scale = Math.min(1, PREVIEW_MAX_PX / Math.max(bitmap.width, bitmap.height))
+    const width = Math.max(1, Math.round(bitmap.width * scale))
+    const height = Math.max(1, Math.round(bitmap.height * scale))
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const ctx = canvas.getContext('2d')
+    if (!ctx) {
+      bitmap.close()
+      return URL.createObjectURL(file)
+    }
+    // Latar putih: JPEG tidak punya transparansi (foto ID selalu berlatar).
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(0, 0, width, height)
+    ctx.drawImage(bitmap, 0, 0, width, height)
+    bitmap.close()
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, 'image/jpeg', PREVIEW_QUALITY),
+    )
+    return blob ? URL.createObjectURL(blob) : URL.createObjectURL(file)
+  } catch {
+    return URL.createObjectURL(file)
+  }
+}
+
+/** Pilihan cepat jumlah foto per halaman; kelipatan 3 agar grid tetap rapi. */
+const PAGE_SIZE_PRESETS = [9, 12, 18, 24, 30, 36, 48, 60]
 
 interface PhotoModalProps {
   open: boolean
@@ -57,10 +108,14 @@ function autoMatch(fileName: string, students: Student[]): string | undefined {
 export function PhotoModal({ open, onClose }: PhotoModalProps) {
   const { message } = App.useApp()
   const { token } = theme.useToken()
+  const screens = Grid.useBreakpoint()
   const [entries, setEntries] = useState<PhotoEntry[]>([])
   const [uploading, setUploading] = useState(false)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const [filter, setFilter] = useState<'all' | 'review'>('all')
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(9)
+  const [pageSizeInput, setPageSizeInput] = useState('9')
   const updatePhotoMutation = useUpdateStudentPhoto()
 
   // ambil semua siswa aktif untuk pencocokan
@@ -117,29 +172,49 @@ export function PhotoModal({ open, onClose }: PhotoModalProps) {
   const allFailed = targets.length > 0 && targets.every((t) => t.status === 'error')
 
   const visibleEntries = filter === 'all' ? entries : entries.filter(needsReview)
+  // Halaman dihitung turunan: filter/penghapusan bisa menyusutkan daftar tanpa
+  // perlu setState di dalam effect. Nilai `page` hanya berubah lewat kontrol.
+  const totalPages = Math.max(1, Math.ceil(visibleEntries.length / pageSize))
+  const currentPage = Math.min(page, totalPages)
+  const pagedEntries = visibleEntries.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize,
+  )
 
   // ─── Aksi ──────────────────────────────────────────────────────────────────
   const handleBeforeUpload = (file: File) => {
     const studentId = autoMatch(file.name, students)
+    const uid = `${file.name}-${file.lastModified}-${Math.random().toString(36).slice(2, 8)}`
+    // Entri tampil langsung (placeholder), thumbnail menyusul agar batch besar
+    // tidak menahan dialog.
     setEntries((prev) => [
       ...prev,
       {
-        uid: `${file.name}-${file.lastModified}-${prev.length}`,
+        uid,
         fileName: file.name,
         file,
-        previewUrl: URL.createObjectURL(file),
+        previewUrl: '',
         studentId,
         matched: studentId !== undefined,
         status: 'idle',
       },
     ])
+    void makePreview(file).then((previewUrl) => {
+      setEntries((prev) => {
+        if (!prev.some((e) => e.uid === uid)) {
+          URL.revokeObjectURL(previewUrl)
+          return prev
+        }
+        return prev.map((e) => (e.uid === uid ? { ...e, previewUrl } : e))
+      })
+    })
     return false // cegah upload otomatis antd
   }
 
   const handleRemove = (uid: string) => {
     setEntries((prev) => {
       const target = prev.find((e) => e.uid === uid)
-      if (target) URL.revokeObjectURL(target.previewUrl)
+      if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl)
       return prev.filter((e) => e.uid !== uid)
     })
   }
@@ -147,22 +222,30 @@ export function PhotoModal({ open, onClose }: PhotoModalProps) {
   const handleRemoveUnmatched = () => {
     setEntries((prev) => {
       prev.forEach((e) => {
-        if (needsReview(e) && stateOf(e) !== 'error') URL.revokeObjectURL(e.previewUrl)
+        if (needsReview(e) && stateOf(e) !== 'error' && e.previewUrl) {
+          URL.revokeObjectURL(e.previewUrl)
+        }
       })
       return prev.filter((e) => !needsReview(e) || stateOf(e) === 'error')
     })
   }
 
   const handleClear = () => {
-    entries.forEach((e) => URL.revokeObjectURL(e.previewUrl))
+    entries.forEach((e) => {
+      if (e.previewUrl) URL.revokeObjectURL(e.previewUrl)
+    })
     setEntries([])
+    setPage(1)
   }
 
   const handleClose = () => {
-    entries.forEach((e) => URL.revokeObjectURL(e.previewUrl))
+    entries.forEach((e) => {
+      if (e.previewUrl) URL.revokeObjectURL(e.previewUrl)
+    })
     setEntries([])
     setProgress(null)
     setFilter('all')
+    setPage(1)
     onClose()
   }
 
@@ -205,60 +288,47 @@ export function PhotoModal({ open, onClose }: PhotoModalProps) {
 
   const handlePrimary = () => void runUpload(targets)
 
-  // ─── Render ────────────────────────────────────────────────────────────────
-  const stateBadge = (entry: PhotoEntry) => {
-    // Sedang mengunggah → badge spinner, di luar klasifikasi stateOf
-    if (entry.status === 'uploading') {
-      return (
-        <Tag color="processing" icon={<LoadingOutlined />} style={{ borderRadius: 999, marginInlineEnd: 0 }}>
-          Mengunggah…
-        </Tag>
-      )
+  /**
+   * Ukuran halaman bisa dipilih dari preset atau diketik bebas (3-200).
+   * Nilai di-commit saat Enter/blur/pilih agar mengetik "1" tidak langsung
+   * mengubah grid menjadi satu kolom.
+   */
+  const commitPageSize = (raw?: string) => {
+    const next = Number.parseInt(raw ?? pageSizeInput, 10)
+    if (!Number.isFinite(next)) {
+      setPageSizeInput(String(pageSize))
+      return
     }
-    const state = stateOf(entry)
-    const student = entry.studentId ? students.find((s) => s.id === entry.studentId) : null
-    switch (state) {
-      case 'matched':
-        return (
-          <Tag color="green" icon={<CheckCircleOutlined />} style={{ borderRadius: 999, marginInlineEnd: 0 }}>
-            {student?.name ?? 'Cocok'}
-          </Tag>
-        )
-      case 'unmatched':
-        return (
-          <Tag color="orange" icon={<WarningOutlined />} style={{ borderRadius: 999, marginInlineEnd: 0 }}>
-            Belum teridentifikasi
-          </Tag>
-        )
-      case 'duplicate':
-        return (
-          <Tooltip title="Santri sama dengan foto lain di daftar: foto pertama yang dipakai">
-            <Tag color="red" icon={<WarningOutlined />} style={{ borderRadius: 999, marginInlineEnd: 0 }}>
-              Duplikat
-            </Tag>
-          </Tooltip>
-        )
+    const clamped = Math.min(200, Math.max(3, next))
+    if (clamped !== pageSize) {
+      setPageSize(clamped)
+      setPage(1)
+    }
+    setPageSizeInput(String(clamped))
+  }
+
+  // ─── Render ────────────────────────────────────────────────────────────────
+  /** Warna dan label ringkas untuk titik status di kartu (bukan tag lebar). */
+  const statusOf = (entry: PhotoEntry) => {
+    switch (stateOf(entry)) {
       case 'success':
-        return (
-          <Tag color="green" icon={<CheckCircleOutlined />} style={{ borderRadius: 999, marginInlineEnd: 0 }}>
-            Berhasil
-          </Tag>
-        )
+        return { color: token.colorSuccess, label: 'Tersimpan' }
+      case 'duplicate':
+        return { color: token.colorError, label: 'Duplikat' }
       case 'error':
-        return (
-          <Tooltip title={entry.error ?? 'Gagal memperbarui foto'}>
-            <Tag color="red" icon={<WarningOutlined />} style={{ borderRadius: 999, marginInlineEnd: 0 }}>
-              Gagal
-            </Tag>
-          </Tooltip>
-        )
+        return { color: token.colorError, label: 'Gagal' }
+      case 'unmatched':
+        return { color: token.colorWarning, label: 'Belum cocok' }
+      default:
+        return { color: token.colorSuccess, label: 'Cocok' }
     }
   }
 
-  const rowBorder = (entry: PhotoEntry) => {
+  const cardBorder = (entry: PhotoEntry) => {
     const state = stateOf(entry)
     if (state === 'success') return token.colorSuccessBorder
     if (state === 'error' || state === 'duplicate') return token.colorErrorBorder
+    if (state === 'unmatched') return token.colorWarningBorder
     return token.colorBorderSecondary
   }
 
@@ -276,7 +346,7 @@ export function PhotoModal({ open, onClose }: PhotoModalProps) {
     <AppModal
       open={open}
       onCancel={handleClose}
-      width={720}
+      width={960}
       icon={<CameraOutlined />}
       title="Bulk Foto"
       subtitle="Perbarui foto santri secara massal berdasarkan NISN"
@@ -294,18 +364,34 @@ export function PhotoModal({ open, onClose }: PhotoModalProps) {
     >
       {/* Dropzone — menyusut jadi satu baris saat daftar sudah terisi */}
       {entries.length === 0 ? (
-        <div style={{ marginBottom: 12 }}>
+        <div style={{ marginBottom: 4 }}>
           <UploadDropzone
             multiple
             accept="image/*"
             disabled={uploading}
-            title="Klik atau seret foto ke sini"
-            hint="Nama file dicocokkan otomatis ke NISN, NIS, kode registrasi, atau nama santri, contoh: 0086230011.jpg atau Ahmad Fauzi.jpg"
+            icon={<CameraOutlined />}
+            title="Klik atau seret banyak foto ke sini"
+            hint="Nama file dicocokkan otomatis ke NISN, NIS, kode registrasi, atau nama santri."
+            action={<Button>Pilih File Foto…</Button>}
             beforeUpload={(file) => {
               handleBeforeUpload(file)
               return false
             }}
           />
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              justifyContent: 'space-between',
+              gap: 4,
+              marginTop: 8,
+              fontSize: 12,
+              color: token.colorTextTertiary,
+            }}
+          >
+            <span>Contoh: 0125481703.jpg · Ahmad Fauzi.jpg</span>
+            <span>JPG/PNG · kompres otomatis &lt; 450 KB</span>
+          </div>
         </div>
       ) : (
         <Upload.Dragger
@@ -384,7 +470,10 @@ export function PhotoModal({ open, onClose }: PhotoModalProps) {
             <Segmented
               size="small"
               value={filter}
-              onChange={(v) => setFilter(v as 'all' | 'review')}
+              onChange={(v) => {
+                setFilter(v as 'all' | 'review')
+                setPage(1)
+              }}
               options={[
                 { value: 'all', label: 'Semua' },
                 { value: 'review', label: `Perlu ditinjau${reviewCount > 0 ? ` (${reviewCount})` : ''}` },
@@ -408,59 +497,131 @@ export function PhotoModal({ open, onClose }: PhotoModalProps) {
         </div>
       )}
 
-      {/* Daftar foto */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {visibleEntries.map((entry) => {
+      {/* Galeri foto: kartu ringkas, 4 kolom di layar lebar agar tidak berat */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns:
+            screens.md === false
+              ? '1fr'
+              : screens.lg
+                ? 'repeat(4, minmax(0, 1fr))'
+                : 'repeat(3, minmax(0, 1fr))',
+          gap: 10,
+        }}
+      >
+        {pagedEntries.map((entry) => {
           const state = stateOf(entry)
           const student = entry.studentId ? students.find((s) => s.id === entry.studentId) : null
           const locked = entry.status === 'success' || entry.status === 'uploading'
+          const status = statusOf(entry)
           return (
             <div
               key={entry.uid}
               style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 10,
-                padding: '8px 10px',
-                borderRadius: 10,
-                border: `1px solid ${rowBorder(entry)}`,
-                background: entry.status === 'success' ? token.colorSuccessBg : undefined,
-                opacity: state === 'duplicate' ? 0.75 : undefined,
+                border: `1px solid ${cardBorder(entry)}`,
+                borderRadius: 12,
+                overflow: 'hidden',
+                background: token.colorBgContainer,
+                opacity: state === 'duplicate' ? 0.78 : undefined,
               }}
             >
-              <img
-                src={entry.previewUrl}
-                alt={entry.fileName}
-                style={{ width: 48, height: 48, borderRadius: 8, objectFit: 'cover', flexShrink: 0 }}
-              />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    marginBottom: 3,
-                  }}
-                >
-                  <span
+              <div style={{ position: 'relative', background: token.colorFillQuaternary }}>
+                {entry.previewUrl ? (
+                  <img
+                    src={entry.previewUrl}
+                    alt={entry.fileName}
+                    loading="lazy"
+                    decoding="async"
+                    draggable={false}
                     style={{
-                      fontSize: 12.5,
+                      display: 'block',
+                      width: '100%',
+                      aspectRatio: '4 / 3',
+                      objectFit: 'cover',
+                    }}
+                  />
+                ) : (
+                  <div
+                    style={{
+                      display: 'grid',
+                      placeItems: 'center',
+                      width: '100%',
+                      aspectRatio: '4 / 3',
+                      color: token.colorTextTertiary,
+                    }}
+                  >
+                    <LoadingOutlined />
+                  </div>
+                )}
+                <Button
+                  type="text"
+                  size="small"
+                  shape="circle"
+                  aria-label={`Hapus ${entry.fileName}`}
+                  icon={<CloseOutlined />}
+                  disabled={uploading}
+                  onClick={() => handleRemove(entry.uid)}
+                  style={{
+                    position: 'absolute',
+                    top: 8,
+                    right: 8,
+                    color: '#fff',
+                    background: 'rgba(15, 23, 42, 0.55)',
+                  }}
+                />
+                {entry.status === 'uploading' && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      display: 'grid',
+                      placeItems: 'center',
+                      background: 'rgba(15, 23, 42, 0.45)',
+                      color: '#fff',
+                    }}
+                  >
+                    <LoadingOutlined style={{ fontSize: 22 }} />
+                  </div>
+                )}
+              </div>
+
+              <div style={{ padding: 8, display: 'grid', gap: 4 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span
+                    title={entry.fileName}
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      fontSize: 12,
                       fontWeight: 600,
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
                       whiteSpace: 'nowrap',
-                      minWidth: 0,
-                      flexShrink: 1,
                     }}
                   >
                     {entry.fileName}
                   </span>
-                  {stateBadge(entry)}
+                  <Tooltip title={entry.status === 'uploading' ? 'Mengunggah…' : status.label}>
+                    <span
+                      role="img"
+                      aria-label={entry.status === 'uploading' ? 'Mengunggah' : status.label}
+                      style={{
+                        width: 8,
+                        height: 8,
+                        borderRadius: '50%',
+                        flexShrink: 0,
+                        background: entry.status === 'uploading' ? token.colorTextTertiary : status.color,
+                      }}
+                    />
+                  </Tooltip>
                 </div>
+
                 <Select
                   size="small"
                   showSearch
                   allowClear
+                  aria-label={`Santri untuk ${entry.fileName}`}
                   placeholder="Pilih santri"
                   optionFilterProp="label"
                   style={{ width: '100%' }}
@@ -477,44 +638,89 @@ export function PhotoModal({ open, onClose }: PhotoModalProps) {
                     )
                   }
                 />
+
+                {entry.status === 'uploading' && (
+                  <div style={{ fontSize: 11.5, color: token.colorTextTertiary }}>Mengunggah…</div>
+                )}
+                {state === 'success' && (
+                  <div style={{ fontSize: 11.5, color: token.colorSuccess }}>Tersimpan</div>
+                )}
                 {entry.status === 'error' && entry.error && (
-                  <div style={{ fontSize: 11.5, color: token.colorError, marginTop: 3 }}>{entry.error}</div>
+                  <div style={{ fontSize: 11.5, color: token.colorError }}>{entry.error}</div>
                 )}
                 {state === 'duplicate' && student && (
-                  <div style={{ fontSize: 11.5, color: token.colorError, marginTop: 3 }}>
+                  <div style={{ fontSize: 11.5, color: token.colorError }}>
                     Duplikat dari foto lain untuk {student.name}
                   </div>
                 )}
+                {state === 'unmatched' && (
+                  <div style={{ fontSize: 11, color: token.colorWarning }}>Belum cocok</div>
+                )}
               </div>
-              <Tooltip title="Hapus dari daftar">
-                <Button
-                  type="text"
-                  icon={<CloseOutlined />}
-                  disabled={uploading}
-                  onClick={() => handleRemove(entry.uid)}
-                  style={{ flexShrink: 0 }}
-                />
-              </Tooltip>
             </div>
           )
         })}
-
-        {entries.length === 0 && (
-          <div style={{ textAlign: 'center', padding: '20px 0', color: token.colorTextTertiary }}>
-            <UserOutlined style={{ fontSize: 26, display: 'block', marginBottom: 8 }} />
-            <div style={{ fontSize: 13, fontWeight: 500 }}>Belum ada foto yang dipilih</div>
-            <div style={{ marginTop: 4, fontSize: 12.5 }}>
-              Pilih foto untuk mulai memetakan ke NISN santri. JPG atau PNG, dikompres otomatis di bawah 450 KB.
-            </div>
-          </div>
-        )}
-
-        {entries.length > 0 && visibleEntries.length === 0 && (
-          <div style={{ textAlign: 'center', padding: '16px 0', color: token.colorTextTertiary, fontSize: 13 }}>
-            Tidak ada foto yang perlu ditinjau, semua siap
-          </div>
-        )}
       </div>
+
+      {visibleEntries.length > PAGE_SIZE_PRESETS[0] && (
+        <div
+          style={{
+            position: 'sticky',
+            bottom: 0,
+            zIndex: 2,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexWrap: 'wrap',
+            gap: 10,
+            marginTop: 12,
+            padding: '8px 0',
+            background: token.colorBgContainer,
+          }}
+        >
+          {visibleEntries.length > pageSize && (
+            <Pagination
+              size="small"
+              current={currentPage}
+              pageSize={pageSize}
+              total={visibleEntries.length}
+              showSizeChanger={false}
+              onChange={(next) => setPage(next)}
+              showTotal={(total, range) => `${range[0]}-${range[1]} dari ${total} foto`}
+            />
+          )}
+          <span style={{ fontSize: 12, color: token.colorTextSecondary }}>Foto per halaman</span>
+          <AutoComplete
+            size="small"
+            aria-label="Jumlah foto per halaman"
+            value={pageSizeInput}
+            options={PAGE_SIZE_PRESETS.map((size) => ({
+              value: String(size),
+              label: `${size} / halaman`,
+            }))}
+            onChange={(value) => setPageSizeInput(value)}
+            onSelect={(value) => commitPageSize(value)}
+            onBlur={() => commitPageSize()}
+            onInputKeyDown={(event) => {
+              if (event.key === 'Enter') commitPageSize()
+            }}
+            style={{ width: 92 }}
+          />
+        </div>
+      )}
+
+      {entries.length > 0 && visibleEntries.length === 0 && (
+        <div
+          style={{
+            textAlign: 'center',
+            padding: '16px 0',
+            color: token.colorTextTertiary,
+            fontSize: 13,
+          }}
+        >
+          Tidak ada foto yang perlu ditinjau, semua siap
+        </div>
+      )}
     </AppModal>
   )
 }

@@ -12,6 +12,8 @@ interface UploadDropzoneProps {
   icon?: ReactNode
   title: string
   hint?: ReactNode
+  /** Aksi opsional di bawah hint, mis. tombol "Pilih File". */
+  action?: ReactNode
   disabled?: boolean
   /** Kembalikan `false` di onBefore untuk mencegah upload otomatis (pola aplikasi).
    *  antd memberikan RcFile (subclass File) saat callback dipanggil. */
@@ -32,6 +34,7 @@ export function UploadDropzone({
   icon,
   title,
   hint,
+  action,
   disabled,
   beforeUpload,
   onRemove,
@@ -54,6 +57,7 @@ export function UploadDropzone({
         </span>
         <span className="import-dropzone-text">{title}</span>
         {hint && <span className="import-dropzone-hint">{hint}</span>}
+        {action && <span className="import-dropzone-action">{action}</span>}
       </div>
     </Upload.Dragger>
   )
