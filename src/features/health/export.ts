@@ -1,4 +1,5 @@
 import Papa from 'papaparse'
+import { autofilterRef } from '../../shared/export/download'
 import { STATUS_LABEL } from './constants'
 import {
   computeMedicineUsage,
@@ -136,6 +137,7 @@ export async function exportRekamXlsx(logs: HealthLog[], medicines: HealthMedici
     { wch: 5 }, { wch: 12 }, { wch: 7 }, { wch: 26 }, { wch: 9 },
     { wch: 32 }, { wch: 22 }, { wch: 28 }, { wch: 24 }, { wch: 8 }, { wch: 15 },
   ]
+  detailWs['!autofilter'] = autofilterRef(detail.rows.length, detail.headers.length)
 
   const summaryAoA: (string | number)[][] = [[`Ringkasan Kesehatan — per ${today}`], []]
   for (const s of sections) {
@@ -165,6 +167,7 @@ export async function exportStokXlsx(medicines: HealthMedicine[], usage: Map<str
   ws['!cols'] = [
     { wch: 5 }, { wch: 30 }, { wch: 22 }, { wch: 8 }, { wch: 9 }, { wch: 10 }, { wch: 16 }, { wch: 9 }, { wch: 34 },
   ]
+  ws['!autofilter'] = autofilterRef(rows.length, headers.length)
   const wb = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(wb, ws, 'Stok Obat')
   XLSX.writeFile(wb, stokFileName(today, 'xlsx'))

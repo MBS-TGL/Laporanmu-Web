@@ -56,7 +56,6 @@ export function ExportModal({
 
   return (
     <SharedExportModal<GateLog>
-      size="lg"
       open={open}
       onClose={onClose}
       title="Export Log Gerbang"

@@ -34,8 +34,16 @@ import {
   swapVariants,
 } from '../motion'
 import { logAudit } from '../utils/auditLogger'
+import { useProfile } from '../hooks/useProfile'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { downloadCsv, downloadPdf, downloadXlsx, type ExportCell } from './download'
+import {
+  downloadCsv,
+  downloadPdf,
+  downloadXlsx,
+  reportDocumentNumber,
+  type ExportCell,
+} from './download'
+import { fetchSchoolIdentity } from './schoolIdentity'
 import { useLastExport, type LastExportInfo } from './useLastExport'
 
 export interface ExportColumn<T> {
@@ -71,8 +79,7 @@ export type ExportFormat = 'csv' | 'xlsx' | 'pdf'
 interface ExportModalProps<T> {
   open: boolean
   onClose: () => void
-  /** Lebar modal (default 520 — sama dengan ImportWizard). */
-  /** Ukuran modal (default 'md' = 520 — sama dengan ImportWizard). */
+  /** Ukuran modal. Default 'xl' (800) supaya semua modal ekspor seragam; jangan diubah per fitur. */
   size?: ModalSize
   title: string
   subtitle?: string
@@ -145,7 +152,7 @@ function lastExportLabel(info: LastExportInfo | null): string {
 export function ExportModal<T>({
   open,
   onClose,
-  size = 'md',
+  size = 'xl',
   title,
   subtitle,
   filename,
@@ -167,6 +174,7 @@ export function ExportModal<T>({
   const isMobile = screens.md === false
   const nameId = useId()
   const queryClient = useQueryClient()
+  const { profile } = useProfile()
   const initialScope = defaultScopeKey ?? scopes[0]?.key ?? ''
   const formatOptions = formats ?? FORMATS.map((f) => f.value)
   const [format, setFormat] = useState<ExportFormat>(formatOptions[0] ?? 'xlsx')
@@ -237,11 +245,26 @@ export function ExportModal<T>({
       if (onExport) {
         await onExport({ format, scopeKey: scope.key, rows: sourceRows })
       } else {
-        const headers = selectedCols.map((col) => col.header)
-        const cells: ExportCell[][] = sourceRows.map((row) => selectedCols.map((col) => col.value(row)))
+        const headers = ['No', ...selectedCols.map((col) => col.header)]
+        const cells: ExportCell[][] = sourceRows.map((row, index) => [
+          index + 1,
+          ...selectedCols.map((col) => col.value(row)),
+        ])
         if (format === 'csv') downloadCsv(`${resolvedName}.csv`, headers, cells)
-        else if (format === 'pdf') await downloadPdf(resolvedName, sheetName, headers, cells)
-        else await downloadXlsx(resolvedName, sheetName, headers, cells)
+        else if (format === 'pdf') {
+          const identity = await queryClient.fetchQuery({
+            queryKey: ['school-identity'],
+            queryFn: fetchSchoolIdentity,
+            staleTime: 5 * 60_000,
+          })
+          await downloadPdf(resolvedName, sheetName, headers, cells, {
+            title: baseName,
+            subtitle: scopeTitle(scope.label, scope.count),
+            letterhead: identity ?? undefined,
+            printedBy: profile?.name ?? null,
+            documentNumber: reportDocumentNumber(baseName),
+          })
+        } else await downloadXlsx(resolvedName, sheetName, headers, cells)
         if (auditTable) {
           void logAudit({
             action: 'EXPORT',
@@ -357,15 +380,24 @@ export function ExportModal<T>({
     previewNode = <div style={mutedBox}>Pilih minimal satu kolom untuk melihat pratinjau.</div>
   } else {
     const previewCols = selectedCols.slice(0, isMobile ? 3 : PREVIEW_COLUMNS)
-    const tableColumns: TableColumnsType<{ previewKey: number; row: T }> = previewCols.map((c) => ({
-      title: c.header,
-      key: c.key ?? c.header,
-      ellipsis: true,
-      render: (_: unknown, item) => {
-        const cell = c.value(item.row)
-        return cell == null ? '' : (cell as ReactNode)
+    const tableColumns: TableColumnsType<{ previewKey: number; row: T }> = [
+      {
+        title: 'No',
+        key: 'row-number',
+        width: 48,
+        align: 'center',
+        render: (_: unknown, item) => item.previewKey + 1,
       },
-    }))
+      ...previewCols.map((c) => ({
+        title: c.header,
+        key: c.key ?? c.header,
+        ellipsis: true,
+        render: (_: unknown, item: { previewKey: number; row: T }) => {
+          const cell = c.value(item.row)
+          return cell == null ? '' : (cell as ReactNode)
+        },
+      })),
+    ]
     previewNode = (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
         <Table<{ previewKey: number; row: T }>
@@ -538,7 +570,7 @@ export function ExportModal<T>({
                 fontSize: 13,
               }}
             >
-              {FORMATS.map((f) => {
+              {FORMATS.filter((f) => formatOptions.includes(f.value)).map((f) => {
                 const active = format === f.value
                 return (
                   <Radio

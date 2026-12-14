@@ -74,7 +74,6 @@ export function ExportModal({
     <SharedExportModal<Schedule>
       open={open}
       onClose={onClose}
-      size="xl"
       title="Export Jadwal KBM"
       subtitle="Unduh data jadwal mengajar dalam format Excel atau CSV"
       filename={(scopeKey) => `Jadwal KBM-${scopeKey}`}

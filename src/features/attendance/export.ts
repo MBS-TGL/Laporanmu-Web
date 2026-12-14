@@ -1,4 +1,5 @@
 import Papa from 'papaparse'
+import { autofilterRef } from '../../shared/export/download'
 import { MONTH_NAMES, STATUS_META, STATUS_ORDER } from './constants'
 import { summarizeDays } from './api'
 import type { AttendanceDays } from './types'
@@ -78,6 +79,7 @@ export async function exportAttendanceXlsx(ctx: ExportContext): Promise<void> {
     ...Array.from({ length: ctx.daysInMonth }, () => ({ wch: 4.5 })),
     ...Array.from({ length: 6 }, () => ({ wch: 8 })),
   ]
+  gridWs['!autofilter'] = autofilterRef(grid.rows.length, grid.headers.length, 3)
 
   const rekapWs = XLSX.utils.aoa_to_sheet([
     [`Rekap ${ctx.className} — ${MONTH_NAMES[ctx.month - 1]} ${ctx.year}`],
@@ -87,6 +89,7 @@ export async function exportAttendanceXlsx(ctx: ExportContext): Promise<void> {
     ...rekap.rows,
   ])
   rekapWs['!cols'] = [{ wch: 4 }, { wch: 28 }, { wch: 14 }, ...Array.from({ length: 7 }, () => ({ wch: 11 }))]
+  rekapWs['!autofilter'] = autofilterRef(rekap.rows.length, rekap.headers.length, 3)
 
   const wb = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(wb, gridWs, 'Absensi')

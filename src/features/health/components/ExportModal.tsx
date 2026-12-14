@@ -68,12 +68,12 @@ export function ExportModal({
     <SharedExportModal<unknown>
       open={open}
       onClose={onClose}
-      size="lg"
       title="Export Data Kesehatan"
       subtitle="Rekam medis atau stok obat, sesuai filter aktif"
       filename="Data Kesehatan"
       columns={[]}
       scopes={scopes}
+      formats={['xlsx', 'csv']}
       alertDescription={
         dataKind === 'rekam'
           ? 'Excel berisi 2 sheet: detail rekam medis + ringkasan (status, kelas, keluhan, obat, tren).'

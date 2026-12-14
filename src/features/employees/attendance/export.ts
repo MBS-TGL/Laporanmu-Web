@@ -1,4 +1,5 @@
 import Papa from 'papaparse'
+import { autofilterRef } from '../../../shared/export/download'
 import { MONTH_NAMES_ID } from './recap'
 
 /**
@@ -120,6 +121,7 @@ export async function exportTeacherAttendanceXlsx({
     ...dailyData.rows,
   ])
   dailyWs['!cols'] = [{ wch: 4 }, { wch: 28 }, { wch: 14 }, { wch: 18 }, { wch: 12 }, { wch: 40 }]
+  dailyWs['!autofilter'] = autofilterRef(dailyData.rows.length, dailyData.headers.length, 3)
 
   const gridData = buildGridRows(grid, daysInMonth)
   const gridWs = XLSX.utils.aoa_to_sheet([
@@ -130,6 +132,7 @@ export async function exportTeacherAttendanceXlsx({
     ...gridData.rows,
   ])
   gridWs['!cols'] = [{ wch: 4 }, { wch: 28 }, { wch: 14 }, { wch: 18 }, ...Array.from({ length: daysInMonth }, () => ({ wch: 4.5 }))]
+  gridWs['!autofilter'] = autofilterRef(gridData.rows.length, gridData.headers.length, 3)
 
   const recapData = buildRecapRows(recap)
   const recapWs = XLSX.utils.aoa_to_sheet([
@@ -139,6 +142,7 @@ export async function exportTeacherAttendanceXlsx({
     ...recapData.rows,
   ])
   recapWs['!cols'] = [{ wch: 4 }, { wch: 28 }, { wch: 14 }, { wch: 18 }, ...Array.from({ length: 6 }, () => ({ wch: 11 }))]
+  recapWs['!autofilter'] = autofilterRef(recapData.rows.length, recapData.headers.length, 2)
 
   XLSX.utils.book_append_sheet(wb, dailyWs, 'Harian')
   XLSX.utils.book_append_sheet(wb, gridWs, 'Grid')

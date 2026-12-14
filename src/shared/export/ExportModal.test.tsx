@@ -13,7 +13,7 @@ globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserv
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
   value: (query: string) => ({
-    matches: false,
+    matches: query.includes('min-width'),
     media: query,
     onchange: null,
     addListener: vi.fn(),
@@ -24,7 +24,7 @@ Object.defineProperty(window, 'matchMedia', {
   }),
 })
 
-import { ExportModal, type ExportColumn, type ExportScope } from './ExportModal'
+import { ExportModal, type ExportColumn, type ExportFormat, type ExportScope } from './ExportModal'
 
 afterEach(cleanup)
 
@@ -64,6 +64,7 @@ const SCOPES: ExportScope<Row>[] = [
 interface ModalOverrides {
   columns?: ExportColumn<Row>[]
   scopes?: ExportScope<Row>[]
+  formats?: ExportFormat[]
 }
 
 function renderModal(props: ModalOverrides = {}) {
@@ -94,12 +95,25 @@ function okButton(name: RegExp) {
 }
 
 describe('ExportModal', () => {
+  it('memakai lebar modal yang sama di semua halaman (xl)', () => {
+    renderModal()
+
+    const dialog = document.querySelector<HTMLElement>('.ant-modal')
+    expect(dialog?.style.width).toBe('800px')
+  })
+
   it('menampilkan jumlah baris cakupan sebagai badge, bukan diulang di label', () => {
     renderModal()
 
     expect(screen.getByText('Hasil filter')).toBeTruthy()
     expect(screen.queryByText('Hasil filter (2)')).toBeNull()
     expect(screen.getByText('2')).toBeTruthy()
+  })
+
+  it('pratinjau selalu punya kolom nomor urut', async () => {
+    renderModal()
+
+    await waitFor(() => expect(screen.getByRole('columnheader', { name: 'No' })).toBeTruthy())
   })
 
   it('cakupan tanpa baris tidak bisa dipilih', () => {
@@ -116,6 +130,14 @@ describe('ExportModal', () => {
     fireEvent.click(screen.getByRole('radio', { name: /PDF/ }))
     expect(okButton(/Ekspor PDF/)).toBeTruthy()
     expect(screen.getByText('Siap cetak')).toBeTruthy()
+  })
+
+  it('hanya menawarkan format yang didukung pemanggil', () => {
+    renderModal({ formats: ['xlsx', 'csv'] })
+
+    expect(screen.getByRole('radio', { name: /Excel/ })).toBeTruthy()
+    expect(screen.getByRole('radio', { name: /CSV/ })).toBeTruthy()
+    expect(screen.queryByRole('radio', { name: /PDF/ })).toBeNull()
   })
 
   it('mengekspor baris dengan format yang dipilih', async () => {
