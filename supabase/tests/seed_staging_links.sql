@@ -275,6 +275,14 @@ union all
 select 'materi tertaut kelas-mapel', count(*) filter (where class_subject_id is not null), count(*)
   from public.lms_materials where deleted_at is null
 union all
-select 'perawatan/pengadaan/payroll UJI',
-       (select count(*) from public.payroll_runs where note = 'UJI-Payroll'),
-       (select count(*) from public.procurement_requests where title = 'UJI-Pengadaan');
+select 'periode payroll UJI',
+       (select count(*) from public.payroll_runs where note like 'UJI-%'),
+       (select count(*) from public.payroll_runs where note like 'UJI-%')
+union all
+select 'RKAS UJI sudah terealisasi',
+       (select count(*) from public.rkas_items where label like 'UJI-%' and realized_amount > 0),
+       (select count(*) from public.rkas_items where label like 'UJI-%' and deleted_at is null)
+union all
+select 'pengadaan UJI',
+       (select count(*) from public.procurement_requests where title like 'UJI-%'),
+       (select count(*) from public.procurement_requests where title like 'UJI-%');
