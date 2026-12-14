@@ -268,6 +268,26 @@ Urutan kolom: identitas (avatar 32 + nama + baris meta) → atribut pengelompok 
 metrik → aksi. Kolom non-esensial pakai `responsive: ['md']`/`['lg']`, bukan disembunyikan
 manual: AntD menangani penyusutan lebih rapi.
 
+**Lebar tabel wajib ngepas di dalam kartu.** `tableLayout="fixed"` saja tidak menjamin:
+bila tabel dibungkus `scroll={{ x: true }}`, AntD menulis `width: auto` pada `<table>`
+sehingga lebar kolom dihitung dari isi, dan satu teks panjang (mis. penyelenggara prestasi)
+menyeret seluruh tabel melewati tepi kanan kartu. Aturannya:
+
+- Jangan pasang `scroll.x` pada tabel desktop yang harus selalu ngepas. Tanpa itu tabel
+  memakai `width: 100%` milik AntD dan kolom tanpa `width` membagi sisa ruang.
+- Kolom yang pasti (No, Tingkat, Tanggal, Aksi) diberi `width` eksplisit; sisakan satu-dua
+  kolom teks tanpa `width` untuk menyerap sisa, dan beri `minWidth: 0` pada setiap flex
+  child agar teks memotong dengan ellipsis, bukan mendorong kolom lain.
+- Kolom sekunder disembunyikan lewat `responsive: ['lg']` / `['xl']`, bukan lewat scroll
+  horizontal.
+- Kolom aksi = jumlah tombol ikon 32px + padding sel 16px per sisi. Tiga tombol = 132px;
+  kolom 108px membuat ikon ketiga meluber ke kanan.
+- Tidak boleh ada sel yang wrap. Lebar minimum yang sudah teruji: kolom **No 64px**
+  (di 48px header "NO" pecah dua baris karena padding sel 32px) dan kolom **tanggal 130px**
+  untuk format `22 Nov 2026`. Nilai yang harus satu baris diberi `whiteSpace: 'nowrap'`;
+  bila tetap tidak muat, potong dengan ellipsis + `title`, jangan biarkan wrap. Baris yang
+  tingginya berubah antar record adalah gejalanya.
+
 ```tsx
 const columns: TableColumnsType<Row> = [
   {
@@ -361,6 +381,11 @@ diketahui. Bedakan `isError` dari "kosong".
 
 - **Filter dan tab hidup di URL**, bukan `useState`. Hasil filter bisa dibagikan dan tahan
   refresh.
+- **Kunci parameter unik per daftar di halaman yang bertab.** Tab yang sudah dikunjungi
+  tetap termount dan berbagi query string; dua codec yang sama-sama memiliki `q` membuat
+  effect pemulihan filter satu tab menulis pencarian tab lain kembali ke URL, sehingga
+  pencarian tidak bisa dihapus. Beri prefiks per tab (`prestasi_q`, `beasiswa_q`, `ruang_q`)
+  dan kunci uji `VIEW_PARAMS` agar tidak pernah memuat `q`.
 - Deep link: `?student=<id>` membuka drawer detail.
 - Shortcut: `Ctrl+K` cari, `R` muat ulang, `P` privasi, `Ctrl+A` pilih semua, `?` palet.
   Blokir saat ada modal/drawer terbuka.

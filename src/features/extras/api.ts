@@ -315,8 +315,12 @@ export interface AchievementRecapFilters {
   semester?: string | null
   classId?: string | null
   achievementType?: string | null
-  search?: string | null
+  category?: string | null
+  level?: string | null
 }
+
+/** Batas baris rekap. Dipakai UI untuk memperingatkan daftar yang terpotong. */
+export const ACHIEVEMENT_RECAP_LIMIT = 1000
 
 export async function fetchAchievements(studentId: string): Promise<Achievement[]> {
   const { data, error } = await supabase
@@ -331,8 +335,8 @@ export async function fetchAchievements(studentId: string): Promise<Achievement[
   return (data ?? []) as unknown as Achievement[]
 }
 
-/** Rekap lintas santri/kelas/tahun. Pencarian dilakukan di klien agar tidak
- *  bergantung pada filter OR lintas tabel embed. */
+/** Rekap lintas santri/kelas/tahun. Pencarian teks dilakukan di tab agar
+ *  jumlah baris mentah tetap bisa dipakai untuk peringatan terpotong. */
 export async function fetchAchievementRecap(
   filters: AchievementRecapFilters = {},
 ): Promise<Achievement[]> {
@@ -343,28 +347,32 @@ export async function fetchAchievementRecap(
     )
     .is('deleted_at', null)
     .order('achieved_at', { ascending: false })
-    .limit(1000)
+    .limit(ACHIEVEMENT_RECAP_LIMIT)
 
   if (filters.academicYearId) q = q.eq('academic_year_id', filters.academicYearId)
   if (filters.semester) q = q.eq('semester', filters.semester)
   if (filters.achievementType) q = q.eq('achievement_type', filters.achievementType)
+  if (filters.category) q = q.eq('category', filters.category)
+  if (filters.level) q = q.eq('level', filters.level)
   if (filters.classId) q = q.eq('students.class_id', filters.classId)
 
   const { data, error } = await q
   if (error) throw error
-
-  const rows = (data ?? []) as unknown as Achievement[]
-  const needle = filters.search?.trim().toLowerCase()
-  if (!needle) return rows
-  return rows.filter((r) =>
-    `${r.students?.name ?? ''} ${r.students?.nis ?? ''} ${r.title} ${r.organizer ?? ''}`
-      .toLowerCase()
-      .includes(needle),
-  )
+  return (data ?? []) as unknown as Achievement[]
 }
 
 export async function createAchievement(value: AchievementUpsert): Promise<void> {
   const { error } = await supabase.from('student_achievements').insert(value)
+  if (error) throw error
+}
+
+/**
+ * Catat satu prestasi untuk beberapa santri sekaligus (lomba beregu/kelompok).
+ * Satu baris per santri agar rekap, rapor, dan drawer santri tetap konsisten.
+ */
+export async function createAchievements(values: AchievementUpsert[]): Promise<void> {
+  if (values.length === 0) return
+  const { error } = await supabase.from('student_achievements').insert(values)
   if (error) throw error
 }
 

@@ -125,6 +125,15 @@ export const AI_KNOWLEDGE: AiKnowledgeEntry[] = [
     perm: 'students:read',
   },
   {
+    id: 'rekap-prestasi',
+    title: 'Rekap Prestasi',
+    keywords: ['rekap prestasi', 'prestasi', 'prestasi santri', 'lomba', 'juara', 'beregu', 'kelompok', 'penghargaan'],
+    answer:
+      'Rekap prestasi lintas santri ada di Santri (/students), tab Rekap Prestasi. Untuk lomba beregu atau kelompok, pilih mode Kelompok saat menambah prestasi, lalu pilih beberapa santri sekaligus. Satu catatan prestasi tersimpan untuk setiap anggota, jadi rekap dan rapor tiap santri tetap lengkap.',
+    route: '/students?tab=achievement',
+    perm: 'students:read',
+  },
+  {
     id: 'arsip-santri',
     title: 'Arsip Santri',
     keywords: ['arsip santri', 'santri arsip', 'pulihkan santri', 'soft delete'],

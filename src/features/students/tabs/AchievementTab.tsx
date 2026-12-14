@@ -1,57 +1,28 @@
-import { useMemo, useState } from 'react'
-import {
-  App,
-  Button,
-  Card,
-  Empty,
-  Grid,
-  Input,
-  Pagination,
-  Select,
-  Space,
-  Table,
-  Tag,
-  Tooltip,
-  theme,
-  type TableColumnsType,
-} from 'antd'
-import {
-  EditOutlined,
-  ExportOutlined,
-  EyeOutlined,
-  InboxOutlined,
-  PaperClipOutlined,
-  PlusOutlined,
-  SearchOutlined,
-  StarOutlined,
-  TrophyOutlined,
-} from '@ant-design/icons'
-import dayjs from 'dayjs'
-import { SortIcon } from '../../../shared/components/SortIcon'
+import { useCallback, useMemo, useState } from 'react'
+import { Alert, App, Button, Card, Empty, Grid, Table, theme } from 'antd'
+import { PlusOutlined, StarOutlined, TrophyOutlined } from '@ant-design/icons'
 import { StatChip } from '../../../shared/components/StatChip'
 import { ExportModal, type ExportColumn } from '../../../shared/export/ExportModal'
-import { StudentSelect } from '../../../shared/components/StudentSelect'
+import { StudentMultiSelect, StudentSelect } from '../../../shared/components/StudentSelect'
 import { usePermissions } from '../../../shared/hooks/useProfile'
 import { useTablePagination } from '../../../shared/hooks/useTablePagination'
 import { useSearchField, useUrlView } from '../../../shared/view/useUrlView'
 import { ACHIEVEMENTS_CODEC, ACHIEVEMENTS_VIEW_PARAMS } from '../achievementsView'
 import { useAcademicYearsBrief } from '../../classes/hooks'
 import { useReportCardClasses } from '../../report-cards/hooks'
-import { useAchievementRecap, useDeleteAchievement, useSaveAchievement } from '../../extras/hooks'
+import {
+  useAchievementRecap,
+  useDeleteAchievement,
+  useSaveAchievement,
+  useSaveAchievements,
+} from '../../extras/hooks'
 import { AchievementModal } from '../components/AchievementModal'
 import { AchievementDrawer } from '../components/AchievementDrawer'
+import { AchievementCards } from '../components/AchievementCards'
+import { AchievementToolbar } from '../components/AchievementToolbar'
+import { useAchievementColumns } from '../components/useAchievementColumns'
 import { ACHIEVEMENT_CATEGORY_META, ACHIEVEMENT_LEVEL_LABEL } from '../achievementMeta'
-import type { Achievement } from '../../extras/api'
-
-const SEMESTER_OPTIONS = [
-  { value: 'Odd', label: 'Ganjil' },
-  { value: 'Even', label: 'Genap' },
-]
-
-const TYPE_OPTIONS = [
-  { value: 'akademik', label: 'Akademik' },
-  { value: 'non_akademik', label: 'Non-Akademik' },
-]
+import { ACHIEVEMENT_RECAP_LIMIT, type Achievement } from '../../extras/api'
 
 /** Rekap prestasi lintas santri/kelas/tahun. Tab di `/students?tab=prestasi`. */
 export function AchievementTab({ active }: { active: boolean }) {
@@ -66,14 +37,35 @@ export function AchievementTab({ active }: { active: boolean }) {
     ownedParams: ACHIEVEMENTS_VIEW_PARAMS,
     persistKey: 'students-achievements-view',
   })
-  const { search, setSearch } = useSearchField(view.search, setView)
+  // Satu tulisan per event (useUrlView): patch filter selalu ikut mereset halaman.
+  const applyFilter = useCallback(
+    (patch: Partial<typeof view>) => setView({ ...patch, page: 1 }),
+    [setView],
+  )
+  const { search, setSearch } = useSearchField(view.search, applyFilter)
+  const clearFilters = useCallback(() => {
+    setView({
+      search: '',
+      academicYearId: '',
+      semester: '',
+      classId: '',
+      type: '',
+      category: '',
+      level: '',
+      page: 1,
+    })
+  }, [setView])
   const academicYearId = view.academicYearId || undefined
   const semester = view.semester || undefined
   const classId = view.classId || undefined
   const achievementType = view.type || undefined
+  const category = view.category || undefined
+  const achievementLevel = view.level || undefined
   const [exportOpen, setExportOpen] = useState(false)
+  const [showAdvanced, setShowAdvanced] = useState(false)
   const [formOpen, setFormOpen] = useState(false)
   const [studentId, setStudentId] = useState<string | undefined>()
+  const [groupIds, setGroupIds] = useState<string[]>([])
   const [editing, setEditing] = useState<Achievement | null>(null)
   const [detailRow, setDetailRow] = useState<Achievement | null>(null)
 
@@ -85,13 +77,45 @@ export function AchievementTab({ active }: { active: boolean }) {
       semester: semester ?? null,
       classId: classId ?? null,
       achievementType: achievementType ?? null,
-      search: view.search.trim() || null,
+      category: category ?? null,
+      level: achievementLevel ?? null,
     },
     active,
   )
   const save = useSaveAchievement(studentId)
+  const saveMany = useSaveAchievements()
   const remove = useDeleteAchievement()
-  const rows = useMemo(() => recapQuery.data ?? [], [recapQuery.data])
+  const fetchedRows = useMemo(() => recapQuery.data ?? [], [recapQuery.data])
+  // Pencarian teks di klien: instan, tanpa refetch, dan tidak mengubah jumlah
+  // baris mentah yang dipakai untuk peringatan terpotong.
+  const rows = useMemo(() => {
+    const needle = search.trim().toLowerCase()
+    if (!needle) return fetchedRows
+    return fetchedRows.filter((row) =>
+      `${row.students?.name ?? ''} ${row.students?.nis ?? ''} ${row.students?.classes?.name ?? ''} ${row.title} ${row.organizer ?? ''}`
+        .toLowerCase()
+        .includes(needle),
+    )
+  }, [fetchedRows, search])
+  const activeFilterCount = [
+    search.trim(),
+    view.academicYearId,
+    view.semester,
+    view.classId,
+    view.type,
+    view.category,
+    view.level,
+  ].filter(Boolean).length
+  const hasActiveFilters = activeFilterCount > 0
+  const isTruncated = fetchedRows.length >= ACHIEVEMENT_RECAP_LIMIT
+  const yearOptions = useMemo(
+    () => (yearsQuery.data ?? []).map((year) => ({ value: year.id, label: year.name })),
+    [yearsQuery.data],
+  )
+  const classOptions = useMemo(
+    () => (classesQuery.data ?? []).map((item) => ({ value: item.id, label: item.name })),
+    [classesQuery.data],
+  )
 
   const pg = useTablePagination(rows.length, {
     label: 'prestasi',
@@ -104,14 +128,23 @@ export function AchievementTab({ active }: { active: boolean }) {
     [rows, pg.page, pg.pageSize],
   )
 
+  const closeForm = () => {
+    setFormOpen(false)
+    setEditing(null)
+    setStudentId(undefined)
+    setGroupIds([])
+  }
+
   const openCreate = () => {
     setStudentId(undefined)
+    setGroupIds([])
     setEditing(null)
     setFormOpen(true)
   }
 
   const openEdit = (row: Achievement) => {
     setStudentId(row.student_id)
+    setGroupIds([])
     setEditing(row)
     setDetailRow(null)
     setFormOpen(true)
@@ -137,183 +170,15 @@ export function AchievementTab({ active }: { active: boolean }) {
     })
   }
 
-  // Ikon sorter gaya Esceha.id; antd memanggil sortIcon sebagai fungsi biasa.
-  const sortIcon = ({ sortOrder }: { sortOrder?: 'ascend' | 'descend' | null }) => (
-    <SortIcon sortOrder={sortOrder} />
-  )
-  const levelRank = (level: string | null) => {
-    if (!level) return 0
-    const index = Object.keys(ACHIEVEMENT_LEVEL_LABEL).indexOf(level)
-    return index < 0 ? Object.keys(ACHIEVEMENT_LEVEL_LABEL).length + 1 : index + 1
-  }
-
-  const columns: TableColumnsType<Achievement> = [
-    {
-      title: 'No',
-      key: 'no',
-      width: 48,
-      align: 'center',
-      render: (_, __, index) => (pg.page - 1) * pg.pageSize + index + 1,
-    },
-    {
-      title: 'Santri',
-      key: 'name',
-      sorter: (a, b) => (a.students?.name ?? '').localeCompare(b.students?.name ?? ''),
-      sortIcon,
-      render: (_, r) => (
-        <div style={{ minWidth: 0 }}>
-          <div
-            title={r.students?.name ?? undefined}
-            style={{
-              fontWeight: 600,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {r.students?.name ?? '—'}
-          </div>
-          <div
-            style={{
-              fontSize: 12,
-              color: token.colorTextTertiary,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {[r.students?.nis, r.students?.classes?.name].filter(Boolean).join(' · ') || '—'}
-          </div>
-        </div>
-      ),
-    },
-    {
-      title: 'Prestasi',
-      key: 'title',
-      sorter: (a, b) => a.title.localeCompare(b.title),
-      sortIcon,
-      render: (_, r) => {
-        const meta = ACHIEVEMENT_CATEGORY_META[r.category] ?? ACHIEVEMENT_CATEGORY_META.lainnya
-        return (
-          <div style={{ minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span
-                title={r.title}
-                style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-              >
-                {r.title}
-              </span>
-              {r.attachment_url && (
-                <Tooltip title="Buka lampiran">
-                  <a
-                    href={r.attachment_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label="Buka lampiran prestasi"
-                    style={{ flexShrink: 0 }}
-                  >
-                    <PaperClipOutlined />
-                  </a>
-                </Tooltip>
-              )}
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, marginTop: 2 }}>
-              <Tag
-                color={meta.color}
-                style={{
-                  marginInlineEnd: 0,
-                  flexShrink: 0,
-                  fontSize: 11,
-                  lineHeight: '16px',
-                  paddingInline: 6,
-                }}
-              >
-                {meta.label}
-              </Tag>
-              {r.organizer && (
-                <span
-                  title={r.organizer}
-                  style={{
-                    fontSize: 12,
-                    color: token.colorTextTertiary,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {r.organizer}
-                </span>
-              )}
-            </div>
-          </div>
-        )
-      },
-    },
-    {
-      title: 'Tingkat',
-      key: 'level',
-      width: 140,
-      sorter: (a, b) => levelRank(a.level) - levelRank(b.level),
-      sortIcon,
-      render: (_, r) => (
-        <div style={{ minWidth: 0 }}>
-          <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {r.level ? ACHIEVEMENT_LEVEL_LABEL[r.level] ?? r.level : '—'}
-          </div>
-          {r.rank && (
-            <div style={{ fontSize: 12, color: token.colorTextTertiary }}>Peringkat {r.rank}</div>
-          )}
-        </div>
-      ),
-    },
-    {
-      title: 'Tanggal',
-      dataIndex: 'achieved_at',
-      key: 'date',
-      width: 110,
-      sorter: (a, b) => a.achieved_at.localeCompare(b.achieved_at),
-      sortIcon,
-      render: (v: string) => dayjs(v).format('DD MMM YYYY'),
-    },
-    {
-      title: 'Aksi',
-      key: 'actions',
-      width: 108,
-      align: 'right',
-      render: (_, r) => (
-        <Space size={0}>
-          <Tooltip title="Lihat detail">
-            <Button
-              type="text"
-              aria-label="Lihat detail prestasi"
-              icon={<EyeOutlined />}
-              onClick={() => setDetailRow(r)}
-            />
-          </Tooltip>
-          {canWrite && (
-            <Tooltip title="Edit prestasi">
-              <Button
-                type="text"
-                aria-label="Edit prestasi"
-                icon={<EditOutlined />}
-                onClick={() => openEdit(r)}
-              />
-            </Tooltip>
-          )}
-          {canDelete && (
-            <Tooltip title="Arsipkan prestasi">
-              <Button
-                type="text"
-                aria-label="Arsipkan prestasi"
-                icon={<InboxOutlined />}
-                onClick={() => confirmArchive(r)}
-              />
-            </Tooltip>
-          )}
-        </Space>
-      ),
-    },
-  ]
+  const columns = useAchievementColumns({
+    page: pg.page,
+    pageSize: pg.pageSize,
+    canWrite,
+    canDelete,
+    onDetail: setDetailRow,
+    onEdit: openEdit,
+    onArchive: confirmArchive,
+  })
 
   const exportColumns: ExportColumn<Achievement>[] = [
     { header: 'NIS', value: (r) => r.students?.nis ?? '' },
@@ -337,6 +202,7 @@ export function AchievementTab({ active }: { active: boolean }) {
           value={rows.length}
           color="indigo"
           loading={recapQuery.isPending}
+          error={recapQuery.isError}
         />
         <StatChip
           icon={<StarOutlined />}
@@ -344,163 +210,107 @@ export function AchievementTab({ active }: { active: boolean }) {
           value={new Set(rows.map((r) => r.student_id)).size}
           color="emerald"
           loading={recapQuery.isPending}
+          error={recapQuery.isError}
         />
       </div>
 
       <Card style={{ borderColor: token.colorBorderSecondary }}>
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: 8,
-            alignItems: 'center',
-            paddingBottom: 14,
-            marginBottom: 14,
-            borderBottom: `1px dashed ${token.colorBorderSecondary}`,
-          }}
-        >
-          <Select
-            placeholder="Tahun ajaran"
-            allowClear
-            style={{ minWidth: 160 }}
-            value={academicYearId}
-            onChange={(v) => setView({ academicYearId: v ?? '', page: 1 })}
-            options={(yearsQuery.data ?? []).map((y) => ({ value: y.id, label: y.name }))}
-          />
-          <Select
-            placeholder="Semester"
-            allowClear
-            style={{ minWidth: 130 }}
-            value={semester}
-            onChange={(v) => setView({ semester: v ?? '', page: 1 })}
-            options={SEMESTER_OPTIONS}
-          />
-          <Select
-            placeholder="Kelas"
-            allowClear
-            showSearch
-            optionFilterProp="label"
-            style={{ minWidth: 160 }}
-            value={classId}
-            onChange={(v) => setView({ classId: v ?? '', page: 1 })}
-            options={(classesQuery.data ?? []).map((c) => ({ value: c.id, label: c.name }))}
-          />
-          <Select
-            placeholder="Jenis"
-            allowClear
-            style={{ minWidth: 130 }}
-            value={achievementType}
-            onChange={(v) => setView({ type: v ?? '', page: 1 })}
-            options={TYPE_OPTIONS}
-          />
-          <Input
-            allowClear
-            prefix={<SearchOutlined style={{ color: token.colorTextTertiary }} />}
-            placeholder="Cari nama, NIS, prestasi…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            style={{ flex: '1 1 220px', minWidth: 180 }}
-          />
-          <Button
-            icon={<ExportOutlined />}
-            disabled={rows.length === 0}
-            onClick={() => setExportOpen(true)}
-          >
-            Ekspor
-          </Button>
-          {canWrite && (
-            <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-              Tambah Prestasi
-            </Button>
-          )}
-        </div>
+        <AchievementToolbar
+          // `search` lokal menjaga input tetap responsif saat URL menunggu debounce.
+          filters={{ ...view, search }}
+          onSearchChange={setSearch}
+          onFilterChange={applyFilter}
+          onClearFilters={clearFilters}
+          years={yearOptions}
+          classes={classOptions}
+          yearsLoading={yearsQuery.isPending}
+          classesLoading={classesQuery.isPending}
+          showAdvanced={showAdvanced}
+          onToggleAdvanced={() => setShowAdvanced((value) => !value)}
+          exportDisabled={rows.length === 0}
+          onExport={() => setExportOpen(true)}
+          canWrite={canWrite}
+          onCreate={openCreate}
+        />
 
         {recapQuery.isError ? (
-          <Empty description="Gagal memuat rekap prestasi. Periksa koneksi lalu coba lagi.">
-            <Button onClick={() => void recapQuery.refetch()}>Coba lagi</Button>
-          </Empty>
-        ) : screens.md === false ? (
+          <Alert
+            type="error"
+            showIcon
+            style={{ marginBottom: 12, borderRadius: 10 }}
+            title="Gagal memuat rekap prestasi"
+            description={recapQuery.error?.message ?? 'Periksa koneksi lalu coba lagi.'}
+            action={
+              <Button size="small" danger onClick={() => void recapQuery.refetch()}>
+                Coba lagi
+              </Button>
+            }
+          />
+        ) : (
           <>
-            <div style={{ display: 'grid', gap: 10 }}>
-              {paginatedRows.map((r) => (
-                <Card key={r.id} style={{ borderColor: token.colorBorderSecondary }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: 600 }}>{r.students?.name ?? '—'}</div>
-                      <div style={{ fontSize: 12, color: token.colorTextTertiary }}>
-                        {r.students?.nis ?? '—'} · {r.students?.classes?.name ?? 'Tanpa kelas'}
-                      </div>
-                    </div>
-                    <Tag color={ACHIEVEMENT_CATEGORY_META[r.category]?.color ?? 'default'}>
-                      {ACHIEVEMENT_CATEGORY_META[r.category]?.label ?? r.category}
-                    </Tag>
-                  </div>
-                  <div style={{ marginTop: 8, fontSize: 13 }}>{r.title}</div>
-                  <div style={{ marginTop: 6, fontSize: 12, color: token.colorTextTertiary }}>
-                    {dayjs(r.achieved_at).format('DD MMM YYYY')}
-                    {r.level ? ` · ${ACHIEVEMENT_LEVEL_LABEL[r.level] ?? r.level}` : ''}
-                    {r.rank ? ` · ${r.rank}` : ''}
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 4, marginTop: 10 }}>
-                    <Button
-                      size="small"
-                      type="text"
-                      icon={<EyeOutlined />}
-                      onClick={() => setDetailRow(r)}
-                    >
-                      Detail
-                    </Button>
-                    {canWrite && (
-                      <Button
-                        size="small"
-                        type="text"
-                        icon={<EditOutlined />}
-                        onClick={() => openEdit(r)}
-                      >
-                        Edit
-                      </Button>
-                    )}
-                    {canDelete && (
-                      <Button
-                        size="small"
-                        type="text"
-                        icon={<InboxOutlined />}
-                        onClick={() => confirmArchive(r)}
-                      >
-                        Arsip
-                      </Button>
-                    )}
-                  </div>
-                </Card>
-              ))}
-            </div>
-            {rows.length > pg.pageSize && (
-              <Pagination
-                simple
-                current={pg.page}
+            {isTruncated && (
+              <Alert
+                type="warning"
+                showIcon
+                style={{ marginBottom: 12, borderRadius: 10 }}
+                title={`Menampilkan ${ACHIEVEMENT_RECAP_LIMIT.toLocaleString('id')} prestasi terbaru`}
+                description="Rekap dibatasi 1.000 baris. Persempit tahun ajaran, kelas, kategori, atau tingkat untuk melihat sisanya."
+              />
+            )}
+
+            {screens.md === false ? (
+              <AchievementCards
+                rows={paginatedRows}
+                loading={recapQuery.isPending}
+                page={pg.page}
                 pageSize={pg.pageSize}
                 total={rows.length}
-                onChange={(page) => pg.setPage(page)}
-                style={{ display: 'flex', justifyContent: 'center', marginTop: 14 }}
+                onPageChange={pg.setPage}
+                canWrite={canWrite}
+                canDelete={canDelete}
+                hasActiveFilters={hasActiveFilters}
+                onDetail={setDetailRow}
+                onEdit={openEdit}
+                onArchive={confirmArchive}
+                onReset={clearFilters}
+                onCreate={openCreate}
+              />
+            ) : (
+              <Table<Achievement>
+                rowKey="id"
+                className="students-table"
+                columns={columns}
+                dataSource={rows}
+                loading={recapQuery.isPending}
+                pagination={pg.pagination}
+                showSorterTooltip={false}
+                tableLayout="fixed"
+                onChange={(_pagination, _filters, _sorter, extra) => {
+                  if (extra.action === 'sort') pg.reset()
+                }}
+                locale={{
+                  emptyText: (
+                    <Empty
+                      image={Empty.PRESENTED_IMAGE_SIMPLE}
+                      description={
+                        hasActiveFilters
+                          ? 'Tidak ada prestasi yang cocok dengan filter'
+                          : 'Belum ada prestasi'
+                      }
+                    >
+                      {hasActiveFilters ? (
+                        <Button onClick={clearFilters}>Reset filter</Button>
+                      ) : canWrite ? (
+                        <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+                          Tambah Prestasi
+                        </Button>
+                      ) : undefined}
+                    </Empty>
+                  ),
+                }}
               />
             )}
           </>
-        ) : (
-          <Table<Achievement>
-            rowKey="id"
-            className="students-table"
-            columns={columns}
-            dataSource={rows}
-            loading={recapQuery.isPending}
-            pagination={pg.pagination}
-            showSorterTooltip={false}
-            tableLayout="fixed"
-            onChange={(_pagination, _filters, _sorter, extra) => {
-              if (extra.action === 'sort') pg.reset()
-            }}
-            scroll={{ x: true }}
-            locale={{ emptyText: <Empty description="Tidak ada prestasi untuk filter ini" /> }}
-          />
         )}
       </Card>
 
@@ -524,12 +334,9 @@ export function AchievementTab({ active }: { active: boolean }) {
 
       {formOpen && (
         <AchievementModal
-          saving={save.isPending}
+          saving={save.isPending || saveMany.isPending}
           initial={editing}
-          onClose={() => {
-            setFormOpen(false)
-            setEditing(null)
-          }}
+          onClose={closeForm}
           studentSlot={
             <StudentSelect
               value={studentId}
@@ -549,28 +356,74 @@ export function AchievementTab({ active }: { active: boolean }) {
               placeholder="Pilih santri untuk prestasi ini"
             />
           }
-          onSubmit={(value) => {
+          groupSlot={
+            <StudentMultiSelect
+              value={groupIds}
+              onChange={setGroupIds}
+              placeholder="Cari dan pilih anggota kelompok"
+            />
+          }
+          groupCount={groupIds.length}
+          validateSelection={(mode) => {
+            if (mode === 'group') {
+              return groupIds.length > 0 ? null : 'Pilih minimal satu santri untuk kelompok'
+            }
+            return studentId ? null : 'Pilih santri terlebih dahulu'
+          }}
+          onSubmit={(value, mode) => {
+            const shared = {
+              ...value,
+              academic_year_id: editing ? editing.academic_year_id : academicYearId ?? null,
+              semester: editing ? editing.semester : semester ?? null,
+            }
+
+            if (editing) {
+              if (!studentId) {
+                message.warning('Pilih santri terlebih dahulu')
+                return
+              }
+              save.mutate(
+                { id: editing.id, value: { ...shared, student_id: studentId } },
+                {
+                  onSuccess: () => {
+                    message.success('Prestasi diperbarui')
+                    closeForm()
+                  },
+                  // Sejak tahun ajaran dikunci ikut membekukan `student_achievements`,
+                  // simpan bisa ditolak. Tanpa pesan, pengguna mengira tersimpan.
+                  onError: (err: Error) => message.error(err.message || 'Gagal menyimpan prestasi'),
+                },
+              )
+              return
+            }
+
+            if (mode === 'group') {
+              if (groupIds.length === 0) return
+              const count = groupIds.length
+              saveMany.mutate(
+                groupIds.map((id) => ({ ...shared, student_id: id })),
+                {
+                  onSuccess: () => {
+                    message.success(`Prestasi dicatat untuk ${count} santri`)
+                    closeForm()
+                  },
+                  onError: (err: Error) => message.error(err.message || 'Gagal menyimpan prestasi'),
+                },
+              )
+              return
+            }
+
             if (!studentId) {
               message.warning('Pilih santri terlebih dahulu')
               return
             }
             save.mutate(
-              {
-                id: editing?.id,
-                value: {
-                  ...value,
-                  student_id: studentId,
-                  academic_year_id: editing ? editing.academic_year_id : academicYearId ?? null,
-                  semester: editing ? editing.semester : semester ?? null,
-                },
-              },
+              { value: { ...shared, student_id: studentId } },
               {
                 onSuccess: () => {
-                  setFormOpen(false)
-                  setEditing(null)
+                  message.success('Prestasi disimpan')
+                  closeForm()
                 },
-                // Sejak tahun ajaran dikunci ikut membekukan `student_achievements`,
-                // simpan bisa ditolak. Tanpa pesan, pengguna mengira tersimpan.
                 onError: (err: Error) => message.error(err.message || 'Gagal menyimpan prestasi'),
               },
             )

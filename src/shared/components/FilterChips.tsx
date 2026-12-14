@@ -20,10 +20,13 @@ export function FilterChips({
   chips,
   marginTop,
   marginBottom,
+  onClearAll,
 }: {
   chips: FilterChip[]
   marginTop?: number
   marginBottom?: number
+  /** Tampilkan tombol "Reset semua" bila ada lebih dari satu filter aktif. */
+  onClearAll?: () => void
 }) {
   const { token } = theme.useToken()
   if (chips.length === 0) return null
@@ -65,6 +68,28 @@ export function FilterChips({
           <CloseOutlined aria-hidden="true" style={{ fontSize: 11, opacity: 0.65 }} />
         </button>
       ))}
+      {onClearAll && (
+        <button
+          type="button"
+          onClick={onClearAll}
+          aria-label="Hapus semua filter"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            minHeight: 44,
+            padding: '0 8px',
+            border: 'none',
+            background: 'transparent',
+            color: token.colorPrimary,
+            fontFamily: 'inherit',
+            fontSize: 13,
+            fontWeight: 500,
+            cursor: 'pointer',
+          }}
+        >
+          Reset semua
+        </button>
+      )}
     </motion.div>
   )
 }

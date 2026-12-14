@@ -7,7 +7,7 @@ export interface ScholarshipsView {
   page: number
 }
 
-export const SCHOLARSHIPS_VIEW_PARAMS = ['q', 'beasiswa_jenis', 'bHal'] as const
+export const SCHOLARSHIPS_VIEW_PARAMS = ['beasiswa_q', 'beasiswa_jenis', 'bHal'] as const
 
 const TYPE_VALUES: readonly string[] = ['internal', 'eksternal']
 
@@ -21,7 +21,7 @@ export const SCHOLARSHIPS_CODEC: UrlViewCodec<ScholarshipsView> = {
     const page = Number(params.get('bHal') ?? '1')
     const type = params.get('beasiswa_jenis') ?? ''
     return {
-      search: params.get('q') ?? '',
+      search: params.get('beasiswa_q') ?? '',
       type: TYPE_VALUES.includes(type) ? type : '',
       page: Number.isFinite(page) && page > 0 ? page : 1,
     }
@@ -32,7 +32,7 @@ export const SCHOLARSHIPS_CODEC: UrlViewCodec<ScholarshipsView> = {
       if (value) next.set(key, value)
       else next.delete(key)
     }
-    setOrDelete('q', view.search)
+    setOrDelete('beasiswa_q', view.search)
     setOrDelete('beasiswa_jenis', view.type)
     setOrDelete('bHal', view.page > 1 ? String(view.page) : '')
     return next

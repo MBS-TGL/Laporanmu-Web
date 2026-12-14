@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   createAchievement,
+  createAchievements,
   createKaihItem,
   deleteAchievement,
   deleteCareJournal,
@@ -201,7 +202,8 @@ export function useAchievementRecap(
       filters.semester ?? 'all',
       filters.classId ?? 'all',
       filters.achievementType ?? 'all',
-      filters.search ?? '',
+      filters.category ?? 'all',
+      filters.level ?? 'all',
     ] as const,
     queryFn: () => fetchAchievementRecap(filters),
     enabled,
@@ -216,6 +218,18 @@ export function useSaveAchievement(studentId: string | undefined) {
       id ? updateAchievement(id, value) : createAchievement(value),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['achievements', studentId ?? ''] })
+      void qc.invalidateQueries({ queryKey: ['achievement-recap'] })
+    },
+  })
+}
+
+/** Catat satu prestasi untuk banyak santri sekaligus (lomba beregu/kelompok). */
+export function useSaveAchievements() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (values: AchievementUpsert[]) => createAchievements(values),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['achievements'] })
       void qc.invalidateQueries({ queryKey: ['achievement-recap'] })
     },
   })

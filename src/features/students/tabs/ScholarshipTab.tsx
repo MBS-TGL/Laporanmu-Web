@@ -225,7 +225,9 @@ export function ScholarshipTab() {
     {
       title: 'Aksi',
       key: 'actions',
-      width: 108,
+      // Tiga tombol ikon 32px + padding sel 16px kiri-kanan = 128px. Lebih
+      // sempit dari ini membuat isi sel meluber ke kanan melewati kartu.
+      width: 132,
       align: 'right',
       render: (_, row) => (
         <Space size={0}>
