@@ -11,6 +11,7 @@ import {
   fetchExistingStudentCodes,
   fetchStudentGuardians,
   fetchStudentEnrollments,
+  fetchStudentRoster,
   fetchStudentStats,
   fetchStudents,
   generateStudentPins,
@@ -157,6 +158,16 @@ export function useStudents(filters: StudentFilters, options?: { enabled?: boole
     queryFn: () => fetchStudents(filters),
     enabled: options?.enabled ?? true,
     staleTime: 1000 * 60 * 30, // A7: 30 menit
+  })
+}
+
+/** Roster ringan untuk pencocokan impor; hanya dimuat saat modal impor terbuka. */
+export function useStudentRoster(enabled: boolean) {
+  return useQuery({
+    queryKey: ['students', 'roster'],
+    queryFn: fetchStudentRoster,
+    enabled,
+    staleTime: 1000 * 60 * 5,
   })
 }
 
