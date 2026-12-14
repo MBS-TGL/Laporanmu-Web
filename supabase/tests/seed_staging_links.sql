@@ -52,16 +52,17 @@ begin
     returning id into v_class;
   end if;
 
-  -- Santri (minimal dua agar daftar tidak kosong)
-  insert into public.students (registration_code, pin, name, gender, status, class_id)
-  select 'UJI-001', '123456', 'UJI Santri Satu', 'L', 'active', v_class
+  -- Santri (minimal dua agar daftar tidak kosong).
+  -- PIN TIDAK ada di students; sejak 0066 disimpan di student_pins.
+  insert into public.students (registration_code, name, gender, status, class_id)
+  select 'UJI-001', 'UJI Santri Satu', 'L', 'active', v_class
    where not exists (
      select 1 from public.students s
       where s.registration_code = 'UJI-001' and s.deleted_at is null
    );
 
-  insert into public.students (registration_code, pin, name, gender, status, class_id)
-  select 'UJI-002', '123456', 'UJI Santri Dua', 'P', 'active', v_class
+  insert into public.students (registration_code, name, gender, status, class_id)
+  select 'UJI-002', 'UJI Santri Dua', 'P', 'active', v_class
    where not exists (
      select 1 from public.students s
       where s.registration_code = 'UJI-002' and s.deleted_at is null
@@ -71,6 +72,13 @@ begin
     from public.students
    where registration_code = 'UJI-001' and deleted_at is null
    limit 1;
+
+  -- PIN portal (tabel terpisah sejak 0066).
+  if to_regclass('public.student_pins') is not null then
+    insert into public.student_pins (student_id, pin)
+    values (v_student, '123456')
+    on conflict (student_id) do nothing;
+  end if;
 
   -- Mapel
   select id into v_subject
