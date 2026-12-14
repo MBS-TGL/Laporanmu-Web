@@ -3,14 +3,10 @@ import {
   App,
   Button,
   Card,
-  DatePicker,
   Empty,
-  Form,
   Grid,
   Input,
-  InputNumber,
   Segmented,
-  Select,
   Space,
   Table,
   Tag,
@@ -27,13 +23,11 @@ import {
   SearchOutlined,
   TeamOutlined,
 } from '@ant-design/icons'
-import dayjs, { type Dayjs } from 'dayjs'
-import { AppModal } from '../../../shared/components/AppModal'
+import dayjs from 'dayjs'
 import { CardList, CardRow } from '../../../shared/components/CardList'
 import { ClassChip } from '../../../shared/components/ClassChip'
 import { SortIcon } from '../../../shared/components/SortIcon'
 import { StatChip } from '../../../shared/components/StatChip'
-import { StudentSelect } from '../../../shared/components/StudentSelect'
 import { usePermissions } from '../../../shared/hooks/useProfile'
 import { useTablePagination } from '../../../shared/hooks/useTablePagination'
 import { useSearchField, useUrlView } from '../../../shared/view/useUrlView'
@@ -47,25 +41,8 @@ import {
   type ScholarshipUpsert,
 } from '../scholarship'
 import { ScholarshipDrawer } from '../components/ScholarshipDrawer'
-import {
-  BENEFIT_OPTIONS,
-  TARGET_OPTIONS,
-  benefitText,
-  type BenefitKind,
-  type DiscountTarget,
-} from '../scholarshipMeta'
-
-interface FormState {
-  student_id?: string
-  name: string
-  type: Scholarship['type']
-  amount: number
-  benefit_kind: BenefitKind
-  discount_target: DiscountTarget
-  period_start: Dayjs
-  period_end?: Dayjs
-  note?: string
-}
+import { ScholarshipModal } from '../components/ScholarshipModal'
+import { benefitText } from '../scholarshipMeta'
 
 const TYPE_FILTERS = [
   { label: 'Semua', value: '' },
@@ -91,8 +68,6 @@ export function ScholarshipTab() {
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<Scholarship | null>(null)
   const [detailRow, setDetailRow] = useState<Scholarship | null>(null)
-  const [form] = Form.useForm<FormState>()
-  const benefitKind = Form.useWatch('benefit_kind', form)
 
   // Filter hidup di URL (docs/UI-PATTERN.md §11) agar tautan bisa dibagikan.
   const { view, setView } = useUrlView(SCHOLARSHIPS_CODEC, {
@@ -131,7 +106,6 @@ export function ScholarshipTab() {
   const closeModal = () => {
     setOpen(false)
     setEditing(null)
-    form.resetFields()
   }
 
   const archiveRow = (row: Scholarship) => {
@@ -264,29 +238,16 @@ export function ScholarshipTab() {
     },
   ]
 
-  const submit = async () => {
-    const values = await form.validateFields()
-    const full = values.benefit_kind === 'full'
-    const payload: ScholarshipUpsert = {
-      student_id: values.student_id as string,
-      name: values.name,
-      type: values.type,
-      amount: full ? 0 : values.amount,
-      benefit_kind: values.benefit_kind,
-      discount_target: full ? 'all' : values.discount_target,
-      period_start: values.period_start.format('YYYY-MM-DD'),
-      period_end: values.period_end?.format('YYYY-MM-DD'),
-      note: values.note,
-    }
+  const submit = (values: ScholarshipUpsert) => {
     const onSuccess = () => {
       message.success(editing ? 'Beasiswa diperbarui' : 'Beasiswa dicatat')
       closeModal()
     }
     const onError = (err: Error) => message.error(err.message || 'Gagal menyimpan beasiswa')
     if (editing) {
-      updateMutation.mutate({ id: editing.id, values: payload }, { onSuccess, onError })
+      updateMutation.mutate({ id: editing.id, values }, { onSuccess, onError })
     } else {
-      createMutation.mutate(payload, { onSuccess, onError })
+      createMutation.mutate(values, { onSuccess, onError })
     }
   }
 
@@ -294,26 +255,6 @@ export function ScholarshipTab() {
   const recipients = new Set(rows.map((row) => row.student_id)).size
   const emptyText = search || typeFilter ? 'Tidak ada yang cocok' : 'Belum ada beasiswa'
   const saving = createMutation.isPending || updateMutation.isPending
-
-  // Form di-remount per baris edit agar nilai awal ikut baris yang dipilih.
-  const formInitialValues: Partial<FormState> = editing
-    ? {
-        student_id: editing.student_id,
-        name: editing.name,
-        type: editing.type,
-        amount: editing.amount,
-        benefit_kind: editing.benefit_kind,
-        discount_target: editing.discount_target,
-        period_start: dayjs(editing.period_start),
-        period_end: editing.period_end ? dayjs(editing.period_end) : undefined,
-        note: editing.note ?? undefined,
-      }
-    : {
-        type: 'internal',
-        benefit_kind: 'nominal',
-        discount_target: 'all',
-        period_start: dayjs(),
-      }
 
   return (
     <div>
@@ -455,96 +396,14 @@ export function ScholarshipTab() {
         )}
       </Card>
 
-      <AppModal
-        title={editing ? 'Edit Beasiswa' : 'Tambah Beasiswa'}
-        subtitle="Catat sumber, bentuk bantuan, dan masa berlaku"
-        icon={editing ? <EditOutlined /> : <PlusOutlined />}
-        open={open}
-        onCancel={closeModal}
-        onOk={() => void submit()}
-        okText="Simpan"
-        cancelText="Batal"
-        confirmLoading={saving}
-        destroyOnHidden
-      >
-        <Form
-          key={editing?.id ?? 'new'}
-          form={form}
-          layout="vertical"
-          initialValues={formInitialValues}
-        >
-          <Form.Item
-            name="student_id"
-            label="Santri"
-            rules={[{ required: true, message: 'Pilih santri' }]}
-          >
-            <StudentSelect
-              initialOptions={
-                editing
-                  ? [{ value: editing.student_id, label: editing.student?.name ?? 'Santri' }]
-                  : undefined
-              }
-            />
-          </Form.Item>
-          <Form.Item
-            name="name"
-            label="Nama beasiswa"
-            rules={[{ required: true, message: 'Isi nama' }]}
-          >
-            <Input maxLength={120} />
-          </Form.Item>
-          <Form.Item name="type" label="Jenis" rules={[{ required: true }]}>
-            <Select
-              options={[
-                { value: 'internal', label: 'Internal' },
-                { value: 'eksternal', label: 'Eksternal' },
-              ]}
-            />
-          </Form.Item>
-          <Form.Item name="benefit_kind" label="Bentuk bantuan" rules={[{ required: true }]}>
-            <Segmented block options={BENEFIT_OPTIONS} />
-          </Form.Item>
-          {benefitKind !== 'full' && (
-            <>
-              {benefitKind === 'percent' ? (
-                <Form.Item
-                  name="amount"
-                  label="Persentase (%)"
-                  rules={[
-                    { required: true, message: 'Isi persentase' },
-                    { type: 'number', min: 1, max: 100, message: 'Isi 1 sampai 100' },
-                  ]}
-                >
-                  <InputNumber min={1} max={100} style={{ width: '100%' }} />
-                </Form.Item>
-              ) : (
-                <Form.Item
-                  name="amount"
-                  label="Nominal (Rp)"
-                  rules={[
-                    { required: true, message: 'Isi nominal' },
-                    { type: 'number', min: 1, message: 'Nominal harus lebih dari 0' },
-                  ]}
-                >
-                  <InputNumber min={1} style={{ width: '100%' }} />
-                </Form.Item>
-              )}
-              <Form.Item name="discount_target" label="Berlaku untuk" rules={[{ required: true }]}>
-                <Select options={TARGET_OPTIONS} />
-              </Form.Item>
-            </>
-          )}
-          <Form.Item name="period_start" label="Mulai" rules={[{ required: true }]}>
-            <DatePicker format="DD-MM-YYYY" style={{ width: '100%' }} />
-          </Form.Item>
-          <Form.Item name="period_end" label="Selesai">
-            <DatePicker format="DD-MM-YYYY" style={{ width: '100%' }} />
-          </Form.Item>
-          <Form.Item name="note" label="Catatan">
-            <Input.TextArea rows={2} maxLength={300} />
-          </Form.Item>
-        </Form>
-      </AppModal>
+      {open && (
+        <ScholarshipModal
+          editing={editing}
+          saving={saving}
+          onClose={closeModal}
+          onSubmit={submit}
+        />
+      )}
 
       <ScholarshipDrawer
         scholarship={detailRow}

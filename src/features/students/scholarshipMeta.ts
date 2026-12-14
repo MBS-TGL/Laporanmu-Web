@@ -37,3 +37,21 @@ export function benefitText(row: BenefitFields): string {
   }
   return `${rupiah(row.amount)} untuk ${target}`
 }
+
+/**
+ * Angka bantuan tanpa cakupan, untuk ringkasan form. Cakupan dipisah agar
+ * ringkasan bisa menampilkan dua baris: "Bantuan" dan "Cakupan".
+ */
+export function benefitAmountText(row: BenefitFields): string {
+  if (row.benefit_kind === 'full') return 'Gratis semua'
+  if (row.benefit_kind === 'percent') return `${percent(row.amount)}%`
+  return rupiah(row.amount)
+}
+
+/** Cakupan biaya yang dipotong, untuk ringkasan form. */
+export function benefitScopeText(
+  row: Pick<BenefitFields, 'benefit_kind' | 'discount_target'>,
+): string {
+  if (row.benefit_kind === 'full') return 'Semua biaya'
+  return row.discount_target === 'spp' ? 'SPP' : 'Semua biaya'
+}
