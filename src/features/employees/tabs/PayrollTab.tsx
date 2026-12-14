@@ -284,6 +284,7 @@ export function PayrollTab() {
             {selectedRun.status === 'final' ? 'Final' : 'Draf'}
           </Tag>
         )}
+        {selectedRun?.rkas?.label && <Tag color="blue">{selectedRun.rkas.label}</Tag>}
         {canWrite && selectedRun && !isLocked && (
           <Button type="primary" icon={<PlusOutlined />} onClick={() => setItemOpen(true)}>
             Catat Gaji

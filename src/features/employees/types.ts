@@ -248,6 +248,7 @@ export interface PayrollRun {
   note: string | null
   finalized_at: string | null
   rkas_item_id: string | null
+  rkas?: { label: string } | null
 }
 
 export interface PayrollRunFormValues {

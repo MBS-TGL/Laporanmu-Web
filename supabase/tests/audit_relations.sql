@@ -88,6 +88,18 @@ with findings as (
    where deleted_at is null and status = 'open'
      and reported_at < current_date - 7
   union all
+  select 'PERINGATAN', 'Materi berkelas+mapel tanpa class_subject',
+         count(*) from public.lms_materials
+   where kind in ('materi', 'tugas', 'referensi')
+     and deleted_at is null
+     and class_id is not null and subject_id is not null
+     and class_subject_id is null
+  union all
+  select 'PERINGATAN', 'Profil dengan role tanpa baris roles',
+         (select count(*) from public.profiles p
+           left join public.roles r on r.key = p.role
+          where p.role is not null and r.key is null)
+  union all
   select 'PERINGATAN', 'Pembayaran pada kewajiban terhapus',
          (select count(*) from public.spp_payments p
            join public.spp_obligations o on o.id = p.obligation_id
@@ -116,6 +128,18 @@ coverage as (
   select 'Denda lunas punya metode',
          count(*) filter (where fine_method is not null), count(*)
     from public.book_loans where fine_paid
+  union all
+  select 'Materi tertaut kelas-mapel',
+         count(*) filter (where class_subject_id is not null), count(*)
+    from public.lms_materials where deleted_at is null
+  union all
+  select 'Periode payroll bertaut RKAS',
+         count(*) filter (where rkas_item_id is not null), count(*)
+    from public.payroll_runs where deleted_at is null
+  union all
+  select 'Profil punya baris role',
+         count(*) filter (where r.key is not null), count(*)
+    from public.profiles p left join public.roles r on r.key = p.role
 )
 select bagian,
        level,

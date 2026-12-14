@@ -9,6 +9,11 @@ delete from public.exam_schedules where title like 'UJI-%';
 delete from public.cbt_exams where title like 'UJI-%';
 delete from public.lms_materials where title like 'UJI-%';
 
+delete from public.payroll_items where note like 'UJI-%';
+delete from public.payroll_runs where note like 'UJI-%';
+delete from public.rkas_items where label like 'UJI-%';
+delete from public.employees where name like 'UJI-%';
+
 delete from public.book_loans l
  using public.books b
  where l.book_id = b.id and b.title like 'UJI-%';

@@ -26,6 +26,9 @@ declare
   v_component uuid;
   v_request uuid;
   v_book uuid;
+  v_employee uuid;
+  v_rkas uuid;
+  v_run uuid;
   v_period text := to_char(current_date, 'YYYY-MM');
 begin
   -- Tahun ajaran
@@ -182,6 +185,49 @@ begin
       (v_request, 'UJI-Tinta Printer', 'ATK', 2, 120000, 240000);
   end if;
 
+  -- Pegawai + RKAS + payroll final (menguji payroll → RKAS)
+  select id into v_employee
+    from public.employees
+   where name = 'UJI-Pegawai' and deleted_at is null
+   limit 1;
+  if v_employee is null then
+    insert into public.employees (name)
+    values ('UJI-Pegawai')
+    returning id into v_employee;
+  end if;
+
+  select id into v_rkas
+    from public.rkas_items
+   where label = 'UJI-RKAS Gaji' and deleted_at is null
+   limit 1;
+  if v_rkas is null then
+    insert into public.rkas_items (
+      academic_year_id, category, label, planned_amount, realized_amount, started_at
+    ) values (v_year, 'pegawai', 'UJI-RKAS Gaji', 5000000, 0, current_date)
+    returning id into v_rkas;
+  end if;
+
+  select id into v_run
+    from public.payroll_runs
+   where note = 'UJI-Payroll' and deleted_at is null
+   limit 1;
+  if v_run is null then
+    insert into public.payroll_runs (
+      academic_year_id, period_start, period_end, rkas_item_id, note, status
+    ) values (v_year, current_date, current_date, v_rkas, 'UJI-Payroll', 'draft')
+    returning id into v_run;
+
+    insert into public.payroll_items (
+      academic_year_id, employee_id, run_id, period_start,
+      base_amount, allowances, deductions, note
+    ) values (
+      v_year, v_employee, v_run, current_date, 1000000, 200000, 50000, 'UJI-Komponen gaji'
+    );
+
+    -- Finalisasi lewat UPDATE agar trigger realisasi RKAS ikut berjalan.
+    update public.payroll_runs set status = 'final' where id = v_run;
+  end if;
+
   -- Buku + peminjaman dengan denda belum lunas
   select id into v_book
     from public.books
@@ -224,4 +270,11 @@ select 'kewajiban bertahun ajaran', count(*) filter (where academic_year_id is n
   from public.spp_obligations where deleted_at is null
 union all
 select 'denda lunas bermetode', count(*) filter (where fine_method is not null), count(*)
-  from public.book_loans where fine_paid;
+  from public.book_loans where fine_paid
+union all
+select 'materi tertaut kelas-mapel', count(*) filter (where class_subject_id is not null), count(*)
+  from public.lms_materials where deleted_at is null
+union all
+select 'perawatan/pengadaan/payroll UJI',
+       (select count(*) from public.payroll_runs where note = 'UJI-Payroll'),
+       (select count(*) from public.procurement_requests where title = 'UJI-Pengadaan');

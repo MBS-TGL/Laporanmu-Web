@@ -16,9 +16,11 @@ File hidup untuk agent: catat **keputusan arsitektur** (dengan tanggal), **gotch
 - **Struktur**: toolbar diekstrak ke `AchievementToolbar`, kartu ponsel ke `AchievementCards`, dan kolom tabel ke `useAchievementColumns`; `AchievementTab` tinggal orkestrasi.
 - **Validasi**: `validateSelection` dipanggil sebelum unggah lampiran, jadi berkas tidak terunggah saat penerima prestasi belum dipilih. Simpan kelompok menampilkan "Prestasi dicatat untuk N santri".
 - **Peringkat**: input bebas diganti `AutoComplete` preset Juara 1-3/Harapan/Finalis; teks bebas tetap boleh.
+- **Impor**: toolbar punya tombol Impor (khusus `canWrite`) memakai `ImportWizard`. Format **satu baris per santri**: NIS atau Kode Registrasi, Nama Prestasi, Kategori, Jenis, Tingkat, Peringkat, Tanggal, Semester, Penyelenggara, Catatan. `achievementImportParse.ts` murni (8 test) menormalkan label, mencocokkan roster via `fetchStudentRoster` (berhalaman, NIS + kode + kelas), dan menandai duplikat `santri|judul|tanggal`. Tahun ajaran tidak dikirim: trigger `guard_year` menurunkannya dari `achieved_at`; semester hanya diisi bila kolomnya ada.
+- **Ikon konsistensi**: tombol "Lainnya" memakai `SlidersOutlined`, sama dengan Santri Aktif dan halaman data lain (bukan `FilterOutlined`).
 - **Asisten AI**: entri `rekap-prestasi` ditambahkan ke `aiKnowledge.ts` agar pertanyaan soal input beregu diarahkan ke tab yang benar.
 - **Batas**: anggota kelompok tidak punya `group_id`; mengedit satu baris tidak memperbarui baris anggota lain. Kalau kebutuhan itu muncul, perlu kolom group + migrasi, jangan menebak dari judul/tanggal.
-- **Verifikasi**: `tsc -b` bersih, eslint 0 pada file tersentuh, `AchievementModal.test.tsx` 3/3, `AchievementToolbar.test.tsx` 3/3, `achievementsView.test.ts` 6/6, `aiKnowledge.test.ts` 6/6, `StudentsPage.test.tsx` 5/5. Verifikasi visual di balik login belum dijalankan; `localhost:5174` mengarah ke halaman masuk.
+- **Verifikasi**: `tsc -b` bersih, eslint 0 pada file tersentuh, `AchievementModal.test.tsx` 3/3, `AchievementToolbar.test.tsx` 3/3, `achievementImportParse.test.ts` 8/8, `achievementsView.test.ts` 6/6, `aiKnowledge.test.ts` 6/6, `StudentsPage.test.tsx` 5/5. Verifikasi visual di balik login belum dijalankan; `localhost:5174` mengarah ke halaman masuk.
 
 ### 2026-12-13: Halaman Santri — tiga bug deep-link/state kosong + peta tab yang dijaga
 
@@ -3306,5 +3308,11 @@ kini punya penjaga otomatis yang diuji dengan menyuntikkan kembali bug aslinya.
 - **Modal Prestasi**: diubah dari input lepas menjadi AntD Form `layout="vertical"` dengan label (Santri, Nama prestasi, Kategori, Jenis, Tingkat, Peringkat, Penyelenggara, Tanggal, Lampiran, Catatan). Grid dua kolom di desktop, satu kolom di mobile.
 - **Lampiran**: kini `Upload` (JPG/PNG/WebP/PDF, maks 5 MB) ke bucket publik `achievement-files` (migrasi `0159`), URL disimpan tetap di `student_achievements.attachment_url`. Lampiran lama tampil sebagai file terpilih saat edit; hapus = kosongkan URL. `student_achievements.attachment_url` masuk `MEDIA_REF_SOURCES`.
 - **Verifikasi**: `tsc` bersih, eslint bersih, **162 tes** students lulus, `vite build` sukses.
+
+### 2026-12-08 — Seed/audit tautan baru + tampilan RKAS
+- **Seed**: menambah pegawai UJI, RKAS "UJI-RKAS Gaji", payroll run final dengan satu komponen; finalisasi lewat UPDATE agar trigger 0160 menambah realisasi (Rp1.150.000). Idempoten, dibersihkan oleh cleanup.
+- **Audit**: PERINGATAN baru untuk materi berkelas+mapel tanpa `class_subject_id` dan profil ber-role tanpa baris `roles`; CAKUPAN baru untuk materi tertaut kelas-mapel, periode payroll bertaut RKAS, dan profil punya baris role.
+- **Tampilan**: tag mata anggaran RKAS muncul di toolbar Payroll untuk periode terpilih.
+- **Verifikasi**: `tsc` bersih, **377 tes** (employees, students, shared) lulus, `vite build` sukses.
 
 
