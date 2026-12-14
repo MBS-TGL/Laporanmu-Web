@@ -73,11 +73,19 @@ begin
    where registration_code = 'UJI-001' and deleted_at is null
    limit 1;
 
-  -- PIN portal (tabel terpisah sejak 0066).
-  if to_regclass('public.student_pins') is not null then
-    insert into public.student_pins (student_id, pin)
-    values (v_student, '123456')
-    on conflict (student_id) do nothing;
+  -- PIN portal (tabel terpisah sejak 0066). Sebagian instalasi punya
+  -- bentuk tabel berbeda, jadi hanya menulis bila kolom `pin` benar-benar ada.
+  if to_regclass('public.student_pins') is not null
+     and exists (
+       select 1 from information_schema.columns
+        where table_schema = 'public'
+          and table_name = 'student_pins'
+          and column_name = 'pin'
+     ) then
+    execute 'insert into public.student_pins (student_id, pin) values ($1, $2) on conflict (student_id) do nothing'
+      using v_student, '123456';
+  else
+    raise notice 'Seed: PIN portal dilewati (student_pins tanpa kolom pin / tabel tidak ada)';
   end if;
 
   -- Mapel
