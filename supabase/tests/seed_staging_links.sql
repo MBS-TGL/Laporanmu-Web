@@ -36,8 +36,8 @@ begin
    limit 1;
 
   if v_year is null then
-    insert into public.academic_years (name, semester, start_date, end_date, is_active)
-    values ('UJI-Tahun Berjalan', 'Odd', current_date, current_date + 180, true)
+    insert into public.academic_years (name, start_date, end_date, is_active)
+    values ('UJI-Tahun Berjalan', current_date, current_date + 180, true)
     returning id into v_year;
   end if;
 
@@ -54,15 +54,15 @@ begin
 
   -- Santri (minimal dua agar daftar tidak kosong).
   -- PIN TIDAK ada di students; sejak 0066 disimpan di student_pins.
-  insert into public.students (registration_code, name, gender, status, class_id)
-  select 'UJI-001', 'UJI Santri Satu', 'L', 'active', v_class
+  insert into public.students (registration_code, name, gender, class_id)
+  select 'UJI-001', 'UJI Santri Satu', 'L', v_class
    where not exists (
      select 1 from public.students s
       where s.registration_code = 'UJI-001' and s.deleted_at is null
    );
 
-  insert into public.students (registration_code, name, gender, status, class_id)
-  select 'UJI-002', 'UJI Santri Dua', 'P', 'active', v_class
+  insert into public.students (registration_code, name, gender, class_id)
+  select 'UJI-002', 'UJI Santri Dua', 'P', v_class
    where not exists (
      select 1 from public.students s
       where s.registration_code = 'UJI-002' and s.deleted_at is null
