@@ -1,5 +1,6 @@
-import { Button, Empty, Space, Tag, theme } from 'antd'
-import { CopyOutlined } from '@ant-design/icons'
+import { Button, Checkbox, Tag, Tooltip } from 'antd'
+import { CopyOutlined, ExclamationCircleOutlined } from '@ant-design/icons'
+import { CardList, CardRow } from '../../../shared/components/CardList'
 import { ClassChip } from '../../../shared/components/ClassChip'
 import { StudentName } from '../../../shared/components/StudentName'
 import { WhatsAppButton } from '../../../shared/components/WhatsAppButton'
@@ -9,53 +10,114 @@ interface FamilyCard {
   name: string
   relations: string[]
   phone: string | null
+  occupation: string | null
+  address: string | null
+  issues: string[]
   students: { id: string; name: string; class_name: string | null }[]
 }
 
 interface WaliCardsProps {
   rows: FamilyCard[]
   loading: boolean
-  isError: boolean
+  page: number
+  pageSize: number
+  onPageChange: (page: number) => void
+  emptyText: React.ReactNode
+  selectedKeys: string[]
+  onToggleSelect: (key: string) => void
   onDetail: (studentId: string) => void
   onCopyPhone: (phone: string) => void
 }
 
-/** Hub Wali versi ponsel: satu kartu per keluarga, nomor dan anak mudah dipetok. */
-export function WaliCards({ rows, loading, isError, onDetail, onCopyPhone }: WaliCardsProps) {
-  const { token } = theme.useToken()
-
-  if (!loading && rows.length === 0) {
-    const description = isError
-      ? 'Gagal memuat data wali. Periksa koneksi atau hak akses, lalu muat ulang'
-      : 'Belum ada data wali. Isi data ayah, ibu, atau wali di form santri'
-    return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={description} />
-  }
-
+/**
+ * Hub Wali versi ponsel: satu kartu per keluarga, nomor dan anak mudah dipetok.
+ * Paginasi dibawa `CardList`; kartu tidak bisa mengandalkan paginasi tabel
+ * internal karena tabelnya tidak dirender di layar ini (UI-PATTERN §8).
+ */
+export function WaliCards({
+  rows,
+  loading,
+  page,
+  pageSize,
+  onPageChange,
+  emptyText,
+  selectedKeys,
+  onToggleSelect,
+  onDetail,
+  onCopyPhone,
+}: WaliCardsProps) {
   return (
-    <div style={{ display: 'grid', gap: 10 }}>
-      {rows.map((row) => (
-        <div
-          key={row.key}
-          style={{
-            padding: 12,
-            border: `1px solid ${token.colorBorderSecondary}`,
-            borderRadius: 10,
-            background: token.colorBgContainer,
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', minHeight: 44 }}>
-            <StudentName name={row.name} style={{ fontSize: 15 }} />
-            {row.relations.map((relation) => (
-              <Tag key={relation} style={{ borderRadius: 6, marginInlineEnd: 0 }}>
-                {relation}
-              </Tag>
-            ))}
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 4 }}>
-            <span style={{ flex: 1, minWidth: 0, fontSize: 13, color: token.colorTextSecondary }}>
-              {row.phone ?? 'Nomor HP belum diisi'}
-            </span>
-            {row.phone && (
+    <CardList
+      flush
+      items={rows}
+      getKey={(row) => row.key}
+      loading={loading}
+      emptyText={emptyText}
+      pagination={{ page, pageSize, onPageChange }}
+      renderRow={(row) => (
+        <CardRow
+          title={<StudentName name={row.name} />}
+          subtitle={row.phone ?? 'Nomor HP belum diisi'}
+          badge={
+            <>
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  minWidth: 44,
+                  minHeight: 44,
+                  marginLeft: -11,
+                }}
+              >
+                <Checkbox
+                  checked={selectedKeys.includes(row.key)}
+                  onChange={() => onToggleSelect(row.key)}
+                  aria-label={`Pilih ${row.name}`}
+                />
+              </span>
+              {row.relations.map((relation) => (
+                <Tag key={relation} style={{ borderRadius: 6, marginInlineEnd: 0 }}>
+                  {relation}
+                </Tag>
+              ))}
+              {row.issues.length > 0 && (
+                <Tooltip title={row.issues.join(', ')}>
+                  <Tag
+                    color="warning"
+                    icon={<ExclamationCircleOutlined />}
+                    style={{ borderRadius: 6, marginInlineEnd: 0 }}
+                  >
+                    Tanpa No. HP
+                  </Tag>
+                </Tooltip>
+              )}
+            </>
+          }
+          fields={[
+            ...(row.occupation ? [{ label: 'Pekerjaan', value: row.occupation }] : []),
+            ...(row.address ? [{ label: 'Alamat', value: row.address }] : []),
+            {
+              label: 'Anak',
+              value:
+                row.students.length > 0 ? (
+                  <span style={{ display: 'inline-grid', gap: 0 }}>
+                    {row.students.map((student) => (
+                      <span
+                        key={student.id}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 44 }}
+                      >
+                        <StudentName name={student.name} weight={400} onClick={() => onDetail(student.id)} />
+                        <ClassChip name={student.class_name} />
+                      </span>
+                    ))}
+                  </span>
+                ) : (
+                  '-'
+                ),
+            },
+          ]}
+          actions={
+            row.phone ? (
               <>
                 <Button
                   type="text"
@@ -64,29 +126,16 @@ export function WaliCards({ rows, loading, isError, onDetail, onCopyPhone }: Wal
                   onClick={() => onCopyPhone(row.phone!)}
                   style={{ minWidth: 44, height: 44 }}
                 />
-                <span style={{ display: 'grid', placeItems: 'center', width: 44, height: 44 }}>
-                  <WhatsAppButton phone={row.phone} style={{ minWidth: 44, height: 44 }} />
-                </span>
+                <WhatsAppButton
+                  phone={row.phone}
+                  label={`WhatsApp ${row.name}`}
+                  style={{ minWidth: 44, height: 44 }}
+                />
               </>
-            )}
-          </div>
-          {row.students.length > 0 && (
-            <div style={{ marginTop: 8, display: 'grid', gap: 2 }}>
-              {row.students.map((student) => (
-                <Space key={student.id} size={6} wrap>
-                  <StudentName
-                    name={student.name}
-                    weight={400}
-                    onClick={() => onDetail(student.id)}
-                    style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center' }}
-                  />
-                  <ClassChip name={student.class_name} />
-                </Space>
-              ))}
-            </div>
-          )}
-        </div>
-      ))}
-    </div>
+            ) : undefined
+          }
+        />
+      )}
+    />
   )
 }
