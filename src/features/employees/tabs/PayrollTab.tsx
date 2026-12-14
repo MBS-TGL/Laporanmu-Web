@@ -25,6 +25,7 @@ import { AppModal } from '../../../shared/components/AppModal'
 import { CardList } from '../../../shared/components/CardList'
 import { useRbac } from '../../../shared/rbac/useRbac'
 import { printPayslips } from '../payslip'
+import { useRkasItems } from '../../finance/extras'
 import {
   useCreatePayrollItem,
   useCreatePayrollRun,
@@ -76,7 +77,13 @@ export function PayrollTab() {
     deductions: number
     note?: string
   }>()
-  const [runForm] = Form.useForm<{ period_start: Dayjs; period_end?: Dayjs; note?: string }>()
+  const [runForm] = Form.useForm<{
+    period_start: Dayjs
+    period_end?: Dayjs
+    note?: string
+    rkas_item_id?: string
+  }>()
+  const rkasQuery = useRkasItems()
 
   const runs = useMemo(() => runsQuery.data ?? [], [runsQuery.data])
   const selectedRun = useMemo(
@@ -211,6 +218,7 @@ export function PayrollTab() {
         period_start: values.period_start.format('YYYY-MM-DD'),
         period_end: values.period_end?.format('YYYY-MM-DD'),
         note: values.note,
+        rkas_item_id: values.rkas_item_id,
       },
       {
         onSuccess: () => {
@@ -374,6 +382,16 @@ export function PayrollTab() {
           </Form.Item>
           <Form.Item name="period_end" label="Selesai">
             <DatePicker format="DD-MM-YYYY" style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item name="rkas_item_id" label="Mata anggaran RKAS">
+            <Select
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              placeholder="Tanpa RKAS"
+              options={(rkasQuery.data ?? []).map((row) => ({ value: row.id, label: row.label }))}
+              loading={rkasQuery.isPending}
+            />
           </Form.Item>
           <Form.Item name="note" label="Catatan">
             <Input.TextArea rows={2} maxLength={300} />

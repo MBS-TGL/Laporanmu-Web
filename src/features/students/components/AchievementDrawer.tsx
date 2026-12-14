@@ -1,5 +1,10 @@
-import { Button, Drawer, Grid, Popconfirm, Tag, Typography } from 'antd'
-import { EditOutlined, InboxOutlined } from '@ant-design/icons'
+import { Button, Drawer, Grid, Image, Popconfirm, Tag, Typography, theme } from 'antd'
+import {
+  EditOutlined,
+  FileOutlined,
+  FilePdfOutlined,
+  InboxOutlined,
+} from '@ant-design/icons'
 import dayjs from 'dayjs'
 import { formatDisplayName } from '../../../shared/utils/displayName'
 import {
@@ -7,6 +12,7 @@ import {
   ACHIEVEMENT_LEVEL_LABEL,
   ACHIEVEMENT_TYPE_OPTIONS,
 } from '../achievementMeta'
+import { attachmentKind, attachmentName } from '../achievementFile'
 import { InfoRow, SectionTitle } from './DetailSection'
 import type { Achievement } from '../../extras/api'
 
@@ -34,6 +40,7 @@ export function AchievementDrawer({
   onArchive,
 }: AchievementDrawerProps) {
   const screens = Grid.useBreakpoint()
+  const { token } = theme.useToken()
   const row = achievement
   const meta = row ? ACHIEVEMENT_CATEGORY_META[row.category] ?? ACHIEVEMENT_CATEGORY_META.lainnya : null
   const typeLabel = row?.achievement_type
@@ -43,6 +50,8 @@ export function AchievementDrawer({
   const levelLabel = row?.level ? ACHIEVEMENT_LEVEL_LABEL[row.level] ?? row.level : null
   const className = row?.students?.classes?.name
   const studentName = formatDisplayName(row?.students?.name ?? '')
+  const attachment = row?.attachment_url ?? null
+  const attachmentType = attachment ? attachmentKind(attachment) : null
 
   return (
     <Drawer
@@ -126,19 +135,66 @@ export function AchievementDrawer({
                 </Typography.Text>
               </InfoRow>
             )}
-            {row.attachment_url && (
-              <InfoRow label="Lampiran">
-                <a href={row.attachment_url} target="_blank" rel="noreferrer">
-                  Buka lampiran
-                </a>
-              </InfoRow>
-            )}
             {row.organizer && (
               <div style={{ gridColumn: '1 / -1' }}>
                 <InfoRow label="Penyelenggara">{row.organizer}</InfoRow>
               </div>
             )}
           </div>
+
+          {attachment && (
+            <>
+              <SectionTitle>Lampiran</SectionTitle>
+              {attachmentType === 'image' ? (
+                <Image
+                  src={attachment}
+                  alt={`Sertifikat atau foto ${row.title}`}
+                  width="100%"
+                  height={200}
+                  style={{
+                    objectFit: 'cover',
+                    borderRadius: 10,
+                    border: `1px solid ${token.colorBorderSecondary}`,
+                  }}
+                  preview={{ mask: 'Lihat' }}
+                />
+              ) : (
+                <a
+                  href={attachment}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    padding: '10px 12px',
+                    border: `1px solid ${token.colorBorderSecondary}`,
+                    borderRadius: 10,
+                    color: token.colorText,
+                  }}
+                >
+                  {attachmentType === 'pdf' ? (
+                    <FilePdfOutlined style={{ fontSize: 20, color: token.colorError }} />
+                  ) : (
+                    <FileOutlined style={{ fontSize: 20, color: token.colorTextSecondary }} />
+                  )}
+                  <span
+                    style={{
+                      minWidth: 0,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {attachmentName(attachment)}
+                  </span>
+                  <span style={{ marginLeft: 'auto', color: token.colorPrimary, fontSize: 13 }}>
+                    Buka
+                  </span>
+                </a>
+              )}
+            </>
+          )}
 
           {row.note && (
             <>

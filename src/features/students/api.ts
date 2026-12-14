@@ -439,6 +439,52 @@ export async function searchStudents(search: string): Promise<StudentBrief[]> {
   return (data ?? []) as StudentBrief[]
 }
 
+export interface StudentRosterEntry {
+  id: string
+  name: string
+  registration_code: string
+  nis: string | null
+  class_name: string | null
+}
+
+/**
+ * Roster ringan untuk mencocokkan impor prestasi: NIS, kode registrasi, dan
+ * kelas. Dibaca berhalaman agar tabel santri di atas 1.000 baris tidak
+ * terpotong oleh batas db-max-rows.
+ */
+export async function fetchStudentRoster(): Promise<StudentRosterEntry[]> {
+  const rows: StudentRosterEntry[] = []
+  for (let from = 0; from < 50000; from += 1000) {
+    const { data, error } = await supabase
+      .from('students')
+      // Hint FK wajib: students punya dua relasi ke classes.
+      .select('id, name, registration_code, nis, classes!students_class_id_fkey(name)')
+      .is('deleted_at', null)
+      .order('name')
+      .order('id')
+      .range(from, from + 999)
+    if (error) throw error
+    const page = (
+      (data ?? []) as unknown as {
+        id: string
+        name: string
+        registration_code: string
+        nis: string | null
+        classes?: { name: string } | null
+      }[]
+    ).map((student) => ({
+      id: student.id,
+      name: student.name,
+      registration_code: student.registration_code,
+      nis: student.nis,
+      class_name: student.classes?.name ?? null,
+    }))
+    rows.push(...page)
+    if (page.length < 1000) break
+  }
+  return rows
+}
+
 /**
  * Cari SATU santri aktif dari kode hasil pindai kartu (kode registrasi atau
  * NIS). Dipakai pemindai presensi: tabel santri bisa lebih dari 1000 baris,

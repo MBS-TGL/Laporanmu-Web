@@ -4,6 +4,8 @@ import { supabase } from '../../lib/supabase'
 import { useRbac } from '../rbac/useRbac'
 import { moduleOfPath } from '../rbac/sections'
 
+// Role dikenal untuk label/ikon. Role kustom dari tabel `roles` tetap sah;
+// gerbang login tidak boleh bergantung pada daftar statis ini.
 export type ProfileRole =
   | 'developer'
   | 'admin'
@@ -23,30 +25,20 @@ export interface Profile {
   id: string
   email: string
   name: string
-  role: ProfileRole
+  role: string
   phone: string | null
   avatar_url: string | null
   spmb_role?: string | null
 }
 
-const ALLOWED_ROLES: ProfileRole[] = [
-  'developer',
-  'admin',
-  'manager',
-  'teacher',
-  'treasurer',
-  'librarian',
-  'gatekeeper',
-  'facilities',
-  'counselor',
-  'warden',
-  'admissions',
-  'coach',
-]
-
+/**
+ * Role apa pun dari tabel `roles` boleh masuk, kecuali `pending` (punya
+ * layar tunggu sendiri). Role tanpa izin akan ditahan ProtectedRoute
+ * karena permission-nya kosong — bukan karena namanya tidak dikenal.
+ */
 export function isRoleAllowed(role: string | null | undefined): boolean {
   if (!role) return false
-  return ALLOWED_ROLES.includes(role as ProfileRole)
+  return role !== 'pending'
 }
 
 // Sesuai matrix RLS: tulis = developer|admin|manager, hapus = developer|admin.

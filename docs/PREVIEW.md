@@ -71,7 +71,7 @@ sisa saldo.
 
 | Halaman | URL | Tab yang dicek |
 |---|---|---|
-| Pegawai | `/employees` | Data, Wali Kelas, Beban Mengajar, Cuti & Izin, Dokumen & Kontrak, **Payroll**, Arsip |
+| Pegawai | `/employees` | Data, Wali Kelas, Beban Mengajar, Cuti & Izin, Dokumen & Kontrak, **Payroll** (mata anggaran RKAS), Arsip |
 | Kelas | `/classes` | Kelas Aktif, Arsip, Program Khusus* |
 | Mapel | `/subjects` | Data Mapel, CP/TP |
 | Tahun Akademik | `/academic-years` | Tahun, Kalender/Periode |
@@ -88,7 +88,7 @@ kembali sebagai admin → cetak slip per baris atau "Cetak Slip" per periode.
 | Pengumuman | `/announcements` | Daftar & editor |
 | **Helpdesk** | `/helpdesk` | Tiket, detail, komentar, penugasan, status |
 | Notifikasi & Kas | `/school` | Notifikasi, PIN |
-| Panel Admin | `/admin` | Ringkasan, Pengguna, Peran, Akses Portal, Pengaturan, Otomasi, Integrasi*, Basis Data, Sampah, Penyimpanan, Media, Analisis AI, Jejak Audit |
+| Panel Admin | `/admin` | Ringkasan, Pengguna, Peran (role kustom tanpa migrasi), Akses Portal, Pengaturan, Otomasi, Integrasi*, Basis Data, Sampah, Penyimpanan, Media, Analisis AI, Jejak Audit |
 
 ## 7. Halaman publik (tanpa login)
 

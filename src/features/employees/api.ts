@@ -597,7 +597,7 @@ export async function softDeletePayrollItem(id: string): Promise<void> {
 export async function fetchPayrollRuns(): Promise<PayrollRun[]> {
   const { data, error } = await supabase
     .from('payroll_runs')
-    .select('id, period_start, period_end, status, note, finalized_at')
+    .select('id, period_start, period_end, status, note, finalized_at, rkas_item_id')
     .is('deleted_at', null)
     .order('period_start', { ascending: false })
     .limit(200)
@@ -610,6 +610,7 @@ export async function createPayrollRun(values: PayrollRunFormValues): Promise<vo
     period_start: values.period_start,
     period_end: values.period_end || null,
     note: values.note?.trim() || null,
+    rkas_item_id: values.rkas_item_id || null,
   })
   if (error) throw error
 }

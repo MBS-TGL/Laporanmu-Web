@@ -247,12 +247,14 @@ export interface PayrollRun {
   status: PayrollRunStatus
   note: string | null
   finalized_at: string | null
+  rkas_item_id: string | null
 }
 
 export interface PayrollRunFormValues {
   period_start: string
   period_end?: string
   note?: string
+  rkas_item_id?: string
 }
 
 export interface PayrollItem {

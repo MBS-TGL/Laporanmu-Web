@@ -43,3 +43,21 @@ export function attachmentName(url: string): string {
     return 'Lampiran'
   }
 }
+
+const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp']
+
+/**
+ * Jenis lampiran dari ekstensi URL publik, dipakai memilih antara thumbnail
+ * gambar dan kartu berkas. URL tanpa ekstensi dikenal diperlakukan sebagai
+ * berkas biasa supaya tidak ada <img> rusak.
+ */
+export function attachmentKind(url: string): 'image' | 'pdf' | 'other' {
+  try {
+    const extension = new URL(url).pathname.split('.').pop()?.toLowerCase() ?? ''
+    if (IMAGE_EXTENSIONS.includes(extension)) return 'image'
+    if (extension === 'pdf') return 'pdf'
+  } catch {
+    // URL tidak valid: jatuh ke berkas biasa
+  }
+  return 'other'
+}

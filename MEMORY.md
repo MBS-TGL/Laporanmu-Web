@@ -6,6 +6,20 @@ File hidup untuk agent: catat **keputusan arsitektur** (dengan tanggal), **gotch
 
 ## Keputusan arsitektur
 
+### 2026-12-14: Rekap Prestasi — input kelompok + perbaikan tab
+
+- **Keputusan data**: lomba beregu disimpan sebagai **satu baris per santri** di `student_achievements`, bukan tabel kelompok baru. Bulk insert `createAchievements(values[])` + `useSaveAchievements()`; rekap, rapor, dan drawer santri tetap membaca bentuk yang sama. Tidak ada migrasi.
+- **UI input**: `AchievementModal` mendapat pemilih `Individu`/`Kelompok` (Segmented) khusus mode tambah. Mode kelompok memakai `StudentMultiSelect` dan ringkasan "Prestasi ini dicatat untuk N santri". Mode edit tetap satu baris karena data lama tidak menyimpan identitas kelompok.
+- **Filter rekap**: kategori dan tingkat masuk URL (`prestasi_kategori`, `prestasi_tingkat`). Filter lanjutan (kelas, jenis, kategori, tingkat) ada di balik "Lainnya" dengan Badge; chip filter aktif bisa dihapus satu per satu dan "Reset semua" lewat prop opsional `FilterChips.onClearAll`. Pencarian teks dilakukan di tab (instan, tanpa refetch) dan peringatan terpotong memakai jumlah baris mentah, bukan hasil pencarian. Kunci pencarian memakai `prestasi_q`, bukan `q`, agar tidak menimpa pencarian tab Santri yang termount bersamaan. Dijaga `achievementsView.test.ts`.
+- **State wajib**: error memakai Alert + Coba lagi, bukan Empty; kosong karena filter menawarkan Reset; kosong karena belum ada data menawarkan Tambah Prestasi; daftar 1.000 baris memberi peringatan terpotong. Chip statistik meneruskan `error`.
+- **Tabel & ponsel**: `scroll.x` dihapus agar tabel ngepas di kartu; kolom Tingkat (`lg`) dan Tanggal (`xl`) responsif; kolom Aksi 132px. Kartu ponsel dipisah ke `AchievementCards`, target sentuh 44px, lampiran, paginasi sendiri, dan empty state.
+- **Struktur**: toolbar diekstrak ke `AchievementToolbar`, kartu ponsel ke `AchievementCards`, dan kolom tabel ke `useAchievementColumns`; `AchievementTab` tinggal orkestrasi.
+- **Validasi**: `validateSelection` dipanggil sebelum unggah lampiran, jadi berkas tidak terunggah saat penerima prestasi belum dipilih. Simpan kelompok menampilkan "Prestasi dicatat untuk N santri".
+- **Peringkat**: input bebas diganti `AutoComplete` preset Juara 1-3/Harapan/Finalis; teks bebas tetap boleh.
+- **Asisten AI**: entri `rekap-prestasi` ditambahkan ke `aiKnowledge.ts` agar pertanyaan soal input beregu diarahkan ke tab yang benar.
+- **Batas**: anggota kelompok tidak punya `group_id`; mengedit satu baris tidak memperbarui baris anggota lain. Kalau kebutuhan itu muncul, perlu kolom group + migrasi, jangan menebak dari judul/tanggal.
+- **Verifikasi**: `tsc -b` bersih, eslint 0 pada file tersentuh, `AchievementModal.test.tsx` 3/3, `AchievementToolbar.test.tsx` 3/3, `achievementsView.test.ts` 6/6, `aiKnowledge.test.ts` 6/6, `StudentsPage.test.tsx` 5/5. Verifikasi visual di balik login belum dijalankan; `localhost:5174` mengarah ke halaman masuk.
+
 ### 2026-12-13: Halaman Santri — tiga bug deep-link/state kosong + peta tab yang dijaga
 
 Penyisiran `StudentsPage` menemukan tiga cacat yang bisa dialami pengguna, plus dua klaim status yang menyesatkan. Semua diperbaiki dengan penjaga yang dibuktikan gagal saat perbaikannya dibalik.
@@ -3249,14 +3263,19 @@ kini punya penjaga otomatis yang diuji dengan menyuntikkan kembali bug aslinya.
 - Batas: ini ringkasan arus, bukan pembukuan akuntansi (tanpa jurnal, tanpa saldo awal).
 - **Verifikasi**: `tsc` bersih, **160 tes** (finance, shared) lulus, `vite build` sukses.
 
-<<<<<<< HEAD
+### 2026-12-08 — Payroll → RKAS, LMS → class_subject, role sebagai data
+- **Payroll → RKAS (0160)**: `payroll_runs.rkas_item_id`; finalisasi menambah `rkas_items.realized_amount` sebesar total bersih komponen, membuka kembali mengurangi. Mata anggaran tidak bisa diubah saat final.
+- **LMS → class_subject (0161)**: `lms_materials.class_subject_id` diisi trigger dari pasangan kelas + mapel (tahun ajaran aktif); materi lama di-backfill.
+- **Role sebagai data (0162)**: `profiles.role` sudah text sejak 0120; migrasi ini mem-backfill baris `roles` untuk role yang dipakai dan memasang FK `profiles_role_fkey` (NOT VALID bila ada role tanpa baris, lalu VALIDATE bila bersih). `isRoleAllowed` kini menerima role apa pun kecuali `pending`, sehingga role kustom dari tab Peran bisa login dan diatur izinnya tanpa ubah kode.
+- **Verifikasi**: `tsc -b --force` bersih, **125 tes** (employees, public, rbac, curriculum, finance) lulus, `vite build` sukses.
+
 ### 2026-12-08 — Regresi penuh + audit relasi
 - **Regresi**: `tsc -b --force` bersih, eslint 0 error (1 warning lama), **1201 tes / 158 file** lulus, `vite build` sukses.
 - **`supabase/tests/audit_relations.sql`**: audit read-only dua bagian.
   - TEGAS (harus 0): pengadaan diajukan tanpa barang, komponen payroll tanpa periode, payroll final tanpa komponen, pengumpulan pada materi terhapus, reservasi pada buku terhapus, peminjaman aktif pada barang terhapus.
   - PERINGATAN (pantau): santri tanpa kelas, kelas tanpa wali, tugas tanpa kelas/mapel atau tanpa tenggat, denda lunas tanpa metode, pengumuman publik belum terbit, perawatan/jadwal ujian lewat, tiket helpdesk > 7 hari, pembayaran pada kewajiban terhapus.
   - Cakupan: materi ber-mapel, jadwal tertaut CBT, pengadaan berbaris barang, kewajiban bertahun ajaran, denda bermetode.
-=======
+
 ### 2026-12-13 — Rekap Prestasi: satu Card, tabel rapat, aksi baris
 - **Gotcha overflow**: wrapper `display: grid` membuat track melebar mengikuti `max-content` tabel, sehingga Card dan halaman terdorong ke kanan. Tab data memakai div blok biasa; toolbar + tabel tinggal di satu Card dengan garis putus-putus (§6 UI-PATTERN).
 - **Kolom rapat tanpa scroll**: `size="small"` dan `scroll.x='max-content'` diganti default + `scroll={{ x: true }}` + `tableLayout="fixed"`. NIS jadi baris meta di bawah nama, penyelenggara jadi baris meta di bawah judul prestasi, lampiran jadi ikon klip. Kelas memakai `ClassChip`.
@@ -3287,5 +3306,5 @@ kini punya penjaga otomatis yang diuji dengan menyuntikkan kembali bug aslinya.
 - **Modal Prestasi**: diubah dari input lepas menjadi AntD Form `layout="vertical"` dengan label (Santri, Nama prestasi, Kategori, Jenis, Tingkat, Peringkat, Penyelenggara, Tanggal, Lampiran, Catatan). Grid dua kolom di desktop, satu kolom di mobile.
 - **Lampiran**: kini `Upload` (JPG/PNG/WebP/PDF, maks 5 MB) ke bucket publik `achievement-files` (migrasi `0159`), URL disimpan tetap di `student_achievements.attachment_url`. Lampiran lama tampil sebagai file terpilih saat edit; hapus = kosongkan URL. `student_achievements.attachment_url` masuk `MEDIA_REF_SOURCES`.
 - **Verifikasi**: `tsc` bersih, eslint bersih, **162 tes** students lulus, `vite build` sukses.
->>>>>>> 6c1c9a0d1fb952cee9ac2bfe9a98a65602b23f64
+
 
