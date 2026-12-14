@@ -55,6 +55,7 @@ function renderToolbar(options: {
       onToggleAdvanced={onToggleAdvanced}
       exportDisabled={false}
       onExport={vi.fn()}
+      onImport={vi.fn()}
       canWrite
       onCreate={vi.fn()}
     />,

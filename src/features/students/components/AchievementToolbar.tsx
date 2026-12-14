@@ -2,6 +2,7 @@ import { Badge, Button, Input, Select, theme } from 'antd'
 import {
   CloseOutlined,
   ExportOutlined,
+  ImportOutlined,
   PlusOutlined,
   SearchOutlined,
   SlidersOutlined,
@@ -58,6 +59,7 @@ interface AchievementToolbarProps {
   onToggleAdvanced: () => void
   exportDisabled: boolean
   onExport: () => void
+  onImport: () => void
   canWrite: boolean
   onCreate: () => void
 }
@@ -76,6 +78,7 @@ export function AchievementToolbar({
   onToggleAdvanced,
   exportDisabled,
   onExport,
+  onImport,
   canWrite,
   onCreate,
 }: AchievementToolbarProps) {
@@ -197,6 +200,11 @@ export function AchievementToolbar({
             Lainnya
           </Button>
         </Badge>
+        {canWrite && (
+          <Button icon={<ImportOutlined />} onClick={onImport}>
+            Impor
+          </Button>
+        )}
         <Button icon={<ExportOutlined />} disabled={exportDisabled} onClick={onExport}>
           Ekspor
         </Button>

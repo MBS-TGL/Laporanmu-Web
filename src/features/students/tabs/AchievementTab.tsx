@@ -19,6 +19,7 @@ import {
 import { AchievementModal } from '../components/AchievementModal'
 import { AchievementDrawer } from '../components/AchievementDrawer'
 import { AchievementCards } from '../components/AchievementCards'
+import { AchievementImportModal } from '../components/AchievementImportModal'
 import { AchievementToolbar } from '../components/AchievementToolbar'
 import { useAchievementColumns } from '../components/useAchievementColumns'
 import { ACHIEVEMENT_CATEGORY_META, ACHIEVEMENT_LEVEL_LABEL } from '../achievementMeta'
@@ -62,6 +63,7 @@ export function AchievementTab({ active }: { active: boolean }) {
   const category = view.category || undefined
   const achievementLevel = view.level || undefined
   const [exportOpen, setExportOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
   const [showAdvanced, setShowAdvanced] = useState(false)
   const [formOpen, setFormOpen] = useState(false)
   const [studentId, setStudentId] = useState<string | undefined>()
@@ -229,6 +231,7 @@ export function AchievementTab({ active }: { active: boolean }) {
           onToggleAdvanced={() => setShowAdvanced((value) => !value)}
           exportDisabled={rows.length === 0}
           onExport={() => setExportOpen(true)}
+          onImport={() => setImportOpen(true)}
           canWrite={canWrite}
           onCreate={openCreate}
         />
@@ -313,6 +316,8 @@ export function AchievementTab({ active }: { active: boolean }) {
           </>
         )}
       </Card>
+
+      <AchievementImportModal open={importOpen} onClose={() => setImportOpen(false)} />
 
       <ExportModal<Achievement>
         open={exportOpen}
