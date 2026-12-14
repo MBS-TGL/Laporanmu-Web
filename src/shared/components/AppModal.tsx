@@ -132,6 +132,10 @@ export function AppModal({
         title={headerNode}
         footer={sheetFooter}
         styles={{
+          // Tinggi mengikuti isi (bukan 378px bawaan Drawer), dibatasi 92dvh:
+          // sheet pendek tidak menyisakan ruang kosong, sheet panjang tetap
+          // muat di layar dan body-nya yang bergulir.
+          wrapper: { height: 'auto', maxHeight: '92dvh' },
           content: { borderTopLeftRadius: 16, borderTopRightRadius: 16 },
           section: { borderTopLeftRadius: 16, borderTopRightRadius: 16 },
           header: {

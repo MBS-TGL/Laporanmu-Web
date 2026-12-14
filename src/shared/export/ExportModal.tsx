@@ -1,12 +1,12 @@
 import { localDateOnly } from '../utils/dateOnly'
-import { useMemo, useState } from 'react'
-import type { ReactNode } from 'react'
+import { useId, useMemo, useState } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import {
   App,
   Button,
+  Grid,
   Input,
   Radio,
-  Segmented,
   Skeleton,
   Table,
   Typography,
@@ -36,7 +36,7 @@ import {
 import { logAudit } from '../utils/auditLogger'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { downloadCsv, downloadPdf, downloadXlsx, type ExportCell } from './download'
-import { useLastExport } from './useLastExport'
+import { useLastExport, type LastExportInfo } from './useLastExport'
 
 export interface ExportColumn<T> {
   /** Identitas kolom untuk pemilih kolom (default: header). */
@@ -93,13 +93,23 @@ interface ExportModalProps<T> {
   extra?: ReactNode
   /** Escape hatch: ganti unduhan default (mis. workbook multi-sheet). Audit dilakukan pemanggil. */
   onExport?: (args: { format: ExportFormat; scopeKey: string; rows: T[] }) => Promise<void>
+  /** Format yang ditawarkan (default semua). Isi bila `onExport` hanya mendukung sebagian. */
+  formats?: ExportFormat[]
   /** Catatan kecil tambahan di bawah pratinjau. */
   alertDescription?: string
 }
 
-const PREVIEW_ROWS = 5
+const PREVIEW_ROWS = 3
 const PREVIEW_COLUMNS = 4
 const ILLEGAL_FILENAME = /[\\/:*?"<>|]/
+
+type FormatTone = 'success' | 'error' | 'muted'
+
+const FORMATS: { value: ExportFormat; label: string; hint: string; icon: ReactNode; tone: FormatTone }[] = [
+  { value: 'xlsx', label: 'Excel (.xlsx)', hint: 'Rapi dan bisa diolah lagi', icon: <FileExcelOutlined />, tone: 'success' },
+  { value: 'pdf', label: 'PDF (.pdf)', hint: 'Siap cetak', icon: <FilePdfOutlined />, tone: 'error' },
+  { value: 'csv', label: 'CSV (.csv)', hint: 'Teks mentah yang ringan', icon: <FileTextOutlined />, tone: 'muted' },
+]
 
 function formatDateId(iso: string): string {
   return new Date(iso).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -112,9 +122,23 @@ function formatLabel(format: string | null): string {
   return format ?? ''
 }
 
+/** "Hasil filter (209)" → "Hasil filter"; angkanya sudah tampil di badge cakupan. */
+function scopeTitle(label: string, count?: number): string {
+  return count == null ? label : label.replace(/\s*\(\d[\d.,]*\)\s*$/, '')
+}
+
+function lastExportLabel(info: LastExportInfo | null): string {
+  if (!info) return 'Belum pernah diekspor dari modul ini.'
+  const parts = [`Terakhir diekspor ${formatDateId(info.createdAt)}`]
+  if (formatLabel(info.format)) parts.push(formatLabel(info.format))
+  if (info.count != null) parts.push(`${info.count.toLocaleString('id-ID')} baris`)
+  if (info.actorName) parts.push(`oleh ${info.actorName}`)
+  return parts.join(' · ')
+}
+
 /**
- * Modal ekspor seragam: kartu cakupan + pratinjau data + pemilih kolom (dengan
- * preset opsional) + nama file & format, unduh, catat audit. Feature hanya
+ * Modal ekspor seragam: kartu cakupan + nama file + format + pemilih kolom
+ * (dengan preset opsional) + pratinjau, lalu unduh & catat audit. Feature hanya
  * mendefinisikan kolom + sumber baris — lihat SKILLS.md §Skill 4.
  * Modal ekspor feature baru WAJIB memakai ini, bukan AppModal mentah.
  */
@@ -134,13 +158,18 @@ export function ExportModal<T>({
   presets,
   extra,
   onExport,
+  formats,
   alertDescription,
 }: ExportModalProps<T>) {
   const { message } = App.useApp()
   const { token } = theme.useToken()
+  const screens = Grid.useBreakpoint()
+  const isMobile = screens.md === false
+  const nameId = useId()
   const queryClient = useQueryClient()
   const initialScope = defaultScopeKey ?? scopes[0]?.key ?? ''
-  const [format, setFormat] = useState<ExportFormat>('xlsx')
+  const formatOptions = formats ?? FORMATS.map((f) => f.value)
+  const [format, setFormat] = useState<ExportFormat>(formatOptions[0] ?? 'xlsx')
   const [scopeKey, setScopeKey] = useState(initialScope)
   const [submitting, setSubmitting] = useState(false)
   const [customName, setCustomName] = useState('')
@@ -183,6 +212,10 @@ export function ExportModal<T>({
 
   // ── Ekspor terakhir (audit) ────────────────────────────────────────────────
   const lastExport = useLastExport(auditTable, open)
+  const lastExportText =
+    auditTable && !lastExport.isPending && !lastExport.isError && lastExport.data !== undefined
+      ? lastExportLabel(lastExport.data)
+      : null
 
   const baseName = scope ? (typeof filename === 'function' ? filename(scope.key) : filename) : 'data'
   const defaultName = `${baseName}-${localDateOnly()}`
@@ -232,14 +265,71 @@ export function ExportModal<T>({
     }
   }
 
+  // Ekspor kustom (onExport) tidak memakai pemilih kolom: bentuk unduhan
+  // ditentukan pemanggil, jadi kolom kosong bukan alasan mematikan tombol.
+  const hasCustomExport = columns.length === 0
+  const previewCount = rows?.length ?? 0
   const canExport =
-    Boolean(scope) && (rows?.length ?? 0) > 0 && selectedCols.length > 0 && !nameInvalid && !submitting
+    Boolean(scope) &&
+    previewCount > 0 &&
+    (hasCustomExport || selectedCols.length > 0) &&
+    !nameInvalid &&
+    !submitting
 
+  let disabledReason: string | undefined
+  if (!scope) disabledReason = 'Pilih cakupan data'
+  else if (previewCount === 0) disabledReason = 'Tidak ada baris pada cakupan ini'
+  else if (!hasCustomExport && selectedCols.length === 0) disabledReason = 'Pilih minimal satu kolom'
+  else if (nameInvalid) disabledReason = 'Nama file memuat karakter yang tidak diizinkan'
+
+  const mutedBox: CSSProperties = {
+    padding: '18px 12px',
+    textAlign: 'center',
+    fontSize: 12.5,
+    color: token.colorTextSecondary,
+    background: token.colorFillQuaternary,
+    borderRadius: 10,
+  }
+
+  const cardStyle = (active: boolean, disabled = false): CSSProperties => ({
+    display: 'flex',
+    alignItems: 'flex-start',
+    width: '100%',
+    margin: 0,
+    padding: '10px 12px',
+    border: `1px solid ${active ? token.colorPrimary : token.colorBorderSecondary}`,
+    borderRadius: 10,
+    background: active ? token.colorPrimaryBg : token.colorBgContainer,
+    opacity: disabled ? 0.55 : 1,
+    cursor: disabled ? 'not-allowed' : 'pointer',
+    transition: 'border-color 0.15s ease, background 0.15s ease',
+  })
+
+  const toneColor = (tone: FormatTone) =>
+    tone === 'success' ? token.colorSuccess : tone === 'error' ? token.colorError : token.colorTextTertiary
+
+  const countBadge = (count: number, active: boolean): ReactNode => (
+    <span
+      style={{
+        marginLeft: 'auto',
+        flexShrink: 0,
+        padding: '1px 6px',
+        borderRadius: 6,
+        background: token.colorFillQuaternary,
+        color: active ? token.colorPrimary : token.colorTextSecondary,
+        fontSize: 12,
+        fontWeight: 600,
+        fontVariantNumeric: 'tabular-nums',
+      }}
+    >
+      {count.toLocaleString('id-ID')}
+    </span>
+  )
 
   // ── Blok pratinjau per cakupan (loading / error / kosong / tabel) ──────────
   let previewNode: ReactNode
   if (rowsQuery.isPending) {
-    previewNode = <Skeleton active title={false} paragraph={{ rows: 4 }} />
+    previewNode = <Skeleton active title={false} paragraph={{ rows: 3 }} />
   } else if (rowsError) {
     previewNode = (
       <ModalNotice
@@ -254,49 +344,37 @@ export function ExportModal<T>({
         {rowsError}
       </ModalNotice>
     )
-  } else if ((rows?.length ?? 0) === 0) {
+  } else if (previewCount === 0) {
+    previewNode = <div style={mutedBox}>Tidak ada data pada cakupan ini.</div>
+  } else if (hasCustomExport) {
     previewNode = (
-      <div
-        style={{
-          textAlign: 'center',
-          padding: '20px 0',
-          color: token.colorTextSecondary,
-          fontSize: 13,
-          background: token.colorFillQuaternary,
-          borderRadius: 10,
-        }}
-      >
-        Tidak ada data pada cakupan ini.
+      <div style={mutedBox}>
+        {previewCount.toLocaleString('id-ID')} baris siap diekspor. Kolom pratinjau tidak tersedia untuk
+        ekspor kustom ini.
       </div>
     )
+  } else if (selectedCols.length === 0) {
+    previewNode = <div style={mutedBox}>Pilih minimal satu kolom untuk melihat pratinjau.</div>
   } else {
-    const previewCols = selectedCols.slice(0, PREVIEW_COLUMNS)
-    const tableColumns: TableColumnsType<T> = previewCols.map((c) => ({
+    const previewCols = selectedCols.slice(0, isMobile ? 3 : PREVIEW_COLUMNS)
+    const tableColumns: TableColumnsType<{ previewKey: number; row: T }> = previewCols.map((c) => ({
       title: c.header,
       key: c.key ?? c.header,
       ellipsis: true,
-      render: (_: unknown, row: T) => {
-        const cell = c.value(row)
+      render: (_: unknown, item) => {
+        const cell = c.value(item.row)
         return cell == null ? '' : (cell as ReactNode)
       },
     }))
     previewNode = (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <Table<T>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+        <Table<{ previewKey: number; row: T }>
           size="small"
-          rowKey={(_, i) => String(i)}
+          rowKey="previewKey"
           columns={tableColumns}
-          dataSource={rows!.slice(0, PREVIEW_ROWS)}
+          dataSource={rows!.slice(0, PREVIEW_ROWS).map((row, index) => ({ previewKey: index, row }))}
           pagination={false}
-          scroll={{ y: 84 }}
         />
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          {rows!.length} baris · {selectedCols.length} kolom
-          {selectedCols.length > PREVIEW_COLUMNS
-            ? ` · pratinjau ${PREVIEW_COLUMNS} kolom pertama`
-            : ''}
-          {rows!.length > PREVIEW_ROWS ? ` · pratinjau ${PREVIEW_ROWS} baris pertama` : ''}
-        </Typography.Text>
         {alertDescription && (
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
             {alertDescription}
@@ -308,6 +386,10 @@ export function ExportModal<T>({
 
   const showScopeCards = scopes.length > 1
   const showColumnPicker = columns.length > 1
+  const previewMeta =
+    previewCount > 0
+      ? `${previewCount.toLocaleString('id-ID')} baris${selectedCols.length > 0 ? ` · ${selectedCols.length} kolom` : ''}`
+      : null
 
   return (
     <AppModal
@@ -321,34 +403,25 @@ export function ExportModal<T>({
       footer={
         <ModalFooter
           left={
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <Input
-                style={{ width: 240 }}
-                value={customName !== '' ? customName : defaultName}
-                status={nameInvalid ? 'error' : undefined}
-                onChange={(e) => setCustomName(e.target.value)}
-                placeholder={defaultName}
-                allowClear
-              />
-              <Radio.Group
-                value={format}
-                onChange={(e) => setFormat(e.target.value as ExportFormat)}
-                optionType="button"
-                buttonStyle="solid"
-                options={[
-                  { value: 'xlsx', label: <span><FileExcelOutlined /> Excel</span> },
-                  { value: 'pdf', label: <span><FilePdfOutlined /> PDF</span> },
-                  { value: 'csv', label: <span><FileTextOutlined /> CSV</span> },
-                ]}
-              />
-            </div>
+            lastExportText ? (
+              <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                <HistoryOutlined style={{ color: token.colorTextTertiary, flexShrink: 0 }} />
+                <span
+                  title={lastExportText}
+                  style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                >
+                  {lastExportText}
+                </span>
+              </span>
+            ) : undefined
           }
           onCancel={onClose}
           onOk={() => void handleSubmit()}
-          okText="Ekspor"
+          okText={`Ekspor ${formatLabel(format)}`}
           okIcon={<ExportOutlined />}
           okLoading={submitting}
           okDisabled={!canExport}
+          okTooltip={disabledReason}
         />
       }
     >
@@ -356,7 +429,7 @@ export function ExportModal<T>({
         variants={pageShellVariants}
         initial="initial"
         animate="animate"
-        style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+        style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
       >
         {extra && (
           <motion.div variants={pageShellItemVariants} transition={pageShellItemTransition}>
@@ -364,26 +437,140 @@ export function ExportModal<T>({
           </motion.div>
         )}
 
-        {showScopeCards && (
-          <motion.div variants={pageShellItemVariants} transition={pageShellItemTransition} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <ModalSection title="Cakupan" style={{ marginBottom: 0 }} />
-            <div style={{ overflowX: 'auto' }}>
-              <Segmented
+        <motion.div
+          variants={pageShellItemVariants}
+          transition={pageShellItemTransition}
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+            alignItems: 'start',
+            gap: 16,
+          }}
+        >
+          {showScopeCards && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
+              <ModalSection title="Cakupan data" style={{ marginBottom: 0 }} />
+              <Radio.Group
                 value={activeScopeKey}
-                onChange={(v) => setScopeKey(String(v))}
-                options={scopes.map((s) => ({ value: s.key, label: s.label, disabled: s.disabled }))}
-              />
+                onChange={(e) => setScopeKey(String(e.target.value))}
+                style={{ display: 'block' }}
+              >
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+                    gap: 8,
+                    fontSize: 13,
+                  }}
+                >
+                  {scopes.map((s) => {
+                    const active = s.key === activeScopeKey
+                    return (
+                      <Radio
+                        key={s.key}
+                        value={s.key}
+                        disabled={s.disabled}
+                        style={cardStyle(active, s.disabled)}
+                        styles={{ label: { flex: 1, minWidth: 0 } }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                          <span
+                            style={{
+                              minWidth: 0,
+                              fontSize: 13,
+                              fontWeight: active ? 600 : 500,
+                              overflowWrap: 'anywhere',
+                            }}
+                          >
+                            {scopeTitle(s.label, s.count)}
+                          </span>
+                          {s.count != null && countBadge(s.count, active)}
+                        </div>
+                      </Radio>
+                    )
+                  })}
+                </div>
+              </Radio.Group>
+              {scope?.description && (
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  {scope.description}
+                </Typography.Text>
+              )}
             </div>
-            {scope?.description && (
-              <Typography.Text type="secondary" style={{ fontSize: 12, maxWidth: 640 }}>
-                {scope.description}
+          )}
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0, maxWidth: 340 }}>
+            <label htmlFor={nameId} style={{ fontSize: 13, fontWeight: 600 }}>
+              Nama file
+            </label>
+            <Input
+              id={nameId}
+              value={customName !== '' ? customName : defaultName}
+              status={nameInvalid ? 'error' : undefined}
+              onChange={(e) => setCustomName(e.target.value)}
+              placeholder={defaultName}
+              suffix={<span style={{ fontSize: 12, color: token.colorTextTertiary }}>.{format}</span>}
+            />
+            {nameInvalid ? (
+              <Typography.Text type="danger" style={{ fontSize: 12 }}>
+                Nama file tidak boleh memuat \ / : * ? " &lt; &gt; |
+              </Typography.Text>
+            ) : (
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                Ekstensi mengikuti format, tanggal ditambahkan otomatis.
               </Typography.Text>
             )}
-          </motion.div>
-        )}
+          </div>
+        </motion.div>
+
+        <motion.div
+          variants={pageShellItemVariants}
+          transition={pageShellItemTransition}
+          style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}
+        >
+          <ModalSection title="Format ekspor" style={{ marginBottom: 0 }} />
+          <Radio.Group value={format} onChange={(e) => setFormat(e.target.value as ExportFormat)} style={{ display: 'block' }}>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: `repeat(auto-fit, minmax(${isMobile ? 220 : 180}px, 1fr))`,
+                gap: 8,
+                fontSize: 13,
+              }}
+            >
+              {FORMATS.map((f) => {
+                const active = format === f.value
+                return (
+                  <Radio
+                    key={f.value}
+                    value={f.value}
+                    style={cardStyle(active)}
+                    styles={{ label: { flex: 1, minWidth: 0 } }}
+                  >
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                      <span aria-hidden style={{ display: 'flex', fontSize: 16, color: toneColor(f.tone) }}>
+                        {f.icon}
+                      </span>
+                      <span style={{ minWidth: 0 }}>
+                        <span style={{ display: 'block', fontWeight: active ? 600 : 500 }}>{f.label}</span>
+                        <span style={{ display: 'block', fontSize: 12, color: token.colorTextSecondary }}>
+                          {f.hint}
+                        </span>
+                      </span>
+                    </span>
+                  </Radio>
+                )
+              })}
+            </div>
+          </Radio.Group>
+        </motion.div>
 
         {showColumnPicker && (
-          <motion.div variants={pageShellItemVariants} transition={pageShellItemTransition} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <motion.div
+            variants={pageShellItemVariants}
+            transition={pageShellItemTransition}
+            style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}
+          >
             <ModalSection
               title={`Kolom (${selectedCols.length}/${columns.length})`}
               style={{ marginBottom: 0 }}
@@ -417,7 +604,7 @@ export function ExportModal<T>({
               </div>
             )}
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 6 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 6 }}>
               {columns.map((c, i) => {
                 const key = allKeys[i]
                 const active = selected.has(key)
@@ -438,6 +625,7 @@ export function ExportModal<T>({
                       display: 'flex',
                       alignItems: 'center',
                       gap: 6,
+                      minHeight: isMobile ? 44 : 30,
                       padding: '5px 10px',
                       borderRadius: 8,
                       border: `1px solid ${active ? token.colorPrimary : token.colorBorderSecondary}`,
@@ -449,9 +637,15 @@ export function ExportModal<T>({
                       transition: 'border-color 0.15s ease, background 0.15s ease',
                     }}
                   >
-                    {active && <CheckOutlined style={{ fontSize: 11 }} />}
+                    <span
+                      aria-hidden
+                      style={{ width: 12, display: 'inline-flex', justifyContent: 'center', flexShrink: 0 }}
+                    >
+                      {active ? <CheckOutlined style={{ fontSize: 11 }} /> : null}
+                    </span>
                     <span
                       style={{
+                        minWidth: 0,
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
                         whiteSpace: 'nowrap',
@@ -472,8 +666,22 @@ export function ExportModal<T>({
           </motion.div>
         )}
 
-        <motion.div variants={pageShellItemVariants} transition={pageShellItemTransition} style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
-          <ModalSection title="Pratinjau" style={{ marginBottom: 0 }} />
+        <motion.div
+          variants={pageShellItemVariants}
+          transition={pageShellItemTransition}
+          style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}
+        >
+          <ModalSection
+            title="Pratinjau"
+            style={{ marginBottom: 0 }}
+            trailing={
+              previewMeta ? (
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  {previewMeta}
+                </Typography.Text>
+              ) : undefined
+            }
+          />
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={activeScopeKey}
@@ -486,33 +694,13 @@ export function ExportModal<T>({
               {previewNode}
             </motion.div>
           </AnimatePresence>
-        </motion.div>
-
-        {nameInvalid && (
-          <Typography.Text type="danger" style={{ fontSize: 12 }}>
-            Nama file tidak boleh memuat \ / : * ? " &lt; &gt; |
-          </Typography.Text>
-        )}
-
-        {auditTable && !lastExport.isPending && !lastExport.isError && lastExport.data !== undefined && (
-          <motion.div variants={pageShellItemVariants} transition={pageShellItemTransition}>
-            <Typography.Text type="secondary" style={{ fontSize: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
-              <HistoryOutlined style={{ color: token.colorTextTertiary }} />
-              <span>
-                {lastExport.data ? (
-                  <>
-                    Terakhir diekspor {formatDateId(lastExport.data.createdAt)}
-                    {formatLabel(lastExport.data.format) && ` · ${formatLabel(lastExport.data.format)}`}
-                    {lastExport.data.count != null && ` · ${lastExport.data.count} baris`}
-                    {lastExport.data.actorName && ` · oleh ${lastExport.data.actorName}`}
-                  </>
-                ) : (
-                  'Belum pernah diekspor dari modul ini.'
-                )}
-              </span>
+          {!hasCustomExport && selectedCols.length > (isMobile ? 3 : PREVIEW_COLUMNS) && (
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              Pratinjau {isMobile ? 3 : PREVIEW_COLUMNS} kolom pertama; seluruh kolom terpilih tetap ikut
+              diekspor.
             </Typography.Text>
-          </motion.div>
-        )}
+          )}
+        </motion.div>
       </motion.div>
     </AppModal>
   )
