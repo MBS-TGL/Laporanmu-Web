@@ -3316,3 +3316,54 @@ kini punya penjaga otomatis yang diuji dengan menyuntikkan kembali bug aslinya.
 - **Verifikasi**: `tsc` bersih, **377 tes** (employees, students, shared) lulus, `vite build` sukses.
 
 
+
+### 2026-12-14 — Rekap Prestasi: mode per lomba + aksi massal
+- **Grup turunan, bukan group_id**: `student_achievements` menyimpan satu baris per santri dan tidak punya kolom batch. Grup dihitung dari field bersama (`achievementGroups.ts`), jadi data lama dan hasil impor langsung ikut bergrup tanpa migrasi.
+- **Mode per lomba**: toggle `Per santri`/`Per lomba` di toolbar, disimpan sebagai `prestasi_grup=1`. Tabel grup memakai kolom No/Prestasi/Peserta/Tingkat/Tanggal/Aksi + `expandable` berisi anggota; pagination menghitung grup; chip "Total Lomba" hanya muncul di mode ini.
+- **Aksi massal**: checkbox per baris/grup lalu `ActionBar` (Arsipkan, Ubah massal, Ekspor terpilih). Karena `guard_year` menolak update baris tahun terkunci, arsip/ubah dipecah per `academic_year_id` dan kegagalan dilaporkan per tahun. Ubah massal hanya mengirim field yang disentuh; mengubah tanggal mengirim `academic_year_id: null` agar trigger menurunkan tahun baru.
+- **Kelola peserta**: tambah anggota memakai field bersama grup + cek duplikat `achievementDuplicateKey` (santri + judul + tanggal, aturan yang sama dengan impor); keluarkan anggota = soft delete baris anggota. Modal selalu memakai anggota dari baris mentah, bukan hasil pencarian.
+- **Pilihan ber-scope**: state pilihan menyimpan scope filter sehingga berganti filter/mode otomatis mengosongkan pilihan tanpa `setState` di effect (aturan `react-hooks/set-state-in-effect`).
+- **Verifikasi**: `tsc` bersih, eslint bersih, 221 tes students lulus.
+
+### 2026-12-14 — Arsip prestasi: jalan pulang di Rekap Prestasi
+- **Masalah**: arsip prestasi = soft delete (`deleted_at`) dan sebelumnya tidak ada UI yang membacanya; tab Arsip hanya memuat santri. Pemulihan hanya lewat SQL manual.
+- **Keputusan**: mode `Arsip` di toolbar Rekap Prestasi (`prestasi_arsip=1`) alih-alih tab baru. Query rekap memakai `.not("deleted_at", "is", null)` dan mengurutkan `deleted_at desc`; mode ini menyembunyikan Tambah/Impor/Edit/Kelola peserta dan aksi baris menjadi Pulihkan.
+- **Pulihkan**: `restoreAchievements(ids)` + `useRestoreAchievements`, per baris, per grup, dan massal lewat ActionBar. Dipecah per `academic_year_id` karena `guard_year` juga menolak update baris tahun terkunci; gagal dilaporkan per tahun.
+- **Verifikasi**: `tsc` bersih, eslint bersih, 223 tes students lulus, `vite build` sukses.
+
+### 2026-12-14 — Hapus permanen prestasi dari mode Arsip
+- API `hardDeleteAchievements` (pakai `hardDeleteMany`) + hook `useHardDeleteAchievements`. Hanya ditawarkan di mode arsip untuk baris yang sudah soft delete, digate `canDelete`, dengan konfirmasi danger.
+- Tersedia per baris, per grup, per anggota di panel expand, di drawer, dan massal lewat ActionBar; dipecah per tahun karena `guard_year` juga menjaga DELETE.
+- Catatan: lampiran di storage tidak ikut dihapus (paritas dengan hapus permanen santri); pembersihan media tetap lewat audit media admin.
+
+### 2026-12-14 — Hub Wali disamakan dengan tab data lain
+- **Bukan salinan tab Beasiswa**: wali tidak punya tombol Tambah/Edit/Arsip karena `student_guardians` disimpan per santri lewat form santri (`save_student_guardians`). Yang disamakan hanya yang memang berlaku: toolbar bergaris putus-putus, Segmented `Semua/Tanpa No. HP`, chip filter, Ekspor (`ExportModal`, audit `student_guardians`), Alert error + Coba lagi, `SortIcon`, dan kelas `students-table`.
+- **Filter nomor HP**: `waliData=no-phone` di URL; kriteria satu-satunya adalah nomor HP kosong. **Nama satu kata sah**, bukan cacat data, jadi tidak lagi dihitung "belum lengkap". Grup dan masalah dihitung di `guardianFamilies.ts` (pure, 6 tes) dan dipakai tabel, kartu, chip, serta filter. Chip, tag, dan tooltip memakai label `Tanpa No. HP`, bukan "Belum lengkap".
+- **Bug ponsel**: `WaliCards` dulu merender `paginatedRows` tanpa paginasi sendiri, jadi di ponsel hanya 10 baris pertama yang bisa dijangkau. Sekarang memakai `CardList` + `CardRow` (skeleton, empty, paginasi, aksi 44px) dan menerima `rows` penuh. Dijaga `WaliCards.test.tsx` (3 tes; halaman kedua tidak terjangkau bila `page` diabaikan, dan checkbox kartu harus memilih tanpa membuka detail anak).
+- **No dan seleksi massal**: kolom `No` 64px memakai offset `(page - 1) * pageSize + index + 1` karena `render` AntD menerima indeks per halaman. Tabel menerima seluruh `rows` supaya sortir lokal mencakup semua halaman (sebelumnya hanya menyortir 10 baris yang tampil). Checkbox baris disertai "Pilih semua hasil filter", invert, dan kosongkan; `ActionBar` berisi `Salin nomor` (baris baru, siap tempel) dan `Ekspor terpilih`. Pilihan ber-scope filter supaya berganti filter tidak membawa pilihan lama.
+- **Kolom yang tersedia**: hanya Wali, Hubungan, No. HP, Pekerjaan, Alamat, Anak (nama + kelas). Pekerjaan dan Alamat sudah menjadi kolom kondisional dan tidak tampil karena datanya kosong. `student_guardians` punya `nik`, `birth_year`, `education`, `income_range`, tetapi belum di-query; menampilkannya perlu keputusan privasi dan perubahan `fetchGuardianFamilies`. `registration_code` anak sudah terambil, tetapi belum ditampilkan.
+- **Ekspor**: satu baris per keluarga, anak dan kelas digabung `; `; memakai nilai mentah (bukan Title Case) seperti aturan ekspor.
+- **Verifikasi**: `tsc` bersih, eslint 0, 241 tes students + shared components lulus, `vite build` sukses. Klik-through browser belum dijalankan karena halaman di balik login.
+
+### 2026-12-14 — Modal Prestasi: dua kolom (Detail | Bukti & Catatan)
+- **Layout**: desktop 720px, grid `minmax(0,1fr) 280px`; kiri section DETAIL PRESTASI (nama, kategori/jenis, tingkat/peringkat, penyelenggara/tanggal), kanan BUKTI & CATATAN (dropzone lampiran + catatan). Mobile <768px jadi satu kolom dengan urutan Data lalu Bukti.
+- **Penerima**: Segmented Individu/Kelompok dan pemilih santri sebaris; jumlah anggota menempel di label (`Anggota kelompok · N santri`), bukan baris bantuan di bawah input.
+- **Lampiran**: satu slot yang berubah bentuk. Kosong = `Upload.Dragger` (klik/seret). Ada berkas = kartu preview (thumbnail gambar dari object URL `thumbUrl`, ikon PDF/berkas, nama, tombol Lihat/Ganti/Hapus), `showUploadList={false}` supaya antd tidak menambah kotak daftar kedua. Object URL dicabut saat ganti/tutup.
+- **Footer**: kustom via AppModal, hint `* Wajib diisi` di kiri dan Batal/Simpan di kanan; tetap muncul di bottom sheet mobile.
+- **Verifikasi**: tsc bersih, eslint bersih, 3 tes AchievementModal lulus.
+
+### 2026-12-14 — Modal Beasiswa: dua kolom + ringkasan hidup
+- **Arah**: dari tiga referensi, yang dipakai adalah **dua kolom + ringkasan** (referensi 2), ditambah panel "Bentuk bantuan" yang mengelompokkan Segmented dengan field kondisionalnya (referensi 1). Referensi 3 (kolom tunggal + catatan dilipat) hanya dipakai sebagai alasan menyembunyikan ringkasan di ponsel, bukan melipat catatan: form ini pendek, jadi menyembunyikan field opsional hanya menambah klik.
+- **Struktur**: modal diekstrak ke `components/ScholarshipModal.tsx` (pola `AchievementModal`), lebar `size="xl"` (800), grid `minmax(0,1fr) 280px`, footer `* Wajib diisi` + Batal/Simpan. Di <768px satu kolom, ringkasan disembunyikan, catatan turun ke bawah tanggal.
+- **Ringkasan hidup**: `Form.useWatch` membaca nama, jenis, bentuk bantuan, nominal/persentase, cakupan, dan tanggal. Bantuan dan cakupan dipisah lewat helper baru `benefitAmountText`/`benefitScopeText` di `scholarshipMeta.ts` (dijaga 3 tes tambahan). Nama santri di ringkasan diambil dari opsi `StudentSelect` lewat prop baru `onOptionChange`; jangan mengandalkan `onChange` karena `Form.Item` yang mengendalikannya.
+- **Validasi & payload**: modal memvalidasi sendiri lalu mengirim `ScholarshipUpsert`; tab hanya menjalankan mutasi. `amount` opsional untuk `full` dan dipaksa 0, `discount_target` dipaksa `all`.
+- **Verifikasi**: `tsc` bersih, eslint 0, 235 tes (students + shared components) lulus, `vite build` sukses. Dijaga `ScholarshipModal.test.tsx` (ringkasan tampil dari nilai edit + payload simpan). Klik-through browser belum dijalankan karena halaman di balik login.
+
+### 2026-12-14 — Modal Ekspor: satu kolom (referensi 2), bukan dua kolom atau wizard
+- **Arah**: dari tiga referensi, yang dipakai **satu kolom** (referensi 2); referensi 1 (dua kolom config|pratinjau) butuh ~1100px, jadi saat kolom sedikit separuh kanan kosong dan di <768px terpaksa ditumpuk; referensi 3 (wizard 2 langkah) menambah klik dan menyembunyikan pratinjau di langkah 1. Modal ini dipakai **38 file**, jadi bentuknya harus bekerja untuk 4 maupun 20 kolom.
+- **Struktur body**: baris pertama `Cakupan data` (kartu `Radio` dengan badge jumlah) + `Nama file` (input berlabel, suffix ekstensi mengikuti format), lalu `Format ekspor` (3 kartu: Excel/PDF/CSV + satu baris keterangan), `Kolom` (preset + chip), `Pratinjau` (judul + hitungan di kanan, 3 baris/4 kolom). Label cakupan `"Hasil filter (209)"` dipotong jadi `"Hasil filter"` karena angkanya sudah jadi badge (`scopeTitle`).
+- **Radio, bukan tombol kustom**: kartu cakupan dan format memakai `Radio.Group` + `Radio` yang digayakan sebagai kartu (`styles={{ label: { flex: 1 } }}`), supaya panah/Space, `cursor`, dan focus ring datang dari AntD (R-32/R-39). Chip kolom tetap `<button aria-pressed>` karena multi-pilih.
+- **Footer ramping**: nama file + format pindah ke body; footer kini info ekspor terakhir (dipotong ellipsis, teks penuh di `title`) + Batal + `Ekspor <Format>`. Tombol mati diberi `okTooltip` berisi alasannya.
+- **Bug lama yang diperbaiki**: `onExport` dengan `columns={[]}` (mis. modal Kesehatan) selalu mematikan tombol karena `canExport` mensyaratkan minimal satu kolom. Kini `hasCustomExport = columns.length === 0` melewati syarat itu dan pratinjau menampilkan jumlah baris, bukan tabel tanpa header.
+- **Bottom sheet**: `AppModal` mengunci wrapper Drawer di 378px bawaan AntD, jadi body hanya ~211px dan modal panjang seperti ini harus digulir dalam jendela kecil. Wrapper sekarang `height: auto; maxHeight: 92dvh` (berlaku untuk semua sheet): sheet pendek mengecil, sheet panjang memakai layar dan body yang bergulir. Terukur 570px pada 390x620 dan 774px pada 390x844, tanpa overflow horizontal.
+- **Verifikasi**: `tsc -b` bersih, eslint 0 pada file tersentuh, suite penuh **1326/1326** lulus, `ExportModal.test.tsx` baru 6 tes (badge cakupan, radio nonaktif, label tombol per format, ekspor baris, ekspor kustom tanpa kolom, kolom habis). Visual dicek di 1440x900, 768x900, 390x844, 390x620 memakai harness sementara `preview-export.html` + `src/dev/ExportPreview.tsx` yang sudah dihapus lagi; halaman asli tetap di balik login.

@@ -312,6 +312,32 @@ const columns: TableColumnsType<Row> = [
 Seleksi massal: dropdown berisi "Pilih semua hasil filter (N)", invert, dan "Kosongkan
 pilihan". Checkbox header saja tidak cukup, karena orang perlu memilih lintas halaman.
 
+**Baris bergrup (satu baris = beberapa record).** Ketika satu entitas disimpan sebagai
+beberapa baris (mis. satu prestasi untuk semua anggota regu), sediakan mode "per grup"
+yang menggabungkan baris berfield bersama identik. Aturannya:
+
+- Grup adalah tampilan, bukan tabel baru: identitasnya turunan field (judul, kategori,
+  jenis, tingkat, peringkat, penyelenggara, tanggal, tahun, semester). Jangan menambah
+  kolom `group_id` hanya untuk ini.
+- Baris grup memakai `expandable` untuk panel anggota: nama + NIS · kelas + aksi per
+  anggota (Detail/Edit/Keluarkan). Kolom "Peserta" cukup jumlah; daftar nama tinggal
+  di panel.
+- Pilih massal memakai checkbox yang sama di kedua mode; di mode grup satu checkbox
+  memilih seluruh anggota. `ActionBar` menampilkan jumlah baris yang benar-benar
+  terpengaruh, bukan jumlah baris yang terlihat.
+- Aksi massal dipecah per tahun ajaran karena tahun terkunci read-only; kegagalan satu
+  tahun tidak membatalkan tahun lain, dan hasilnya dilaporkan dalam satu pesan.
+- Pilihan menyimpan scope filter: berganti filter atau mode grup mengosongkan pilihan
+  tanpa `setState` di dalam effect.
+- **Soft delete wajib punya jalan pulang di layar yang sama.** Sediakan mode "Arsip" di
+  toolbar yang membaca baris dengan `deleted_at` terisi, lalu ganti aksi baris menjadi
+  Pulihkan (per baris, per grup, dan massal lewat `ActionBar`). Mode arsip tidak menawarkan
+  Tambah/Impor/Edit; pulihkan dulu. Pemulihan tetap tunduk pada `guard_year`, jadi baris
+  tahun terkunci dilaporkan gagal, bukan hilang diam-diam.
+- **Hapus permanen hanya di mode arsip**, untuk baris yang sudah soft delete, digate
+  `canDelete` dan selalu lewat konfirmasi danger ("tidak bisa dipulihkan"). Jangan
+  menaruhnya di mode aktif.
+
 ---
 
 ## 8. Mobile: kartu, bukan tabel
