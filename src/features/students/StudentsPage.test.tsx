@@ -7,6 +7,7 @@ import type { Student } from './types'
 const mocks = vi.hoisted(() => ({
   detail: null as Student | null,
   setDetail: vi.fn(),
+  role: 'developer' as string,
   stateHook: vi.fn(),
   activeProps: [] as Record<string, unknown>[],
   students: [{ id: 's1', name: 'BUDI', status: 'active' } as Student],
@@ -21,7 +22,10 @@ vi.mock('./hooks', () => ({
   useDeleteStudent: () => ({ mutate: vi.fn() }),
   useBulkDeleteStudents: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useBulkRestoreStudents: () => ({ mutate: vi.fn() }),
+  useBulkUpdateTags: () => ({ mutate: vi.fn(), isPending: false }),
+  useStudentTabCounts: () => ({ archived: 0, alumni: 0 }),
 }))
+vi.mock('./tracerHooks', () => ({ useTracerSummary: () => ({ data: [] }) }))
 vi.mock('./components/useStudentActions', () => ({
   useStudentActions: () => ({
     mutations: { create: { isPending: false }, update: { isPending: false }, bulkDelete: {}, generatePins: {} },
@@ -44,7 +48,7 @@ vi.mock('./tabs/WaliTab', () => ({ WaliTab: () => <div>panel-wali</div> }))
 vi.mock('./AlumniPage', () => ({ AlumniPage: () => <div>panel-alumni</div> }))
 vi.mock('./PromotePage', () => ({ PromoteModal: () => null }))
 vi.mock('../../shared/hooks/useProfile', () => ({
-  useProfile: () => ({ role: 'developer' }),
+  useProfile: () => ({ role: mocks.role }),
   usePermissions: () => ({ canWrite: true, canDelete: true }),
 }))
 vi.mock('../../shared/hooks/useShortcuts', () => ({
@@ -92,6 +96,7 @@ function renderPage(entry = '/students') {
 describe('StudentsPage', () => {
   beforeEach(() => {
     mocks.detail = null
+    mocks.role = 'developer'
     mocks.activeProps = []
     mocks.setDetail.mockClear()
     mocks.stateHook.mockReset()
@@ -108,6 +113,7 @@ describe('StudentsPage', () => {
       moveOpen: false, setMoveOpen: vi.fn(), graduateOpen: false, setGraduateOpen: vi.fn(),
       waOpen: false, setWaOpen: vi.fn(),
       cardStudents: null, setCardStudents: vi.fn(), bulkCardOpen: false, setBulkCardOpen: vi.fn(),
+      labelOpen: false, setLabelOpen: vi.fn(),
       scanOpen: false, setScanOpen: vi.fn(), editing: null, setEditing: vi.fn(),
       detail: mocks.detail, setDetail: mocks.setDetail,
       classesQuery: { data: [], isPending: false }, dormsQuery: { data: [], isPending: false },
@@ -152,6 +158,15 @@ describe('StudentsPage', () => {
   it('membuka detail santri dari deep link ?student=', () => {
     renderPage('/students?student=s1')
     expect(mocks.setDetail).toHaveBeenCalledWith(mocks.students[0])
+  })
+
+  it('tautan ?tab=guardian dari role tanpa izin jatuh ke tab default', () => {
+    mocks.role = 'teacher'
+    renderPage('/students?tab=guardian')
+    // Sebelum diperbaiki, `?tab=` dianggap sah walau tab itu disembunyikan,
+    // grup "Data" membuang sub-nya, dan tidak ada panel yang ter-render.
+    expect(screen.getByText('panel-aktif')).toBeTruthy()
+    expect(screen.queryByText('panel-wali')).toBeNull()
   })
 
   it('meneruskan filter dan seleksi ke tab Aktif sebagai grup props', () => {

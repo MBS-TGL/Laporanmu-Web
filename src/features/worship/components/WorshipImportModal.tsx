@@ -55,7 +55,7 @@ export function WorshipImportModal({
 
   const template = useMemo(
     () => ({
-      filename: `template-kemahiran-${category}`,
+      filename: `Template Kemahiran-${category}`,
       headers: ['Nama Santri', 'Butir Ibadah', 'Status Terampil'],
       exampleRows: [
         [students[0]?.name || 'Nama Santri 1', items[0]?.label || 'Contoh Butir 1', 'Terampil'],

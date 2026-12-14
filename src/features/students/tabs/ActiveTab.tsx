@@ -38,6 +38,7 @@ import {
   SlidersOutlined,
   SwapOutlined,
   SyncOutlined,
+  TagsOutlined,
   WhatsAppOutlined,
   WomanOutlined,
 } from '@ant-design/icons'
@@ -90,6 +91,8 @@ interface ActiveTabProps {
   studentsQuery: ReturnType<typeof useStudents>
   stats: StudentStats | undefined
   statsPending: boolean
+  statsError: boolean
+  onRetryStats: () => void
   isRefreshing: boolean
   shortcuts: ReturnType<typeof useShortcuts>
   headerMenu: MenuProps
@@ -151,13 +154,15 @@ interface ActiveTabProps {
     handleRefresh: () => void; handleTableChange: TableProps<Student>['onChange']
     openCreate: () => void; openImport: () => void; openExport: (scope: 'filtered' | 'selected') => void
     bulkArchive: (ids: string[]) => void; bulkGeneratePins: (ids: string[]) => void
+    openLabel: () => void
     cardActions: { onDetail: (s: Student) => void; onCard: (s: Student) => void; onEdit: (s: Student) => void; onDelete: (id: string) => void }
   }
 }
 
 /** Toolbar, chip statistik, tabel, dan bar aksi massal tab Santri Aktif — state & query tetap di StudentsPage */
 export function ActiveTab({
-  active, studentsQuery, stats, statsPending, isRefreshing, shortcuts, headerMenu, columns,
+  active, studentsQuery, stats, statsPending, statsError, onRetryStats, isRefreshing, shortcuts,
+  headerMenu, columns,
   classesQuery, dormsQuery, pagination, privacy, searchInputRef, allStudents, rows, paginatedRows,
   totalActive, isTruncated, canWrite, canDelete, noPinCount, noWafaCount, setCardStudents,
   setMoveOpen, setGraduateOpen, setWaOpen, setScanOpen, bulkDeleteMutation, generatePinsMutation,
@@ -175,7 +180,7 @@ export function ActiveTab({
   const {
     togglePrivacy, toggleGender, togglePointMode, toggleMissing, toggleWafa, handleWorstClass,
     handleWorstCompleteness, handleRefresh, handleTableChange, openCreate, openImport, openExport,
-    bulkArchive, bulkGeneratePins, cardActions,
+    bulkArchive, bulkGeneratePins, openLabel, cardActions,
   } = actions
   const { token } = theme.useToken()
   const screens = Grid.useBreakpoint()
@@ -241,6 +246,8 @@ export function ActiveTab({
       <StatsRow
         stats={stats}
         loading={statsPending}
+        error={statsError}
+        onRetry={onRetryStats}
         gender={gender}
         pointMode={pointMode}
         missing={missing}
@@ -415,7 +422,7 @@ export function ActiveTab({
           />
         )}
 
-        {screens.md === false ? <ActiveCards rows={paginatedRows} loading={studentsQuery.isPending} privacy={privacy} selectedIds={selectedIds} setSelectedIds={setSelectedIds} canWrite={canWrite} canDelete={canDelete} actions={cardActions} /> : (
+        {screens.md === false ? <ActiveCards rows={paginatedRows} loading={studentsQuery.isPending} error={studentsQuery.isError} privacy={privacy} selectedIds={selectedIds} setSelectedIds={setSelectedIds} canWrite={canWrite} canDelete={canDelete} actions={cardActions} /> : (
         <Table<Student>
           rowKey="id"
           className="students-table"
@@ -429,9 +436,15 @@ export function ActiveTab({
             emptyText: (
               <Empty
                 image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description={allStudents.length > 0 ? 'Tidak ada santri yang cocok dengan filter' : 'Belum ada santri'}
+                description={
+                  studentsQuery.isError
+                    ? 'Data santri gagal dimuat'
+                    : allStudents.length > 0
+                      ? 'Tidak ada santri yang cocok dengan filter'
+                      : 'Belum ada santri'
+                }
               >
-                {allStudents.length === 0 && !studentsQuery.isPending && (
+                {!studentsQuery.isError && allStudents.length === 0 && !studentsQuery.isPending && (
                   <Space>
                     <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
                       Tambah Santri
@@ -478,6 +491,7 @@ export function ActiveTab({
         actions={[
           { key: 'export', label: 'Ekspor', icon: <ExportOutlined />, onClick: () => openExport('selected') },
           { key: 'card', label: 'Kartu', icon: <IdcardOutlined />, onClick: () => setCardStudents(selectedStudents) },
+          { key: 'label', label: 'Label', icon: <TagsOutlined />, hidden: !canWrite, onClick: openLabel },
           {
             key: 'pin',
             label: 'Buat PIN',

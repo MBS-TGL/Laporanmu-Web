@@ -471,7 +471,7 @@ export function ExamDrawer({ open, exam, onClose }: ExamDrawerProps) {
         open={exportOpen}
         onClose={() => setExportOpen(false)}
         title="Export Rekap Ujian"
-        filename={`rekap-cbt-${exam.title.toLowerCase().replace(/\s+/g, '-')}`}
+        filename={`Rekap CBT-${exam.title.toLowerCase().replace(/\s+/g, '-')}`}
         auditTable="cbt_attempts"
         scopes={[
           {

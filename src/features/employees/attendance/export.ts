@@ -44,15 +44,15 @@ function safeFileName(s: string): string {
 }
 
 export function dailyFileName(date: string, ext: string): string {
-  return `absensi-pegawai-${safeFileName(date)}.${ext}`
+  return `Absensi Pegawai-${safeFileName(date)}.${ext}`
 }
 
 export function recapFileName(year: number, month: number, ext: string): string {
-  return `rekap-absensi-pegawai-${safeFileName(MONTH_NAMES_ID[month - 1])}-${year}.${ext}`
+  return `Rekap Absensi Pegawai-${safeFileName(MONTH_NAMES_ID[month - 1])}-${year}.${ext}`
 }
 
 export function gridFileName(year: number, month: number, ext: string): string {
-  return `grid-absensi-pegawai-${safeFileName(MONTH_NAMES_ID[month - 1])}-${year}.${ext}`
+  return `Grid Absensi Pegawai-${safeFileName(MONTH_NAMES_ID[month - 1])}-${year}.${ext}`
 }
 
 export function buildDailyRows(rows: ExportDailyRow[]): { headers: string[]; rows: (string | number)[][] } {

@@ -59,7 +59,7 @@ export function ExportModal({ open, onClose, filteredRows, selectedIds, defaultS
       open={open}
       onClose={onClose}
       title="Export Data Kelas"
-      filename="data-kelas"
+      filename="Data Kelas"
       sheetName="Kelas"
       columns={columns}
       scopes={scopes}

@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { Avatar, Tag, Tooltip, Typography, theme, type TableColumnsType } from 'antd'
-import { FallOutlined, RiseOutlined } from '@ant-design/icons'
+import { FallOutlined, ManOutlined, RiseOutlined, WomanOutlined } from '@ant-design/icons'
 import { StatusTag } from '../../../shared/components/StatusTag'
 import { SortIcon } from '../../../shared/components/SortIcon'
 import { StudentName } from '../../../shared/components/StudentName'
@@ -11,7 +11,7 @@ import { formatDisplayName } from '../../../shared/utils/displayName'
 import { photoThumb } from '../../../shared/utils/photoThumb'
 import { STUDENT_STATUS_META, GENDER_LABEL } from '../status'
 import { WAFA_LEVEL_LABEL } from '../types'
-import type { SortOption, Student, StudentStatus, WafaLevel } from '../types'
+import type { SortOption, Student, WafaLevel } from '../types'
 
 const MASK = '••••••'
 
@@ -39,9 +39,15 @@ interface StudentColumnsDeps {
   onDelete: (id: string) => void
   /** klik chip tag pada kolom Siswa → set filter tag */
   onTagClick: (tag: string) => void
+  /**
+   * Tampilkan kolom Status hanya bila daftar memuat lebih dari satu status.
+   * Tab Santri selalu difilter satu status (Segmented di toolbar), jadi kolom
+   * itu biasanya hanya mengulang nilai yang sama di semua baris.
+   */
+  showStatus: boolean
 }
 
-/** Kolom tabel siswa — Santri, Kelas, Status, Poin, Wafa, Wali, Aksi */
+/** Kolom tabel siswa — Santri, Kelas, Poin, Wafa, Wali, Aksi (Status hanya bila campuran) */
 export function useStudentColumns({
   privacy,
   photos,
@@ -53,6 +59,7 @@ export function useStudentColumns({
   onEdit,
   onDelete,
   onTagClick,
+  showStatus,
 }: StudentColumnsDeps): TableColumnsType<Student> {
   const { token } = theme.useToken()
 
@@ -68,6 +75,24 @@ export function useStudentColumns({
       // Urutan kolom sinkron dengan state sortBy (dipakai juga dropdown "Urutkan")
       const sortOrderOf = (key: keyof typeof SORT_PAIRS) =>
         columnSortOrder(sortBy, key, SORT_PAIRS)
+
+      const statusColumn: TableColumnsType<Student>[number] = {
+        title: 'Status',
+        dataIndex: 'status',
+        key: 'status',
+        width: 130,
+        sorter: true,
+        sortIcon,
+        sortOrder: sortOrderOf('status'),
+        render: (v: Student['status']) => {
+          const meta = STUDENT_STATUS_META[v]
+          return (
+            <StatusTag color={meta.color} icon={meta.icon}>
+              {meta.label}
+            </StatusTag>
+          )
+        },
+      }
 
       const cols: TableColumnsType<Student> = [
         {
@@ -89,9 +114,26 @@ export function useStudentColumns({
               <div style={{ minWidth: 0 }}>
                 <StudentName name={row.name} masked={privacy} onClick={() => onDetail(row)} />
                 <div style={{ fontSize: 12, color: token.colorTextTertiary, display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span>
-                    {row.gender ? `${GENDER_LABEL[row.gender]} · ` : ''}
-                    {privacy ? MASK : row.registration_code}
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                    {row.gender && (
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 3,
+                          color: token.colorTextSecondary,
+                        }}
+                      >
+                        {row.gender === 'L' ? (
+                          <ManOutlined aria-hidden="true" style={{ color: token.blue }} />
+                        ) : (
+                          <WomanOutlined aria-hidden="true" style={{ color: token.magenta }} />
+                        )}
+                        {GENDER_LABEL[row.gender]}
+                      </span>
+                    )}
+                    {row.gender && <span aria-hidden="true">·</span>}
+                    <span>{privacy ? MASK : row.registration_code}</span>
                   </span>
                   {row.tags && row.tags.length > 0 && (
                     <span>
@@ -146,23 +188,7 @@ export function useStudentColumns({
             </div>
           ),
         },
-        {
-          title: 'Status',
-          dataIndex: 'status',
-          key: 'status',
-          width: 130,
-          sorter: true,
-          sortIcon,
-          sortOrder: sortOrderOf('status'),
-          render: (v: StudentStatus) => {
-            const meta = STUDENT_STATUS_META[v]
-            return (
-              <StatusTag color={meta.color} icon={meta.icon}>
-                {meta.label}
-              </StatusTag>
-            )
-          },
-        },
+        ...(showStatus ? [statusColumn] : []),
         {
           title: 'Poin',
           dataIndex: 'total_points',
@@ -173,20 +199,27 @@ export function useStudentColumns({
           // Klik pertama = tertinggi (desc) — arah angka yang paling sering dicari
           sortDirections: ['descend', 'ascend'],
           sortOrder: sortOrderOf('total_points'),
-          render: (v: number) => (
-            <Typography.Text
-              strong
-              style={{
-                color: v < 0 ? token.colorError : v > 0 ? token.colorSuccess : undefined,
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 4,
-              }}
-            >
-              {v < 0 ? <FallOutlined /> : v > 0 ? <RiseOutlined /> : null}
-              {v > 0 ? `+${v}` : v}
-            </Typography.Text>
-          ),
+          render: (v: number) => {
+            const zero = v === 0
+            return (
+              <Typography.Text
+                strong={!zero}
+                style={{
+                  color: zero
+                    ? token.colorTextTertiary
+                    : v < 0
+                      ? token.colorError
+                      : token.colorSuccess,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                }}
+              >
+                {v < 0 ? <FallOutlined /> : v > 0 ? <RiseOutlined /> : null}
+                {v > 0 ? `+${v}` : v}
+              </Typography.Text>
+            )
+          },
           responsive: ['md'],
         },
         {
@@ -246,6 +279,6 @@ export function useStudentColumns({
       ]
       return cols
     },
-    [sortBy, privacy, photos, canWrite, canDelete, token, onDetail, onCard, onEdit, onDelete, onTagClick],
+    [sortBy, privacy, photos, canWrite, canDelete, token, onDetail, onCard, onEdit, onDelete, onTagClick, showStatus],
   )
 }

@@ -26,6 +26,7 @@ export const MEDIA_REF_SOURCES: { table: string; column: string }[] = [
   { table: 'profiles', column: 'avatar_url' },
   { table: 'students', column: 'photo_url' },
   { table: 'employees', column: 'photo_url' },
+  { table: 'student_achievements', column: 'attachment_url' },
 ]
 
 export interface MediaListing {

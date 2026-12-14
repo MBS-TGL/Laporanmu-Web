@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { App, Button, Grid, Input, Popconfirm, Segmented, Select, Space, Table, Tooltip, Typography } from 'antd'
+import { App, Button, Grid, Input, Popconfirm, Segmented, Select, Space, Table, Tooltip, Typography, theme } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import {
   DeleteOutlined,
@@ -7,6 +7,7 @@ import {
   ExportOutlined,
   PlusOutlined,
   ReloadOutlined,
+  TagsOutlined,
   ThunderboltOutlined,
   WalletOutlined,
 } from '@ant-design/icons'
@@ -20,6 +21,7 @@ import { OBLIGATIONS_CODEC, OBLIGATIONS_VIEW_PARAMS } from '../obligationsView'
 import { useActiveYear } from '../../../shared/hooks/useActiveYear'
 import { useAcademicYearsBrief } from '../../classes/hooks'
 import {
+  useApplyScholarshipDiscounts,
   useCreateSppComponent,
   useDeleteSppComponent,
   useDeleteSppObligation,
@@ -31,7 +33,7 @@ import { formatRupiah, obligationStatus, outstandingOf, periodLabel, type Obliga
 import { SPP_STATUS_META } from '../financeMeta'
 import { SppStatusTag } from '../SppStatusTag'
 import { ObligationCards } from '../components/FinanceCards'
-import { FREQUENCY_LABEL, type ComponentFormValues, type SppComponent, type SppObligation } from '../types'
+import { FREQUENCY_LABEL, CATEGORY_LABEL, type ComponentFormValues, type SppComponent, type SppObligation } from '../types'
 import { ComponentModal } from '../components/ComponentModal'
 import { GenerateObligationsModal } from '../components/GenerateObligationsModal'
 import { ExportModal } from '../components/ExportModal'
@@ -42,6 +44,7 @@ import { ExportModal } from '../components/ExportModal'
 /** Tab Kewajiban: master komponen biaya + daftar kewajiban per santri. */
 export function ObligationsTab({ active }: { active: boolean }) {
   const { message } = App.useApp()
+  const { token } = theme.useToken()
   const screens = Grid.useBreakpoint()
   const isMobile = !screens.md
   const { canWrite } = usePermissions()
@@ -52,6 +55,7 @@ export function ObligationsTab({ active }: { active: boolean }) {
   const updateComponent = useUpdateSppComponent()
   const deleteComponent = useDeleteSppComponent()
   const deleteObligation = useDeleteSppObligation()
+  const applyDiscounts = useApplyScholarshipDiscounts()
 
   const [componentModal, setComponentModal] = useState<{ open: boolean; initial: SppComponent | null }>({
     open: false,
@@ -129,6 +133,11 @@ export function ObligationsTab({ active }: { active: boolean }) {
       render: (_, c) => <span style={{ fontVariantNumeric: 'tabular-nums' }}>{formatRupiah(c.amount)}</span>,
     },
     { title: 'Frekuensi', width: 120, render: (_, c) => FREQUENCY_LABEL[c.frequency] },
+    {
+      title: 'Kategori',
+      width: 120,
+      render: (_, c) => (c.category ? CATEGORY_LABEL[c.category] : '-'),
+    },
     { title: 'Tingkat', width: 90, render: (_, c) => (c.grade ? `Kelas ${c.grade}` : 'Semua') },
   ]
 
@@ -175,9 +184,22 @@ export function ObligationsTab({ active }: { active: boolean }) {
     { title: 'Periode', width: 110, render: (_, o) => periodLabel(o.period ?? '') },
     {
       title: 'Nominal',
-      width: 130,
+      width: 160,
       align: 'right',
-      render: (_, o) => <span style={{ fontVariantNumeric: 'tabular-nums' }}>{formatRupiah(o.amount)}</span>,
+      render: (_, o) => {
+        const gross = o.gross_amount ?? o.amount
+        const discount = o.discount_amount ?? 0
+        return (
+          <div style={{ fontVariantNumeric: 'tabular-nums' }}>
+            <div>{formatRupiah(gross)}</div>
+            {discount > 0 && (
+              <div style={{ fontSize: 11.5, color: token.colorSuccess }}>
+                − {formatRupiah(discount)} beasiswa
+              </div>
+            )}
+          </div>
+        )
+      },
     },
     {
       title: 'Terbayar',
@@ -237,6 +259,33 @@ export function ObligationsTab({ active }: { active: boolean }) {
       <Tooltip title="Ekspor kewajiban">
         <Button icon={<ExportOutlined />} onClick={() => setExportOpen(true)} />
       </Tooltip>
+      <Popconfirm
+        title="Terapkan beasiswa?"
+        description="Potongan dihitung ulang untuk seluruh tagihan tahun ajaran ini."
+        okText="Terapkan"
+        cancelText="Batal"
+        disabled={!canWrite || !selectedYear}
+        onConfirm={() => {
+          if (!selectedYear) return
+          applyDiscounts.mutate(selectedYear.id, {
+            onSuccess: (updated) =>
+              message.success(
+                updated === 0
+                  ? 'Tidak ada tagihan yang perlu diubah'
+                  : `${updated} tagihan diperbarui`,
+              ),
+            onError: (err: Error) => message.error(err.message || 'Gagal menerapkan beasiswa'),
+          })
+        }}
+      >
+        <Button
+          icon={<TagsOutlined />}
+          loading={applyDiscounts.isPending}
+          disabled={!canWrite || !selectedYear}
+        >
+          Terapkan Beasiswa
+        </Button>
+      </Popconfirm>
       <Tooltip title="Buat kewajiban massal dari komponen">
         <span>
           <Button icon={<ThunderboltOutlined />} onClick={() => setGenerateOpen(true)} disabled={!canWrite}>
@@ -383,7 +432,7 @@ export function ObligationsTab({ active }: { active: boolean }) {
         open={exportOpen}
         onClose={() => setExportOpen(false)}
         title="Export Kewajiban Tagihan"
-        filename="kewajiban-spp"
+        filename="Kewajiban SPP"
         auditTable="spp_obligations"
         rows={rows}
         columns={[
@@ -392,6 +441,8 @@ export function ObligationsTab({ active }: { active: boolean }) {
           { header: 'Komponen', value: (o) => o.component?.name ?? '' },
           { header: 'Periode', value: (o) => periodLabel(o.period ?? '') },
           { header: 'Nominal', value: (o) => o.amount },
+          { header: 'Nominal Dasar', value: (o) => o.gross_amount ?? o.amount },
+          { header: 'Potongan Beasiswa', value: (o) => o.discount_amount ?? 0 },
           { header: 'Terbayar', value: (o) => o.paid ?? 0 },
           { header: 'Status', value: (o) => SPP_STATUS_META[obligationStatus({ amount: o.amount, paid: o.paid ?? 0 })].label },
         ]}

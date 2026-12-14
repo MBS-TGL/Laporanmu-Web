@@ -75,7 +75,7 @@ export function ExportModal({
       open={open}
       onClose={onClose}
       title="Ekspor Data Santri"
-      filename="data-santri"
+      filename="Data Santri"
       sheetName="Santri"
       columns={columns}
       scopes={scopes}

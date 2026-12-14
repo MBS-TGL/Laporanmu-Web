@@ -6,6 +6,40 @@ File hidup untuk agent: catat **keputusan arsitektur** (dengan tanggal), **gotch
 
 ## Keputusan arsitektur
 
+### 2026-12-13: Halaman Santri — tiga bug deep-link/state kosong + peta tab yang dijaga
+
+Penyisiran `StudentsPage` menemukan tiga cacat yang bisa dialami pengguna, plus dua klaim status yang menyesatkan. Semua diperbaiki dengan penjaga yang dibuktikan gagal saat perbaikannya dibalik.
+
+- **`?tab=guardian` untuk role tanpa izin = halaman kosong.** `useUrlTab` memakai daftar `keys` lengkap 7 tab, sementara `visibleTabItems` baru menyaring `guardian` sesudahnya. Hasilnya `tab='guardian'` dianggap sah, grup "Data" sudah membuang sub itu, loop panel tidak merender apa pun: hanya judul "Hub Wali" dan tab bar tanpa isi. Tautan `?tab=wali` dari akun guru cukup untuk memicunya. Perbaikan: `useProfile` dipindah ke atas `useUrlTab` dan `keys` diisi `visibleTabItems`, sehingga nilai yang tidak berhak jatuh ke tab default. Dijaga test render di `StudentsPage.test.tsx` (dibalik: `panel-aktif` tidak ditemukan, hanya judul + tab bar).
+- **Error ditampilkan sebagai "Belum ada santri".** `ActiveTab` menulis Empty + CTA Tambah/Impor setiap `allStudents.length === 0`, termasuk saat query gagal. Ini persis larangan UI-PATTERN §10 dan pola yang pernah membuat pengguna menambah data duplikat di YearsTab. Penjaga `fiveState.test.ts` lolos karena file sudah punya `<Alert>`; yang salah teks Empty-nya. Sekarang cabang `isError` menulis "Data santri gagal dimuat" dan CTA tambah/impor disembunyikan. `ActiveCards` (ponsel) mendapat cabang yang sama lewat prop `error` dan test render.
+- **`saveViewOpen` tidak masuk `isBlocked`.** Shortcut halaman (`R`, `Ctrl+A`, `A`) tetap aktif di belakang dialog "Simpan tampilan". Satu baris ditambahkan.
+- **Chip statistik tidak punya state gagal.** Saat `statsQuery` error, semua chip menampilkan `–` dengan `loading=false`, tak bisa dibedakan dari "sedang memuat". `StatChip` mendapat prop `error` yang menulis "Gagal" (dan tidak disembunyikan `hideIfZero`), `StatsRow` meneruskan `statsError` serta tombol "Muat ulang statistik". Ini pola yang sama dengan `MetricTile` di `admin/OverviewTab`.
+- **Peta tab dipindah ke `students/studentTabs.ts`.** `STUDENT_TAB_ITEMS`, `STUDENT_GROUPS`, `STUDENT_TAB_META`, dan `STUDENT_TAB_LEGACY` dulu hanya hidup di `StudentsPage.tsx`, sehingga tab yang ditambah ke items tapi lupa dimasukkan ke groups akan hilang diam-diam (dan META kosong jatuh ke judul "Santri"). `studentTabs.test.ts` mengunci: setiap key tepat sekali di grup, tidak ada sub asing, setiap tab punya judul/subtitle, kunci grup unik, nilai legacy valid.
+- **Deep link `?student=` gagal senyap di luar 1.000 baris.** Daftar memory dibatasi `pageSize: 1000`; id di luar itu dibiarkan tanpa drawer dan tanpa pesan. Sekarang ada fallback sekali-per-id lewat `fetchStudentById`, dengan `message.warning` bila tidak ditemukan/tidak berhak.
+- **Label massal (`BulkLabelModal`).** Aksi `Label` di `ActionBar` membuka modal untuk menambah atau menghapus tag pada semua santri terpilih. Logika per santri ada di `students/tags.ts` (`applyTagChange`, murni dan diuji): `add` membuang duplikat/spasi, `remove` mengabaikan tag yang tidak dimiliki. Mutasi `useBulkUpdateTags` hanya menulis santri yang benar-benar berubah, lalu menginvalidasi `students/counts` lewat `invalidateStudents`.
+- **Badge angka di sub-tab.** `TabBar` menerima `count` opsional (nol tidak ditampilkan). Arsip dan Alumni memakai head count (`useStudentTabCounts`, key `students/counts/*`) supaya tidak menarik daftar 1.000 baris hanya untuk badge. Tracer memakai `useTracerSummary` yang sama dengan TracerPage, sehingga angkanya identik dengan rekap. Konsekuensi yang diterima: tiga request ringan tambahan saat halaman dibuka.
+- **Kolom Status dan Poin dirapikan tanpa menambah kolom.** Status hanya dirender bila daftar memuat lebih dari satu status (`showStatus` dihitung dari `rows`); tab Santri selalu difilter satu status lewat Segmented, jadi kolom itu dulu hanya mengulang "Aktif" di semua baris. Poin nol kini abu-abu tanpa ikon; ikon/warna hanya untuk nilai bukan nol. Alasan: tabel desktop sudah 6-7 kolom, jadi usulan menambah kolom Kelengkapan/Portal ditolak pemilik. Data kelengkapan dan PIN tetap tersedia lewat chip statistik dan drawer. Dijaga `StudentColumns.test.tsx`.
+- **Pembeda gender di sel identitas.** Teks "Laki-laki/Perempuan" yang abu-abu mudah terlewat, jadi baris meta kini memberi ikon `ManOutlined`/`WomanOutlined` berwarna (`token.blue`/`token.magenta`) di samping label. Ikon `aria-hidden`, teks tetap ada sehingga warna bukan satu-satunya pembeda. Diterapkan juga di `ActiveCards` (ponsel). Label formal tetap Laki-laki/Perempuan; filter memakai Putra/Putri, jadi istilahnya belum seragam.
+- **Beasiswa punya bentuk bantuan (migrasi 0157).** Beasiswa tidak selalu rupiah: kadang persentase, potongan SPP, atau gratis semua. Kolom baru `benefit_kind` (`nominal`/`percent`/`full`) dan `discount_target` (`all`/`spp`); `amount` dipakai ulang sebagai rupiah, 0-100 persen, atau 0 untuk gratis. Form memakai Segmented dengan field kondisional, tabel/kartu memakai `scholarshipMeta.benefitText`. Pembacaan punya fallback ke bentuk lama bila migrasi belum jalan; penulisan bentuk non-nominal ditolak dengan pesan "jalankan migrasi 0157" alih-alih disimpan diam-diam sebagai nominal. **Batas**: modul Biaya & Tagihan belum membaca beasiswa untuk memotong kewajiban SPP, jadi ini masih pencatatan.
+- **Menunggu user**: jalankan `supabase/migrations/0157_scholarship_benefit.sql`.
+- **Catatan lingkungan**: `tsc -p tsconfig.app.json` saat ini gagal karena WIP sesi paralel di `AchievementTab.tsx` (variabel/import belum terpakai, `AchievementDrawer` baru). Bukan dari perubahan halaman Santri; file yang disentuh di sesi ini lolos.
+- **Verifikasi**: `tsc --noEmit -p tsconfig.app.json` bersih untuk file sesi ini (satu-satunya error berasal dari WIP sesi lain di atas), eslint 0 pada seluruh file tersentuh, `vitest run src/features/students` **159/159** hijau (termasuk `StudentColumns.test.tsx` 4 dan `scholarshipMeta.test.ts` 3). Test guardian dibuktikan gagal saat `keys` dikembalikan ke daftar lengkap. Verifikasi visual 390/768 belum dijalankan: halaman ini di balik login.
+
+### 2026-12-13: Integrasi beasiswa ke tagihan SPP dan komponen biaya lain
+
+- **Keputusan produk**: target "SPP" memakai kategori komponen (bukan frekuensi/nama); tagihan lama ikut dihitung ulang otomatis plus tombol manual; beasiswa bertumpuk dijumlahkan terhadap nilai dasar dan dibatasi 100 persen; nominal dipotong per tagihan yang cocok.
+- **Skema `0157` + `0158`**: `scholarships.benefit_kind/discount_target` (0157), `spp_components.category` (`spp`/`building`/`uniform`/`activity`/`other`) dan `spp_obligations.gross_amount/discount_amount` (0158). `amount` kini nilai net. Trigger `sync_spp_obligation_amounts` menjaga `amount = gross_amount - discount_amount`; check `discount_amount <= gross_amount`. Backfill kategori dari nama hanya untuk baris yang masih `other`.
+- **Mesin murni `finance/scholarshipDiscount.ts`**: pencocokan target, bulan inklusif (`period_end` null = terbuka), tagihan sekali/semester memakai `due_date` atau hari ini, persen dibulatkan ke bawah, penjumlahan beasiswa, cap 100 persen, dan cap `gross - paid` supaya tagihan tidak turun di bawah yang sudah dibayar. 14 test.
+- **Generate**: potongan dihitung sebelum insert; baris membawa gross/discount/net. Bila kolom 0158 belum ada, insert jatuh ke bentuk lama tanpa potongan. Push dikelompokkan per periode dan nominal net. `fetchSppObligations` kini berpaginasi (sebelumnya `.limit(5000)` tetap terpotong db-max-rows).
+- **Hitung ulang**: `recalculateStudentDiscounts` dan `recalculateYearDiscounts` memakai mesin yang sama dan hanya meng-update baris yang berubah (paralel 8). Dipanggil otomatis pada create/update/delete beasiswa lewat `students/scholarship.ts` -> `finance/api.ts`; tombol "Terapkan Beasiswa" di tab Kewajiban menutup data lama dan memberi pesan bila 0158 belum dijalankan.
+- **UI**: kategori di form dan tabel komponen; sel Nominal menampilkan gross + baris hijau potongan; kartu ponsel menampilkan potongan; ekspor menambah Nominal Dasar dan Potongan.
+- **Dampak**: laporan dan dokumen membaca `amount` (net), jadi otomatis ikut. `spp_payments` tidak berubah.
+- **Sesi paralel**: `students/scholarship.ts` sempat diubah sesi lain (menambah `useUpdateScholarship`); recalc disambungkan juga ke update. Jangan menimpa perubahan itu.
+- **Status penerapan (2026-12-13)**: migrasi `0157` dan `0158` sudah dijalankan pemilik. Saat diperiksa `spp_obligations` masih **0 baris**, jadi potongan baru akan terlihat saat kewajiban pertama digenerate. Beasiswa aktif saat itu: 4 baris `full` target `all`, mulai 2026-12-13, satu kelas.
+- **Status tagihan nol**: `obligationStatus` menganggap `amount <= 0` sebagai `lunas` (sebelumnya "belum" dan ikut masuk Tunggakan). Dijaga `sppUtil.test.ts`.
+- **Gotcha generate**: jatuh tempo default modal adalah tanggal 10 bulan berjalan. Tagihan sekali/semester memakai jatuh tempo sebagai acuan masa beasiswa, jadi bila beasiswa mulai setelah tanggal 10, setel jatuh tempo ke tanggal mulai atau kosongkan.
+- **Verifikasi**: `tsc --noEmit -p tsconfig.app.json` bersih, eslint 0, suite penuh **1238/1238** hijau; `sppUtil.test.ts` 12/12 setelah perbaikan status. Uji produk di database sengaja dilewati atas permintaan pemilik.
+
 ### 2026-12-08: Boost performa — gerbang ukur, entry bersih, query agregat di DB
 
 Pemicu: pertanyaan pemilik soal "migrasi ke Rust" dan "berapa persen beda performa". Jawabannya bukan pindah bahasa (framework hanya ~9% payload; 78% kode adalah React+antd), melainkan memangkas jalur awal, render hot path, dan query. Baseline diukur, bukan ditebak.
@@ -3215,10 +3249,43 @@ kini punya penjaga otomatis yang diuji dengan menyuntikkan kembali bug aslinya.
 - Batas: ini ringkasan arus, bukan pembukuan akuntansi (tanpa jurnal, tanpa saldo awal).
 - **Verifikasi**: `tsc` bersih, **160 tes** (finance, shared) lulus, `vite build` sukses.
 
+<<<<<<< HEAD
 ### 2026-12-08 — Regresi penuh + audit relasi
 - **Regresi**: `tsc -b --force` bersih, eslint 0 error (1 warning lama), **1201 tes / 158 file** lulus, `vite build` sukses.
 - **`supabase/tests/audit_relations.sql`**: audit read-only dua bagian.
   - TEGAS (harus 0): pengadaan diajukan tanpa barang, komponen payroll tanpa periode, payroll final tanpa komponen, pengumpulan pada materi terhapus, reservasi pada buku terhapus, peminjaman aktif pada barang terhapus.
   - PERINGATAN (pantau): santri tanpa kelas, kelas tanpa wali, tugas tanpa kelas/mapel atau tanpa tenggat, denda lunas tanpa metode, pengumuman publik belum terbit, perawatan/jadwal ujian lewat, tiket helpdesk > 7 hari, pembayaran pada kewajiban terhapus.
   - Cakupan: materi ber-mapel, jadwal tertaut CBT, pengadaan berbaris barang, kewajiban bertahun ajaran, denda bermetode.
+=======
+### 2026-12-13 — Rekap Prestasi: satu Card, tabel rapat, aksi baris
+- **Gotcha overflow**: wrapper `display: grid` membuat track melebar mengikuti `max-content` tabel, sehingga Card dan halaman terdorong ke kanan. Tab data memakai div blok biasa; toolbar + tabel tinggal di satu Card dengan garis putus-putus (§6 UI-PATTERN).
+- **Kolom rapat tanpa scroll**: `size="small"` dan `scroll.x='max-content'` diganti default + `scroll={{ x: true }}` + `tableLayout="fixed"`. NIS jadi baris meta di bawah nama, penyelenggara jadi baris meta di bawah judul prestasi, lampiran jadi ikon klip. Kelas memakai `ClassChip`.
+- **Sorter lokal**: Nama Santri, Kelas, Tanggal, dan Tingkat memakai `sorter` + `SortIcon` (pola yang sama dengan tab Santri Aktif); `dataSource` dilempar penuh dan pagination AntD yang memotong, jadi sortir mencakup semua baris. Pindah sortir mengembalikan halaman ke 1.
+- **Aksi baris**: drawer detail (`AchievementDrawer`), Edit lewat `AchievementModal` + `initial`, dan Arsip via `deleteAchievement` (soft delete) dengan gate `canWrite`/`canDelete`. Arsip tersedia juga di kartu mobile.
+- **Verifikasi**: `tsc` bersih, eslint bersih, **162 tes** students lulus, `vite build` sukses.
+
+### 2026-12-13 — Tab Beasiswa disamakan dengan Rekap Prestasi
+- **Satu Card**: chip ringkasan (Total Beasiswa, Santri Penerima) di atas, lalu toolbar (Segmented jenis, pencarian, Tambah Beasiswa) dan tabel dalam satu Card dengan garis putus-putus.
+- **Tabel**: `students-table`, `tableLayout="fixed"`, pagination `useTablePagination` 10/halaman dengan label, sorter `SortIcon` pada Santri/Beasiswa/Jenis/Periode, kartu mobile lewat `CardList` + `CardRow`.
+- **Filter di URL**: codec `scholarshipView.ts` (`q`, `beasiswa_jenis`, `bHal`) memakai `useUrlView`, sejajar dengan tab Santri lain yang berbagi query string.
+- **Aksi baris**: drawer detail (`ScholarshipDrawer`), Edit (form dipakai ulang dengan `initialValues` per baris + `useUpdateScholarship`), dan Arsip (soft delete, ganti copy "Hapus").
+- **Verifikasi**: `tsc` bersih, eslint bersih, **162 tes** students lulus, `vite build` sukses.
+
+### 2026-12-13 — Drawer Prestasi & Beasiswa: record, bukan profil
+- **Pelajaran**: kerangka Profil Santri (720px, tile ikon, StatPill, rail/tab) cocok untuk *profil*, tidak untuk *record* kecil. Menyalinnya menyisakan ruang kosong dan info berulang.
+- **Desain akhir**: drawer sempit `min(520px, 96vw)`, judul + chip status/kategori + nama santri, satu divider, lalu grid `InfoRow` dua kolom. Tanpa StatPill, tanpa judul section utama (judul drawer sudah menjelaskannya). Field panjang (penyelenggara, bantuan) membentang dua kolom. Field kosong disembunyikan, dan setiap field hanya muncul sekali.
+- **Footer seragam**: Arsipkan (danger, Popconfirm) di kiri, `flex:1`, Tutup dan Edit Data (primary) di kanan; digate `canDelete`/`canWrite`.
+- **Verifikasi**: `tsc` bersih, eslint bersih, **162 tes** students lulus, `vite build` sukses.
+
+### 2026-12-13 — Rekap Prestasi dipadatkan jadi 6 kolom
+- Kolom tinggal `No · Santri · Prestasi · Tingkat · Tanggal · Aksi`. NIS dan kelas pindah ke baris meta bawah nama; kategori (Tag kecil) dan penyelenggara pindah ke baris meta bawah judul; peringkat jadi baris bawah kolom Tingkat. Detail lengkap tetap di drawer.
+- Lebar tetap hanya 48 + 140 + 110 + 108 = 406px, sisanya dibagi Santri/Prestasi, jadi tidak ada scroll horizontal di lebar konten saat ini.
+- **Verifikasi**: `tsc` bersih, eslint bersih, **162 tes** students lulus, `vite build` sukses.
+
+### 2026-12-13 — Form Prestasi berlabel + unggah lampiran (0159)
+- **Akar masalah UUID**: `StudentSelect` merender nilai mentah saat opsi terpilih tidak ada di daftar remote. Solusi: kirim `initialOptions` dari baris yang diedit (Nama + NIS) di Rekap Prestasi dan Beasiswa.
+- **Modal Prestasi**: diubah dari input lepas menjadi AntD Form `layout="vertical"` dengan label (Santri, Nama prestasi, Kategori, Jenis, Tingkat, Peringkat, Penyelenggara, Tanggal, Lampiran, Catatan). Grid dua kolom di desktop, satu kolom di mobile.
+- **Lampiran**: kini `Upload` (JPG/PNG/WebP/PDF, maks 5 MB) ke bucket publik `achievement-files` (migrasi `0159`), URL disimpan tetap di `student_achievements.attachment_url`. Lampiran lama tampil sebagai file terpilih saat edit; hapus = kosongkan URL. `student_achievements.attachment_url` masuk `MEDIA_REF_SOURCES`.
+- **Verifikasi**: `tsc` bersih, eslint bersih, **162 tes** students lulus, `vite build` sukses.
+>>>>>>> 6c1c9a0d1fb952cee9ac2bfe9a98a65602b23f64
 

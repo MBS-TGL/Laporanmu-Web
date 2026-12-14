@@ -322,7 +322,7 @@ export function KaihRecapTab({ active, onOpenDetail }: KaihRecapTabProps) {
         onClose={() => setExportOpen(false)}
         title="Ekspor Rekap 7 KAIH"
         subtitle={`${from} sampai ${to}`}
-        filename="rekap-7-kaih"
+        filename="Rekap 7 KAIH"
         sheetName="7 KAIH"
         columns={exportColumns}
         scopes={[

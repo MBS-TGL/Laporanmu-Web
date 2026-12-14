@@ -60,7 +60,7 @@ export function ExportModal({
       open={open}
       onClose={onClose}
       title="Export Log Gerbang"
-      filename="log-gerbang"
+      filename="Log Gerbang"
       sheetName="Log Gerbang"
       columns={columns}
       scopes={scopes}

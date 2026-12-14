@@ -10,6 +10,7 @@ import {
   fetchSppObligations,
   fetchSppPayments,
   generateSppObligations,
+  recalculateYearDiscounts,
   updateSppComponent,
 } from './api'
 import type { ComponentFormValues, PaymentFormValues } from './types'
@@ -117,6 +118,23 @@ export function useDeleteSppObligation() {
     mutationFn: deleteSppObligation,
     onSuccess: (_d, id) => {
       void logAudit({ action: 'DELETE', source: 'OPERATIONAL', tableName: 'spp_obligations', recordId: id })
+      void qc.invalidateQueries({ queryKey: ['spp-obligations'] })
+    },
+  })
+}
+
+/** Terapkan ulang potongan beasiswa ke seluruh tagihan satu tahun ajaran. */
+export function useApplyScholarshipDiscounts() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (academicYearId: string) => recalculateYearDiscounts(academicYearId),
+    onSuccess: (updated) => {
+      void logAudit({
+        action: 'EXECUTE',
+        source: 'OPERATIONAL',
+        tableName: 'spp_obligations',
+        newData: { action: 'apply_scholarships', updated },
+      })
       void qc.invalidateQueries({ queryKey: ['spp-obligations'] })
     },
   })

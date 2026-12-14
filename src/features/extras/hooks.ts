@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   createAchievement,
   createKaihItem,
+  deleteAchievement,
   deleteCareJournal,
   deleteKaihItem,
   deleteMassReturn,
@@ -215,6 +216,18 @@ export function useSaveAchievement(studentId: string | undefined) {
       id ? updateAchievement(id, value) : createAchievement(value),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['achievements', studentId ?? ''] })
+      void qc.invalidateQueries({ queryKey: ['achievement-recap'] })
+    },
+  })
+}
+
+/** Arsip prestasi dari rekap lintas santri; invalidasi drawer santri sekaligus. */
+export function useDeleteAchievement() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => deleteAchievement(id),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['achievements'] })
       void qc.invalidateQueries({ queryKey: ['achievement-recap'] })
     },
   })

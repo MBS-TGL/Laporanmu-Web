@@ -100,7 +100,7 @@ export function ExportModal({
       open={open}
       onClose={onClose}
       title="Ekspor Data Pegawai"
-      filename="data-pegawai"
+      filename="Data Pegawai"
       sheetName="Pegawai"
       columns={columns}
       presets={presets}

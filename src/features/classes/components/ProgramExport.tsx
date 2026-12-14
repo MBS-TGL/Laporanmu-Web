@@ -59,7 +59,7 @@ export function ProgramExport({
       open={open}
       onClose={onClose}
       title="Export Data Program Kelas"
-      filename="data-program-kelas"
+      filename="Data Program Kelas"
       sheetName="Program"
       columns={columns}
       scopes={scopes}

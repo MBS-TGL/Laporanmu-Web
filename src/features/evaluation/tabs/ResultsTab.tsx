@@ -310,7 +310,7 @@ export function ResultsTab({ active }: { active: boolean }) {
         open={exportOpen}
         onClose={() => setExportOpen(false)}
         title="Export Respons Angket"
-        filename={`respons-${selected?.kind ?? 'angket'}`}
+        filename={`Respon-${selected?.kind ?? 'angket'}`}
         auditTable="instrument_responses"
         rows={submitted}
         columns={[

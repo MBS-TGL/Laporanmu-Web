@@ -71,7 +71,7 @@ export function ExportModal({
       size="lg"
       title="Export Data Kesehatan"
       subtitle="Rekam medis atau stok obat, sesuai filter aktif"
-      filename="data-kesehatan"
+      filename="Data Kesehatan"
       columns={[]}
       scopes={scopes}
       alertDescription={

@@ -108,6 +108,8 @@ Aturan:
   "Setting Dashboard"; pakai "Mode Presensi".
 - Panel yang pernah dibuka tetap ter-mount dengan `hidden`, bukan di-`return null`, supaya
   query dan state lokal (filter, pencarian) tidak diulang saat berpindah pill.
+- `TabBar` menerima `count` opsional: angka kecil di samping label untuk antrean kerja
+  (arsip, alumni, tracer). Nilai nol tidak ditampilkan karena badge kosong menyandera perhatian.
 - Setiap panel diberi `role="tabpanel"` + `aria-labelledby` ke id tab-nya.
 
 Acuan hidup: `features/admin/AdminPage.tsx` (5 grup + pill sub-tab) dan

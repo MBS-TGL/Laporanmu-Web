@@ -33,6 +33,7 @@ import {
   updateAlumni,
   updateStudent,
   updateStudentPhoto,
+  updateStudentTags,
   fetchStudentPhotos,
   createWafaProgress,
   deleteWafaProgress,
@@ -43,11 +44,13 @@ import {
 import type {
   GraduationSnapshot,
   PromotionMove,
+  Student,
   StudentFilters,
   StudentFormValues,
   StudentGuardianInput,
   WafaProgressFormValues,
 } from './types'
+import { applyTagChange, type TagMode } from './tags'
 
 export interface ClassBrief {
   id: string
@@ -78,6 +81,9 @@ function invalidateStudents(qc: QueryClient, opts: StudentInvalidateOptions) {
   if (opts.codes) void qc.invalidateQueries({ queryKey: ['students', 'codes'] })
   if (opts.alumniKeys) void qc.invalidateQueries({ queryKey: ['students', 'alumni-keys'] })
   if (opts.detailId) void qc.invalidateQueries({ queryKey: ['students', 'detail', opts.detailId] })
+  if (opts.list || opts.alumni || opts.archived) {
+    void qc.invalidateQueries({ queryKey: ['students', 'counts'] })
+  }
   if (opts.cross) {
     void qc.invalidateQueries({ queryKey: ['students', 'search'] })
     void qc.invalidateQueries({ queryKey: ['students', 'by-class'] })
@@ -177,6 +183,40 @@ export function useArchivedStudents() {
     queryFn: fetchArchivedStudents,
     staleTime: 1000 * 60 * 30,
   })
+}
+
+/**
+ * Angka badge tab Riwayat: arsip dan alumni. Memakai head count, bukan daftar
+ * penuh, karena badge hanya butuh jumlah sementara `useAlumni` dan
+ * `useArchivedStudents` menarik sampai 1.000 baris.
+ */
+export function useStudentTabCounts() {
+  const archived = useQuery({
+    queryKey: ['students', 'counts', 'archived'],
+    queryFn: async () => {
+      const { count, error } = await supabase
+        .from('students')
+        .select('id', { count: 'exact', head: true })
+        .not('deleted_at', 'is', null)
+      if (error) throw error
+      return count ?? 0
+    },
+    staleTime: 1000 * 60,
+  })
+  const alumni = useQuery({
+    queryKey: ['students', 'counts', 'alumni'],
+    queryFn: async () => {
+      const { count, error } = await supabase
+        .from('students')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'graduated')
+        .is('deleted_at', null)
+      if (error) throw error
+      return count ?? 0
+    },
+    staleTime: 1000 * 60,
+  })
+  return { archived: archived.data, alumni: alumni.data }
 }
 
 /** Pra-cek duplikat untuk modal impor — hanya aktif saat diminta */
@@ -293,6 +333,41 @@ export function useBulkRestoreStudents() {
       invalidateStudents(qc, { list: true, stats: true, archived: true, codes: true, alumniKeys: true, cross: true })
       void qc.invalidateQueries({ queryKey: ['dashboard'] })
       invalidateClassCounts(qc)
+    },
+  })
+}
+
+/** Label massal: satu update per santri yang labelnya benar-benar berubah. */
+export function useBulkUpdateTags() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({
+      students,
+      tags,
+      mode,
+    }: {
+      students: Student[]
+      tags: string[]
+      mode: TagMode
+    }) => {
+      const changes = students
+        .map((student) => {
+          const current = student.tags ?? []
+          const next = applyTagChange(current, tags, mode)
+          return { id: student.id, next, changed: next.join('\u0000') !== current.join('\u0000') }
+        })
+        .filter((row) => row.changed)
+      await Promise.all(changes.map((row) => updateStudentTags(row.id, row.next)))
+      return changes.length
+    },
+    onSuccess: (count) => {
+      void logAudit({
+        action: 'UPDATE',
+        source: 'MASTER',
+        tableName: 'students',
+        newData: { bulk_tags_updated: count },
+      })
+      invalidateStudents(qc, { list: true, stats: true, cross: true })
     },
   })
 }

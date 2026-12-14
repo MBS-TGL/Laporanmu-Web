@@ -169,7 +169,7 @@ Jangan pernah bikin modal impor baru dari nol. Parser/validasi domain ditulis di
   entityLabel="Siswa"                     // label di tombol impor & ringkasan hasil
   columns={IMPORT_COLUMNS}                // { key, header, width? } — header tabel preview
   template={{                             // ImportTemplate object — wizard buat tombol Unduh Excel & CSV
-    filename: 'template-impor-siswa',
+    filename: 'Template Impor Siswa',
     headers: IMPORT_COLUMNS.map((c) => c.header),
     exampleRows: [['Budi', 'Putra'], ...],
   }}
@@ -214,7 +214,7 @@ Modal ekspor seragam: kartu cakupan + pratinjau 5 baris otomatis + pemilih kolom
 ```tsx
 <XExportModal open={open} onClose={close} />   // di feature, wrapper tipis:
 <ExportModal<Student>
-  title="Export Data Siswa" filename="data-siswa"   // tanggal otomatis ditambahkan
+  title="Export Data Siswa" filename="Data Siswa"   // tanggal otomatis ditambahkan
   columns={[{ key: 'name', header: 'Nama', value: (s) => s.name }, ...]}  // key dipakai preset
   scopes={[{ key: 'filtered', label: `Hasil filter (${n})`, count: n, getRows: () => fetchAll(filters), icon? }, ...]}
   presets={[{ key: 'contact', label: 'Kontak & Wali', columnKeys: ['name', 'phone', 'guardian'] }]}  // opsional (pilot: students)

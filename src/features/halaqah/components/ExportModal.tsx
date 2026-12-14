@@ -45,7 +45,7 @@ export function ExportModal({
       onClose={onClose}
       title="Ekspor Presensi Halaqah"
       subtitle={`${groupName} · ${SESSION_LABEL[session]} · ${month}/${year}`}
-      filename={`presensi-halaqah-${month}-${year}`}
+      filename={`Presensi Halaqah-${month}-${year}`}
       sheetName="Presensi"
       auditTable="halaqah_attendance"
       auditSource="OPERATIONAL"

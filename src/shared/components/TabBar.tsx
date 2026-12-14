@@ -4,6 +4,8 @@ import { Grid, theme } from 'antd'
 export interface TabBarItem {
   key: string
   label: string
+  /** Angka di samping label (mis. jumlah arsip). Nol atau kosong tidak ditampilkan. */
+  count?: number
   /** id panel yang dikontrol; kosongkan bila bar ini bukan pemilik panel. */
   panelId?: string
 }
@@ -141,6 +143,25 @@ export function TabBar({ items, value, onChange, label, variant, idPrefix }: Tab
         }}
           >
             {item.label}
+            {item.count !== undefined && item.count > 0 && (
+              <span
+                style={{
+                  marginLeft: 6,
+                  padding: '0 6px',
+                  borderRadius: 999,
+                  background: active ? token.colorPrimaryBg : token.colorFillSecondary,
+                  color: active ? token.colorPrimary : token.colorTextSecondary,
+                  fontSize: 11,
+                  fontWeight: 600,
+                  lineHeight: '16px',
+                  fontVariantNumeric: 'tabular-nums',
+                  display: 'inline-block',
+                  verticalAlign: 'middle',
+                }}
+              >
+                {item.count.toLocaleString('id')}
+              </span>
+            )}
           </button>
         )
       })}

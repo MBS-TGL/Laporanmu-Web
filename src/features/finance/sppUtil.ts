@@ -44,7 +44,10 @@ export function outstandingOf(row: OutstandingRow): number {
 export type ObligationStatus = 'lunas' | 'kurang' | 'belum'
 
 export function obligationStatus(row: OutstandingRow): ObligationStatus {
-  if (row.paid >= row.amount && row.amount > 0) return 'lunas'
+  // Tagihan yang tertutup penuh oleh beasiswa bernilai 0. Tidak ada yang perlu
+  // dibayar, jadi statusnya lunas, bukan "belum" (dan tidak masuk Tunggakan).
+  if (row.amount <= 0) return 'lunas'
+  if (row.paid >= row.amount) return 'lunas'
   if (row.paid > 0) return 'kurang'
   return 'belum'
 }

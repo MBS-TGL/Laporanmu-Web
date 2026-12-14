@@ -373,6 +373,11 @@ export async function updateAchievement(id: string, value: AchievementUpsert): P
   if (error) throw error
 }
 
+/** Arsip prestasi (soft delete) — tetap ada di DB dan bisa dipulihkan manual. */
+export async function deleteAchievement(id: string): Promise<void> {
+  await softDelete('student_achievements', id)
+}
+
 // ─── 4. Kepulangan massal (tab Izin Keluar) ────────────────────────────────
 
 export interface MassReturn {

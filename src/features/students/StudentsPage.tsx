@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { type InputRef, type TableProps } from 'antd'
+import { App, type InputRef, type TableProps } from 'antd'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { SearchOutlined } from '@ant-design/icons'
 import { PageHeader } from '../../shared/components/PageHeader'
@@ -13,10 +13,12 @@ import { sortByFromTableChange } from '../../shared/utils/tableSort'
 import {
   useBulkDeleteStudents,
   useBulkRestoreStudents,
+  useBulkUpdateTags,
   useCreateStudent,
   useDeleteStudent,
   useGenerateStudentPins,
   useSaveStudentGuardians,
+  useStudentTabCounts,
   useUpdateStudent,
 } from './hooks'
 import { useStudentColumns, SORT_PAIRS } from './components/StudentColumns'
@@ -33,70 +35,31 @@ import { ArchivePage } from './ArchivePage'
 import { AlumniPage } from './AlumniPage'
 import { TracerPage } from './TracerPage'
 import { PromoteModal } from './PromotePage'
+import {
+  STUDENT_GROUPS,
+  STUDENT_TAB_ITEMS,
+  STUDENT_TAB_LEGACY,
+  STUDENT_TAB_META,
+} from './studentTabs'
+import { fetchStudentById } from './api'
+import { BulkLabelModal } from './components/BulkLabelModal'
+import { useTracerSummary } from './tracerHooks'
+import type { TagMode } from './tags'
 import type { Gender, MissingField, PointMode, Student, WafaMode } from './types'
-
-// ─── Shell: satu halaman Santri bertab (pola ?tab= — SKILLS.md §Skill 2) ─────
-const STUDENT_TAB_ITEMS = [
-  { key: 'active', label: 'Santri Aktif' },
-  { key: 'achievement', label: 'Rekap Prestasi' },
-  { key: 'scholarship', label: 'Beasiswa' },
-  { key: 'archive', label: 'Arsip' },
-  { key: 'alumni', label: 'Alumni' },
-  { key: 'tracer', label: 'Tracer' },
-  { key: 'guardian', label: 'Hub Wali' },
-]
-
-/**
- * Dua tingkat: data yang dibaca harian vs riwayat. Enam tab sejajar membuat
- * "Hub Wali" dan "Tracer" terasa sederajat dengan "Santri Aktif"
- * (docs/UI-PATTERN.md §1a). Key `?tab=` tetap key sub.
- */
-const STUDENT_GROUPS: { key: string; label: string; subs: string[] }[] = [
-  { key: 'data', label: 'Data', subs: ['active', 'achievement', 'scholarship', 'guardian'] },
-  { key: 'history', label: 'Riwayat', subs: ['archive', 'alumni', 'tracer'] },
-]
-const STUDENT_TAB_META: Record<string, { title: string; subtitle: (total?: number) => string }> = {
-  active: {
-    title: 'Santri',
-    subtitle: (total) => `Kelola ${total ?? '…'} santri aktif`,
-  },
-  achievement: {
-    title: 'Rekap Prestasi',
-    subtitle: () => 'Lomba, beasiswa, dan penghargaan lintas santri',
-  },
-  scholarship: {
-    title: 'Beasiswa',
-    subtitle: () => 'Sumber, nominal, dan masa berlaku beasiswa santri',
-  },
-  archive: {
-    title: 'Arsip Santri',
-    subtitle: () => 'Pulihkan santri yang sudah diarsipkan',
-  },
-  alumni: {
-    title: 'Alumni',
-    subtitle: () => 'Jejak santri lulus, riwayat poin, rapor, dan log',
-  },
-  tracer: {
-    title: 'Tracer Alumni',
-    subtitle: () => 'Kegiatan alumni setelah lulus: kuliah, kerja, atau wirausaha',
-  },
-  guardian: {
-    title: 'Hub Wali',
-    subtitle: () => 'Rekap ayah, ibu, dan wali per keluarga',
-  },
-}
 
 /** Halaman Santri: aktif / arsip / alumni dalam satu route (?tab=), aksi kenaikan kelas = modal. */
 export function StudentsPage() {
-  const { tab, setTab } = useUrlTab('active', {
-    keys: STUDENT_TAB_ITEMS.map((t) => t.key),
-    legacy: { aktif: 'active', arsip: 'archive', wali: 'guardian', prestasi: 'achievement' },
-  })
   const { role } = useProfile()
   // RLS student_guardians: hanya developer/admin/manager yang bisa baca
   const canViewWali = Boolean(role && ['developer', 'admin', 'manager'].includes(role))
-  // Tab yang boleh dilihat role ini. Grup tanpa sub yang berhak disembunyikan.
+  // Tab yang boleh dilihat role ini. Daftar ini juga menjadi kunci sah `?tab=`,
+  // supaya tautan `?tab=guardian` dari akun tanpa izin jatuh ke tab default,
+  // bukan merender panel kosong (grup "Data" sudah membuang sub itu).
   const visibleTabItems = STUDENT_TAB_ITEMS.filter((t) => t.key !== 'guardian' || canViewWali)
+  const { tab, setTab } = useUrlTab('active', {
+    keys: visibleTabItems.map((t) => t.key),
+    legacy: STUDENT_TAB_LEGACY,
+  })
   const studentGroups = STUDENT_GROUPS.map((group) => ({
     ...group,
     subs: group.subs.filter((key) => visibleTabItems.some((item) => item.key === key)),
@@ -113,6 +76,7 @@ export function StudentsPage() {
   const [actionsHost, setActionsHost] = useState<HTMLDivElement | null>(null)
   const active = tab === 'active'
   const navigate = useNavigate()
+  const { message } = App.useApp()
 
   const { canWrite, canDelete } = usePermissions()
   // Deep-link dari halaman lain (mis. ClassDrawer "Kelola santri", DetailDrawer asrama), dibaca sekali saat mount
@@ -135,6 +99,7 @@ export function StudentsPage() {
     moveOpen, setMoveOpen, graduateOpen, setGraduateOpen,
     waOpen, setWaOpen,
     cardStudents, setCardStudents, bulkCardOpen, setBulkCardOpen,
+    labelOpen, setLabelOpen,
     scanOpen, setScanOpen, editing, setEditing, detail, setDetail,
     classesQuery, dormsQuery, statsQuery, studentsQuery,
     allStudents, isRefreshing, totalActive, isTruncated,
@@ -158,6 +123,37 @@ export function StudentsPage() {
     setEditing, setPrivacy, setFormOpen, setImportOpen, setExportOpen, setExportScope, setSelectedIds, setDetail,
     mutations, studentsQuery, statsQuery,
   })
+
+  // Label massal: tambah/hapus tag untuk semua santri terpilih.
+  const bulkTags = useBulkUpdateTags()
+  const applyBulkLabel = (tags: string[], mode: TagMode) => {
+    bulkTags.mutate(
+      { students: selectedStudents, tags, mode },
+      {
+        onSuccess: (count) => {
+          message.success(
+            count === 0 ? 'Tidak ada label yang berubah' : `${count} santri diperbarui labelnya`,
+          )
+          setLabelOpen(false)
+        },
+        onError: (err: Error) => message.error(err.message || 'Gagal memperbarui label'),
+      },
+    )
+  }
+
+  // Angka badge tab Riwayat. Tracer memakai ringkasan yang sama dengan
+  // TracerPage (satu RPC), jadi angkanya selalu identik.
+  const { archived: archivedCount, alumni: alumniCount } = useStudentTabCounts()
+  const tracerSummary = useTracerSummary()
+  const tracerPending = (tracerSummary.data ?? []).reduce(
+    (sum, row) => sum + Number(row.unknown_count ?? 0),
+    0,
+  )
+  const tabCounts: Record<string, number | undefined> = {
+    archive: archivedCount,
+    alumni: alumniCount,
+    tracer: tracerPending,
+  }
 
   // D3: Deep-link ?student= untuk membuka drawer langsung via URL yang bisa dibagikan
   const openDetail = useCallback((student: Student) => {
@@ -194,6 +190,32 @@ export function StudentsPage() {
       if (found) setDetail(found)
     }
   }, [urlStudentId, allStudents, detail?.id, setDetail])
+
+  // Deep link ke santri di luar 1.000 baris pertama: daftar memory hanya memuat
+  // sebagian, jadi cari satu baris lewat id. Sekali per id, kegagalan tidak
+  // diulang setiap render.
+  const lookedUpStudentRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (!urlStudentId || suppressDeepLinkRef.current) return
+    if (detail?.id === urlStudentId) return
+    if (allStudents.some((s) => s.id === urlStudentId)) return
+    if (!studentsQuery.isSuccess) return
+    if (lookedUpStudentRef.current === urlStudentId) return
+    lookedUpStudentRef.current = urlStudentId
+    let cancelled = false
+    fetchStudentById(urlStudentId)
+      .then((student) => {
+        if (!cancelled) setDetail(student)
+      })
+      .catch(() => {
+        if (!cancelled) {
+          message.warning('Santri pada tautan ini tidak ditemukan atau tidak bisa diakses.')
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [urlStudentId, allStudents, detail?.id, setDetail, studentsQuery.isSuccess, message])
 
   // Reset semua filter di URL sekaligus, lalu kosongkan pilihan baris.
   const clearAllFilters = () => {
@@ -268,6 +290,8 @@ export function StudentsPage() {
     scanOpen ||
     cardStudents !== null ||
     bulkCardOpen ||
+    labelOpen ||
+    saveViewOpen ||
     detail !== null
 
   const shortcutItems = [
@@ -320,6 +344,9 @@ export function StudentsPage() {
     onEdit: actions.openEdit,
     onDelete: actions.handleDelete,
     onTagClick: (t) => setTag(t),
+    // Kolom Status hanya berguna saat daftar memuat lebih dari satu status;
+    // tab ini selalu difilter satu status lewat Segmented di toolbar.
+    showStatus: rows.length > 0 && rows.some((r) => r.status !== rows[0].status),
   })
 
   // Subtitle tab Santri mengikuti hasil filter — jelas berapa yang sedang tampil.
@@ -362,6 +389,7 @@ export function StudentsPage() {
               items={studentGroup.subs.map((key) => ({
                 key,
                 label: STUDENT_TAB_ITEMS.find((item) => item.key === key)?.label ?? key,
+                count: tabCounts[key],
                 panelId: `students-panel-${key}`,
               }))}
               value={tab}
@@ -389,6 +417,8 @@ export function StudentsPage() {
                     studentsQuery={studentsQuery}
                     stats={statsQuery.data}
                     statsPending={statsQuery.isPending}
+                    statsError={statsQuery.isError}
+                    onRetryStats={() => void statsQuery.refetch()}
                     isRefreshing={isRefreshing}
                     shortcuts={shortcuts}
                     headerMenu={headerMenu}
@@ -417,7 +447,7 @@ export function StudentsPage() {
                     filters={{ search, setSearch, status, setStatus, gender, setGender, classId, setClassId, dormId, setDormId, tag, setTag, sortBy, setSortBy, missing, setMissing, pointMode, setPointMode, wafaMode, setWafaMode, showAdvanced, setShowAdvanced, clearAllFilters, advFilterCount, filterChips, tagOptions }}
                     views={{ view, savedViews, setSaveViewOpen, applyQuery, removeView }}
                     selection={{ selectedIds, setSelectedIds, selectedStudents, selectedIdSet, alreadyPinned, toggleSelectAll, allFilteredSelected }}
-                    actions={{ togglePrivacy: actions.togglePrivacy, toggleGender, togglePointMode, toggleMissing, toggleWafa, handleWorstClass, handleWorstCompleteness, handleRefresh: actions.handleRefresh, handleTableChange, openCreate: actions.openCreate, openImport: actions.openImport, openExport: actions.openExport, bulkArchive: actions.bulkArchive, bulkGeneratePins: actions.bulkGeneratePins, cardActions: { onDetail: openDetail, onCard: (s: Student) => setCardStudents([s]), onEdit: actions.openEdit, onDelete: actions.handleDelete } }}
+                    actions={{ togglePrivacy: actions.togglePrivacy, toggleGender, togglePointMode, toggleMissing, toggleWafa, handleWorstClass, handleWorstCompleteness, handleRefresh: actions.handleRefresh, handleTableChange, openCreate: actions.openCreate, openImport: actions.openImport, openExport: actions.openExport, bulkArchive: actions.bulkArchive, bulkGeneratePins: actions.bulkGeneratePins, openLabel: () => setLabelOpen(true), cardActions: { onDetail: openDetail, onCard: (s: Student) => setCardStudents([s]), onEdit: actions.openEdit, onDelete: actions.handleDelete } }}
                   />
                 ) : key === 'archive' ? (
                   <ArchivePage active={tab === 'archive'} />
@@ -442,6 +472,15 @@ export function StudentsPage() {
         modals={{ importOpen, setImportOpen, exportOpen, setExportOpen, exportFilters: { search: debouncedSearch || undefined, classId, gender, status: status || undefined, sortBy, missing, pointMode }, selectedIds, setSelectedIds, exportScope, filteredCount: rows.length, moveOpen, setMoveOpen, graduateOpen, setGraduateOpen, waOpen, setWaOpen, selectedStudents, classes: classesQuery.data ?? [], cardStudents, setCardStudents, bulkCardOpen, setBulkCardOpen, allStudents, rows, resetOpen, setResetOpen, classId, bulkPhotoOpen, setBulkPhotoOpen, scanOpen, setScanOpen }}
         profile={{ openDetail, detail, privacy, closeDetail, openEdit: actions.openEdit, shortcuts }}
         views={{ view, savedViews, saveViewOpen, setSaveViewOpen, onSaveView: saveView }}
+      />
+
+      <BulkLabelModal
+        open={labelOpen}
+        onClose={() => setLabelOpen(false)}
+        selected={selectedStudents}
+        tagOptions={tagOptions}
+        saving={bulkTags.isPending}
+        onApply={applyBulkLabel}
       />
 
       <PromoteModal open={promoteOpen} onClose={() => setPromoteOpen(false)} />
