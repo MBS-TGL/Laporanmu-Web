@@ -447,3 +447,28 @@ diketahui. Bedakan `isError` dari "kosong".
 - [ ] Izin `canWrite`/`canDelete` diterapkan
 - [ ] Diuji 390px dan 768px tanpa overflow
 - [ ] `tsc` bersih, eslint 0, test lulus
+
+---
+
+## 14. Galeri unggah massal (bulk foto)
+
+Pola `PhotoModal` untuk mengunggah banyak berkas sekaligus lalu memetakannya ke entitas.
+
+- **Ukuran modal**: `size="lg"` (680). Jangan pakai lebar khusus seperti 960: keadaan
+  kosong hanya dropzone sehingga terlihat kosong, dan di 680 tiga kolom kartu tetap
+  memberi ruang cukup untuk select santri.
+- **Keadaan kosong**: satu dropzone besar (`UploadDropzone` + slot `action`) berisi judul,
+  hint pencocokan, dan tombol "Pilih File Foto…". Di bawahnya satu baris bantuan: contoh
+  nama file di kiri, format dan ukuran di kanan. Jangan menambah blok "belum ada foto"
+  kedua.
+- **Setelah ada berkas**: galeri kartu, 3 kolom di 768px ke atas, 1 kolom di ponsel. Foto
+  rasio 4:3 `objectFit: cover`; kartu berisi nama file + titik status, kontrol pemetaan,
+  dan keterangan status hanya bila perlu.
+- **Status**: titik warna (hijau cocok/tersimpan, kuning belum cocok, merah duplikat/gagal)
+  plus border kartu senada. Jangan memakai tag lebar per kartu.
+- **Performa**: preview memakai thumbnail sekitar 480px JPEG 0.7 yang dibuat di canvas,
+  bukan object URL file asli; file asli hanya untuk proses unggah. Semua object URL
+  dicabut saat hapus, ganti, dan tutup, dan gambar memakai `loading="lazy"`.
+- **Pagination**: baris pagination `sticky` di dasar body dengan latar solid supaya tidak
+  terpotong; ukuran halaman memakai preset kelipatan 3 plus input angka bebas (3-200)
+  yang di-commit saat Enter atau blur.

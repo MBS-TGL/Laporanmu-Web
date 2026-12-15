@@ -449,6 +449,10 @@ export function CheckPage() {
         if (!ok) sessionStorage.removeItem(SESSION_KEY)
       })
       .finally(() => setRestoring(false))
+    // Sengaja sekali saat mount: `deepCode` dibaca dari URL awal, dan `doCheckRef`
+    // mencegah effect ikut jalan saat form berubah. Menambah dependensi di sini
+    // akan menghapus sesi tersimpan hanya karena URL berubah.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const handleLogout = () => {
