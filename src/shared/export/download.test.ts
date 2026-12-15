@@ -3,6 +3,7 @@ import {
   autofilterRef,
   pdfColumnAlign,
   pdfColumnWidths,
+  pdfUppercase,
   reportDocumentNumber,
   sanitizeSheetName,
   tableLayout,
@@ -81,6 +82,24 @@ describe('pdfColumnWidths', () => {
     const widths = pdfColumnWidths(['No', 'Nama'], [['1', 'Budi']], 400, measure, { minWidth: 60 })
 
     expect(Math.min(...widths)).toBeGreaterThanOrEqual(60)
+  })
+})
+
+describe('pdfUppercase', () => {
+  it('mengkapitalkan kolom identitas orang', () => {
+    expect(pdfUppercase('Nama')).toBe(true)
+    expect(pdfUppercase('Nama Santri')).toBe(true)
+    expect(pdfUppercase('Wali')).toBe(true)
+    expect(pdfUppercase('Nama Pegawai')).toBe(true)
+    expect(pdfUppercase('Peminjam')).toBe(true)
+    expect(pdfUppercase('Penanggung Jawab')).toBe(true)
+  })
+
+  it('tidak mengubah kolom lain', () => {
+    expect(pdfUppercase('Kode Registrasi')).toBe(false)
+    expect(pdfUppercase('Kelas')).toBe(false)
+    expect(pdfUppercase('Status')).toBe(false)
+    expect(pdfUppercase('Keterangan')).toBe(false)
   })
 })
 

@@ -7,7 +7,6 @@ export interface SchoolIdentity {
   logoUrl: string | null
   town: string | null
   headmasterName: string | null
-  headmasterTitle: string | null
 }
 
 interface SchoolIdentityRow {
@@ -18,7 +17,6 @@ interface SchoolIdentityRow {
   logo_url?: string | null
   school_town?: string | null
   headmaster_name_id?: string | null
-  headmaster_title_id?: string | null
 }
 
 /**
@@ -46,6 +44,5 @@ export async function fetchSchoolIdentity(): Promise<SchoolIdentity | null> {
     logoUrl: row.logo_url?.trim() || null,
     town: row.school_town?.trim() || null,
     headmasterName: row.headmaster_name_id?.trim() || null,
-    headmasterTitle: row.headmaster_title_id?.trim() || null,
   }
 }

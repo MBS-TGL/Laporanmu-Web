@@ -87,7 +87,6 @@ export interface PdfLetterhead {
   logoUrl?: string | null
   town?: string | null
   headmasterName?: string | null
-  headmasterTitle?: string | null
 }
 
 /**
@@ -144,6 +143,14 @@ export function pdfColumnAlign(header: string): 'left' | 'center' | 'right' {
   if (NUMERIC_HEADER.test(header.trim())) return 'right'
   if (CENTER_HEADER.test(header.trim())) return 'center'
   return 'left'
+}
+
+const UPPERCASE_HEADER =
+  /(^|\s)(nama|wali|santri|siswa|guru|pegawai|peminjam|petugas|penanggung|penyelenggara)(\s|$)/i
+
+/** Kolom identitas orang (nama, wali, santri, dst.) dicetak kapital di PDF. */
+export function pdfUppercase(header: string): boolean {
+  return UPPERCASE_HEADER.test(header.trim())
 }
 
 /** Logo kop hanya dipakai bila benar-benar bisa diambil (PNG/JPEG). */
@@ -330,7 +337,15 @@ export async function downloadPdf(
   const fontSize = headers.length > 8 ? 7 : headers.length > 5 ? 7.5 : 8.5
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(fontSize)
-  const widths = pdfColumnWidths(headers, rows, contentWidth, (text) => doc.getTextWidth(text))
+
+  const body = rows.map((row) =>
+    row.map((cell, index) => {
+      if (cell == null || String(cell).trim() === '') return '—'
+      const text = String(cell)
+      return pdfUppercase(headers[index] ?? '') ? text.toUpperCase() : text
+    }),
+  )
+  const widths = pdfColumnWidths(headers, body, contentWidth, (text) => doc.getTextWidth(text))
 
   const columnStyles: Record<number, { cellWidth: number; halign: 'left' | 'center' | 'right' }> = {}
   headers.forEach((header, index) => {
@@ -342,9 +357,7 @@ export async function downloadPdf(
     margin: { left: PDF_MARGIN, right: PDF_MARGIN, bottom: PDF_FOOTER_HEIGHT },
     tableWidth: contentWidth,
     head: [headers],
-    body: rows.map((row) =>
-      row.map((cell) => (cell == null || String(cell).trim() === '' ? '—' : String(cell))),
-    ),
+    body,
     theme: 'grid',
     styles: {
       font: 'helvetica',
@@ -371,7 +384,7 @@ export async function downloadPdf(
   })
 
   const headmasterName = letterhead?.headmasterName?.trim() || null
-  const headmasterTitle = letterhead?.headmasterTitle?.trim() || 'Kepala Sekolah'
+  const headmasterTitle = 'Kepala Sekolah'
   const printedBy = options.printedBy?.trim() || null
   if (headmasterName || printedBy) {
     const lastY =
