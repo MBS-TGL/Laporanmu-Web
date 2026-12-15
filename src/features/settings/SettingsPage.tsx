@@ -21,8 +21,8 @@ export function SettingsPage() {
     <ShellStagger>
       <ShellItem>
         <PageHeader
-          title="Notifikasi & Kas"
-          subtitle="Notifikasi pesan otomatis dan PIN kas"
+          title="Pengaturan"
+          subtitle="Notifikasi WhatsApp otomatis, PIN kas, dan konfigurasi lainnya"
         />
       </ShellItem>
       <ShellItem>

@@ -154,7 +154,7 @@ const OFFICE_ITEMS: NavItem[] = [
   { to: '/office', label: 'Persuratan', icon: MailOutlined, desc: 'Arsip surat keluar dan masuk serta aturan penomoran', perm: 'office:read' },
   { to: '/announcements', label: 'Pengumuman', icon: NotificationOutlined, desc: 'Pengumuman untuk staf dan wali', perm: 'announcements:read' },
   { to: '/helpdesk', label: 'Helpdesk', icon: CustomerServiceOutlined, desc: 'Tiket bantuan, permintaan, dan tindak lanjutnya', perm: 'helpdesk:read' },
-  { to: '/school', label: 'Notifikasi & Kas', icon: SettingOutlined, desc: 'Notifikasi pesan otomatis dan PIN kas', perm: 'school:read' },
+  { to: '/school', label: 'Pengaturan', icon: SettingOutlined, desc: 'Notifikasi WhatsApp otomatis, PIN kas, dan konfigurasi lain', perm: 'school:read' },
   { to: '/admin', label: 'Panel Admin', icon: AppstoreOutlined, desc: 'Pengguna, peran, basis data, media, dan jejak audit', perm: 'admin:access' },
 ]
 

@@ -87,7 +87,7 @@ kembali sebagai admin → cetak slip per baris atau "Cetak Slip" per periode.
 | Persuratan | `/office` | Surat, Penomoran |
 | Pengumuman | `/announcements` | Daftar & editor |
 | **Helpdesk** | `/helpdesk` | Tiket, detail, komentar, penugasan, status |
-| Notifikasi & Kas | `/school` | Notifikasi, PIN |
+| Pengaturan | `/school` | Notifikasi, PIN |
 | Panel Admin | `/admin` | Ringkasan, Pengguna, Peran (role kustom tanpa migrasi), Akses Portal, Pengaturan, Otomasi, Integrasi*, Basis Data, Sampah, Penyimpanan, Media, Analisis AI, Jejak Audit |
 
 ## 7. Halaman publik (tanpa login)
