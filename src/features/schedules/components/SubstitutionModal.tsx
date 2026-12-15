@@ -64,7 +64,7 @@ export function SubstitutionModal({ open, schedule, date, onClose }: Substitutio
       okText="Simpan Pengganti"
       confirmLoading={createMutation.isPending}
       destroyOnHidden
-      width={460}
+      size="sm"
     >
       <div style={{ marginBottom: 16 }}>
         <Typography.Paragraph type="secondary" style={{ fontSize: 13, marginBottom: 4 }}>

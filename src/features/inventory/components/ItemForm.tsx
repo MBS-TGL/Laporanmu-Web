@@ -78,7 +78,7 @@ export function ItemForm({ open, item, submitting, usedCategories = [], onCancel
       onCancel={onCancel}
       onOk={() => form.submit()}
       confirmLoading={submitting}
-      width={540}
+      size="md"
       destroyOnHidden
     >
       <Form<ItemFormShape>

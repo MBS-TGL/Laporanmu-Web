@@ -61,7 +61,7 @@ export function ResetModal({ open, onClose, defaultClassId }: ResetModalProps) {
     <AppModal
       open={open}
       onCancel={onClose}
-      width={480}
+      size="sm"
       icon={<ClearOutlined />}
       title="Reset Poin"
       subtitle="Bersihkan semua poin untuk semester baru"

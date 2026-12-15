@@ -346,7 +346,7 @@ export function PhotoModal({ open, onClose }: PhotoModalProps) {
     <AppModal
       open={open}
       onCancel={handleClose}
-      width={960}
+      size="xl"
       icon={<CameraOutlined />}
       title="Bulk Foto"
       subtitle="Perbarui foto santri secara massal berdasarkan NISN"
@@ -497,16 +497,12 @@ export function PhotoModal({ open, onClose }: PhotoModalProps) {
         </div>
       )}
 
-      {/* Galeri foto: kartu ringkas, 4 kolom di layar lebar agar tidak berat */}
+      {/* Galeri foto: kartu ringkas, 3 kolom di desktop agar select santri cukup lebar */}
       <div
         style={{
           display: 'grid',
           gridTemplateColumns:
-            screens.md === false
-              ? '1fr'
-              : screens.lg
-                ? 'repeat(4, minmax(0, 1fr))'
-                : 'repeat(3, minmax(0, 1fr))',
+            screens.md === false ? '1fr' : 'repeat(3, minmax(0, 1fr))',
           gap: 10,
         }}
       >

@@ -29,7 +29,7 @@ export function PrintModal({ open, account, transactions, onClose }: PrintModalP
       subtitle="Dokumen final siap cetak"
       icon={<PrinterOutlined />}
       onCancel={onClose}
-      width={780}
+      size="xl"
       footer={
         <ModalFooter
           onCancel={onClose}

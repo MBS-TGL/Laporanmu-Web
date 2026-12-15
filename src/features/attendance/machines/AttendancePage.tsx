@@ -517,7 +517,7 @@ export function AttendancePage() {
         confirmLoading={matchMutation.isPending}
         okText="Cocokkan"
         okButtonProps={{ disabled: !matchStudentId }}
-        width={480}
+        size="sm"
         destroyOnHidden
       >
         <StudentSelect

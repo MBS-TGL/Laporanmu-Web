@@ -156,7 +156,7 @@ export function CardModal({ open, onClose, students }: CardModalProps) {
     <AppModal
       open={open}
       onCancel={handleClose}
-      width={760}
+      size="xl"
       title={CARD_TITLE[kind]}
       subtitle={CARD_SUBTITLE[kind]}
       icon={<IdcardOutlined />}

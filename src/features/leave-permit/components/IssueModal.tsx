@@ -144,7 +144,7 @@ export function IssueModal({ open, onClose, existingPermits }: Props) {
       okText={`Terbitkan ${toIssueCount} Izin`}
       okButtonProps={{ disabled: toIssueCount === 0 }}
       confirmLoading={bulkMutation.isPending}
-      width={600}
+      size="lg"
       destroyOnHidden
     >
       <Segmented

@@ -126,7 +126,7 @@ export function PrintModal({ open, onClose, activity }: PrintModalProps) {
         icon={<PrinterOutlined />}
         open={open}
         onCancel={onClose}
-        width={640}
+        size="lg"
         footer={
           <ModalFooter
             onCancel={onClose}

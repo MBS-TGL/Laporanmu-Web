@@ -58,7 +58,7 @@ export function SubjectForm({ open, subject, submitting, usedCategories = [], on
       onCancel={onCancel}
       onOk={() => form.submit()}
       confirmLoading={submitting}
-      width={560}
+      size="md"
       destroyOnHidden
     >
       <Form<SubjectFormValues>

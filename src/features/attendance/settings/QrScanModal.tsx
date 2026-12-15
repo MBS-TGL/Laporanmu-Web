@@ -177,7 +177,7 @@ export function QrScanModal({ open, onClose }: QrScanModalProps) {
       icon={<ScanOutlined />}
       open
       onCancel={onClose}
-      width={560}
+      size="md"
       footer={<ModalFooter onCancel={onClose} cancelText="Tutup" />}
       destroyOnHidden
     >

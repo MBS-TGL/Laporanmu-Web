@@ -996,7 +996,7 @@ export function ImportModal({ open, onClose, initialSource = 'file' }: ImportMod
       icon={<ImportOutlined />}
       open={open}
       onCancel={handleClose}
-      width={960}
+      size="xl"
       footer={footer}
       destroyOnHidden
     >

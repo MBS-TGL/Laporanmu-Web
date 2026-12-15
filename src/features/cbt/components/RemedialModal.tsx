@@ -75,7 +75,7 @@ export function RemedialModal({ open, exam, attempts, onClose, onCreated }: Reme
       title="Terbitkan Ujian Remedial"
       subtitle="Salinan ujian dengan token baru — nilai remedial tidak menggantikan nilai asli"
       icon={<ThunderboltOutlined />}
-      width={560}
+      size="md"
       destroyOnHidden
       maskClosable={false}
     >

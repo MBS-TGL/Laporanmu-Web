@@ -95,7 +95,7 @@ export function QuestionModal({ open, onClose, initial, onSave }: QuestionModalP
       okText={editing ? 'Simpan' : 'Tambah Soal'}
       title={editing ? 'Ubah Soal' : 'Tambah Soal'}
       subtitle="Tersimpan di bank sesuai kelas & mapel terpilih"
-      width={advanced && type !== 'pg' ? 720 : 640}
+      size={advanced && type !== 'pg' ? 'xl' : 'lg'}
       destroyOnHidden
       maskClosable={false}
     >

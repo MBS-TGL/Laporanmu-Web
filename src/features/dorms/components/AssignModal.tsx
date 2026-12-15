@@ -141,7 +141,7 @@ export function AssignModal({
       okText="Simpan Penempatan"
       okButtonProps={{ disabled: blocked }}
       confirmLoading={submitting}
-      width={560}
+      size="md"
       destroyOnHidden
     >
       <Form<AssignFormValues>

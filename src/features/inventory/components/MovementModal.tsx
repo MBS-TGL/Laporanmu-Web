@@ -79,7 +79,7 @@ export function MovementModal({ open, item, onClose }: MovementModalProps) {
       onOk={handleSubmit}
       okText="Catat Mutasi"
       confirmLoading={mutation.isPending}
-      width={480}
+      size="sm"
       destroyOnHidden
     >
       <div style={{ display: 'grid', gap: 12 }}>

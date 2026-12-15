@@ -36,7 +36,7 @@ export function ReceiptModal({ open, payment, outstandingAfter, onClose }: Recei
       subtitle="Bukti pembayaran siap cetak"
       icon={<PrinterOutlined />}
       onCancel={onClose}
-      width={720}
+      size="xl"
       footer={
         <ModalFooter
           onCancel={onClose}

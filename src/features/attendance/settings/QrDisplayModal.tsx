@@ -72,7 +72,7 @@ export function QrDisplayModal({ point, onClose }: QrDisplayModalProps) {
       subtitle="Tampilkan di layar perangkat petugas, lalu pindai dari perangkat santri."
       icon={<QrcodeOutlined />}
       onCancel={onClose}
-      width={440}
+      size="sm"
       destroyOnHidden
       footer={
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>

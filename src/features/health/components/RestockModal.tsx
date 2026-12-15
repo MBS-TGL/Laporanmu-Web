@@ -39,7 +39,7 @@ export function RestockModal({ open, medicine, submitting, onCancel, onSubmit }:
       onCancel={onCancel}
       onOk={() => form.submit()}
       confirmLoading={submitting}
-      width={440}
+      size="sm"
       destroyOnHidden
     >
       <Form<RestockFormShape> form={form} layout="vertical" onFinish={(v) => onSubmit(v.amount, v.note ?? '')} disabled={submitting}>

@@ -306,7 +306,7 @@ export function ImportModal({ open, onClose, year, month, daysInMonth, students,
       icon={<ImportOutlined />}
       open={open}
       onCancel={handleModalClose}
-      width={step === 1 ? 880 : 640}
+      size="xl"
       footer={null}
       destroyOnHidden
     >

@@ -50,7 +50,7 @@ export function TxnModal({ open, kind, studentName, submitting, onCancel, onSubm
       onCancel={onCancel}
       onOk={() => form.submit()}
       confirmLoading={submitting}
-      width={440}
+      size="sm"
       destroyOnHidden
     >
       <Form<TxnFormShape>

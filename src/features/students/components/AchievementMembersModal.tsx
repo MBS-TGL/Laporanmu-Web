@@ -68,7 +68,7 @@ export function AchievementMembersModal({
         </div>
       }
       destroyOnHidden
-      width={520}
+      size="md"
     >
       <div style={{ fontSize: 12, fontWeight: 600, color: token.colorTextTertiary }}>
         ANGGOTA ({group.rows.length})

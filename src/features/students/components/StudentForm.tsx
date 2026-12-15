@@ -294,7 +294,7 @@ export function StudentForm({ open, student, submitting, onCancel, onSubmit }: S
       onCancel={onCancel}
       onOk={() => form.submit()}
       confirmLoading={submitting}
-      width={680}
+      size="xl"
       destroyOnHidden
     >
       <Form<StudentFormShape>

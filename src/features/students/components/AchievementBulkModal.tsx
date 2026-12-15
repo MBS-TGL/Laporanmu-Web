@@ -95,7 +95,7 @@ export function AchievementBulkModal({
       okText="Terapkan"
       cancelText="Batal"
       destroyOnHidden
-      width={560}
+      size="md"
     >
       <Alert
         type="info"

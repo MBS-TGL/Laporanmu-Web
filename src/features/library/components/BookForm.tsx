@@ -52,7 +52,7 @@ export function BookForm({ open, book, submitting, usedCategories = [], onCancel
       onCancel={onCancel}
       onOk={() => form.submit()}
       confirmLoading={submitting}
-      width={520}
+      size="md"
       destroyOnHidden
     >
       <Form<BookFormValues>

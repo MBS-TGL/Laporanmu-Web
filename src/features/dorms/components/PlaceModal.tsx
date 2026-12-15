@@ -151,7 +151,7 @@ export function PlaceModal({ open, onClose }: PlaceModalProps) {
       okText={`Tempatkan ${totalReady} Santri`}
       okButtonProps={{ disabled: totalReady === 0 }}
       confirmLoading={distributeMutation.isPending}
-      width={760}
+      size="xl"
       destroyOnHidden
       maskClosable={false}
     >

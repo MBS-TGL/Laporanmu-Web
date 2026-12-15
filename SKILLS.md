@@ -186,7 +186,7 @@ Jangan pernah bikin modal impor baru dari nol. Parser/validasi domain ditulis di
 - `parse` menerima **tabel string** (hasil baca file); wizard membaca file via `readSheet` dari `shared/import/readFile.ts` (xlsx & csv sekaligus) — override `readRows` hanya bila format khusus (multi-sheet, dsb). Jangan import `xlsx`/`papaparse` langsung di feature kecuali parse khusus.
 - `onSubmit` WAJIB insert per-chunk lewat `ctx.chunk` + laporkan `ctx.onProgress(done, total)`.
 - Parser murni ditaruh di file `xImportParse.ts` + test vitest (contoh: `features/dorms/importParse.ts` + `importParse.test.ts`).
-- Modal width 520 (review 680) — dipilih wizard otomatis, jangan override.
+- Modal impor selalu `size="xl"` (800) di semua langkah — dipilih wizard otomatis, jangan override `width`.
 
 ### Impor kompleks (mapping kolom, Google Sheets, langkah kustom) — pakai WizardModal
 
@@ -195,7 +195,7 @@ Bila kebutuhan melebihi ImportWizard (auto-match mapping per kolom, sumber tamba
 ```tsx
 <WizardModal
   title="Impor Data Siswa" icon={<ImportOutlined />} open={open} onCancel={close}
-  destroyOnHidden width={800}
+  destroyOnHidden size="xl"
   current={step}                       // state step milik feature
   steps={[{ title: 'Upload', description: 'Pilih file' }, { title: 'Mapping', description: 'Atur kolom' }, ...]}
   footerByStep={(s) => s === 0 ? <Button>Batal</Button> : <Button onClick={next}>Lanjut</Button>}
@@ -225,7 +225,7 @@ Modal ekspor seragam: kartu cakupan + pratinjau 5 baris otomatis + pemilih kolom
 - ExportModal menangani fetch baris pratinjau per cakupan (useQuery key `['export-modal-rows', …]`, refetch tiap buka modal), pilihan XLSX/CSV, unduh, loading, `logAudit`, dan invalidasi `['audit','last-export',table]` setelah ekspor. Feature hanya define kolom + scopes (+ preset bila relevan).
 - Escape hatch `onExport` (mis. workbook multi-sheet, dipakai ExportModal): audit & info ekspor terakhir **ditangani pemanggil** — jangan lupa `logAudit` sendiri.
 - Kolom < 1 dipilih → tombol Ekspor disabled + pesan inline; cakupan tanpa data → empty state.
-- Ukuran modal pakai **token `size`** (`sm`=480 / `md`=520 / `lg`=680 / `xl`=800, didefinisi di `AppModal.tsx`); `width` piksel hanya escape hatch untuk nilai non-standar. ExportModal default `md`; layout **action-bar**: body satu kolom full-width (Cakupan segmented → Kolom chip auto-fill → Pratinjau scroll y=84) dan **footer berisi nama file + Excel/CSV + Batal/Ekspor** (slot `left` ModalFooter) — semua kontrol selalu terlihat tanpa scroll di semua ukuran.
+- Ukuran modal **hanya** lewat token `size` (`sm`=480 / `md`=520 / `lg`=680 / `xl`=800, didefinisi di `AppModal.tsx`); `width` piksel di `AppModal` dilarang (dijaga `shared/components/modalSize.test.ts`). Impor/ekspor = `xl`, termasuk semua modal impor/ekspor dan `ImportWizard`. Tier lain: `sm` untuk konfirmasi/1 field, `md` untuk form satu kolom pendek, `lg` untuk form dua kolom/detail/bulk foto. ExportModal default `xl` (800), tidak boleh ada pemanggil yang mengatur `size` sendiri (dijaga `shared/export/exportModalSize.test.ts`).
 - Scan kamera QR:
 
 ```tsx

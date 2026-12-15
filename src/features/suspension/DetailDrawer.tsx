@@ -77,7 +77,7 @@ export function DetailDrawer({ suspensionId, onClose }: DetailDrawerProps) {
     <AppModal
       open={suspensionId !== null}
       onCancel={onClose}
-      width="min(760px, 96vw)"
+      size="xl"
       title={detail ? `Skorsing (${detail.student?.name ?? ''})` : 'Detail Skorsing'}
       subtitle={
         detail

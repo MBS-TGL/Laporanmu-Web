@@ -59,7 +59,7 @@ export function AnnouncementModal({
       onCancel={onCancel}
       onOk={() => form.submit()}
       confirmLoading={submitting}
-      width={560}
+      size="md"
       destroyOnHidden
     >
       <Form<AnnouncementFormValues>

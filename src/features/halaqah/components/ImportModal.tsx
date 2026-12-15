@@ -159,7 +159,7 @@ export function ImportModal({
     <AppModal
       open={open}
       onCancel={handleClose}
-      width={720}
+      size="xl"
       title="Impor Presensi"
       subtitle={`Format grid ${month}/${year}: hasil impor digabung ke draf grid, belum langsung disimpan`}
       icon={<FileExcelOutlined />}

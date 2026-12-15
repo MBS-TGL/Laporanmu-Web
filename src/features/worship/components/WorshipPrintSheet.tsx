@@ -39,7 +39,7 @@ export function WorshipPrintSheet({
       icon={<PrinterOutlined />}
       open={open}
       onCancel={onClose}
-      width={900}
+      size="xl"
       footer={
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
           <Button onClick={onClose}>Tutup</Button>

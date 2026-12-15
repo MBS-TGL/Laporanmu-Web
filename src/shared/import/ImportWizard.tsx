@@ -19,7 +19,6 @@ import {
 } from '@ant-design/icons'
 import { AnimatePresence, motion } from 'motion/react'
 import { AppModal } from '../components/AppModal'
-import { MODAL_SIZE } from '../components/ModalSize'
 import { useTablePagination } from '../hooks/useTablePagination'
 import { IconBox } from '../components/IconBox'
 import { WizardSteps } from '../components/WizardSteps'
@@ -277,7 +276,7 @@ export function ImportWizard<R>({
       okText={step === 1 ? `Impor ${counts.siap} ${entityLabel}` : 'Selesai'}
       okButtonProps={step === 1 ? { disabled: counts.siap === 0, loading: running } : undefined}
       confirmLoading={running}
-      width={step === 1 ? MODAL_SIZE.lg : MODAL_SIZE.md}
+      size="xl"
       destroyOnHidden
       maskClosable={false}
     >

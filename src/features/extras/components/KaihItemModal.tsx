@@ -37,7 +37,7 @@ export function KaihItemModal({ open, habits, editing, defaultHabitKey, saving, 
       onOk={() => form.submit()}
       okText="Simpan"
       confirmLoading={saving}
-      width={480}
+      size="sm"
       destroyOnHidden
     >
       <Form<FormValue>

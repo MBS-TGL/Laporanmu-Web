@@ -115,7 +115,7 @@ export function DistributeModal({ open, onClose }: DistributeModalProps) {
       okText={`Terapkan (${totalIncoming} santri)`}
       okButtonProps={{ disabled: result.assignments.length === 0 }}
       confirmLoading={distributeMutation.isPending}
-      width={640}
+      size="lg"
       destroyOnHidden
       maskClosable={false}
     >

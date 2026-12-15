@@ -263,7 +263,7 @@ export function AchievementModal({
         </div>
       }
       destroyOnHidden
-      width={720}
+      size="xl"
     >
       <Form form={form} layout="vertical" initialValues={initialValues}>
         {(studentSlot || groupSlot) && (

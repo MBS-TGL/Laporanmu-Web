@@ -88,7 +88,7 @@ export function PaymentModal({ open, onClose, presetStudentId, presetStudentName
       okButtonProps={{ loading: createPayment.isPending }}
       title="Catat Pembayaran Tagihan"
       subtitle="Pilih santri, lalu kewajiban yang belum lunas"
-      width={560}
+      size="md"
       destroyOnHidden
       maskClosable={false}
     >

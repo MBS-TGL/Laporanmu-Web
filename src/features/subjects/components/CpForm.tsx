@@ -52,7 +52,7 @@ export function CpForm({
       onCancel={onCancel}
       onOk={() => form.submit()}
       confirmLoading={submitting}
-      width={560}
+      size="md"
       destroyOnHidden
     >
       <Form<CpFormValues>

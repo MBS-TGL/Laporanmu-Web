@@ -70,7 +70,7 @@ export function ScanModal(props: Props) {
       icon={<ScanOutlined />}
       open={props.open}
       onCancel={props.onClose}
-      width={560}
+      size="md"
       footer={<ModalFooter onCancel={props.onClose} cancelText="Tutup" />}
       destroyOnHidden
     >

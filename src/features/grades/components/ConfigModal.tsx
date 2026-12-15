@@ -74,7 +74,7 @@ export function ConfigModal({
       onOk={handleSave}
       okText="Simpan"
       confirmLoading={saveMutation.isPending}
-      width={460}
+      size="sm"
       destroyOnHidden
     >
       <div style={{ marginBottom: 16 }}>

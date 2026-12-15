@@ -28,7 +28,7 @@ export function MedicineHistoryModal({ medicine, onClose }: Props) {
       open={medicine !== null}
       onCancel={onClose}
       footer={null}
-      width={560}
+      size="md"
       destroyOnHidden
     >
       {medicine && (

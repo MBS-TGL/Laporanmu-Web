@@ -566,7 +566,7 @@ export function ExamPage() {
         open={answerReviewOpen}
         onCancel={() => setAnswerReviewOpen(false)}
         footer={null}
-        width={720}
+        size="xl"
         title="Review Jawaban"
         subtitle="Bandingkan jawabanmu dengan kunci"
       >
@@ -1186,7 +1186,7 @@ export function ExamPage() {
       <AppModal
         open={reviewOpen}
         onCancel={() => setReviewOpen(false)}
-        width={560}
+        size="md"
         title="Tinjau Jawaban"
         subtitle={`${answeredCount} dari ${questions.length} soal terjawab`}
         icon={<FileProtectOutlined />}

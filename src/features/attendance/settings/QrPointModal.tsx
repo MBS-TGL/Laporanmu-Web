@@ -56,7 +56,7 @@ export function QrPointModal({ open, point, saving, onClose, onSubmit }: QrPoint
       onOk={() => form.submit()}
       okText="Simpan"
       confirmLoading={saving}
-      width={520}
+      size="md"
       destroyOnHidden
     >
       <Form<FormValue>

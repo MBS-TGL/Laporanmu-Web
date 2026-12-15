@@ -42,7 +42,7 @@ export function PrintModal({ open, letter, onClose }: PrintModalProps) {
       subtitle="Dokumen final siap cetak"
       icon={<PrinterOutlined />}
       onCancel={onClose}
-      width={760}
+      size="xl"
       footer={
         <ModalFooter
           onCancel={onClose}

@@ -424,7 +424,7 @@ export function ExamDrawer({ open, exam, onClose }: ExamDrawerProps) {
         title="Token Ujian Aktif"
         subtitle="Tampilkan sekali ini — token lengkap tidak disimpan dan tidak bisa dilihat lagi"
         icon={<KeyOutlined />}
-        width={480}
+        size="sm"
       >
         {tokenModal && (
           <div style={{ textAlign: 'center', padding: '8px 0 4px' }}>

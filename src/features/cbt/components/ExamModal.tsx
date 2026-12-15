@@ -66,7 +66,7 @@ export function ExamModal({ open, onClose, initial, onSave }: ExamModalProps) {
       okText={editing ? 'Simpan' : 'Buat Ujian'}
       title={editing ? 'Ubah Ujian' : 'Buat Sesi Ujian'}
       subtitle="Ujian diambil santri via token, nilainya mengalir ke penilaian sesuai jenis"
-      width={560}
+      size="md"
       destroyOnHidden
       maskClosable={false}
       icon={<FileProtectOutlined />}

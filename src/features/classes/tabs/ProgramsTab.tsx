@@ -589,7 +589,7 @@ export function ProgramsTab({ active }: { active: boolean }) {
           onOk={() => form.submit()}
           okText="Simpan"
           confirmLoading={createMutation.isPending || updateMutation.isPending}
-          width={480}
+          size="sm"
           destroyOnHidden
         >
           <Form<ClassProgramFormValues>

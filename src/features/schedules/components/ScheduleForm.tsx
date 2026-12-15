@@ -136,7 +136,7 @@ export function ScheduleForm({
       onCancel={onCancel}
       onOk={() => form.submit()}
       confirmLoading={submitting}
-      width={540}
+      size="md"
       destroyOnHidden
     >
       <Form<ScheduleFormState>

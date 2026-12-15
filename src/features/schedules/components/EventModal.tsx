@@ -100,7 +100,7 @@ export function EventModal({
       onCancel={onCancel}
       onOk={() => form.submit()}
       confirmLoading={submitting}
-      width={520}
+      size="md"
       destroyOnHidden
     >
       <Form<EventFormState>

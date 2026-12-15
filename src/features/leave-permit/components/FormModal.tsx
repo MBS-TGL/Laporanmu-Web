@@ -131,7 +131,7 @@ export function FormModal({ open, submitting, onCancel, onSubmit, editPermit, du
       onOk={() => form.submit()}
       okText={editPermit ? 'Simpan' : 'Terbitkan'}
       confirmLoading={submitting}
-      width={560}
+      size="md"
       destroyOnHidden
     >
       <Form

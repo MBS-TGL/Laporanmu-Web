@@ -77,7 +77,7 @@ export function CardsModal({
     <AppModal
       open={open}
       onCancel={onClose}
-      width={480}
+      size="sm"
       title="Cetak Kartu Massal"
       subtitle="Pilih cakupan santri, lalu tinjau kartu sebelum dicetak"
       icon={<IdcardOutlined />}

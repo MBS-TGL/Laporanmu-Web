@@ -43,7 +43,7 @@ export function HalaqahForm({ open, group, submitting, onCancel, onSubmit }: Hal
       onCancel={onCancel}
       onOk={() => form.submit()}
       confirmLoading={submitting}
-      width={480}
+      size="sm"
       destroyOnHidden
     >
       <Form<HalaqahFormValues>

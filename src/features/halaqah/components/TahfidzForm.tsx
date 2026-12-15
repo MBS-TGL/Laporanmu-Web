@@ -127,7 +127,7 @@ export function TahfidzForm({
       onCancel={onCancel}
       onOk={() => form.submit()}
       confirmLoading={submitting}
-      width={560}
+      size="md"
       destroyOnHidden
     >
       <Form<TahfidzFormShape>

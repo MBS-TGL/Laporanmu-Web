@@ -196,7 +196,7 @@ function CareJournalModal({ saving, onClose, onSubmit }: ModalProps) {
       confirmLoading={saving}
       okButtonProps={{ disabled: !summary.trim() }}
       destroyOnHidden
-      width={520}
+      size="md"
     >
       <Space direction="vertical" size={12} style={{ width: '100%' }}>
         <Space size={8} wrap>

@@ -68,7 +68,7 @@ export function ScanModal({ open, onClose, allStudents, onSelectStudent }: ScanM
     <AppModal
       open={open}
       onCancel={onClose}
-      width={460}
+      size="sm"
       title="Scan Kartu Santri"
       subtitle="Arahkan kamera ke QR kartu santri untuk membuka profil"
       icon={<QrcodeOutlined />}

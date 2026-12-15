@@ -76,7 +76,7 @@ export function WaModal({ open, employees, onClose }: WaModalProps) {
       icon={<SendOutlined />}
       open={open}
       onCancel={onClose}
-      width={520}
+      size="md"
       destroyOnHidden
       footer={
         <ModalFooter

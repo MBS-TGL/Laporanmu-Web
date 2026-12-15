@@ -370,7 +370,7 @@ export function LogModal({ open, onClose, onSuccess }: LogModalProps) {
     <AppModal
       open={open}
       onCancel={handleClose}
-      width={700}
+      size="lg"
       title="Impor Log Fingerspot Pegawai"
       subtitle="Unggah file rekap Excel (.xls / .xlsx) hasil ekspor dari aplikasi Fingerspot Personel."
       icon={<FileExcelOutlined />}

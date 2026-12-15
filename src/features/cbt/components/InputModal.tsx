@@ -78,7 +78,7 @@ export function InputModal({
       title="Input Cepat Bank Soal"
       subtitle="Tempel banyak soal sekaligus, format teks biasa tanpa file Excel"
       icon={<FileAddOutlined />}
-      width={720}
+      size="xl"
       destroyOnHidden
       okText={ready.length > 0 ? `Tambahkan ${ready.length} Soal` : 'Tambahkan Soal'}
       okButtonProps={{ disabled: ready.length === 0, loading: saving }}

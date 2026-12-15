@@ -509,7 +509,7 @@ export function AlumniImport({ open, onClose }: Props) {
       icon={<ImportOutlined />}
       open={open}
       onCancel={handleModalClose}
-      width={step === 1 ? 920 : 640}
+      size="xl"
       footer={null}
       destroyOnHidden
     >

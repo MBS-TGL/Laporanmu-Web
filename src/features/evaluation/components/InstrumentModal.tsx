@@ -60,7 +60,7 @@ export function InstrumentModal({ open, onClose, onSave }: InstrumentModalProps)
       title="Buat Angket Evaluasi"
       subtitle="Template bawaan terisi otomatis — pertanyaan bisa disunting setelahnya"
       icon={<FundProjectionScreenOutlined />}
-      width={560}
+      size="md"
       destroyOnHidden
       maskClosable={false}
     >

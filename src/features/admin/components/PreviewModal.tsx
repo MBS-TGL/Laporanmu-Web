@@ -76,7 +76,7 @@ export function PreviewModal({ file, isPublicBucket, referenced, canDelete = tru
       icon={<FileImageOutlined />}
       onCancel={onClose}
       footer={null}
-      width={720}
+      size="xl"
     >
       <div style={{ display: 'flex', justifyContent: 'center', background: token.colorFillQuaternary, borderRadius: 12, padding: 16, minHeight: 220 }}>
         {file.isImage && url ? (

@@ -55,7 +55,7 @@ export function ClassForm({ open, cls, submitting, onCancel, onSubmit }: ClassFo
       onCancel={onCancel}
       onOk={() => form.submit()}
       confirmLoading={submitting}
-      width={560}
+      size="md"
       destroyOnHidden
     >
       <Form<ClassFormValues> form={form} layout="vertical" onFinish={onSubmit} disabled={submitting}>

@@ -145,7 +145,7 @@ export function GenerateModal({
       title="Buat Draf Soal dengan AI"
       subtitle="Draf selalu diperiksa guru sebelum masuk bank soal"
       icon={<ThunderboltOutlined />}
-      width={760}
+      size="xl"
       destroyOnHidden
       footer={null}
     >

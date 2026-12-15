@@ -84,7 +84,7 @@ export function GenerateObligationsModal({ open, onClose, component }: GenerateO
       okButtonProps={{ loading: generate.isPending }}
       title="Buat Kewajiban Massal"
       subtitle="Kewajiban dibuat untuk setiap santri aktif pada kelas target"
-      width={520}
+      size="md"
       destroyOnHidden
       maskClosable={false}
     >

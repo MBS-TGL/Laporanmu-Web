@@ -68,7 +68,7 @@ export function LoanModal({ open, submitting, onCancel, onSubmit }: LoanModalPro
       onCancel={onCancel}
       onOk={() => form.submit()}
       confirmLoading={submitting}
-      width={500}
+      size="md"
       destroyOnHidden
     >
       <Form<LoanFormShape> form={form} layout="vertical" onFinish={handleFinish} disabled={submitting}>

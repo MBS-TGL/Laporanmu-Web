@@ -178,7 +178,7 @@ export function AssignModal({
       title={teacher ? `Atur Beban Mengajar (${teacher.name})` : ''}
       subtitle="Pilih mapel, lalu centang kelas yang diampu"
       icon={<BookOutlined />}
-      width={560}
+      size="md"
       okText={`Simpan${pendingChanges.length > 0 ? ` (${pendingChanges.length} perubahan)` : ''}`}
       okButtonProps={{ disabled: pendingChanges.length === 0, loading: saveMutation.isPending }}
       onOk={handleSave}

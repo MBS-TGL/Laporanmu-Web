@@ -52,7 +52,7 @@ export function GraduateModal({ open, onClose, students, onGraduated }: Graduate
     <AppModal
       open={open}
       onCancel={onClose}
-      width={520}
+      size="md"
       title="Luluskan Santri"
       subtitle={`${students.length} santri terpilih, status akan menjadi Lulus`}
       icon={<SafetyCertificateOutlined />}

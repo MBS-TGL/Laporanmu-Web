@@ -222,7 +222,7 @@ export function LetterModal({
       okText="Terbitkan Surat"
       confirmLoading={issueMutation.isPending}
       destroyOnHidden
-      width={640}
+      size="lg"
     >
       <Form<FormValues> form={form} layout="vertical" style={{ marginTop: 8 }}>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 12px' }}>

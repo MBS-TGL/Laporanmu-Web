@@ -57,7 +57,7 @@ export function QuestionsEditorModal({ open, instrument, onClose, onSave }: Ques
       okText="Simpan Pertanyaan"
       title={`Sunting Pertanyaan · ${instrument?.title ?? ''}`}
       subtitle="Dimensi dipakai untuk analisis per kelompok (AKPD/EDOM) atau pasangan MBTI (mis. I-E)"
-      width={760}
+      size="xl"
       destroyOnHidden
       maskClosable={false}
     >

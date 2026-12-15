@@ -349,7 +349,7 @@ export function MonitoringTab({ active }: { active: boolean }) {
           okText="Tulis Sekarang"
           confirmLoading={syncMutation.isPending}
           okButtonProps={{ disabled: syncResult !== null }}
-          width={480}
+          size="sm"
           destroyOnHidden
         >
           {syncResult === null ? (

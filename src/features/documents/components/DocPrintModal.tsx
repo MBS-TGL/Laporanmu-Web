@@ -57,7 +57,7 @@ export function DocPrintModal({
       icon={<PrinterOutlined />}
       open={open}
       onCancel={onClose}
-      width={860}
+      size="xl"
       footer={
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
           <Button onClick={onClose}>Batal</Button>

@@ -48,7 +48,7 @@ export function ShiftModal({ open, shift, saving, onClose, onSubmit }: ShiftModa
       onOk={() => form.submit()}
       okText="Simpan Jadwal"
       confirmLoading={saving}
-      width={480}
+      size="sm"
       destroyOnHidden
     >
       <Form<FormValue>

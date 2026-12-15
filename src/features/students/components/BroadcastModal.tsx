@@ -82,7 +82,7 @@ export function BroadcastModal({ open, onClose, students }: BroadcastModalProps)
     <AppModal
       open={open}
       onCancel={onClose}
-      width={640}
+      size="lg"
       title="Broadcast WhatsApp ke Wali"
       subtitle={`${recipients.length} wali punya nomor terdaftar`}
       icon={<WhatsAppOutlined />}

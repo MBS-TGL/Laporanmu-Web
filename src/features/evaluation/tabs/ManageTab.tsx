@@ -457,7 +457,7 @@ export function ManageTab({ active }: { active: boolean }) {
         title="Token Angket Aktif"
         subtitle="Tampilkan sekali ini — token lengkap tidak disimpan"
         icon={<KeyOutlined />}
-        width={480}
+        size="sm"
       >
         {tokenModal && (
           <div style={{ textAlign: 'center', padding: '8px 0 4px' }}>

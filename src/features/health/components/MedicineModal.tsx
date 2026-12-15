@@ -215,7 +215,7 @@ export function MedicineModal({ open, onClose, medicines }: MedicineModalProps) 
       icon={<SwapOutlined />}
       open={open}
       onCancel={handleModalClose}
-      width={step === 1 ? 860 : 640}
+      size="xl"
       footer={null}
       destroyOnHidden
     >

@@ -42,7 +42,7 @@ export function MedicineForm({ open, medicine, submitting, onCancel, onSubmit }:
       onCancel={onCancel}
       onOk={() => form.submit()}
       confirmLoading={submitting}
-      width={520}
+      size="md"
       destroyOnHidden
     >
       <Form<HealthMedicineFormValues> form={form} layout="vertical" onFinish={onSubmit} disabled={submitting}>

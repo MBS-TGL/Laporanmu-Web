@@ -270,7 +270,7 @@ export function ImportModal({ open, onClose, machines }: ImportModalProps) {
     <AppModal
       open={open}
       onCancel={handleClose}
-      size="lg"
+      size="xl"
       title="Impor Log Mesin (Offline / Flashdisk)"
       subtitle="Unggah file ekspor Excel/CSV dari mesin Fingerspot atau aplikasi Fingerspot Personel."
       icon={<CloudUploadOutlined />}

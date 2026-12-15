@@ -80,7 +80,7 @@ export function EssayGradingModal({ open, attempt, questions, onClose }: EssayGr
           : undefined
       }
       icon={<CheckSquareOutlined />}
-      width={680}
+      size="lg"
       destroyOnHidden
       maskClosable={false}
     >

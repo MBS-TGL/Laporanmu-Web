@@ -95,7 +95,7 @@ export function WaReminder({ open, onClose, permits }: Props) {
       icon={<WhatsAppOutlined />}
       open={open}
       onCancel={onClose}
-      width={640}
+      size="lg"
       footer={
         <ModalFooter
           left={

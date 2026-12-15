@@ -106,7 +106,7 @@ export function AssessmentModal({
       okText="Simpan"
       confirmLoading={isSaving}
       destroyOnHidden
-      width={460}
+      size="sm"
     >
       <Form form={form} layout="vertical" style={{ marginTop: 12 }}>
         <Form.Item

@@ -78,7 +78,7 @@ export function PrintModal({ permit, onClose }: { permit: LeavePermit | null; on
       icon={<PrinterOutlined />}
       open={!!permit}
       onCancel={onClose}
-      width={560}
+      size="md"
       footer={
         <ModalFooter
           onCancel={onClose}

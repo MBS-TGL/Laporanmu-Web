@@ -156,7 +156,7 @@ export function ScanModal({ open, onClose, mode, onModeChange, permits, onIssueF
       icon={<ScanOutlined />}
       open={open}
       onCancel={closeAndReset}
-      width={520}
+      size="md"
       footer={
         <ModalFooter
           left={

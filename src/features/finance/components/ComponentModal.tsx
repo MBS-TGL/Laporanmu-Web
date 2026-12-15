@@ -51,7 +51,7 @@ export function ComponentModal({ open, onClose, initial, onSave }: ComponentModa
       title={editing ? 'Ubah Komponen Biaya' : 'Tambah Komponen Biaya'}
       subtitle="Komponen menjadi kewajiban santri saat digenerate"
       icon={<WalletOutlined />}
-      width={520}
+      size="md"
       destroyOnHidden
       maskClosable={false}
     >

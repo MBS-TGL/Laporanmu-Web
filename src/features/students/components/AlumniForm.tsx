@@ -103,7 +103,7 @@ export function AlumniForm({
     destroyOnHidden
       okText={editingAlumni ? 'Simpan Perubahan' : 'Tambah Alumni'}
       cancelText="Batal"
-      width={520}
+      size="md"
     >
       <Form
         form={form}

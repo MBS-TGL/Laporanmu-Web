@@ -85,7 +85,7 @@ export function ShortcutsModal({ open, onClose, sections }: ShortcutsModalProps)
       onCancel={onClose}
       footer={null}
       closable={false}
-      width={560}
+      size="md"
       destroyOnHidden
       styles={{
         body: {

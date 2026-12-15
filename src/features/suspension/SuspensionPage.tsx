@@ -287,7 +287,7 @@ function SuspensionFormModal({
       onCancel={onCancel}
       onOk={() => void form.submit()}
       confirmLoading={submitting}
-      width={560}
+      size="md"
       destroyOnHidden
     >
       <Form<SuspensionFormShape>

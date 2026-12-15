@@ -380,7 +380,7 @@ export function PromoteModal({ open, onClose }: PromoteModalProps) {
       icon={<RiseOutlined />}
       open={open}
       onCancel={onClose}
-      width={880}
+      size="xl"
       footer={null}
       destroyOnHidden
     >

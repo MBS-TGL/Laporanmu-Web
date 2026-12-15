@@ -162,7 +162,7 @@ Buat satu rencana tindakan BK ringkas untuk kasus di atas.`,
       onCancel={onCancel}
       onOk={() => form.submit()}
       confirmLoading={submitting}
-      width={580}
+      size="lg"
       destroyOnHidden
       icon={<CalendarOutlined />}
       title={editLog ? 'Edit Sesi Bimbingan BK' : 'Catat Sesi Bimbingan BK'}

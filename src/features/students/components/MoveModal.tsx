@@ -76,7 +76,7 @@ export function MoveModal({ open, onClose, students, classes, onMoved }: MoveMod
     <AppModal
       open={open}
       onCancel={onClose}
-      width={520}
+      size="md"
       title="Pindah Kelas Massal"
       subtitle={`${students.length} santri terpilih, pindahkan ke satu kelas tujuan`}
       icon={<SwapOutlined />}
