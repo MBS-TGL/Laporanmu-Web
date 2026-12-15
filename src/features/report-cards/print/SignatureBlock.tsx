@@ -11,6 +11,13 @@ interface SignatureBlockProps {
   isAr?: boolean
   /** Ruang tanda tangan dipangkas (kertas A4 yang lebih pendek). */
   compact?: boolean
+  /** Ukuran font label/nama; kosong = default per bahasa. */
+  labelSize?: string
+  nameSize?: string
+  /** Font khusus; kosong = Amiri untuk Arab, inherit untuk Indonesia. */
+  fontFamily?: string
+  /** Ketebalan label/nama; default 700. */
+  fontWeight?: number
 }
 
 export function SignatureBlock({
@@ -22,9 +29,15 @@ export function SignatureBlock({
   qrValue,
   isAr = false,
   compact = false,
+  labelSize,
+  nameSize,
+  fontFamily,
+  fontWeight,
 }: SignatureBlockProps) {
-  const labelSize = isAr ? '13pt' : '10.5pt'
-  const nameSize = isAr ? '14pt' : '11.5pt'
+  const resolvedLabelSize = labelSize ?? (isAr ? '13pt' : '10.5pt')
+  const resolvedNameSize = nameSize ?? (isAr ? '14pt' : '11.5pt')
+  const resolvedFontFamily = fontFamily ?? (isAr ? RAPORT_AR_FONT : 'inherit')
+  const resolvedWeight = fontWeight ?? 700
 
   return (
     <div
@@ -67,9 +80,9 @@ export function SignatureBlock({
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          fontSize: labelSize,
-          fontWeight: 700,
-          fontFamily: isAr ? RAPORT_AR_FONT : 'inherit',
+          fontSize: resolvedLabelSize,
+          fontWeight: resolvedWeight,
+          fontFamily: resolvedFontFamily,
           whiteSpace: 'pre-line',
           lineHeight: isAr ? 1.2 : 1.15,
           textAlign: 'center',
@@ -117,9 +130,9 @@ export function SignatureBlock({
         <div
           style={{
             width: '100%',
-            fontWeight: 700,
-            fontSize: nameSize,
-            fontFamily: isAr ? RAPORT_AR_FONT : 'inherit',
+            fontWeight: resolvedWeight,
+            fontSize: resolvedNameSize,
+            fontFamily: resolvedFontFamily,
             marginTop: '8px',
             textAlign: 'center',
             color: '#111827',

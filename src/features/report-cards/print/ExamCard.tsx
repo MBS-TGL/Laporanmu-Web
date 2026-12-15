@@ -6,9 +6,8 @@ import {
   ORAL_GRADE_SCALE,
   ORAL_PRACTICAL_SCALE,
 } from './predicates'
-import { RAPORT_AR_FONT, RAPORT_SERIF } from './fonts'
+import { RAPORT_SERIF, RAPORT_TRADITIONAL_FONT, RAPORT_TYPESETTING_FONT } from './fonts'
 import type { PrintCriterion } from './criteria'
-import { DEFAULT_LAYOUT_CONFIG, type LayoutConfig } from './layout'
 import { resolveLogoConfig, resolveLogoSource } from './logo'
 import { toArabicNum } from './labels'
 import { resolvePrintLabels, resolvePrintSettings } from './resolveLabels'
@@ -32,7 +31,6 @@ export interface ExamCardProps {
   rank?: number | null
   verifyUrl?: string
   signMode: 'basah' | 'qrcode'
-  layoutConfig: LayoutConfig
 }
 
 const BORDER = '1px solid #111827'
@@ -41,8 +39,13 @@ const KOP_COLOR = '#44546A'
 const KOP_FONT = "'Sakkal Majalla', 'Amiri', 'Times New Roman', serif"
 const ADDRESS_FONT = "'Rage Italic', 'Segoe Script', cursive"
 
-/** Format kelas Arab seperti file Excel: "٩ - أ (التاسع)". */
-function formatClassAr(className: string): string {
+interface ClassArParts {
+  prefix: string
+  word: string
+}
+
+/** Pecah kelas Arab seperti file Excel: "٩ - أ" + "(التاسع)". */
+function parseClassAr(className: string): ClassArParts | null {
   const match = className.match(/(\d{1,2})\s*[-_ ]?\s*([a-e])\b/i)
   const words: Record<number, string> = {
     7: 'السابع',
@@ -57,9 +60,9 @@ function formatClassAr(className: string): string {
     const grade = Number(match[1])
     const word = words[grade]
     const section = sections[match[2].toLowerCase()]
-    if (word && section) return `${toArabicNum(grade)} - ${section} (${word})`
+    if (word && section) return { prefix: `${toArabicNum(grade)} - ${section}`, word }
   }
-  return translitClassToAr(className)
+  return null
 }
 
 /**
@@ -91,22 +94,25 @@ export function ExamCard({
   rank = null,
   verifyUrl = '',
   signMode,
-  layoutConfig,
 }: ExamCardProps) {
   const isAr = lang === 'ar'
   const isLisan = reportType === 'pondok_lisan'
   const settings = resolvePrintSettings(rawSettings, reportType)
   const RL = resolvePrintLabels(rawSettings, reportType)
-  const lc = { ...DEFAULT_LAYOUT_CONFIG, ...layoutConfig }
   const isA4 = pageSize === 'a4'
   const pageW = pageSize === 'f4' ? '215mm' : '210mm'
   const pageH = pageSize === 'f4' ? '330mm' : '297mm'
-  const padding = isA4 ? '8mm 9mm 0 18mm' : '10mm 9mm 0 18mm'
+  const padding = isA4 ? '8mm 9mm 10mm 18mm' : '10mm 9mm 10mm 18mm'
 
   const displayName = isAr
     ? student.nameAr || titleCaseName(student.name)
     : titleCaseName(student.name)
-  const displayClassName = isAr ? formatClassAr(className) : className
+  const classParts = isAr ? parseClassAr(className) : null
+  const displayClassName = isAr
+    ? classParts
+      ? `${classParts.prefix} (${classParts.word})`
+      : translitClassToAr(className)
+    : className
   const displayMusyrif = isAr && musyrif ? translitToAr(musyrif) : musyrif || ''
   const displayHeadmaster = (isAr ? settings.headmaster_name_ar : settings.headmaster_name_id) || ''
   const programName = getOralProgram(className) === 'regular' ? 'Reguler' : 'Boarding'
@@ -118,7 +124,14 @@ export function ExamCard({
   const addressLines = [settings.school_address_line1, settings.school_address_line2].filter(
     (line): line is string => Boolean(line?.trim()),
   )
-  const yearText = (academicYear || '').replace('/', ' - ')
+  // Nama tahun ajaran di DB kadang memuat "Ganjil/Genap/Semester";
+  // rapor cukup menampilkan rentang tahunnya saja.
+  const yearText = (academicYear || '')
+    .replace(/\b(?:semester|ganjil|genap)\b/gi, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+    .replace(/\s*[-\u2013/]\s*/g, ' - ')
+    .replace(/^ - | - $/g, '')
   const displayYear = isAr ? toArabicNum(yearText) : yearText
 
   const logoConfig = resolveLogoConfig(settings.report_template, reportType, settings.logo_url)
@@ -165,8 +178,9 @@ export function ExamCard({
     : isLisan
       ? RL.period_prefix_lisan.id
       : RL.period_prefix_pondok.id
-  const semesterLabel = semester === 2 ? RL.semester_genap[lang] : RL.semester_ganjil[lang]
-  const periodTitle = `${periodPrefix} ${semesterLabel}`
+  // Semester ditulis sebagai angka saja (1/2), tanpa "Ganjil/Genap".
+  const semesterNumber = isAr ? toArabicNum(semester) : String(semester)
+  const periodTitle = `${periodPrefix} ${semesterNumber}`
 
   const sectionTitle = isAr
     ? isLisan
@@ -200,8 +214,9 @@ export function ExamCard({
 
   const cell: CSSProperties = {
     border: BORDER,
-    padding: '2.2px 6px',
-    fontSize: '12pt',
+    padding: '1.6px 6px',
+    fontFamily: isAr ? RAPORT_TYPESETTING_FONT : RAPORT_SERIF,
+    fontSize: isAr ? '14pt' : '12pt',
     lineHeight: 1.22,
     verticalAlign: 'middle',
     color: '#000',
@@ -214,14 +229,12 @@ export function ExamCard({
   const subjectCell: CSSProperties = {
     ...cell,
     textAlign: isAr ? 'right' : 'left',
-    fontFamily: isAr ? RAPORT_AR_FONT : RAPORT_SERIF,
-    fontSize: isAr ? `${lc.arMainFontSize}pt` : '12pt',
   }
   const footLabel: CSSProperties = {
     ...cell,
     fontWeight: 700,
     textAlign: 'center',
-    padding: '2.6px 8px',
+    padding: '2px 8px',
   }
   const footValue: CSSProperties = {
     ...cell,
@@ -230,12 +243,10 @@ export function ExamCard({
   }
   const miniHead: CSSProperties = {
     ...head,
-    fontSize: '11.5pt',
     padding: '2px 4px',
   }
   const miniCell: CSSProperties = {
     ...cell,
-    fontSize: '11.5pt',
     padding: '2px 5px',
     textAlign: 'center',
   }
@@ -244,15 +255,17 @@ export function ExamCard({
     textAlign: isAr ? 'right' : 'left',
   }
   const identityLabel: CSSProperties = {
-    fontSize: '12pt',
+    fontFamily: isAr ? RAPORT_TYPESETTING_FONT : RAPORT_SERIF,
+    fontSize: isAr ? '14pt' : '12pt',
     verticalAlign: 'middle',
     whiteSpace: 'nowrap',
   }
   const identityValue: CSSProperties = {
-    fontSize: '12pt',
-    fontWeight: 700,
+    fontSize: isAr ? '14pt' : '12pt',
+    // Arabic Typesetting tidak punya bold asli; 700 pada Arab hanya bold sintetis.
+    fontWeight: isAr ? 400 : 700,
     verticalAlign: 'middle',
-    fontFamily: isAr ? RAPORT_AR_FONT : RAPORT_SERIF,
+    fontFamily: isAr ? RAPORT_TYPESETTING_FONT : RAPORT_SERIF,
   }
 
   const signatureQr = (role: string) => `${verifyUrl}&sig=${role}`
@@ -287,8 +300,9 @@ export function ExamCard({
     <div
       className="raport-card raport-card-exam"
       data-student-id={student.id}
+      data-lang={lang}
       style={{
-        fontFamily: RAPORT_SERIF,
+        fontFamily: isAr ? RAPORT_TYPESETTING_FONT : RAPORT_SERIF,
         width: pageW,
         minWidth: pageW,
         minHeight: pageH,
@@ -296,7 +310,7 @@ export function ExamCard({
         color: '#000',
         padding,
         boxSizing: 'border-box',
-        fontSize: '12pt',
+        fontSize: isAr ? '14pt' : '12pt',
         lineHeight: 1.3,
         pageBreakAfter: 'always',
         margin: '0 auto',
@@ -310,7 +324,7 @@ export function ExamCard({
         style={{ flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column' }}
       >
         {/* KOP LETTERHEAD */}
-        <div data-block-id="kop" style={{ marginBottom: '1.5mm' }}>
+        <div data-block-id="kop" style={{ marginBottom: '1mm' }}>
           <table style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse' }}>
             <tbody>
               <tr>
@@ -415,15 +429,15 @@ export function ExamCard({
         </div>
 
         {/* JUDUL */}
-        <div data-block-id="title" style={{ textAlign: 'center', margin: '5mm 0 5mm' }}>
+        <div data-block-id="title" style={{ textAlign: 'center', margin: '3mm 0 3mm' }}>
           <div
             data-label-key={isLisan ? 'oral_exam_result' : 'written_exam_result'}
             style={{
-              fontSize: isAr ? '22pt' : '20pt',
+              fontSize: isAr ? '24pt' : '20pt',
               fontWeight: 700,
               lineHeight: 1.2,
               direction: isAr ? 'rtl' : 'ltr',
-              fontFamily: isAr ? RAPORT_AR_FONT : RAPORT_SERIF,
+              fontFamily: isAr ? RAPORT_TRADITIONAL_FONT : RAPORT_SERIF,
             }}
           >
             {resultTitle}
@@ -436,7 +450,7 @@ export function ExamCard({
               lineHeight: 1.2,
               marginTop: '1mm',
               direction: isAr ? 'rtl' : 'ltr',
-              fontFamily: isAr ? RAPORT_AR_FONT : RAPORT_SERIF,
+              fontFamily: isAr ? RAPORT_TRADITIONAL_FONT : RAPORT_SERIF,
             }}
           >
             {periodTitle}
@@ -469,7 +483,24 @@ export function ExamCard({
               <td style={identityValue}>{displayName}</td>
               <td data-label-key="class" style={identityLabel}>{RL.class[lang]}</td>
               <td style={identityLabel}>:</td>
-              <td style={identityValue}>{displayClassName}</td>
+              <td style={identityValue}>
+                {classParts ? (
+                  <>
+                    <span>{classParts.prefix}</span>{' '}
+                    <span
+                      style={{
+                        direction: 'ltr',
+                        unicodeBidi: 'isolate',
+                        display: 'inline-block',
+                      }}
+                    >
+                      ({classParts.word})
+                    </span>
+                  </>
+                ) : (
+                  displayClassName
+                )}
+              </td>
             </tr>
             <tr>
               <td data-label-key="absen_number_label" style={identityLabel}>{RL.absen_number_label[lang]}</td>
@@ -487,11 +518,11 @@ export function ExamCard({
           data-block-id="scores"
           data-label-key={isLisan ? 'oral_exam_title' : 'written_exam_title'}
           style={{
-            fontSize: '12pt',
+            fontSize: isAr ? '14pt' : '12pt',
             fontWeight: 700,
             textAlign: isAr ? 'right' : 'left',
             marginBottom: '1px',
-            fontFamily: isAr ? RAPORT_AR_FONT : RAPORT_SERIF,
+            fontFamily: isAr ? RAPORT_TYPESETTING_FONT : RAPORT_SERIF,
           }}
         >
           {sectionTitle}
@@ -556,7 +587,7 @@ export function ExamCard({
             direction: isAr ? 'rtl' : 'ltr',
             alignItems: 'flex-start',
             gap: '4%',
-            marginTop: '4mm',
+            marginTop: '3mm',
           }}
         >
           <div style={{ width: '44%', minWidth: 0 }}>
@@ -565,11 +596,11 @@ export function ExamCard({
                 <div
                   data-label-key="practicalTitle"
                   style={{
-                    fontSize: '12pt',
+                    fontSize: isAr ? '14pt' : '12pt',
                     fontWeight: 700,
                     textAlign: isAr ? 'right' : 'left',
                     marginBottom: '1px',
-                    fontFamily: isAr ? RAPORT_AR_FONT : RAPORT_SERIF,
+                    fontFamily: isAr ? RAPORT_TYPESETTING_FONT : RAPORT_SERIF,
                   }}
                 >
                   {RL.practicalTitle[lang]}
@@ -684,9 +715,9 @@ export function ExamCard({
           </div>
         </div>
 
-        {/* Dorong tanda tangan ke dasar kertas bila isi masih pendek. Bila isi
-            panjang, elemen ini mengecil dan tanda tangan tetap mengalir. */}
-        <div className="exam-spacer" style={{ flex: '1 1 0' }} />
+        {/* Tanda tangan menempel di footer bawah; bila isi panjang, spacer
+            mengecil dan blok tanda tangan tetap mengalir. */}
+        <div className="exam-spacer" style={{ flex: '1 1 0', minHeight: '6mm' }} />
 
         {/* TANDA TANGAN */}
         <div data-block-id="signature" className="raport-card-footer">
@@ -696,9 +727,11 @@ export function ExamCard({
               display: 'flex',
               flexDirection: 'row',
               justifyContent: 'space-between',
-              direction: isAr ? 'rtl' : 'ltr',
+              // Urutan kolom tanda tangan selalu kiri→kanan:
+              // Wali Santri | Wali Kelas | Kepala Sekolah, juga di halaman Arab.
+              direction: 'ltr',
               gap: 12,
-              marginTop: isLisan ? '9mm' : '13mm',
+              marginTop: isLisan ? '5mm' : '7mm',
             }}
           >
             {signatures.map((signature) => (
@@ -710,7 +743,11 @@ export function ExamCard({
                 mode={signature.mode}
                 qrValue={signature.qrValue}
                 isAr={isAr}
-                compact={isA4}
+                compact
+                labelSize={isAr ? '14pt' : '12pt'}
+                nameSize={isAr ? '14pt' : '12pt'}
+                fontWeight={isAr ? 400 : 700}
+                fontFamily={isAr ? RAPORT_TYPESETTING_FONT : undefined}
               />
             ))}
           </div>

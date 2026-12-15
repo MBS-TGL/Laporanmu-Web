@@ -1,4 +1,4 @@
-import { RAPORT_AR_FONT, RAPORT_SANS, RAPORT_SERIF } from './fonts'
+import { RAPORT_AR_FONT, RAPORT_SANS, RAPORT_SERIF, RAPORT_TYPESETTING_FONT } from './fonts'
 
 const FONT_LINKS = [
   '<link rel="preconnect" href="https://fonts.googleapis.com">',
@@ -66,11 +66,26 @@ export function printBaseCss(pageSize: 'a4' | 'f4'): string {
     }
     /*
      * Rapor ujian memakai margin cetak yang lebih dekat ke file Excel
-     * (kiri 18mm, kanan 9mm, atas 8-10mm, bawah 0). Rapor bulanan/umum tetap
-     * memakai padding dasar di atas.
+     * (kiri 18mm, kanan 9mm, atas 8-10mm, bawah 10mm). Bawah 10mm menjaga
+     * tanda tangan tidak mepet tepi kertas. Rapor bulanan/umum tetap memakai
+     * padding dasar di atas.
      */
     .raport-card.raport-card-exam {
-      padding: ${pageSize === 'f4' ? '10mm 9mm 0 18mm' : '8mm 9mm 0 18mm'} !important;
+      padding: ${pageSize === 'f4' ? '10mm 9mm 10mm 18mm' : '8mm 9mm 10mm 18mm'} !important;
+      line-height: 1.3 !important;
+    }
+    /*
+     * Aturan dasar kartu memakai Times 11pt/1.4 !important; pada rapor ujian
+     * itu menimpa style inline dan membuat tinggi baris berbeda dari preview.
+     * Samakan kembali dengan ExamCard.
+     */
+    .raport-card.raport-card-exam[data-lang="ar"] {
+      font-family: ${RAPORT_TYPESETTING_FONT} !important;
+      font-size: 14pt !important;
+    }
+    .raport-card.raport-card-exam[data-lang="id"] {
+      font-family: ${RAPORT_SERIF} !important;
+      font-size: 12pt !important;
     }
     .raport-card-exam .exam-signatures {
       break-inside: avoid;

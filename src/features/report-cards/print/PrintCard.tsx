@@ -727,7 +727,6 @@ export function PrintCard({
         rank={rank}
         verifyUrl={verifyUrl}
         signMode={signMode}
-        layoutConfig={layoutConfig}
       />
     )
   }

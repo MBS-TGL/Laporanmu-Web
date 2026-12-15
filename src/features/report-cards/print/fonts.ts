@@ -12,6 +12,16 @@ import '@fontsource/amiri/arabic-700.css'
 
 export const RAPORT_SERIF = "'Times New Roman', Times, serif"
 export const RAPORT_AR_FONT = "'Amiri', 'Arial Unicode MS', serif"
+/**
+ * Font Arabic isi rapor ujian, mengikuti file Excel. Keduanya font lokal
+ * Windows (Traditional Arabic / Arabic Typesetting); perangkat tanpa font itu
+ * jatuh ke Amiri yang sudah dibundel.
+ */
+export const RAPORT_TRADITIONAL_FONT =
+  "'Traditional Arabic', 'Arabic Typesetting', 'Amiri', 'Arial Unicode MS', serif"
+/** Font isi rapor ujian berbahasa Arab (mengikuti Excel: Arabic Typesetting 16pt). */
+export const RAPORT_TYPESETTING_FONT =
+  "'Arabic Typesetting', 'Traditional Arabic', 'Amiri', 'Arial Unicode MS', serif"
 export const RAPORT_SANS = "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif"
 
 /** Google Fonts loaded for raport (preview, print window, Browserless PDF). */

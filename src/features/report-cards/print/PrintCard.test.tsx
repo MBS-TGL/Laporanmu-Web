@@ -33,7 +33,11 @@ const criteria: PrintCriterion[] = [
   { key: 'wudhu_practice', id: 'Praktek Wudhu', practical: true },
 ]
 
-function renderCard(reportType: Parameters<typeof PrintCard>[0]['reportType']) {
+function renderCard(
+  reportType: Parameters<typeof PrintCard>[0]['reportType'],
+  lang: 'id' | 'ar' = 'id',
+  className = '10A',
+) {
   return render(
     <PrintCard
       student={{
@@ -54,9 +58,9 @@ function renderCard(reportType: Parameters<typeof PrintCard>[0]['reportType']) {
       year={2026}
       semester={1}
       academicYear="2026/2027"
-      className="10A"
+      className={className}
       musyrif="Ust. Test"
-      lang="id"
+      lang={lang}
       pageSize="f4"
       studentIndex={1}
       reportNo="RPT/10A/SEM1/001"
@@ -196,6 +200,17 @@ describe('PrintCard rapor lisan — tetap satu kolom', () => {
       expect(total).toBe(3)
       expect(row.querySelectorAll('td')).toHaveLength(2)
     }
+  })
+})
+
+describe('PrintCard rapor ujian — identitas & kop', () => {
+  it('kelas Arab memakai format Excel dan kop memakai warna/font yang diminta', () => {
+    const { container } = renderCard('pondok_lisan', 'ar', '9A Boarding')
+    expect(container.textContent).toContain('٩ - أ (التاسع)')
+
+    const majelis = container.querySelector('[data-label-key="majelis_line"]') as HTMLElement
+    expect(majelis.style.color).toBe('rgb(68, 84, 106)')
+    expect(majelis.style.fontFamily).toContain('Sakkal Majalla')
   })
 })
 
