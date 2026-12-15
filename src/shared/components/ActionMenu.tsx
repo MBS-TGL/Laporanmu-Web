@@ -19,7 +19,7 @@ export function actionMenuLabel(title: string, desc?: string, shortcut?: string[
           </span>
         )}
       </div>
-      {desc && <div style={{ fontSize: 12, color: '#64748b' }}>{desc}</div>}
+      {desc && <div style={{ fontSize: 12, opacity: 0.85 }}>{desc}</div>}
     </div>
   )
 }
