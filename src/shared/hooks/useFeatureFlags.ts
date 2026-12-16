@@ -1,7 +1,11 @@
+import { useMemo } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { supabase } from '../../lib/supabase'
-import { buildFlagMap } from '../constants/navItems'
+import { buildFlagMap } from '../constants/navFlags'
 import { logAudit } from '../utils/auditLogger'
+
+// Klien Supabase diimpor dinamis (bukan statis di sini): hook ini dipanggil
+// PublicGate di halaman publik, dan impor statis akan menyeret supabase-js
+// (~54 KB gz) ke entry. Setelah panggilan pertama modulnya sudah di cache.
 
 export interface FeatureFlag {
   id: string
@@ -16,6 +20,7 @@ export interface FeatureFlag {
 }
 
 export async function fetchFeatureFlags(): Promise<FeatureFlag[]> {
+  const { supabase } = await import('../../lib/supabase')
   const { data, error } = await supabase
     .from('feature_flags')
     .select('*')
@@ -46,13 +51,17 @@ export function useFlag(key: string, fallback = true): boolean {
 // belum termuat, sehingga menu tetap tampil penuh (fail-open).
 export function useFlagMap(): Record<string, boolean> | undefined {
   const { data } = useFeatureFlags()
-  return buildFlagMap(data)
+  // Stabil antar-render: data react-query tetap identitasnya sampai refetch.
+  // Tanpa memo, setiap render Sidebar/Topbar membangun objek baru dan
+  // mematikan seluruh useMemo yang memakai flagMap di deps.
+  return useMemo(() => buildFlagMap(data), [data])
 }
 
 export function useToggleFlag() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async ({ id, enabled }: { id: string; enabled: boolean; key: string }) => {
+      const { supabase } = await import('../../lib/supabase')
       const {
         data: { user },
       } = await supabase.auth.getUser()
@@ -88,6 +97,7 @@ export interface FlagInput {
 }
 
 export async function saveFlag(input: FlagInput): Promise<void> {
+  const { supabase } = await import('../../lib/supabase')
   const {
     data: { user },
   } = await supabase.auth.getUser()
@@ -103,6 +113,7 @@ export async function saveFlag(input: FlagInput): Promise<void> {
 }
 
 export async function deleteFlag(id: string): Promise<void> {
+  const { supabase } = await import('../../lib/supabase')
   const { error } = await supabase.from('feature_flags').delete().eq('id', id)
   if (error) throw error
 }

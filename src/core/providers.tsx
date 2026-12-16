@@ -1,11 +1,9 @@
 import { useEffect, type ReactNode } from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { App, ConfigProvider, type ThemeConfig } from 'antd'
-import { MotionConfig } from 'motion/react'
 import idID from 'antd/locale/id_ID'
 import dayjs from 'dayjs'
 import 'dayjs/locale/id'
-import { supabase } from '../lib/supabase'
 import { queryClient } from './queryClient'
 
 // Seluruh copy UI berbahasa Indonesia, jadi format tanggal juga harus Indonesia.
@@ -82,13 +80,24 @@ const themeConfig: ThemeConfig = {
 
 function AuthListener() {
   useEffect(() => {
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange(() => {
-      void queryClient.invalidateQueries({ queryKey: ['session'] })
-      void queryClient.invalidateQueries({ queryKey: ['profile'] })
+    // Dinamis: jangan tarik supabase-js ke entry (halaman / hanya butuh flag
+    // maintenance, bukan klien auth). Setelah sekali dimuat, modulnya di-cache.
+    let cancelled = false
+    let unsubscribe: (() => void) | undefined
+    void import('../lib/supabase').then(({ supabase }) => {
+      if (cancelled) return
+      const {
+        data: { subscription },
+      } = supabase.auth.onAuthStateChange(() => {
+        void queryClient.invalidateQueries({ queryKey: ['session'] })
+        void queryClient.invalidateQueries({ queryKey: ['profile'] })
+      })
+      unsubscribe = () => subscription.unsubscribe()
     })
-    return () => subscription.unsubscribe()
+    return () => {
+      cancelled = true
+      unsubscribe?.()
+    }
   }, [])
 
   return null
@@ -96,19 +105,15 @@ function AuthListener() {
 
 export function AppProviders({ children }: { children: ReactNode }) {
   return (
-    // reducedMotion="user": transform/layout motion mati saat OS prefers-reduced-motion;
-    // opacity tetap jalan agar transisi halaman tidak mendadak (R-39 / DESIGN.md #5).
-    <MotionConfig reducedMotion="user">
-      <QueryClientProvider client={queryClient}>
-        {/* modal.centered: default antd menambatkan modal di top 100px. Semua modal
-            (termasuk modal.confirm imperatif) center di sini, bukan per pemanggilan. */}
-        <ConfigProvider locale={idID} theme={themeConfig} modal={{ centered: true }}>
-          <App>
-            <AuthListener />
-            {children}
-          </App>
-        </ConfigProvider>
-      </QueryClientProvider>
-    </MotionConfig>
+    <QueryClientProvider client={queryClient}>
+      {/* modal.centered: default antd menambatkan modal di top 100px. Semua modal
+          (termasuk modal.confirm imperatif) center di sini, bukan per pemanggilan. */}
+      <ConfigProvider locale={idID} theme={themeConfig} modal={{ centered: true }}>
+        <App>
+          <AuthListener />
+          {children}
+        </App>
+      </ConfigProvider>
+    </QueryClientProvider>
   )
 }

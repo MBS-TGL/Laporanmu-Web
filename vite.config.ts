@@ -4,6 +4,13 @@ import { defineConfig } from 'vitest/config'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  build: {
+    // Jangan pernah menaruh aset sebagai base64 di CSS/JS: subset font
+    // cyrillic-ext Plus Jakarta (1,7 KB) dulu ter-inline ke CSS render-blocking
+    // dan selalu diunduh padahal tak dipakai. Semua aset jadi file sendiri
+    // yang bisa di-cache terpisah.
+    assetsInlineLimit: 0,
+  },
   server: {
     port: 5174,
     strictPort: true,

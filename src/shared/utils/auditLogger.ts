@@ -1,4 +1,6 @@
-import { supabase } from '../../lib/supabase'
+// Impor dinamis di dalam logAudit: auditLogger diimpor modul yang juga jalan
+// di halaman publik (useFeatureFlags), jadi jangan taruh supabase-js statis.
+
 
 export type AuditAction =
   | 'INSERT'
@@ -54,6 +56,7 @@ export interface AuditEntry {
 // Fire-and-forget: kegagalan audit tidak boleh menggagalkan aksi utama.
 export async function logAudit(entry: AuditEntry): Promise<void> {
   try {
+    const { supabase } = await import('../../lib/supabase')
     const {
       data: { user },
     } = await supabase.auth.getUser()

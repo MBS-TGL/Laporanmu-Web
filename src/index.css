@@ -2150,3 +2150,26 @@ textarea {
   font-size: 14px;
   inset-inline-end: 10px;
 }
+
+/* Fallback Suspense route — pengganti antd Spin agar entry tidak menarik
+   komponen Spin hanya untuk layar loading. */
+.route-spinner {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 3px solid #e2e8f0;
+  border-top-color: #4f46e5;
+  animation: route-spin 0.7s linear infinite;
+}
+
+@keyframes route-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-spinner {
+    animation-duration: 1.5s;
+  }
+}

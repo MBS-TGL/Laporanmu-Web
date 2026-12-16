@@ -1,13 +1,30 @@
 import { lazy, Suspense, type ReactNode } from 'react'
 import { createBrowserRouter, Link, Navigate, useParams } from 'react-router-dom'
-import { Button, Spin } from 'antd'
+import { Button } from 'antd'
 import { StatusView } from '../shared/components/StatusView'
-import { MainLayout } from '../layouts/MainLayout'
-import { ModuleGuard } from '../shared/components/ModuleGuard'
 import { PublicGate } from '../shared/components/PublicGate'
-import { ProtectedRoute, PublicRoute } from '../shared/components/ProtectedRoute'
-import { RoleRoute } from '../shared/components/RoleRoute'
 import { ErrorBoundary } from '../shared/components/ErrorBoundary'
+
+// ─── Shell aplikasi (lazy) ───────────────────────────────────────────────────
+// MainLayout + guard hanya dibutuhkan route ber-auth. Diimpor statis, mereka
+// menyeret Sidebar/Topbar, 45 ikon nav, motion, dan antd shell ke dalam graph
+// entry — padahal pengunjung "/" dan "/login" tidak memakainya (61 preload
+// saat audit, 39 di antaranya chunk ikon). Semua di-lazy di sini.
+const MainLayout = lazy(() =>
+  import('../layouts/MainLayout').then((m) => ({ default: m.MainLayout })),
+)
+const ModuleGuard = lazy(() =>
+  import('../shared/components/ModuleGuard').then((m) => ({ default: m.ModuleGuard })),
+)
+const ProtectedRoute = lazy(() =>
+  import('../shared/components/ProtectedRoute').then((m) => ({ default: m.ProtectedRoute })),
+)
+const PublicRoute = lazy(() =>
+  import('../shared/components/ProtectedRoute').then((m) => ({ default: m.PublicRoute })),
+)
+const RoleRoute = lazy(() =>
+  import('../shared/components/RoleRoute').then((m) => ({ default: m.RoleRoute })),
+)
 
 // ─── Lazy pages ──────────────────────────────────────────────────────────────
 // Dashboard & landing juga lazy — recharts dan halaman publik tidak
@@ -179,15 +196,21 @@ const PortalPage = lazy(() =>
 )
 
 function PageFallback() {
+  // Spinner CSS murni: jangan impor antd Spin di entry hanya untuk fallback.
   return (
-    <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}>
-      <Spin size="large" />
+    <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }} aria-label="Memuat">
+      <span className="route-spinner" />
     </div>
   )
 }
 
 /** Bungkus lazy page dengan Suspense — pola tunggal untuk semua route dalam aplikasi. */
 function page(component: ReactNode): ReactNode {
+  return <Suspense fallback={<PageFallback />}>{component}</Suspense>
+}
+
+/** Bungkus element layout lazy (guard/layout) yang merender Outlet. */
+function shell(component: ReactNode): ReactNode {
   return <Suspense fallback={<PageFallback />}>{component}</Suspense>
 }
 
@@ -200,7 +223,7 @@ function guarded(
   component: ReactNode,
 ): { element: ReactNode; children: { index: true; element: ReactNode }[] } {
   return {
-    element: <RoleRoute perm={perm} />,
+    element: shell(<RoleRoute perm={perm} />),
     children: [{ index: true, element: page(component) }],
   }
 }
@@ -323,9 +346,7 @@ export const appRouter = createBrowserRouter([
     path: '/check',
     element: (
       <ErrorBoundary>
-        <PublicGate>
-          <CheckPage />
-        </PublicGate>
+        <PublicGate>{page(<CheckPage />)}</PublicGate>
       </ErrorBoundary>
     ),
   },
@@ -333,9 +354,7 @@ export const appRouter = createBrowserRouter([
     path: '/submit',
     element: (
       <ErrorBoundary>
-        <PublicGate>
-          <SubmitPage />
-        </PublicGate>
+        <PublicGate>{page(<SubmitPage />)}</PublicGate>
       </ErrorBoundary>
     ),
   },
@@ -343,9 +362,7 @@ export const appRouter = createBrowserRouter([
     path: '/verify',
     element: (
       <ErrorBoundary>
-        <PublicGate>
-          <VerifyPage />
-        </PublicGate>
+        <PublicGate>{page(<VerifyPage />)}</PublicGate>
       </ErrorBoundary>
     ),
   },
@@ -353,39 +370,35 @@ export const appRouter = createBrowserRouter([
     path: '/quran',
     element: (
       <ErrorBoundary>
-        <PublicGate>
-          <QuranPage />
-        </PublicGate>
+        <PublicGate>{page(<QuranPage />)}</PublicGate>
       </ErrorBoundary>
     ),
   },
-  { path: '/suspension/:token', element: <ErrorBoundary><GuardianPage /></ErrorBoundary> },
+  { path: '/suspension/:token', element: <ErrorBoundary>{page(<GuardianPage />)}</ErrorBoundary> },
   // Ujian CBT santri — tanpa maintenance gate agar ujian berjalan tidak terhalang.
   // Token TIDAK pernah lewat URL: santri mengetiknya di /exam, sesi disimpan
   // di sessionStorage dan di-replay lewat RPC yang sama saat refresh.
-  { path: '/exam', element: <ErrorBoundary><ExamPage /></ErrorBoundary> },
+  { path: '/exam', element: <ErrorBoundary>{page(<ExamPage />)}</ErrorBoundary> },
   // Angket evaluasi santri — token via URL (/survey/:token) ATAU diketik
   // di form pada /survey (modal token guru menuntun ke /survey)
-  { path: '/survey', element: <ErrorBoundary><SurveyPage /></ErrorBoundary> },
-  { path: '/survey/:token', element: <ErrorBoundary><SurveyPage /></ErrorBoundary> },
+  { path: '/survey', element: <ErrorBoundary>{page(<SurveyPage />)}</ErrorBoundary> },
+  { path: '/survey/:token', element: <ErrorBoundary>{page(<SurveyPage />)}</ErrorBoundary> },
   // Tracer alumni — token dari sekolah + kode registrasi. Tanpa akun.
-  { path: '/tracer', element: <ErrorBoundary><TracerPage /></ErrorBoundary> },
-  { path: '/tracer/:token', element: <ErrorBoundary><TracerPage /></ErrorBoundary> },
+  { path: '/tracer', element: <ErrorBoundary>{page(<TracerPage />)}</ErrorBoundary> },
+  { path: '/tracer/:token', element: <ErrorBoundary>{page(<TracerPage />)}</ErrorBoundary> },
   // Portal santri (P5c) — kode registrasi + PIN; flag dicek server-side
   // di RPC portal_login (halaman publik tak bisa membaca feature_flags)
   {
     path: '/portal',
     element: (
       <ErrorBoundary>
-        <PublicGate>
-          <PortalPage />
-        </PublicGate>
+        <PublicGate>{page(<PortalPage />)}</PublicGate>
       </ErrorBoundary>
     ),
   },
   {
     path: '/login',
-    element: <PublicRoute />,
+    element: shell(<PublicRoute />),
     children: [{ index: true, element: <ErrorBoundary>{page(<LoginPage />)}</ErrorBoundary> }],
   },
   // Pemulihan kata sandi: ditempatkan seperti /login agar tetap terbuka saat
@@ -395,12 +408,12 @@ export const appRouter = createBrowserRouter([
     element: <ErrorBoundary>{page(<ResetPasswordPage />)}</ErrorBoundary>,
   },
   {
-    element: <ProtectedRoute />,
+    element: shell(<ProtectedRoute />),
     children: [
       {
         element: (
           <ErrorBoundary>
-            <MainLayout />
+            {shell(<MainLayout />)}
           </ErrorBoundary>
         ),
         children: [
@@ -449,7 +462,7 @@ export const appRouter = createBrowserRouter([
           {
             // ─── Admin & developer tools (guard permission admin:access) ───
             path: 'admin',
-            element: <RoleRoute perm="admin:access" />,
+            element: shell(<RoleRoute perm="admin:access" />),
             children: [
               { index: true, element: page(<AdminPage />) },
             ],

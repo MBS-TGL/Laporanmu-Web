@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { supabase } from '../../lib/supabase'
 import { logAudit } from '../utils/auditLogger'
+
+// Impor dinamis: hook ini dipakai PublicGate di halaman publik; impor statis
+// menyeret supabase-js ke entry chunk.
 
 export interface AppSetting {
   key: string
@@ -9,6 +11,7 @@ export interface AppSetting {
 }
 
 export async function fetchAppSettings(): Promise<AppSetting[]> {
+  const { supabase } = await import('../../lib/supabase')
   const { data, error } = await supabase.from('app_settings').select('*')
   if (error) throw error
   return (data ?? []) as AppSetting[]
@@ -55,6 +58,7 @@ export function useUpdateAppSetting() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async ({ key, value }: { key: string; value: unknown }) => {
+      const { supabase } = await import('../../lib/supabase')
       const {
         data: { user },
       } = await supabase.auth.getUser()

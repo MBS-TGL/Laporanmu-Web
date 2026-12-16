@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState } from 'react'
 import { Drawer, Grid, Layout } from 'antd'
 import { MaintenanceGate } from '../shared/components/MaintenanceGate'
+import { MotionBoundary } from '../shared/components/MotionBoundary'
 import { DetailProvider } from '../features/students/DetailProvider'
 import { useDocumentTitle } from '../shared/hooks/useDocumentTitle'
 import { useFlag } from '../shared/hooks/useFeatureFlags'
@@ -27,6 +28,7 @@ export function MainLayout() {
   const debugEnabled = useFlag('system.debug_mode', false)
 
   return (
+    <MotionBoundary>
     <DetailProvider>
     <Layout style={{ minHeight: '100dvh' }}>
       {!isMobile && (
@@ -82,5 +84,6 @@ export function MainLayout() {
       )}
     </Layout>
     </DetailProvider>
+    </MotionBoundary>
   )
 }

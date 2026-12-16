@@ -122,7 +122,7 @@ const CARE_ITEMS: NavItem[] = [
 
 // ─── Akademik: belajar, menilai, menerbitkan hasil (urutan alur guru) ───────
 const ACADEMIC_ITEMS: NavItem[] = [
-  { to: '/schedules', label: 'Jadwal & Kalender', icon: ScheduleOutlined, desc: 'Jadwal pelajaran, kalender akademik, dan agenda pondok', flag: 'module.schedules', perm: 'schedules:read' },
+  { to: '/schedules', label: 'Jadwal & Kalender', icon: ScheduleOutlined, desc: 'Jadwal pelajaran dan ruang KBM', flag: 'module.schedules', perm: 'schedules:read' },
   { to: '/curriculum', label: 'Kurikulum', icon: BookOutlined, desc: 'Silabus, ATP, modul ajar, dan supervisi pembelajaran', perm: 'curriculum:read' },
   { to: '/grades', label: 'Nilai & Leger', icon: FileDoneOutlined, desc: 'Nilai ulangan, leger, dan ketuntasan belajar', flag: 'module.grades', perm: 'grades:read' },
   { to: '/instruments', label: 'Evaluasi & Asesmen', icon: FormOutlined, desc: 'Angket dan asesmen santri: AKPD, sosiometri, MBTI, dan EDOM', flag: 'module.evaluation', perm: 'evaluation:read' },
@@ -145,7 +145,7 @@ const MASTER_ITEMS: NavItem[] = [
   { to: '/employees', label: 'Pegawai', icon: IdcardOutlined, desc: 'Data guru, musyrif, dan tenaga kependidikan', perm: 'employees:read' },
   { to: '/classes', label: 'Kelas', icon: GroupOutlined, desc: 'Struktur kelas, tingkat, dan wali kelas', perm: 'classes:read' },
   { to: '/subjects', label: 'Mata Pelajaran', icon: OrderedListOutlined, desc: 'Daftar mata pelajaran, CP/TP, dan beban jam', perm: 'subjects:read' },
-  { to: '/academic-years', label: 'Tahun Akademik', icon: CalendarOutlined, desc: 'Tahun ajaran, semester, slot jam, dan ruang', perm: 'academic_years:read' },
+  { to: '/academic-years', label: 'Tahun Akademik', icon: CalendarOutlined, desc: 'Tahun ajaran, slot jam, kalender akademik, dan transisi semester', perm: 'academic_years:read' },
   { to: '/organization', label: 'Organisasi', icon: ClusterOutlined, desc: 'Jabatan, penanggung jawab, dan penanda tangan dokumen resmi', perm: 'organization:read' },
 ]
 
@@ -189,13 +189,9 @@ export function matchesLocation(to: string, pathname: string, search = ''): bool
   return new URLSearchParams(search).get('tab') === wanted
 }
 
-/** Peta key flag → enabled. Bila undefined/ belum termuat, item bert-flag tetap tampil (fail-open). */
-export function buildFlagMap(flags?: { key: string; enabled: boolean }[] | null): Record<string, boolean> | undefined {
-  if (!flags) return undefined
-  const map: Record<string, boolean> = {}
-  for (const f of flags) map[f.key] = f.enabled
-  return map
-}
+// buildFlagMap hidup di navFlags.ts (tanpa ikon) supaya modul yang hanya
+// butuh peta flag tidak menyeret 45 chunk ikon. Re-export menjaga API lama.
+export { buildFlagMap } from './navFlags'
 
 /**
  * Filter item menu berdasarkan permission RBAC + flag modul.

@@ -1,5 +1,6 @@
 import { Spin, Result } from 'antd'
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
+// (modul ini lazy dari router — jangan diimpor statis oleh entry)
 import { useProfile, useSession } from '../hooks/useProfile'
 import { useRbac } from '../rbac/useRbac'
 import { PendingGate } from './PendingGate'

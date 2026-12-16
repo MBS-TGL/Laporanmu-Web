@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { Button, Drawer } from 'antd'
 import { MenuOutlined } from '@ant-design/icons'
 import { motion } from 'motion/react'
+import { MotionBoundary } from '../../shared/components/MotionBoundary'
 import { shellTransition, shellVariants } from '../../shared/motion'
 import { useDocumentTitle } from '../../shared/hooks/useDocumentTitle'
 
@@ -52,6 +53,7 @@ export function PublicShell({
   const [menuOpen, setMenuOpen] = useState(false)
 
   return (
+    <MotionBoundary>
     <div
       className="public-print-root"
       style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column', background: GRADIENTS[tint] }}
@@ -179,5 +181,6 @@ export function PublicShell({
         </div>
       </footer>
     </div>
+    </MotionBoundary>
   )
 }

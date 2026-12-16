@@ -33,6 +33,7 @@ import {
   SendOutlined,
   WarningOutlined,
 } from '@ant-design/icons'
+import { MotionBoundary } from '../../shared/components/MotionBoundary'
 import { AppModal } from '../../shared/components/AppModal'
 import { ModalFooter } from '../../shared/components/ModalFooter'
 import { PortalCard } from './PortalCard'
@@ -111,7 +112,7 @@ function TokenSegments({ value }: { value: string }) {
  * Deadline & penilaian diputuskan server; aktivitas mencurigakan (pindah
  * tab, blur, salin-tempel) dilaporkan ke server dan audit log.
  */
-export function ExamPage() {
+function ExamPageInner() {
   const { message } = App.useApp()
   const { token: themeToken } = theme.useToken()
 
@@ -1445,5 +1446,13 @@ function ExamShell({ children }: { children: React.ReactNode }) {
         </div>
       </motion.div>
     </div>
+  )
+}
+
+export function ExamPage() {
+  return (
+    <MotionBoundary>
+      <ExamPageInner />
+    </MotionBoundary>
   )
 }
