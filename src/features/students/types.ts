@@ -108,9 +108,9 @@ export interface Student {
   deleted_at: string | null
   created_at?: string
   updated_at?: string
-  classes?: { name: string } | null
+  classes?: { name: string; grade?: string | null } | null
   dorms?: { name: string } | null
-  last_class?: { name: string } | null
+  last_class?: { name: string; grade?: string | null } | null
 }
 
 export interface StudentFormValues {

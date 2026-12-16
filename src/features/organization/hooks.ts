@@ -2,15 +2,19 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { logAudit } from '../../shared/utils/auditLogger'
 import { useAcademicYearOptions } from '../../shared/hooks/useActiveYear'
 import {
+  copyAssignmentsFromYear,
   createAssignment,
   createPosition,
   deleteAssignment,
   deletePosition,
   listAssignments,
+  listDocumentSigners,
   listPositions,
   resolveSigner,
+  saveSignerConfig,
   updateAssignment,
   updatePosition,
+  type SaveSignerConfigInput,
 } from './api'
 import type { AssignmentFormValues, PositionFormValues } from './types'
 
@@ -79,6 +83,83 @@ export function useAssignments(academicYearId?: string) {
   return useQuery({
     queryKey: ['position-assignments', academicYearId ?? 'all'],
     queryFn: () => listAssignments(academicYearId),
+  })
+}
+
+/** Riwayat penugasan seluruh tahun ajaran; dimuat hanya saat tab Riwayat dibuka. */
+export function useAllAssignments(enabled = true) {
+  return useQuery({
+    queryKey: ['position-assignments', 'all'],
+    queryFn: () => listAssignments(undefined),
+    enabled,
+  })
+}
+
+export function useDocumentSigners(enabled = true) {
+  return useQuery({
+    queryKey: ['document-signers'],
+    queryFn: listDocumentSigners,
+    enabled,
+    staleTime: 5 * 60 * 1000,
+  })
+}
+
+export function useSaveSignerConfig() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (input: SaveSignerConfigInput) => saveSignerConfig(input),
+    onSuccess: (result, input) => {
+      void qc.invalidateQueries({ queryKey: ['position-assignments'] })
+      void qc.invalidateQueries({ queryKey: ['document-signers'] })
+      void qc.invalidateQueries({ queryKey: ['signer'] })
+      void logAudit({
+        action: result.mappingAction,
+        source: 'MASTER',
+        tableName: 'document_signers',
+        recordId: null,
+        newData: {
+          document_key: input.documentKey,
+          position_id: input.positionId,
+        },
+      })
+      if (result.assignmentId) {
+        void logAudit({
+          action: 'UPDATE',
+          source: 'MASTER',
+          tableName: 'position_assignments',
+          recordId: result.assignmentId,
+          newData: {
+            decree_no: result.decreeNo,
+            specimen_uploaded: result.specimenUploaded,
+            specimen_removed: Boolean(input.removeSpecimen),
+          },
+        })
+      }
+    },
+  })
+}
+
+export function useCopyAssignments() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (args: { sourceYearId: string; targetYearId: string }) =>
+      copyAssignmentsFromYear(args.sourceYearId, args.targetYearId),
+    onSuccess: (result, args) => {
+      void qc.invalidateQueries({ queryKey: ['position-assignments'] })
+      void qc.invalidateQueries({ queryKey: ['signer'] })
+      void logAudit({
+        action: 'INSERT',
+        source: 'MASTER',
+        tableName: 'position_assignments',
+        recordId: null,
+        newData: {
+          copied_from: args.sourceYearId,
+          copied_to: args.targetYearId,
+          copied: result.copied,
+          skipped: result.skipped,
+        },
+      })
+    },
   })
 }
 

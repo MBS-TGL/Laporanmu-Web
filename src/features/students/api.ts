@@ -23,7 +23,7 @@ import type {
 } from './types'
 
 const RELATIONS =
-  'classes!students_class_id_fkey(name), dorms(name), last_class:classes!students_last_class_id_fkey(name)'
+  'classes!students_class_id_fkey(name, grade), dorms(name), last_class:classes!students_last_class_id_fkey(name, grade)'
 
 /**
  * Kolom eksplisit untuk baris siswa. `photo_url` sengaja TIDAK ikut: nilainya

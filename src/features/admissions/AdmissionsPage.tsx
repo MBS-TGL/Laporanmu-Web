@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Alert, Button, Card, Grid, Input, Segmented, Space, Table, Tabs, Tag, Typography } from 'antd'
+import { Alert, Button, Card, Grid, Input, Segmented, Space, Table, Tag, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import {
   CheckCircleOutlined,
@@ -9,6 +9,7 @@ import {
   SearchOutlined,
 } from '@ant-design/icons'
 import { PageHeader } from '../../shared/components/PageHeader'
+import { TabBar } from '../../shared/components/TabBar'
 import { CardList, CardRow } from '../../shared/components/CardList'
 import { StatChip } from '../../shared/components/StatChip'
 import { usePermissions } from '../../shared/hooks/useProfile'
@@ -35,6 +36,8 @@ export function AdmissionsPage() {
   const isMobile = !screens.md
   const { tab, setTab } = useUrlTab('inbox', { keys: TAB_KEYS })
   const activeTab = (tab as TabKey) ?? 'inbox'
+  const [visited, setVisited] = useState<string[]>([activeTab])
+  if (!visited.includes(activeTab)) setVisited([...visited, activeTab])
   const archived = activeTab === 'archive'
   const { canWrite } = usePermissions()
 
@@ -253,44 +256,61 @@ export function AdmissionsPage() {
       <PageHeader
         title="PPDB"
         subtitle="Pendaftar baru, seleksi, dan konversi menjadi santri"
-        extra={
-          <Space>
-            <StatChip
-              icon={<InboxOutlined />}
-              label="Baru"
-              value={counts.registered}
-              color="sky"
-              loading={statsQuery.isLoading}
-            />
-            <StatChip
-              icon={<CheckCircleOutlined />}
-              label="Diterima"
-              value={counts.accepted}
-              color="emerald"
-              loading={statsQuery.isLoading}
-            />
-            <StatChip
-              icon={<CloseCircleOutlined />}
-              label="Ditolak"
-              value={counts.rejected}
-              color="rose"
-              loading={statsQuery.isLoading}
-            />
-          </Space>
-        }
       />
 
-      <Tabs
-        activeKey={activeTab}
+      <TabBar
+        variant="underline"
+        idPrefix="admissions"
+        label="Bagian PPDB"
+        items={[
+          { key: 'inbox', label: 'Kotak Masuk', panelId: 'admissions-panel-inbox' },
+          { key: 'archive', label: 'Arsip', panelId: 'admissions-panel-archive' },
+        ]}
+        value={activeTab}
         onChange={(key) => {
           setTab(key)
           pg.reset()
         }}
-        items={[
-          { key: 'inbox', label: 'Kotak Masuk', children: content },
-          { key: 'archive', label: 'Arsip', children: content },
-        ]}
       />
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
+        <StatChip
+          icon={<InboxOutlined />}
+          label="Baru"
+          value={counts.registered}
+          color="sky"
+          loading={statsQuery.isLoading}
+        />
+        <StatChip
+          icon={<CheckCircleOutlined />}
+          label="Diterima"
+          value={counts.accepted}
+          color="emerald"
+          loading={statsQuery.isLoading}
+        />
+        <StatChip
+          icon={<CloseCircleOutlined />}
+          label="Ditolak"
+          value={counts.rejected}
+          color="rose"
+          loading={statsQuery.isLoading}
+        />
+      </div>
+
+      {(['inbox', 'archive'] as const)
+        .filter((key) => key === activeTab || visited.includes(key))
+        .map((key) => (
+          <div
+            key={key}
+            role="tabpanel"
+            id={`admissions-panel-${key}`}
+            aria-labelledby={`admissions-tab-${key}`}
+            hidden={key !== activeTab}
+            tabIndex={0}
+          >
+            {content}
+          </div>
+        ))}
 
       <AdmissionDrawer
         open={Boolean(detail)}

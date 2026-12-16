@@ -13,7 +13,6 @@ import {
   Select,
   Space,
   Table,
-  Tabs,
   Tag,
   Tooltip,
   type InputRef,
@@ -21,7 +20,6 @@ import {
 } from 'antd'
 import {
   AlertOutlined,
-  ApartmentOutlined,
   AppstoreOutlined,
   CalendarOutlined,
   DeleteOutlined,
@@ -37,11 +35,11 @@ import {
   UploadOutlined,
   WarningOutlined,
   SwapOutlined,
-  ScheduleOutlined,
 } from '@ant-design/icons'
 import dayjs from 'dayjs'
 import { Navigate, useSearchParams } from 'react-router-dom'
 import { PageHeader } from '../../shared/components/PageHeader'
+import { TabBar } from '../../shared/components/TabBar'
 import { TabActionsContext } from '../../shared/components/ActionsSlot'
 import { ShellItem, ShellStagger } from '../../shared/components/ShellMotion'
 import { ShortcutsModal } from '../../shared/components/ShortcutsModal'
@@ -100,6 +98,20 @@ function shortTime(t: string): string {
   return t.slice(0, 5)
 }
 
+const SCHEDULE_TAB_ITEMS = [
+  { key: 'smp', label: 'Jadwal KBM SMP' },
+  { key: 'sma', label: 'Jadwal KBM SMA' },
+  { key: 'substitutions', label: 'Riwayat Substitusi' },
+  { key: 'rooms', label: 'Ruang' },
+]
+
+const SCHEDULE_TAB_SUBTITLE: Record<string, string> = {
+  smp: 'Jadwal pelajaran kelas SMP, substitusi, dan ruang KBM',
+  sma: 'Jadwal pelajaran kelas SMA, substitusi, dan ruang KBM',
+  substitutions: 'Riwayat substitusi jadwal pelajaran',
+  rooms: 'Ruang untuk jadwal dan deteksi bentrok',
+}
+
 export function SchedulesPage() {
   const { message, modal } = App.useApp()
   const screens = Grid.useBreakpoint()
@@ -111,6 +123,8 @@ export function SchedulesPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const legacyCalendar = searchParams.get('tab') === 'calendar'
   const [actionsHost, setActionsHost] = useState<HTMLDivElement | null>(null)
+  const [visitedTabs, setVisitedTabs] = useState<string[]>([activeTab])
+  if (!visitedTabs.includes(activeTab)) setVisitedTabs([...visitedTabs, activeTab])
 
   const [search, setSearch] = useUrlFilter('schedSearch')
   const debouncedSearch = useDebounce(search, 300)
@@ -483,18 +497,25 @@ export function SchedulesPage() {
 
   if (legacyCalendar) return <Navigate to="/academic-years?tab=calendar" replace />
 
+  const handleTabChange = (key: string) => {
+    const next = new URLSearchParams(searchParams)
+    if (key === 'smp') next.delete('tab')
+    else next.set('tab', key)
+    next.delete('schedDay')
+    next.delete('schedClass')
+    setSearchParams(next, { preventScrollReset: true })
+    setOnlyConflicts(false)
+    pg.setPage(1)
+  }
+
   return (
     <div>
       <TabActionsContext.Provider value={actionsHost}>
       <ShellStagger>
         <ShellItem>
           <PageHeader
-            title={activeTab === 'rooms' ? 'Ruang' : 'Jadwal & Kalender'}
-            subtitle={
-              activeTab === 'rooms'
-                ? 'Ruang untuk jadwal dan deteksi bentrok'
-                : 'Jadwal pelajaran, substitusi, dan ruang KBM'
-            }
+            title="Jadwal Pelajaran"
+            subtitle={SCHEDULE_TAB_SUBTITLE[activeTab] ?? SCHEDULE_TAB_SUBTITLE.smp}
             extra={
               activeTab === 'rooms' ? (
                 <div ref={setActionsHost} style={{ display: 'flex', alignItems: 'center' }} />
@@ -533,65 +554,36 @@ export function SchedulesPage() {
           </PageHeader>
         </ShellItem>
         <ShellItem>
-          <Tabs
-            activeKey={activeTab}
-            onChange={(k) => {
-              const next = new URLSearchParams(searchParams)
-              if (k === 'smp') next.delete('tab')
-              else next.set('tab', k)
-              next.delete('schedDay')
-              next.delete('schedClass')
-              setSearchParams(next, { preventScrollReset: true })
-              setOnlyConflicts(false)
-              pg.setPage(1)
-            }}
-        items={[
-          {
-            key: 'smp',
-            label: (
-              <span>
-                <ScheduleOutlined style={{ marginRight: 6 }} />
-                Jadwal KBM SMP
-              </span>
-            ),
-          },
-          {
-            key: 'sma',
-            label: (
-              <span>
-                <ScheduleOutlined style={{ marginRight: 6 }} />
-                Jadwal KBM SMA
-              </span>
-            ),
-          },
-          {
-            key: 'substitutions',
-            label: (
-              <span>
-                <SwapOutlined style={{ marginRight: 6 }} />
-                Riwayat Substitusi
-              </span>
-            ),
-          },
-          {
-            key: 'rooms',
-            label: (
-              <span>
-                <ApartmentOutlined style={{ marginRight: 6 }} />
-                Ruang
-              </span>
-            ),
-          },
-        ]}
-          style={{ marginBottom: 16 }}
-        />
+          <TabBar
+            variant="underline"
+            idPrefix="schedules"
+            label="Bagian jadwal pelajaran"
+            items={SCHEDULE_TAB_ITEMS.map((item) => ({
+              key: item.key,
+              label: item.label,
+              panelId: `schedules-panel-${item.key}`,
+            }))}
+            value={activeTab}
+            onChange={handleTabChange}
+          />
         </ShellItem>
         <ShellItem>
-          {activeTab === 'rooms' ? (
-            <RoomsTab active={activeTab === 'rooms'} />
-          ) : activeTab === 'substitutions' ? (
-            <SubstitutionHistoryTab />
-          ) : (
+          {SCHEDULE_TAB_ITEMS.filter(
+            (item) => item.key === activeTab || visitedTabs.includes(item.key),
+          ).map((item) => (
+            <div
+              key={item.key}
+              role="tabpanel"
+              id={`schedules-panel-${item.key}`}
+              aria-labelledby={`schedules-tab-${item.key}`}
+              hidden={item.key !== activeTab}
+              tabIndex={0}
+            >
+              {item.key === 'rooms' ? (
+                <RoomsTab active={activeTab === 'rooms'} />
+              ) : item.key === 'substitutions' ? (
+                <SubstitutionHistoryTab />
+              ) : (
         <>
           {conflictScheduleIds.size > 0 && (
             <Alert
@@ -806,7 +798,9 @@ export function SchedulesPage() {
             </Card>
           )}
         </>
-        )}
+              )}
+            </div>
+          ))}
       </ShellItem>
       </ShellStagger>
       </TabActionsContext.Provider>

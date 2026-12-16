@@ -27,12 +27,19 @@ import { useDebounce } from '../../shared/hooks/useDebounce'
 import { useTablePagination } from '../../shared/hooks/useTablePagination'
 import { usePermissions } from '../../shared/hooks/useProfile'
 import { useAlumni } from './hooks'
+import { useAlumniProfiles, useTracerCampaigns } from './tracerHooks'
 import {
-  useAlumniProfiles,
-  useTracerCampaigns,
-  useTracerSummary,
-} from './tracerHooks'
-import { ALUMNI_STATUS_OPTIONS, type AlumniProfile, type AlumniStatus, type ProfileRow } from './tracerTypes'
+  ALUMNI_STATUS_OPTIONS,
+  alumniStatusOptions,
+  type AlumniProfile,
+  type AlumniStatus,
+  type ProfileRow,
+} from './tracerTypes'
+import {
+  SCHOOL_LEVEL_OPTIONS,
+  studentSchoolLevel,
+  type SchoolLevel,
+} from '../../shared/utils/schoolLevel'
 import { ProfileTab } from './tabs/ProfileTab'
 import { ProfileModal } from './components/ProfileModal'
 import { CampaignModal } from './components/CampaignModal'
@@ -56,7 +63,9 @@ export function TracerPage({ active }: { active: boolean }) {
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebounce(search, 350)
   const [year, setYear] = useState<YearFilter>(undefined)
+  const [level, setLevel] = useState<SchoolLevel | undefined>(undefined)
   const [status, setStatus] = useState<StatusFilter>(undefined)
+  const statusOptions = useMemo(() => alumniStatusOptions(level), [level])
   const searchInputRef = useRef<InputRef>(null)
 
   const [campaignsOpen, setCampaignsOpen] = useState(false)
@@ -65,7 +74,6 @@ export function TracerPage({ active }: { active: boolean }) {
 
   const alumniQuery = useAlumni()
   const profilesQuery = useAlumniProfiles()
-  const summaryQuery = useTracerSummary()
   const campaignsQuery = useTracerCampaigns()
 
   const profilesByStudent = useMemo(() => {
@@ -77,55 +85,50 @@ export function TracerPage({ active }: { active: boolean }) {
   const allRows = useMemo<ProfileRow[]>(
     () =>
       (alumniQuery.data?.data ?? []).map((student) => ({
-        student,
+        student: { ...student, level: studentSchoolLevel(student) },
         profile: profilesByStudent.get(student.id) ?? null,
       })),
     [alumniQuery.data, profilesByStudent],
   )
 
-  // Opsi angkatan membawa angka partisipasinya: satu tempat untuk melihat
-  // rekap per angkatan tanpa tabel terpisah.
-  const summaryByYear = useMemo(() => {
-    const map = new Map<number, { total: number; submitted: number }>()
-    for (const row of summaryQuery.data ?? []) {
-      if (row.graduation_year == null) continue
-      map.set(row.graduation_year, {
-        total: Number(row.total_alumni),
-        submitted: Number(row.total_submitted),
-      })
-    }
-    return map
-  }, [summaryQuery.data])
-
+  // Opsi angkatan membawa angka partisipasinya untuk jenjang yang sedang
+  // difilter; dihitung dari baris yang sama supaya tidak ada dua sumber angka.
   const yearOptions = useMemo(() => {
-    const years = new Set<number>()
-    for (const row of allRows) if (row.student.graduation_year) years.add(row.student.graduation_year)
-    return [...years]
-      .sort((a, b) => b - a)
-      .map((y) => {
-        const stat = summaryByYear.get(y)
-        return {
-          value: y,
-          label: stat ? `${y} (${stat.submitted}/${stat.total} mengisi)` : String(y),
-        }
-      })
-  }, [allRows, summaryByYear])
+    const map = new Map<number, { total: number; filled: number }>()
+    for (const row of allRows) {
+      const gradYear = row.student.graduation_year
+      if (!gradYear) continue
+      if (level && row.student.level !== level) continue
+      const stat = map.get(gradYear) ?? { total: 0, filled: 0 }
+      stat.total += 1
+      if (row.profile && row.profile.current_status !== 'unknown') stat.filled += 1
+      map.set(gradYear, stat)
+    }
+    return [...map.entries()]
+      .sort((a, b) => b[0] - a[0])
+      .map(([value, stat]) => ({
+        value,
+        label: `${value} (${stat.filled}/${stat.total} mengisi)`,
+      }))
+  }, [allRows, level])
 
   const rows = useMemo(() => {
     const q = debouncedSearch.trim().toLowerCase()
     return allRows.filter(({ student, profile }) => {
       if (year && student.graduation_year !== year) return false
+      if (level && student.level !== level) return false
       if (status && (profile?.current_status ?? 'unknown') !== status) return false
       if (!q) return true
       return (
         student.name.toLowerCase().includes(q) ||
         student.registration_code.toLowerCase().includes(q) ||
         (student.nisn ?? '').toLowerCase().includes(q) ||
+        (student.level ?? '').toLowerCase().includes(q) ||
         (profile?.institution ?? '').toLowerCase().includes(q) ||
         (profile?.city ?? '').toLowerCase().includes(q)
       )
     })
-  }, [allRows, debouncedSearch, year, status])
+  }, [allRows, debouncedSearch, year, level, status])
 
   const pg = useTablePagination(rows.length, { label: 'alumni' })
   const paginatedRows = useMemo(
@@ -133,23 +136,28 @@ export function TracerPage({ active }: { active: boolean }) {
     [rows, pg.page, pg.pageSize],
   )
 
-  // Angka chip mengikuti filter angkatan, supaya "partisipasi" selalu berarti
-  // partisipasi atas data yang sedang dilihat.
+  // Angka chip mengikuti filter angkatan dan jenjang, supaya "partisipasi"
+  // selalu berarti partisipasi atas data yang sedang dilihat.
   const stats = useMemo(() => {
-    const scoped = year ? allRows.filter((r) => r.student.graduation_year === year) : allRows
+    const scoped = allRows.filter((r) => {
+      if (year && r.student.graduation_year !== year) return false
+      if (level && r.student.level !== level) return false
+      return true
+    })
     const total = scoped.length
     const filled = scoped.filter(
       (r) => r.profile && r.profile.current_status !== 'unknown',
     ).length
     const angkatan = year ? 1 : yearOptions.length
     return { total, filled, angkatan, rate: total > 0 ? Math.round((filled / total) * 100) : 0 }
-  }, [allRows, year, yearOptions.length])
+  }, [allRows, year, level, yearOptions.length])
 
   const resetPage = pg.reset
 
   const clearAllFilters = () => {
     setSearch('')
     setYear(undefined)
+    setLevel(undefined)
     setStatus(undefined)
     resetPage()
   }
@@ -174,6 +182,15 @@ export function TracerPage({ active }: { active: boolean }) {
           resetPage()
         },
       })
+    if (level)
+      chips.push({
+        key: 'level',
+        label: `Jenjang ${level}`,
+        onClear: () => {
+          setLevel(undefined)
+          resetPage()
+        },
+      })
     if (status)
       chips.push({
         key: 'status',
@@ -184,7 +201,7 @@ export function TracerPage({ active }: { active: boolean }) {
         },
       })
     return chips
-  }, [debouncedSearch, year, status, resetPage])
+  }, [debouncedSearch, year, level, status, resetPage])
 
   const shortcutItems: ShortcutItem[] = [
     {
@@ -202,7 +219,6 @@ export function TracerPage({ active }: { active: boolean }) {
       run: () => {
         void alumniQuery.refetch()
         void profilesQuery.refetch()
-        void summaryQuery.refetch()
       },
     },
     {
@@ -216,13 +232,11 @@ export function TracerPage({ active }: { active: boolean }) {
 
   const shortcuts = useShortcuts({ items: shortcutItems, isBlocked: !active })
 
-  const isRefreshing =
-    alumniQuery.isFetching || profilesQuery.isFetching || summaryQuery.isFetching
+  const isRefreshing = alumniQuery.isFetching || profilesQuery.isFetching
 
   const reload = () => {
     void alumniQuery.refetch()
     void profilesQuery.refetch()
-    void summaryQuery.refetch()
     void campaignsQuery.refetch()
   }
 
@@ -323,7 +337,7 @@ export function TracerPage({ active }: { active: boolean }) {
         >
           <Input
             ref={searchInputRef}
-            placeholder="Cari nama / kode / NISN / kampus / kota…"
+            placeholder="Cari nama / kode / NISN / jenjang / kampus / kota…"
             prefix={<TeamOutlined />}
             allowClear
             value={search}
@@ -334,6 +348,25 @@ export function TracerPage({ active }: { active: boolean }) {
             style={{ flex: '1 1 260px', minWidth: 200, maxWidth: 420 }}
           />
           <Select
+            placeholder="Semua jenjang"
+            allowClear
+            value={level}
+            onChange={(v) => {
+              const nextLevel = (v as SchoolLevel | undefined) ?? undefined
+              setLevel(nextLevel)
+              if (
+                status &&
+                !alumniStatusOptions(nextLevel).some((option) => option.value === status)
+              ) {
+                setStatus(undefined)
+              }
+              resetPage()
+            }}
+            options={SCHOOL_LEVEL_OPTIONS}
+            aria-label="Filter jenjang"
+            style={{ minWidth: 150 }}
+          />
+          <Select
             placeholder="Semua angkatan"
             allowClear
             value={year}
@@ -342,6 +375,7 @@ export function TracerPage({ active }: { active: boolean }) {
               resetPage()
             }}
             options={yearOptions}
+            aria-label="Filter angkatan"
             style={{ minWidth: 200 }}
           />
           <Select
@@ -352,7 +386,8 @@ export function TracerPage({ active }: { active: boolean }) {
               setStatus(v ?? undefined)
               resetPage()
             }}
-            options={ALUMNI_STATUS_OPTIONS}
+            options={statusOptions}
+            aria-label="Filter kegiatan"
             style={{ minWidth: 180 }}
           />
         </div>
@@ -371,7 +406,7 @@ export function TracerPage({ active }: { active: boolean }) {
           isMobile={screens.md === false}
           pagination={pagination}
           totalRows={rows.length}
-          hasYearFilter={Boolean(year)}
+          hasActiveFilter={Boolean(debouncedSearch.trim() || year || level || status)}
           onEdit={(row) => setEditing(row)}
           onClearFilters={clearAllFilters}
         />
@@ -387,7 +422,11 @@ export function TracerPage({ active }: { active: boolean }) {
         canDelete={canWrite}
       />
 
-      <CampaignModal open={campaignFormOpen} onClose={() => setCampaignFormOpen(false)} />
+      <CampaignModal
+        open={campaignFormOpen}
+        defaultLevel={level ?? 'SMA'}
+        onClose={() => setCampaignFormOpen(false)}
+      />
 
       <ProfileModal
         open={editing !== null}
@@ -398,6 +437,7 @@ export function TracerPage({ active }: { active: boolean }) {
                 id: editing.student.id,
                 name: editing.student.name,
                 graduation_year: editing.student.graduation_year ?? null,
+                level: editing.student.level,
               }
             : null
         }

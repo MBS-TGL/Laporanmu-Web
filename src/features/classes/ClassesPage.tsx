@@ -12,7 +12,6 @@ import {
   Select,
   Space,
   Table,
-  Tabs,
   Tooltip,
   theme,
   type InputRef,
@@ -36,6 +35,7 @@ import {
   UserOutlined,
 } from '@ant-design/icons'
 import { PageHeader } from '../../shared/components/PageHeader'
+import { TabBar } from '../../shared/components/TabBar'
 import { StatChip } from '../../shared/components/StatChip'
 import { FilterChips, type FilterChip } from '../../shared/components/FilterChips'
 import { ActionBar } from '../../shared/components/ActionBar'
@@ -614,7 +614,18 @@ export function ClassesPage() {
       </ShellItem>
 
       <ShellItem>
-        <Tabs activeKey={tab} onChange={setTab} items={tabItems} />
+        <TabBar
+          variant="underline"
+          idPrefix="classes"
+          label="Bagian kelas"
+          items={tabItems.map((item) => ({
+            key: item.key,
+            label: item.label,
+            panelId: `classes-panel-${item.key}`,
+          }))}
+          value={tab}
+          onChange={setTab}
+        />
       </ShellItem>
 
       {tab === 'active' && (

@@ -12,7 +12,6 @@ import {
   Select,
   Space,
   Table,
-  Tabs,
   Tag,
   Tooltip,
   Typography,
@@ -31,6 +30,7 @@ import dayjs, { type Dayjs } from 'dayjs'
 import { useSearchParams } from 'react-router-dom'
 import { TabActionsContext, useTabActions } from '../../shared/components/ActionsSlot'
 import { PageHeader } from '../../shared/components/PageHeader'
+import { TabBar } from '../../shared/components/TabBar'
 import { useUrlTab } from '../../shared/hooks/useUrlTab'
 import { StatusTag } from '../../shared/components/StatusTag'
 import { ActionBar } from '../../shared/components/ActionBar'
@@ -766,6 +766,8 @@ export function CounselingPage() {
   // default, dan nilai lama bisa dipetakan lewat `legacy`.
   const { tab, setTab } = useUrlTab('sesi', { keys: ['sesi', 'surat-resmi'] })
   const [actionsHost, setActionsHost] = useState<HTMLDivElement | null>(null)
+  const [visited, setVisited] = useState<string[]>([tab])
+  if (!visited.includes(tab)) setVisited([...visited, tab])
   const subtitle =
     tab === 'surat-resmi'
       ? 'Surat panggilan, peringatan, dan penghargaan'
@@ -778,18 +780,35 @@ export function CounselingPage() {
         subtitle={subtitle}
         extra={<div ref={setActionsHost} style={{ display: 'flex', alignItems: 'center', gap: 8 }} />}
       />
-      <Tabs
-        activeKey={tab}
-        onChange={setTab}
+      <TabBar
+        variant="underline"
+        idPrefix="counseling"
+        label="Bagian bimbingan konseling"
         items={[
-          { key: 'sesi', label: 'Sesi', children: <CounselingSessions active={tab === 'sesi'} /> },
-          {
-            key: 'surat-resmi',
-            label: 'Surat Resmi',
-            children: <LettersTab active={tab === 'surat-resmi'} fixedGroup="bk" />,
-          },
+          { key: 'sesi', label: 'Sesi', panelId: 'counseling-panel-sesi' },
+          { key: 'surat-resmi', label: 'Surat Resmi', panelId: 'counseling-panel-surat-resmi' },
         ]}
+        value={tab}
+        onChange={setTab}
       />
+      {(['sesi', 'surat-resmi'] as const)
+        .filter((key) => key === tab || visited.includes(key))
+        .map((key) => (
+          <div
+            key={key}
+            role="tabpanel"
+            id={`counseling-panel-${key}`}
+            aria-labelledby={`counseling-tab-${key}`}
+            hidden={key !== tab}
+            tabIndex={0}
+          >
+            {key === 'surat-resmi' ? (
+              <LettersTab active={tab === 'surat-resmi'} fixedGroup="bk" />
+            ) : (
+              <CounselingSessions active={tab === 'sesi'} />
+            )}
+          </div>
+        ))}
     </TabActionsContext.Provider>
   )
 }

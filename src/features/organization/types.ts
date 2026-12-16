@@ -14,7 +14,7 @@ export const POSITION_GROUP_ORDER: PositionGroup[] = [
   'support',
 ]
 
-/** Baris staff_positions (0093) — master jabatan fungsional. */
+/** Baris staff_positions (0093): master jabatan fungsional. */
 export interface StaffPosition {
   id: string
   key: string
@@ -37,7 +37,7 @@ export interface PositionFormValues {
   is_signing: boolean
 }
 
-/** Baris position_assignments (0093) — penugasan per tahun ajaran. */
+/** Baris position_assignments (0093): penugasan per tahun ajaran. */
 export interface PositionAssignment {
   id: string
   position_id: string
@@ -49,6 +49,8 @@ export interface PositionAssignment {
   is_primary: boolean
   decree_no: string | null
   note: string | null
+  /** URL publik spesimen TTD pemegang utama (migrasi 0169). */
+  signature_url?: string | null
   deleted_at: string | null
   created_at?: string
   staff_positions?: { key: string; label: string; group_key: PositionGroup } | null
@@ -68,7 +70,15 @@ export interface AssignmentFormValues {
   note?: string
 }
 
-/** Hasil RPC resolve_signer — `found: false` berarti jabatan belum ditetapkan. */
+/** Pemetaan dokumen resmi ke jabatan penanda tangan milik satu lembaga. */
+export interface DocumentSignerOverride {
+  id: string
+  document_key: string
+  position_id: string
+  entity_id: string | null
+}
+
+/** Hasil RPC resolve_signer: `found: false` berarti jabatan belum ditetapkan. */
 export type Signer =
   | { found: false; reason: string }
   | {

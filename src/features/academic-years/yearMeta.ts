@@ -12,17 +12,7 @@ export const YEAR_SORT_PAIRS = {
 }
 
 /** Nilai semester di DB tetap 'Odd'/'Even'; label UI selalu Ganjil/Genap. */
-export function semesterLabel(value: string | null | undefined): string {
-  if (!value) return '-'
-  const key = value.trim().toLowerCase()
-  if (key === 'odd' || key === 'ganjil' || key === '1' || key === 'semester 1' || key === 'semester ganjil') {
-    return 'Ganjil'
-  }
-  if (key === 'even' || key === 'genap' || key === '2' || key === 'semester 2' || key === 'semester genap') {
-    return 'Genap'
-  }
-  return value
-}
+export { semesterLabel } from '../../shared/utils/academicPeriod'
 
 export function normalizeSemester(value: string): Semester | null {
   const key = value.trim().toLowerCase()

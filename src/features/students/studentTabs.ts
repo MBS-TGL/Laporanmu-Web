@@ -47,7 +47,7 @@ export const STUDENT_TAB_META: Record<string, StudentTabMeta> = {
   },
   achievement: {
     title: 'Rekap Prestasi',
-    subtitle: () => 'Lomba, beasiswa, dan penghargaan lintas santri',
+    subtitle: () => 'Lomba dan penghargaan lintas santri',
   },
   scholarship: {
     title: 'Beasiswa',

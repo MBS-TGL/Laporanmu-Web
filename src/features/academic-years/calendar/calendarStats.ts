@@ -1,3 +1,4 @@
+import { utcDateOnly } from '../../../shared/utils/dateOnly'
 import { effectiveImpact } from './calendarMeta'
 import type { CalendarEventCategory, CalendarEventImpact } from './types'
 
@@ -31,7 +32,7 @@ function parseIso(iso: string): number {
 }
 
 function toIso(ms: number): string {
-  return new Date(ms).toISOString().slice(0, 10)
+  return utcDateOnly(new Date(ms))
 }
 
 function addEventDates(

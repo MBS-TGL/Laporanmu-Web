@@ -2,7 +2,7 @@
  * Rapor Kurmer (P4): nilai semester per mapel + KKM + predikat +
  * deskripsi otomatis + polesan AI (callAi, guru review sebelum cetak).
  */
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import {
   Alert,
   App,
@@ -34,7 +34,6 @@ import {
 import { callAi } from '../../../shared/lib/ai'
 import { usePermissions } from '../../../shared/hooks/useProfile'
 import { DocPrintModal } from '../components/DocPrintModal'
-import { RaporRadarChart } from '../components/RaporRadarChart'
 import { autoDescription, predikatLabel, predikatOf } from '../raporUtil'
 import {
   fetchCocurricularDims,
@@ -43,6 +42,19 @@ import {
 } from '../api'
 import { buildRaporCocurricularRows } from '../raporCocurricular'
 import { cleanAcademicYearName } from '../../report-cards/print/adapters'
+
+// Radar memakai recharts (~91 KB gz); dimuat saat diagram benar-benar tampil.
+const RaporRadarChart = lazy(() =>
+  import('../components/RaporRadarChart').then((m) => ({ default: m.RaporRadarChart })),
+)
+
+function ChartFallback() {
+  return (
+    <div style={{ display: 'flex', justifyContent: 'center', padding: 32 }}>
+      <span className="route-spinner" />
+    </div>
+  )
+}
 
 const AI_SYSTEM =
   'Kamu guru madrasah Indonesia. Perbaiki kalimat deskripsi capaian mapel agar mengalir, ' +
@@ -344,7 +356,9 @@ export function RaporTab() {
           {rows.length >= 3 && (
             <Col xs={24} lg={10}>
               <div style={{ position: 'sticky', top: 76 }}>
-                <RaporRadarChart data={rows} height={340} />
+                <Suspense fallback={<ChartFallback />}>
+                  <RaporRadarChart data={rows} height={340} />
+                </Suspense>
               </div>
             </Col>
           )}
@@ -376,7 +390,9 @@ export function RaporTab() {
             <div style={{ fontSize: 11, fontWeight: 700, color: '#334155', marginBottom: 6, textAlign: 'center' }}>
               DIAGRAM CAPAIAN KOMPETENSI SISWA VS STANDAR KKM
             </div>
-            <RaporRadarChart data={rows} height={260} isPrint />
+            <Suspense fallback={<ChartFallback />}>
+              <RaporRadarChart data={rows} height={260} isPrint />
+            </Suspense>
           </div>
         )}
 

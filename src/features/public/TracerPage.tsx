@@ -88,7 +88,7 @@ export function TracerPage() {
           title="Tracer Alumni"
           description="Masukkan token dari sekolah, lalu kode registrasi Anda untuk mengisi data setelah lulus."
           bullets={[
-            'Isi kegiatan sekarang: kuliah, bekerja, atau wirausaha',
+            'Isi kegiatan sekarang: lanjut sekolah, kuliah, bekerja, atau wirausaha',
             'Data dipakai sekolah untuk laporan akreditasi',
             'Satu angkatan hanya perlu diisi satu kali',
           ]}
@@ -171,7 +171,8 @@ export function TracerPage() {
               {data?.campaign_title ?? 'Tracer Alumni'}
             </Typography.Text>
             <Typography.Text type="secondary" style={{ fontSize: 12.5 }}>
-              {data?.student_name} · angkatan {data?.graduation_year} · {questions.length} pertanyaan
+              {data?.student_name} · angkatan {data?.graduation_year}
+              {data?.level ? ` · ${data.level}` : ''} · {questions.length} pertanyaan
             </Typography.Text>
           </div>
           <Typography.Text

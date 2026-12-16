@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Tabs } from 'antd'
 import { PageHeader } from '../../shared/components/PageHeader'
+import { TabBar } from '../../shared/components/TabBar'
 import { ShellStagger, ShellItem } from '../../shared/components/ShellMotion'
 import { TabActionsContext } from '../../shared/components/ActionsSlot'
 import { useUrlTab } from '../../shared/hooks/useUrlTab'
@@ -12,10 +12,17 @@ const TAB_META: Record<string, { subtitle: string }> = {
   results: { subtitle: 'Analisis dimensi, MBTI, dan sosiogram' },
 }
 
+const TAB_ITEMS = [
+  { key: 'manage', label: 'Kelola Angket' },
+  { key: 'results', label: 'Hasil' },
+]
+
 /** Halaman Pusat Evaluasi — 1 route bertab `?tab=`. */
 export function EvaluationPage() {
   const { tab, setTab } = useUrlTab('manage', { keys: ['manage', 'results'] })
   const [actionsHost, setActionsHost] = useState<HTMLDivElement | null>(null)
+  const [visited, setVisited] = useState<string[]>([tab])
+  if (!visited.includes(tab)) setVisited([...visited, tab])
 
   return (
     <ShellStagger>
@@ -28,14 +35,36 @@ export function EvaluationPage() {
           />
         </ShellItem>
         <ShellItem>
-          <Tabs
-            activeKey={tab}
+          <TabBar
+            variant="underline"
+            idPrefix="evaluation"
+            label="Bagian evaluasi"
+            items={TAB_ITEMS.map((item) => ({
+              key: item.key,
+              label: item.label,
+              panelId: `evaluation-panel-${item.key}`,
+            }))}
+            value={tab}
             onChange={setTab}
-            items={[
-              { key: 'manage', label: 'Kelola Angket', children: <ManageTab active={tab === 'manage'} /> },
-              { key: 'results', label: 'Hasil', children: <ResultsTab active={tab === 'results'} /> },
-            ]}
           />
+          {TAB_ITEMS.filter((item) => item.key === tab || visited.includes(item.key)).map(
+            (item) => (
+              <div
+                key={item.key}
+                role="tabpanel"
+                id={`evaluation-panel-${item.key}`}
+                aria-labelledby={`evaluation-tab-${item.key}`}
+                hidden={item.key !== tab}
+                tabIndex={0}
+              >
+                {item.key === 'results' ? (
+                  <ResultsTab active={tab === 'results'} />
+                ) : (
+                  <ManageTab active={tab === 'manage'} />
+                )}
+              </div>
+            ),
+          )}
         </ShellItem>
       </TabActionsContext.Provider>
     </ShellStagger>

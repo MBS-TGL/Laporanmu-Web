@@ -252,7 +252,7 @@ export function ObligationsTab({ active }: { active: boolean }) {
     })
     }
     return cols
-  }, [canWrite, deleteObligation.isPending, deleteObligation.mutateAsync, message, token.colorSuccess])
+  }, [canWrite, deleteObligation, message, token.colorSuccess])
 
   const node = (
     <Space size={8} wrap>

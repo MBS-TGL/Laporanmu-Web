@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { memo, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { PageHeader } from '../../shared/components/PageHeader'
 import { TabBar } from '../../shared/components/TabBar'
@@ -7,12 +7,20 @@ import { useFlag } from '../../shared/hooks/useFeatureFlags'
 import { useUrlTab } from '../../shared/hooks/useUrlTab'
 import { useProfile } from '../../shared/hooks/useProfile'
 import { useRbac } from '../../shared/rbac/useRbac'
-import { KelompokTab } from './tabs/KelompokTab'
-import { PrestasiTab } from './tabs/PrestasiTab'
-import { PresensiTab } from './tabs/PresensiTab'
-import { SetoranTab } from './tabs/SetoranTab'
-import { AssessmentTab } from './tabs/AssessmentTab'
-import { TahfidzTargetsTab } from '../extras/TahfidzTargetsTab'
+import { KelompokTab as KelompokTabRaw } from './tabs/KelompokTab'
+import { PrestasiTab as PrestasiTabRaw } from './tabs/PrestasiTab'
+import { PresensiTab as PresensiTabRaw } from './tabs/PresensiTab'
+import { SetoranTab as SetoranTabRaw } from './tabs/SetoranTab'
+import { AssessmentTab as AssessmentTabRaw } from './tabs/AssessmentTab'
+import { TahfidzTargetsTab as TahfidzTargetsTabRaw } from '../extras/TahfidzTargetsTab'
+
+// Keep-alive tab: memo mencegah panel tersembunyi render ulang.
+const KelompokTab = memo(KelompokTabRaw)
+const PrestasiTab = memo(PrestasiTabRaw)
+const PresensiTab = memo(PresensiTabRaw)
+const SetoranTab = memo(SetoranTabRaw)
+const AssessmentTab = memo(AssessmentTabRaw)
+const TahfidzTargetsTab = memo(TahfidzTargetsTabRaw)
 import {
   HALAQAH_GROUPS,
   HALAQAH_TAB_KEYS,

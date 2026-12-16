@@ -115,6 +115,27 @@ Aturan:
 Acuan hidup: `features/admin/AdminPage.tsx` (5 grup + pill sub-tab) dan
 `features/attendance/settings/AttendanceSettingsPage.tsx`.
 
+### 1b. Urutan tata letak halaman bertab
+
+Semua halaman bertab wajib mengikuti urutan dari atas ke bawah:
+
+1. **`PageHeader` di level halaman** (bukan di komponen isi tab). Judul,
+   subjudul, dan tombol aksi dirender di sini. Subjudul dan tombol aksi
+   menyesuaikan tab aktif. Tidak boleh ada judul ganda di dalam panel tab.
+2. **`TabBar` level 1** (underline), komponen yang sama dengan `StudentsPage`.
+3. **`TabBar` pill level 2**, hanya bila grup punya 2+ sub-tab.
+4. Info, statistik, filter, dan konten.
+
+`AntD Tabs` tidak dipakai untuk navigasi halaman bertab; ganti dengan `TabBar`
+supaya tab bisa di-scroll di layar sempit dan tidak hilang ke menu "...".
+Panel yang pernah dibuka tetap ter-mount dengan `hidden`; panel aktif memakai
+`role="tabpanel"`, `id`, dan `aria-labelledby` ke tab-nya. Tetapkan `keys` pada
+`useUrlTab` agar nilai `?tab=` usang jatuh ke tab default.
+
+Pengecualian: tab di dalam Drawer, view switch `/report-cards`, dan tab lokal
+di dalam konten/Card (bukan navigasi halaman, mis. TabBar internal di detail
+atau halaman publik `/check`).
+
 ---
 
 ## 2. Tipografi

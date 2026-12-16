@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import {
   Alert,
   App,
@@ -34,9 +34,13 @@ import { swapTransition, swapVariants } from '../../../shared/motion'
 import { MODEL } from '../../../shared/lib/ai'
 import dayjs from 'dayjs'
 import { buildInsightPrompt, generateInsight, saveInsightLog } from '../../insights/api'
-import { InsightCharts } from '../../insights/components/InsightCharts'
 import { useInvalidateInsightLogs, useInsightLogs, useSnapshot } from '../../insights/hooks'
 import type { InsightPreset } from '../../insights/types'
+
+// 4 chart recharts (~316 KB) baru diunduh setelah tab insight tampil.
+const InsightCharts = lazy(() =>
+  import('../../insights/components/InsightCharts').then((m) => ({ default: m.InsightCharts })),
+)
 
 const PRESETS: { key: InsightPreset; label: string; icon: React.ReactNode }[] = [
   { key: 'general', label: 'Ringkasan Umum', icon: <BulbOutlined /> },
@@ -269,7 +273,11 @@ export function InsightsTab({ active }: { active: boolean }) {
         />
       </div>
 
-      {snapshot && !snapshotQuery.isPending && <InsightCharts snapshot={snapshot} />}
+      {snapshot && !snapshotQuery.isPending && (
+        <Suspense fallback={<Skeleton active paragraph={{ rows: 6 }} />}>
+          <InsightCharts snapshot={snapshot} />
+        </Suspense>
+      )}
 
       <Panel
         title="Analisis AI"

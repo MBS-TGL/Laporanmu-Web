@@ -11,6 +11,7 @@ const row = (over: Partial<ProfileRow['student']> = {}): ProfileRow => ({
     registration_code: 'ALM-2026-3892',
     nisn: '0108814501',
     graduation_year: 2026,
+    level: 'SMA',
     ...over,
   },
   profile: null,
@@ -22,7 +23,7 @@ const baseProps = {
   canWrite: true,
   pagination: { current: 1, pageSize: 10, total: 47, onChange: vi.fn() },
   totalRows: 47,
-  hasYearFilter: false,
+  hasActiveFilter: false,
   onEdit: vi.fn(),
   onClearFilters: vi.fn(),
 }

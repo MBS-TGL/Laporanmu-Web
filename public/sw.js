@@ -67,6 +67,19 @@ self.addEventListener('notificationclick', (event) => {
   )
 })
 
+// Batasi jumlah aset build yang disimpan. Tanpa ini cache tumbuh terus setiap
+// deploy (nama file ber-hash baru) dan memakan kuota penyimpanan perangkat.
+const ASSET_CACHE_MAX = 120
+
+async function trimAssetCache() {
+  const cache = await caches.open(ASSET_CACHE)
+  const keys = await cache.keys()
+  const excess = keys.length - ASSET_CACHE_MAX
+  if (excess <= 0) return
+  // Cache.keys() mengembalikan urutan penyisipan → buang yang paling lama.
+  for (const key of keys.slice(0, excess)) await cache.delete(key)
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request
   if (req.method !== 'GET') return
@@ -81,7 +94,10 @@ self.addEventListener('fetch', (event) => {
         const cached = await caches.open(ASSET_CACHE).then((c) => c.match(req))
         if (cached) return cached
         const res = await fetch(req)
-        if (res.ok) await caches.open(ASSET_CACHE).then((c) => c.put(req, res.clone()))
+        if (res.ok) {
+          await caches.open(ASSET_CACHE).then((c) => c.put(req, res.clone()))
+          event.waitUntil(trimAssetCache())
+        }
         return res
       })(),
     )

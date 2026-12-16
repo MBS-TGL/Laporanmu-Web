@@ -1,9 +1,13 @@
 import { lazy, Suspense, type ReactNode } from 'react'
 import { createBrowserRouter, Link, Navigate, useParams } from 'react-router-dom'
-import { Button } from 'antd'
-import { StatusView } from '../shared/components/StatusView'
 import { PublicGate } from '../shared/components/PublicGate'
 import { ErrorBoundary } from '../shared/components/ErrorBoundary'
+
+// Antd boundary (ConfigProvider + App) dimuat lazy dan hanya membungkus route
+// selain "/". Dengan begitu landing page tidak mengunduh antd sama sekali.
+const AntdBoundary = lazy(() =>
+  import('./AntdBoundary').then((m) => ({ default: m.AntdBoundary })),
+)
 
 // ─── Shell aplikasi (lazy) ───────────────────────────────────────────────────
 // MainLayout + guard hanya dibutuhkan route ber-auth. Diimpor statis, mereka
@@ -215,6 +219,18 @@ function shell(component: ReactNode): ReactNode {
 }
 
 /**
+ * Route non-landing: beri konteks antd (theme/App) tanpa menaruhnya di entry.
+ * Landing ("/") sengaja TIDAK memakai ini.
+ */
+function themed(component: ReactNode): ReactNode {
+  return (
+    <Suspense fallback={<PageFallback />}>
+      <AntdBoundary>{component}</AntdBoundary>
+    </Suspense>
+  )
+}
+
+/**
  * Route ber-guard permission `<module>:read` — pola layout route + index child
  * (sama seperti /admin). Role tanpa izin melihat 403 RoleRoute, bukan halaman.
  */
@@ -234,27 +250,63 @@ function SuspensionIdRedirect() {
   return <Navigate to={`/discipline?tab=suspension&detail=${id}`} replace />
 }
 
+// 404 publik tanpa antd: error/URL salah tetap ringan dan tidak memuat library.
 function NotFoundPage() {
+  const btn: React.CSSProperties = {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: 40,
+    padding: '0 16px',
+    borderRadius: 10,
+    border: '1px solid #e2e8f0',
+    background: '#fff',
+    color: '#0f172a',
+    fontSize: 14,
+    fontWeight: 500,
+    textDecoration: 'none',
+  }
   return (
-    <StatusView
-      code="404"
-      title="Halaman tidak ditemukan"
-      description="Alamat yang Anda tuju tidak tersedia atau sudah dipindahkan."
-      fullscreen
-      actions={
-        <>
-          <Link to="/">
-            <Button type="primary">Kembali ke Beranda</Button>
+    <div
+      style={{
+        minHeight: '100dvh',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        background: '#f8fafc',
+        padding: 24,
+        textAlign: 'center',
+        fontFamily:
+          "'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+      }}
+    >
+      <div style={{ width: '100%', maxWidth: 520 }}>
+        <div style={{ fontSize: 64, fontWeight: 800, color: '#4f46e5', letterSpacing: '-0.04em', lineHeight: 1 }}>
+          404
+        </div>
+        <h1 style={{ margin: '14px 0 4px', fontSize: 22, letterSpacing: '-0.02em', color: '#0f172a' }}>
+          Halaman tidak ditemukan
+        </h1>
+        <p style={{ margin: '0 0 24px', color: '#475569', lineHeight: 1.6 }}>
+          Alamat yang Anda tuju tidak tersedia atau sudah dipindahkan.
+        </p>
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
+          <Link
+            to="/"
+            style={{ ...btn, background: '#4f46e5', borderColor: '#4f46e5', color: '#fff' }}
+          >
+            Kembali ke Beranda
           </Link>
-          <Link to="/check">
-            <Button>Cek Wali Santri</Button>
+          <Link to="/check" style={btn}>
+            Cek Wali Santri
           </Link>
-          <Link to="/dashboard">
-            <Button type="text">Dashboard</Button>
+          <Link to="/dashboard" style={btn}>
+            Dashboard
           </Link>
-        </>
-      }
-    />
+        </div>
+      </div>
+    </div>
   )
 }
 
@@ -346,7 +398,7 @@ export const appRouter = createBrowserRouter([
     path: '/check',
     element: (
       <ErrorBoundary>
-        <PublicGate>{page(<CheckPage />)}</PublicGate>
+        {themed(<PublicGate>{page(<CheckPage />)}</PublicGate>)}
       </ErrorBoundary>
     ),
   },
@@ -354,7 +406,7 @@ export const appRouter = createBrowserRouter([
     path: '/submit',
     element: (
       <ErrorBoundary>
-        <PublicGate>{page(<SubmitPage />)}</PublicGate>
+        {themed(<PublicGate>{page(<SubmitPage />)}</PublicGate>)}
       </ErrorBoundary>
     ),
   },
@@ -362,7 +414,7 @@ export const appRouter = createBrowserRouter([
     path: '/verify',
     element: (
       <ErrorBoundary>
-        <PublicGate>{page(<VerifyPage />)}</PublicGate>
+        {themed(<PublicGate>{page(<VerifyPage />)}</PublicGate>)}
       </ErrorBoundary>
     ),
   },
@@ -370,45 +422,48 @@ export const appRouter = createBrowserRouter([
     path: '/quran',
     element: (
       <ErrorBoundary>
-        <PublicGate>{page(<QuranPage />)}</PublicGate>
+        {themed(<PublicGate>{page(<QuranPage />)}</PublicGate>)}
       </ErrorBoundary>
     ),
   },
-  { path: '/suspension/:token', element: <ErrorBoundary>{page(<GuardianPage />)}</ErrorBoundary> },
+  {
+    path: '/suspension/:token',
+    element: <ErrorBoundary>{themed(page(<GuardianPage />))}</ErrorBoundary>,
+  },
   // Ujian CBT santri — tanpa maintenance gate agar ujian berjalan tidak terhalang.
   // Token TIDAK pernah lewat URL: santri mengetiknya di /exam, sesi disimpan
   // di sessionStorage dan di-replay lewat RPC yang sama saat refresh.
-  { path: '/exam', element: <ErrorBoundary>{page(<ExamPage />)}</ErrorBoundary> },
+  { path: '/exam', element: <ErrorBoundary>{themed(page(<ExamPage />))}</ErrorBoundary> },
   // Angket evaluasi santri — token via URL (/survey/:token) ATAU diketik
   // di form pada /survey (modal token guru menuntun ke /survey)
-  { path: '/survey', element: <ErrorBoundary>{page(<SurveyPage />)}</ErrorBoundary> },
-  { path: '/survey/:token', element: <ErrorBoundary>{page(<SurveyPage />)}</ErrorBoundary> },
+  { path: '/survey', element: <ErrorBoundary>{themed(page(<SurveyPage />))}</ErrorBoundary> },
+  { path: '/survey/:token', element: <ErrorBoundary>{themed(page(<SurveyPage />))}</ErrorBoundary> },
   // Tracer alumni — token dari sekolah + kode registrasi. Tanpa akun.
-  { path: '/tracer', element: <ErrorBoundary>{page(<TracerPage />)}</ErrorBoundary> },
-  { path: '/tracer/:token', element: <ErrorBoundary>{page(<TracerPage />)}</ErrorBoundary> },
+  { path: '/tracer', element: <ErrorBoundary>{themed(page(<TracerPage />))}</ErrorBoundary> },
+  { path: '/tracer/:token', element: <ErrorBoundary>{themed(page(<TracerPage />))}</ErrorBoundary> },
   // Portal santri (P5c) — kode registrasi + PIN; flag dicek server-side
   // di RPC portal_login (halaman publik tak bisa membaca feature_flags)
   {
     path: '/portal',
     element: (
       <ErrorBoundary>
-        <PublicGate>{page(<PortalPage />)}</PublicGate>
+        {themed(<PublicGate>{page(<PortalPage />)}</PublicGate>)}
       </ErrorBoundary>
     ),
   },
   {
     path: '/login',
-    element: shell(<PublicRoute />),
+    element: themed(shell(<PublicRoute />)),
     children: [{ index: true, element: <ErrorBoundary>{page(<LoginPage />)}</ErrorBoundary> }],
   },
   // Pemulihan kata sandi: ditempatkan seperti /login agar tetap terbuka saat
   // maintenance. Supabase membuat sesi sementara dari tautan recovery.
   {
     path: '/reset-password',
-    element: <ErrorBoundary>{page(<ResetPasswordPage />)}</ErrorBoundary>,
+    element: themed(<ErrorBoundary>{page(<ResetPasswordPage />)}</ErrorBoundary>),
   },
   {
-    element: shell(<ProtectedRoute />),
+    element: themed(shell(<ProtectedRoute />)),
     children: [
       {
         element: (

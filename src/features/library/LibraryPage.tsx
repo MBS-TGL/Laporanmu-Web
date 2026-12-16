@@ -12,7 +12,6 @@ import {
   Select,
   Space,
   Table,
-  Tabs,
   Tag,
   Tooltip,
   type InputRef,
@@ -34,6 +33,7 @@ import {
 } from '@ant-design/icons'
 import dayjs from 'dayjs'
 import { PageHeader } from '../../shared/components/PageHeader'
+import { TabBar } from '../../shared/components/TabBar'
 import { ShortcutsModal } from '../../shared/components/ShortcutsModal'
 import { StatChip } from '../../shared/components/StatChip'
 import { StatusTag } from '../../shared/components/StatusTag'
@@ -110,6 +110,8 @@ export function LibraryPage() {
   const setLoanView = useCallback((next: LoanView) => setLibView({ loanView: next }), [setLibView])
 
   const { tab, setTab } = useUrlTab('books', { keys: ['books', 'loans', 'fines', 'reservations'] })
+  const [visited, setVisited] = useState<string[]>([tab])
+  if (!visited.includes(tab)) setVisited([...visited, tab])
   const [bookFormOpen, setBookFormOpen] = useState(false)
   const [editingBook, setEditingBook] = useState<Book | null>(null)
   const [loanOpen, setLoanOpen] = useState(false)
@@ -601,6 +603,20 @@ export function LibraryPage() {
         }
       />
 
+      <TabBar
+        variant="underline"
+        idPrefix="library"
+        label="Bagian perpustakaan"
+        items={[
+          { key: 'books', label: 'Buku', panelId: 'library-panel-books' },
+          { key: 'loans', label: 'Peminjaman', panelId: 'library-panel-loans' },
+          { key: 'fines', label: 'Denda', panelId: 'library-panel-fines' },
+          { key: 'reservations', label: 'Reservasi', panelId: 'library-panel-reservations' },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
+
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
         <StatChip
           icon={<BookOutlined />}
@@ -633,14 +649,18 @@ export function LibraryPage() {
       </div>
 
       <Card>
-        <Tabs
-          activeKey={tab}
-          onChange={setTab}
-          items={[
-            {
-              key: 'books',
-              label: 'Buku',
-              children: (
+        {(['books', 'loans', 'fines', 'reservations'] as const)
+          .filter((key) => key === tab || visited.includes(key))
+          .map((key) => (
+            <div
+              key={key}
+              role="tabpanel"
+              id={`library-panel-${key}`}
+              aria-labelledby={`library-tab-${key}`}
+              hidden={key !== tab}
+              tabIndex={0}
+            >
+              {key === 'books' ? (
                 <>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 14 }}>
                     <Input
@@ -720,12 +740,7 @@ export function LibraryPage() {
                   />
                   )}
                 </>
-              ),
-            },
-            {
-              key: 'loans',
-              label: 'Peminjaman',
-              children: (
+              ) : key === 'loans' ? (
                 <>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 14 }}>
                     <Segmented
@@ -812,20 +827,13 @@ export function LibraryPage() {
                   />
                   )}
                 </>
-              ),
-            },
-            {
-              key: 'fines',
-              label: 'Denda',
-              children: <FinesTab loans={allLoans} />,
-            },
-            {
-              key: 'reservations',
-              label: 'Reservasi',
-              children: <ReservationsTab />,
-            },
-          ]}
-        />
+              ) : key === 'fines' ? (
+                <FinesTab loans={allLoans} />
+              ) : (
+                <ReservationsTab />
+              )}
+            </div>
+          ))}
       </Card>
 
       <BookForm

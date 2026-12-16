@@ -9,7 +9,6 @@ import {
   Result,
   Space,
   Spin,
-  Tabs,
   Tooltip,
   Typography,
 } from 'antd'
@@ -25,6 +24,7 @@ import {
 } from '@ant-design/icons'
 import dayjs, { type Dayjs } from 'dayjs'
 import { PageHeader } from '../../shared/components/PageHeader'
+import { TabBar } from '../../shared/components/TabBar'
 import { TabActionsContext, useTabActions } from '../../shared/components/ActionsSlot'
 import { StatChip } from '../../shared/components/StatChip'
 import { usePermissions } from '../../shared/hooks/useProfile'
@@ -117,6 +117,15 @@ export function WorshipPage() {
     ? { title: 'Ibadah', subtitle: 'Kebiasaan ibadah harian santri' }
     : TAB_META[category]
   const [actionsHost, setActionsHost] = useState<HTMLDivElement | null>(null)
+  const tabItems = [
+    ...WORSHIP_CATEGORY_ORDER.map((cat) => ({
+      key: cat as string,
+      label: WORSHIP_CATEGORY_LABEL[cat],
+    })),
+    ...(kaihEnabled ? [{ key: 'mutabaah', label: '7 KAIH' }] : []),
+  ]
+  const [visited, setVisited] = useState<string[]>([tab])
+  if (!visited.includes(tab)) setVisited([...visited, tab])
 
   // Filter bersama semua tab
   const [classId, setClassId] = useState<string | undefined>(() => readStored(LAST_CLASS_KEY))
@@ -154,18 +163,35 @@ export function WorshipPage() {
         subtitle={meta.subtitle}
         extra={<div ref={setActionsHost} style={{ display: 'flex', alignItems: 'center' }} />}
       />
-      <Tabs
-        activeKey={tab}
+      <TabBar
+        variant="underline"
+        idPrefix="worship"
+        label="Bagian ibadah"
+        items={tabItems.map((item) => ({
+          key: item.key,
+          label: item.label,
+          panelId: `worship-panel-${item.key}`,
+        }))}
+        value={tab}
         onChange={setTab}
-        items={[
-          ...WORSHIP_CATEGORY_ORDER.map((cat) => ({
-            key: cat,
-            label: WORSHIP_CATEGORY_LABEL[cat],
-            children: (
+      />
+      {tabItems
+        .filter((item) => item.key === tab || visited.includes(item.key))
+        .map((item) => (
+          <div
+            key={item.key}
+            role="tabpanel"
+            id={`worship-panel-${item.key}`}
+            aria-labelledby={`worship-tab-${item.key}`}
+            hidden={item.key !== tab}
+            tabIndex={0}
+          >
+            {item.key === 'mutabaah' ? (
+              <MutabaahTab />
+            ) : (
               <CategorySection
-                key={cat}
-                category={cat}
-                active={cat === category && !isMutabaah}
+                category={item.key as WorshipCategory}
+                active={item.key === category && !isMutabaah}
                 canWrite={canWrite}
                 classes={classes}
                 classId={activeClassId}
@@ -177,21 +203,9 @@ export function WorshipPage() {
                 search={search}
                 setSearch={setSearch}
               />
-            ),
-          })),
-          ...(kaihEnabled
-            ? [
-                {
-                  // Tab terpisah: 7 KAIH mencatat KEBIASAAN harian, sedangkan
-                  // tab kategori di atas menilai KEMAHIRAN butir ibadah.
-                  key: 'mutabaah',
-                  label: '7 KAIH',
-                  children: <MutabaahTab />,
-                },
-              ]
-            : []),
-        ]}
-      />
+            )}
+          </div>
+        ))}
     </TabActionsContext.Provider>
   )
 }

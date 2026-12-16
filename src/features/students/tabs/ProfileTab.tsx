@@ -30,7 +30,7 @@ interface ProfileTabProps {
   isMobile: boolean
   pagination: TableProps<ProfileRow>['pagination']
   totalRows: number
-  hasYearFilter: boolean
+  hasActiveFilter: boolean
   onEdit: (row: ProfileRow) => void
   onClearFilters: () => void
 }
@@ -41,10 +41,9 @@ const statusMeta = (row: ProfileRow) =>
   ALUMNI_STATUS_META[row.profile?.current_status ?? 'unknown'] ?? ALUMNI_STATUS_META.unknown
 
 /** Teks kosong yang jujur: gagal memuat bukan "belum ada data". */
-function emptyDescription(isError: boolean, totalRows: number, hasYearFilter: boolean) {
+function emptyDescription(isError: boolean, hasActiveFilter: boolean) {
   if (isError) return 'Gagal memuat data tracer. Periksa koneksi atau hak akses'
-  if (totalRows > 0) return 'Tidak ada alumni yang cocok dengan filter'
-  if (hasYearFilter) return 'Tidak ada alumni pada angkatan ini'
+  if (hasActiveFilter) return 'Tidak ada alumni yang cocok dengan filter'
   return 'Belum ada alumni lulus'
 }
 
@@ -62,7 +61,7 @@ export function ProfileTab({
   isMobile,
   pagination,
   totalRows,
-  hasYearFilter,
+  hasActiveFilter,
   onEdit,
   onClearFilters,
 }: ProfileTabProps) {
@@ -82,6 +81,7 @@ export function ProfileTab({
           >
             {row.student.registration_code}
             {row.student.graduation_year ? ` · lulus ${row.student.graduation_year}` : ''}
+            {row.student.level ? ` · ${row.student.level}` : ''}
           </Typography.Text>
         </div>
       ),
@@ -150,7 +150,7 @@ export function ProfileTab({
       return (
         <Empty
           image={Empty.PRESENTED_IMAGE_SIMPLE}
-          description={emptyDescription(isError, totalRows, hasYearFilter)}
+          description={emptyDescription(isError, hasActiveFilter)}
         />
       )
     }
@@ -193,6 +193,7 @@ export function ProfileTab({
               <div style={{ fontSize: 12, color: token.colorTextTertiary, marginTop: 2 }}>
                 {row.student.registration_code}
                 {row.student.graduation_year ? ` · lulus ${row.student.graduation_year}` : ''}
+                {row.student.level ? ` · ${row.student.level}` : ''}
               </div>
               {row.profile?.institution && (
                 <div style={{ fontSize: 13, marginTop: 6, color: token.colorText }}>
@@ -254,15 +255,15 @@ export function ProfileTab({
             image={Empty.PRESENTED_IMAGE_SIMPLE}
             description={
               <div>
-                <div>{emptyDescription(isError, totalRows, hasYearFilter)}</div>
+                <div>{emptyDescription(isError, hasActiveFilter)}</div>
                 {errorMessage && (
                   <div style={{ fontSize: 12.5, color: token.colorTextTertiary, marginTop: 4 }}>
                     {errorMessage}
                   </div>
                 )}
-                {totalRows === 0 && hasYearFilter && (
+                {totalRows === 0 && hasActiveFilter && (
                   <Button size="small" onClick={onClearFilters} style={{ marginTop: 10 }}>
-                    Tampilkan semua angkatan
+                    Reset filter
                   </Button>
                 )}
               </div>

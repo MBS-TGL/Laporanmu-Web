@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import {
   Alert,
   App,
@@ -237,10 +237,10 @@ export function YearsTab({ active }: { active: boolean }) {
     setFormOpen(true)
   }
 
-  const openEdit = (year: AcademicYear) => {
+  const openEdit = useCallback((year: AcademicYear) => {
     setEditing(year)
     setFormOpen(true)
-  }
+  }, [])
 
   const openExport = (scope: 'filtered' | 'selected') => {
     setExportScope(scope)

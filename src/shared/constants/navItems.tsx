@@ -122,7 +122,7 @@ const CARE_ITEMS: NavItem[] = [
 
 // ─── Akademik: belajar, menilai, menerbitkan hasil (urutan alur guru) ───────
 const ACADEMIC_ITEMS: NavItem[] = [
-  { to: '/schedules', label: 'Jadwal & Kalender', icon: ScheduleOutlined, desc: 'Jadwal pelajaran dan ruang KBM', flag: 'module.schedules', perm: 'schedules:read' },
+  { to: '/schedules', label: 'Jadwal Pelajaran', icon: ScheduleOutlined, desc: 'Jadwal pelajaran, substitusi, dan ruang KBM', flag: 'module.schedules', perm: 'schedules:read' },
   { to: '/curriculum', label: 'Kurikulum', icon: BookOutlined, desc: 'Silabus, ATP, modul ajar, dan supervisi pembelajaran', perm: 'curriculum:read' },
   { to: '/grades', label: 'Nilai & Leger', icon: FileDoneOutlined, desc: 'Nilai ulangan, leger, dan ketuntasan belajar', flag: 'module.grades', perm: 'grades:read' },
   { to: '/instruments', label: 'Evaluasi & Asesmen', icon: FormOutlined, desc: 'Angket dan asesmen santri: AKPD, sosiometri, MBTI, dan EDOM', flag: 'module.evaluation', perm: 'evaluation:read' },
@@ -134,7 +134,7 @@ const ACADEMIC_ITEMS: NavItem[] = [
 
 // ─── Keuangan & Aset: uang dan barang sekolah ───────────────────────────────
 const FINANCE_ITEMS: NavItem[] = [
-  { to: '/finance', label: 'Biaya & Tagihan', icon: AccountBookOutlined, desc: 'Komponen biaya, tagihan santri, dan riwayat pembayaran', flag: 'module.finance_spp', perm: 'finance:read', badge: 'spp_arrears' },
+  { to: '/finance', label: 'Keuangan', icon: AccountBookOutlined, desc: 'Komponen biaya, tagihan, kas, dan laporan keuangan', flag: 'module.finance_spp', perm: 'finance:read', badge: 'spp_arrears' },
   { to: '/savings', label: 'Tabungan', icon: TransactionOutlined, desc: 'Rekening, setor-tarik, dan buku tabungan santri', flag: 'module.savings', perm: 'savings:read' },
   { to: '/inventory', label: 'Inventaris', icon: GoldOutlined, desc: 'Aset dan barang beserta kondisi', flag: 'module.inventory', perm: 'inventory:read', badge: 'maintenance_due' },
   { to: '/library', label: 'Perpustakaan', icon: BookOutlined, desc: 'Katalog buku dan peminjaman santri', flag: 'module.library', perm: 'library:read', badge: 'library_overdue' },

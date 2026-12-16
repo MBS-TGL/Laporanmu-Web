@@ -70,6 +70,7 @@ export function CampaignsDrawer({ open, onClose, onCreate, canDelete }: Campaign
                 </Typography.Text>
                 <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                   Angkatan {c.graduation_year}
+                  {c.level ? ` · ${c.level}` : ' · Semua jenjang'}
                   {c.questions.length > 0 ? ` · ${c.questions.length} pertanyaan` : ''}
                 </Typography.Text>
               </div>
@@ -124,7 +125,7 @@ export function CampaignsDrawer({ open, onClose, onCreate, canDelete }: Campaign
           <div>
             <div style={{ fontWeight: 600, lineHeight: 1.3 }}>Kampanye angket</div>
             <Typography.Text type="secondary" style={{ fontSize: 12.5, fontWeight: 400 }}>
-              Tautan tracer per angkatan
+              Tautan tracer per angkatan dan jenjang
             </Typography.Text>
           </div>
         </div>

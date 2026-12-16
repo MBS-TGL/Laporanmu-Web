@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { Tabs } from 'antd'
 import { TabActionsContext } from '../../shared/components/ActionsSlot'
 import { PageHeader } from '../../shared/components/PageHeader'
+import { TabBar } from '../../shared/components/TabBar'
 import { useUrlTab } from '../../shared/hooks/useUrlTab'
 import { ActivityTab } from './tabs/ActivityTab'
 import { AttendanceTab } from './tabs/AttendanceTab'
@@ -17,12 +17,19 @@ const TAB_META: Record<string, { title: string; subtitle: string }> = {
   },
 }
 
+const TAB_ITEMS = [
+  { key: 'activity', label: 'Kegiatan' },
+  { key: 'attendance', label: 'Absensi' },
+]
+
 /** Halaman Ekstrakurikuler: kegiatan & presensi bulanan dalam satu route (?tab=). */
 export function ExtracurricularPage() {
   const { tab, setTab } = useUrlTab('activity', { legacy: { kegiatan: 'activity', presensi: 'attendance' } })
   const meta = TAB_META[tab] ?? TAB_META.activity
   // Host aksi di kanan judul halaman — diisi tiap tab via useTabActions (pola HalaqahPage)
   const [actionsHost, setActionsHost] = useState<HTMLDivElement | null>(null)
+  const [visited, setVisited] = useState<string[]>([tab])
+  if (!visited.includes(tab)) setVisited([...visited, tab])
 
   return (
     <TabActionsContext.Provider value={actionsHost}>
@@ -31,14 +38,34 @@ export function ExtracurricularPage() {
         subtitle={meta.subtitle}
         extra={<div ref={setActionsHost} style={{ display: 'flex', alignItems: 'center' }} />}
       />
-      <Tabs
-        activeKey={tab}
+      <TabBar
+        variant="underline"
+        idPrefix="extracurricular"
+        label="Bagian ekstrakurikuler"
+        items={TAB_ITEMS.map((item) => ({
+          key: item.key,
+          label: item.label,
+          panelId: `extracurricular-panel-${item.key}`,
+        }))}
+        value={tab}
         onChange={setTab}
-        items={[
-          { key: 'activity', label: 'Kegiatan', children: <ActivityTab active={tab === 'activity'} /> },
-          { key: 'attendance', label: 'Absensi', children: <AttendanceTab active={tab === 'attendance'} /> },
-        ]}
       />
+      {TAB_ITEMS.filter((item) => item.key === tab || visited.includes(item.key)).map((item) => (
+        <div
+          key={item.key}
+          role="tabpanel"
+          id={`extracurricular-panel-${item.key}`}
+          aria-labelledby={`extracurricular-tab-${item.key}`}
+          hidden={item.key !== tab}
+          tabIndex={0}
+        >
+          {item.key === 'attendance' ? (
+            <AttendanceTab active={tab === 'attendance'} />
+          ) : (
+            <ActivityTab active={tab === 'activity'} />
+          )}
+        </div>
+      ))}
     </TabActionsContext.Provider>
   )
 }

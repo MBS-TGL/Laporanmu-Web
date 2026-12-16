@@ -264,9 +264,9 @@ export const AI_KNOWLEDGE: AiKnowledgeEntry[] = [
   },
   {
     id: 'spp',
-    title: 'Biaya & Tagihan',
+    title: 'Keuangan',
     keywords: ['spp', 'keuangan', 'tagihan', 'pembayaran', 'tunggakan', 'uang sekolah'],
-    answer: 'Komponen biaya, tagihan santri, dan riwayat pembayaran ada di halaman Biaya & Tagihan (/finance).',
+    answer: 'Komponen biaya, tagihan santri, dan riwayat pembayaran ada di halaman Keuangan (/finance).',
     route: '/finance',
     perm: 'finance:read',
     flag: 'module.finance_spp',
@@ -309,10 +309,10 @@ export const AI_KNOWLEDGE: AiKnowledgeEntry[] = [
   },
   {
     id: 'jadwal',
-    title: 'Jadwal dan Kalender',
+    title: 'Jadwal Pelajaran',
     keywords: ['jadwal', 'kalender', 'pelajaran', 'agenda pondok', 'kalender akademik'],
     answer:
-      'Jadwal pelajaran, kalender akademik, dan agenda pondok ada di halaman Jadwal & Kalender (/schedules).',
+      'Jadwal pelajaran dan ruang KBM ada di halaman Jadwal Pelajaran (/schedules). Kalender akademik ada di halaman Tahun Akademik (/academic-years).',
     route: '/schedules',
     perm: 'schedules:read',
     flag: 'module.schedules',

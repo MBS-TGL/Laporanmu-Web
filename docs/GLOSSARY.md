@@ -30,8 +30,9 @@ Kalau ingin memakai istilah baru, tambahkan di sini dulu.
 | Arsip dokumen akademik | **Dokumen Akademik** | Pusat Dokumen |
 | Pengumuman sekolah | **Pengumuman** | Informasi |
 | Area teknis | **Administrasi** | Dashboard Admin, Admin Panel |
-| Jadwal dan agenda | **Jadwal & Kalender** | Jadwal KBM (bila halaman juga memuat kalender) |
-| Biaya dan tagihan santri | **Biaya & Tagihan** | Keuangan, Keuangan SPP, SPP saja, Tagihan & Pembayaran |
+| Jadwal pelajaran | **Jadwal Pelajaran** | Jadwal & Kalender, Jadwal KBM |
+| Biaya dan keuangan sekolah | **Keuangan** | Biaya & Tagihan, Keuangan SPP, SPP saja, Tagihan & Pembayaran |
+| Gaji pegawai | **Penggajian** | Payroll |
 | Rekening santri | **Tabungan** | Tabungan Santri (judul halaman) |
 | Aset sekolah | **Inventaris** | Inventori |
 | Berkas terhapus | **Sampah** | Recycle Bin, Trash |
@@ -49,6 +50,7 @@ Kalau ingin memakai istilah baru, tambahkan di sini dulu.
 | Data kondisi alumni setelah lulus | **Tracer Alumni** | Tracer Study, Tracer Studi, Pelacakan Alumni |
 | Angket yang diisi alumni | **Kampanye angket** | Campaign, Survey Alumni |
 | Kondisi alumni sekarang | **Kegiatan sekarang** | Status Alumni, Current Status |
+| Kegiatan alumni SMP melanjutkan pendidikan | **Lanjut sekolah** | Lanjut SMA, Sekolah lagi |
 | Pengaturan pesan otomatis | **Notifikasi** | Pengaturan WA (sebagai judul halaman) |
 | Daftar tindakan harian staf | **Pusat Tugas** | Task Center, To-do |
 | Rekap dan ekspor periodik | **Laporan** | Report, Rekap saja |
@@ -61,6 +63,8 @@ Kalau ingin memakai istilah baru, tambahkan di sini dulu.
 | Jabatan fungsional satu orang | **Jabatan** | Posisi, Role |
 | Penetapan pemegang jabatan per tahun ajaran | **Penugasan** | Assignment, Plotting |
 | Pemegang utama jabatan penanda tangan | **Pemegang Utama** | Penanggung Jawab, Signer |
+| Pemetaan penanda tangan dokumen resmi | **Penanda Tangan** | Signer Mapping, Penanda Tangan Dokumen |
+| Gambar tanda tangan pemegang utama | **Spesimen TTD** | Contoh Tanda Tangan, Signature |
 | Surat keputusan pengangkatan | **SK** | Surat Keputusan, Decree |
 | Halaman arsip surat | **Persuratan** | E-Office, Surat Menyurat, Tata Usaha |
 | Surat yang diterbitkan lembaga | **Surat Keluar** | Outgoing |

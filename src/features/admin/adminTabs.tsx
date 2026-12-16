@@ -1,17 +1,19 @@
 import type { ReactNode } from 'react'
 import { OverviewTab } from './tabs/OverviewTab'
-import { InsightsTab } from './tabs/InsightsTab'
-import { UsersTab } from './tabs/UsersTab'
-import { RolesTab } from './tabs/RolesTab'
-import { FlagsTab } from './tabs/FlagsTab'
-import { AutomationTab } from './tabs/AutomationTab'
-import { DatabaseTab } from './tabs/DatabaseTab'
-import { TrashTab } from './tabs/TrashTab'
-import { StorageTab } from './tabs/StorageTab'
-import { MediaTab } from './tabs/MediaTab'
-import { AuditTab } from './tabs/AuditTab'
-import { IntegrationsTab } from './tabs/IntegrationsTab'
-import { PortalAccessTab } from './tabs/PortalAccessTab'
+import {
+  AuditTab,
+  AutomationTab,
+  DatabaseTab,
+  FlagsTab,
+  InsightsTab,
+  IntegrationsTab,
+  MediaTab,
+  PortalAccessTab,
+  RolesTab,
+  StorageTab,
+  TrashTab,
+  UsersTab,
+} from './tabs/MemoTabs'
 
 /** Konteks yang dibutuhkan isi sub-tab saat dirender. */
 export interface AdminRenderCtx {

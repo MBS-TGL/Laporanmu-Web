@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Tabs } from 'antd'
 import { useSearchParams } from 'react-router-dom'
 import { PageHeader } from '../../shared/components/PageHeader'
+import { TabBar } from '../../shared/components/TabBar'
 import { ShellStagger, ShellItem } from '../../shared/components/ShellMotion'
 import { TabActionsContext } from '../../shared/components/ActionsSlot'
 import { useUrlTab } from '../../shared/hooks/useUrlTab'
@@ -23,6 +23,12 @@ const TABS = [
   { key: 'rkas', label: 'RKAS' },
 ]
 
+const GROUPS: { key: string; label: string; subs: string[] }[] = [
+  { key: 'billing', label: 'Tagihan', subs: ['obligations', 'payments'] },
+  { key: 'treasury', label: 'Kas & Anggaran', subs: ['cash', 'expenses', 'rkas'] },
+  { key: 'units', label: 'Unit & Sosial', subs: ['coop', 'zis'] },
+]
+
 const TAB_META: Record<string, { subtitle: string }> = {
   obligations: { subtitle: 'Komponen biaya dan tagihan santri' },
   payments: { subtitle: 'Riwayat pembayaran tagihan dan rekonsiliasi' },
@@ -33,11 +39,14 @@ const TAB_META: Record<string, { subtitle: string }> = {
   rkas: { subtitle: 'Rencana dan realisasi anggaran sekolah' },
 }
 
-/** Halaman Biaya & Tagihan — 1 route bertab `?tab=`. */
+/** Halaman Keuangan — 1 route bertab `?tab=`. */
 export function FinancePage() {
   const { tab, setTab } = useUrlTab('obligations', { keys: TABS.map((item) => item.key) })
   const [actionsHost, setActionsHost] = useState<HTMLDivElement | null>(null)
   const [searchParams, setSearchParams] = useSearchParams()
+  const group = GROUPS.find((item) => item.subs.includes(tab)) ?? GROUPS[0]
+  const [visitedTabs, setVisitedTabs] = useState<string[]>([tab])
+  if (!visitedTabs.includes(tab)) setVisitedTabs([...visitedTabs, tab])
 
   // Tunggakan kini filter di Kewajiban, bukan tab sendiri. Tautan lama
   // `?tab=arrears` dialihkan sambil membawa pencarian dan halaman.
@@ -61,30 +70,85 @@ export function FinancePage() {
     setSearchParams(next, { replace: true })
   }, [searchParams, setSearchParams])
 
+  const renderTab = (key: string) => {
+    switch (key) {
+      case 'payments':
+        return <PaymentsTab active={tab === 'payments'} />
+      case 'cash':
+        return <CashTab />
+      case 'expenses':
+        return <ExpensesTab />
+      case 'coop':
+        return <CoopTab />
+      case 'zis':
+        return <ZisTab />
+      case 'rkas':
+        return <RkasTab />
+      default:
+        return <ObligationsTab active={tab === 'obligations'} />
+    }
+  }
+
+  const panelId = (key: string) => `finance-panel-${key}`
+
   return (
     <ShellStagger>
       <TabActionsContext.Provider value={actionsHost}>
         <ShellItem>
           <PageHeader
-            title="Biaya & Tagihan"
+            title="Keuangan"
             subtitle={TAB_META[tab]?.subtitle ?? TAB_META.obligations.subtitle}
             extra={<div ref={setActionsHost} style={{ display: 'flex', alignItems: 'center' }} />}
           />
         </ShellItem>
         <ShellItem>
-          <Tabs
-            activeKey={tab}
-            onChange={setTab}
-            items={[
-              { key: 'obligations', label: 'Kewajiban', children: <ObligationsTab active={tab === 'obligations'} /> },
-              { key: 'payments', label: 'Pembayaran', children: <PaymentsTab active={tab === 'payments'} /> },
-              { key: 'cash', label: 'Kas', children: <CashTab /> },
-              { key: 'expenses', label: 'Pengeluaran', children: <ExpensesTab /> },
-              { key: 'coop', label: 'Koperasi', children: <CoopTab /> },
-              { key: 'zis', label: 'ZIS', children: <ZisTab /> },
-              { key: 'rkas', label: 'RKAS', children: <RkasTab /> },
-            ]}
+          <TabBar
+            variant="underline"
+            idPrefix="finance"
+            label="Bagian keuangan"
+            items={GROUPS.map((item) => ({
+              key: item.key,
+              label: item.label,
+              panelId: panelId(item.subs[0]),
+            }))}
+            value={group.key}
+            onChange={(groupKey) => {
+              const target = GROUPS.find((item) => item.key === groupKey)
+              if (target) setTab(target.subs[0])
+            }}
           />
+          {group.subs.length > 1 && (
+            <TabBar
+              variant="pill"
+              idPrefix={`finance-${group.key}`}
+              label={`Bagian ${group.label}`}
+              items={group.subs.map((key) => ({
+                key,
+                label: TABS.find((item) => item.key === key)?.label ?? key,
+                panelId: panelId(key),
+              }))}
+              value={tab}
+              onChange={setTab}
+            />
+          )}
+          {group.subs
+            .filter((key) => key === tab || visitedTabs.includes(key))
+            .map((key) => (
+              <div
+                key={key}
+                role="tabpanel"
+                id={panelId(key)}
+                aria-labelledby={
+                  group.subs.length > 1
+                    ? `finance-${group.key}-tab-${key}`
+                    : `finance-tab-${group.key}`
+                }
+                hidden={key !== tab}
+                tabIndex={0}
+              >
+                {renderTab(key)}
+              </div>
+            ))}
         </ShellItem>
       </TabActionsContext.Provider>
     </ShellStagger>

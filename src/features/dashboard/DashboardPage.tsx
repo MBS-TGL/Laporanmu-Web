@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react'
+import { lazy, Suspense, useMemo, type ReactNode } from 'react'
 import { Avatar, Button, Card, Col, List, Row, Statistic, Tag, Typography } from 'antd'
 import {
   ApartmentOutlined,
@@ -14,23 +14,16 @@ import {
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import dayjs from 'dayjs'
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Legend,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts'
 import { PageHeader } from '../../shared/components/PageHeader'
 import { OpsWidgets } from './components/OpsWidgets'
 import { useStudentDetail } from '../students/useStudentDetail'
 import { CATEGORY_COLORS, type AnnouncementCategory } from '../announcements/types'
 import { supabase } from '../../lib/supabase'
+
+// recharts (~316 KB) dimuat setelah kartu/daftar dashboard tampil.
+const DashboardCharts = lazy(() =>
+  import('./components/DashboardCharts').then((m) => ({ default: m.DashboardCharts })),
+)
 
 const STATUS_ORDER = ['active', 'graduated', 'transferred', 'left'] as const
 const STATUS_LABEL: Record<string, string> = {
@@ -446,57 +439,20 @@ export function DashboardPage() {
 
       <OpsWidgets />
 
-      <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
-        <Col xs={24} lg={14}>
-          <Card title="Tren Catatan Poin (30 hari)">
-            <ResponsiveContainer width="100%" height={260}>
-              <LineChart data={trendData} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis
-                  dataKey="date"
-                  tickFormatter={(v: string) => dayjs(v).format('DD/MM')}
-                  fontSize={11}
-                  interval={4}
-                />
-                <YAxis allowDecimals={false} fontSize={11} />
-                <Tooltip labelFormatter={(v) => dayjs(v as string).format('DD MMM YYYY')} />
-                <Legend />
-                <Line
-                  type="monotone"
-                  dataKey="pelanggaran"
-                  name="Pelanggaran"
-                  isAnimationActive={false}
-                  stroke="#ef4444"
-                  strokeWidth={2}
-                  dot={false}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="prestasi"
-                  name="Prestasi"
-                  isAnimationActive={false}
-                  stroke="#22c55e"
-                  strokeWidth={2}
-                  dot={false}
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          </Card>
-        </Col>
-        <Col xs={24} lg={10}>
-          <Card title="Distribusi Status Santri">
-            <ResponsiveContainer width="100%" height={260}>
-              <BarChart data={statusData} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="label" fontSize={11} />
-                <YAxis allowDecimals={false} fontSize={11} />
-                <Tooltip />
-                <Bar dataKey="count" name="Jumlah siswa" fill="#6366f1" radius={[4, 4, 0, 0]} isAnimationActive={false} />
-              </BarChart>
-            </ResponsiveContainer>
-          </Card>
-        </Col>
-      </Row>
+      <Suspense
+        fallback={
+          <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
+            <Col xs={24} lg={14}>
+              <Card loading />
+            </Col>
+            <Col xs={24} lg={10}>
+              <Card loading />
+            </Col>
+          </Row>
+        }
+      >
+        <DashboardCharts trendData={trendData} statusData={statusData} />
+      </Suspense>
 
       <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
         <Col xs={24} lg={12}>

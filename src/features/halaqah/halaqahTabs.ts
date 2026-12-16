@@ -14,7 +14,7 @@ export type HalaqahTabKey =
 export const HALAQAH_TAB_META: Record<HalaqahTabKey, { label: string; subtitle: string }> = {
   attendance: { label: 'Absensi', subtitle: 'Kehadiran santri per kelompok' },
   setoran: { label: 'Setoran', subtitle: 'Setoran hafalan ziyadah dan murojaah' },
-  penilaian: { label: 'Penilaian', subtitle: 'Penilaian sumatif per surat dan kelengkapan rapor' },
+  penilaian: { label: 'Sumatif', subtitle: 'Penilaian sumatif per surat dan kelengkapan rapor' },
   prestasi: { label: 'Prestasi', subtitle: 'Buku prestasi harian per santri' },
   kelompok: { label: 'Kelompok', subtitle: 'Kelompok, musyrif, dan anggota' },
   targets: { label: 'Capaian Juz', subtitle: 'Target dan capaian hafalan per juz' },

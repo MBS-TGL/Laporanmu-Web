@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Tabs } from 'antd'
 import { PageHeader } from '../../shared/components/PageHeader'
+import { TabBar } from '../../shared/components/TabBar'
 import { ShellItem, ShellStagger } from '../../shared/components/ShellMotion'
 import { TabActionsContext } from '../../shared/components/ActionsSlot'
 import { useUrlTab } from '../../shared/hooks/useUrlTab'
@@ -29,6 +29,8 @@ export function OfficePage() {
   const { tab, setTab } = useUrlTab('letters', { keys: TAB_KEYS })
   const meta = TAB_META[tab as keyof typeof TAB_META] ?? TAB_META.letters
   const [actionsHost, setActionsHost] = useState<HTMLDivElement | null>(null)
+  const [visited, setVisited] = useState<string[]>([tab])
+  if (!visited.includes(tab)) setVisited([...visited, tab])
 
   return (
     <div>
@@ -47,20 +49,34 @@ export function OfficePage() {
             />
           </ShellItem>
           <ShellItem>
-            <Tabs
-              activeKey={tab}
-              onChange={setTab}
+            <TabBar
+              variant="underline"
+              idPrefix="office"
+              label="Bagian persuratan"
               items={TAB_KEYS.map((key) => ({
                 key,
                 label: TAB_META[key].label,
-                children:
-                  key === 'letters' ? (
-                    <LettersTab active={tab === 'letters'} />
-                  ) : (
-                    <NumberingTab active={tab === 'numbering'} />
-                  ),
+                panelId: `office-panel-${key}`,
               }))}
+              value={tab}
+              onChange={setTab}
             />
+            {TAB_KEYS.filter((key) => key === tab || visited.includes(key)).map((key) => (
+              <div
+                key={key}
+                role="tabpanel"
+                id={`office-panel-${key}`}
+                aria-labelledby={`office-tab-${key}`}
+                hidden={key !== tab}
+                tabIndex={0}
+              >
+                {key === 'letters' ? (
+                  <LettersTab active={tab === 'letters'} />
+                ) : (
+                  <NumberingTab active={tab === 'numbering'} />
+                )}
+              </div>
+            ))}
           </ShellItem>
         </ShellStagger>
       </TabActionsContext.Provider>

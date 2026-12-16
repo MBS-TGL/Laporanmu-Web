@@ -56,14 +56,42 @@ import { ProcurementTab } from './components/ProcurementTab'
 import { MaintenanceTab } from './components/MaintenanceTab'
 import type { InventoryItem, ItemCondition, ItemFormValues } from './types'
 
+const INVENTORY_TAB_ITEMS = [
+  { key: 'items', label: 'Barang' },
+  { key: 'movements', label: 'Riwayat Mutasi' },
+  { key: 'asset-loans', label: 'Peminjaman Aset' },
+  { key: 'procurement', label: 'Pengadaan' },
+  { key: 'tickets', label: 'Tiket Kerusakan' },
+  { key: 'maintenance', label: 'Perawatan' },
+]
+
+const INVENTORY_GROUPS: { key: string; label: string; subs: string[] }[] = [
+  { key: 'assets', label: 'Aset', subs: ['items', 'movements'] },
+  { key: 'services', label: 'Layanan', subs: ['asset-loans', 'procurement'] },
+  { key: 'upkeep', label: 'Pemeliharaan', subs: ['tickets', 'maintenance'] },
+]
+
+const INVENTORY_TAB_META: Record<string, string> = {
+  items: 'Aset dan barang milik sekolah beserta kondisi',
+  movements: 'Riwayat mutasi stok barang masuk, keluar, dan rusak',
+  'asset-loans': 'Barang inventaris yang dipinjam sampai ditandai kembali',
+  procurement: 'Usulan pengadaan barang dan proses persetujuannya',
+  tickets: 'Laporan kerusakan barang dan antrean perbaikannya',
+  maintenance: 'Jadwal perawatan barang dan status pengerjaannya',
+}
+
 export function InventoryPage() {
   const { message } = App.useApp()
   // Enam bagian inventaris: daftar barang, mutasi, tiket, pinjaman,
   // pengadaan, dan perawatan. Daftar kunci harus ikut agar `?tab=` baru
   // tidak jatuh kembali ke 'items'.
   const { tab, setTab } = useUrlTab('items', {
-    keys: ['items', 'movements', 'tickets', 'asset-loans', 'procurement', 'maintenance'],
+    keys: INVENTORY_TAB_ITEMS.map((item) => item.key),
   })
+  const group = INVENTORY_GROUPS.find((item) => item.subs.includes(tab)) ?? INVENTORY_GROUPS[0]
+  const [visited, setVisited] = useState<string[]>([tab])
+  if (!visited.includes(tab)) setVisited([...visited, tab])
+  const panelId = (key: string) => `inventory-panel-${key}`
   const screens = Grid.useBreakpoint()
   const isMobile = !screens.md
   const { canWrite, canDelete } = usePermissions()
@@ -372,24 +400,26 @@ export function InventoryPage() {
     <div>
       <PageHeader
         title="Inventaris"
-        subtitle="Aset dan barang milik sekolah beserta kondisi"
+        subtitle={INVENTORY_TAB_META[tab] ?? INVENTORY_TAB_META.items}
         extra={
-          <Space wrap>
-            <Tooltip title="Muat ulang (R)">
-              <Button icon={<SyncOutlined spin={isRefreshing} />} onClick={() => void itemsQuery.refetch()} />
-            </Tooltip>
-            <Tooltip title="Ekspor data barang (CSV)">
-              <Button icon={<DownloadOutlined />} loading={exporting} onClick={handleExport} />
-            </Tooltip>
-            <Tooltip title="Palet shortcut (?)">
-              <Button icon={<QuestionCircleOutlined />} onClick={shortcuts.open} />
-            </Tooltip>
-            {canWrite && tab === 'items' && (
-              <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-                Tambah Barang
-              </Button>
-            )}
-          </Space>
+          tab === 'items' ? (
+            <Space wrap>
+              <Tooltip title="Muat ulang (R)">
+                <Button icon={<SyncOutlined spin={isRefreshing} />} onClick={() => void itemsQuery.refetch()} />
+              </Tooltip>
+              <Tooltip title="Ekspor data barang (CSV)">
+                <Button icon={<DownloadOutlined />} loading={exporting} onClick={handleExport} />
+              </Tooltip>
+              <Tooltip title="Palet shortcut (?)">
+                <Button icon={<QuestionCircleOutlined />} onClick={shortcuts.open} />
+              </Tooltip>
+              {canWrite && (
+                <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+                  Tambah Barang
+                </Button>
+              )}
+            </Space>
+          ) : undefined
         }
       />
 
@@ -397,30 +427,55 @@ export function InventoryPage() {
         variant="underline"
         idPrefix="inventory"
         label="Bagian inventaris"
-        items={[
-          { key: 'items', label: 'Barang' },
-          { key: 'movements', label: 'Riwayat Mutasi' },
-          { key: 'tickets', label: 'Tiket Kerusakan' },
-          { key: 'asset-loans', label: 'Peminjaman Aset' },
-          { key: 'procurement', label: 'Pengadaan' },
-          { key: 'maintenance', label: 'Perawatan' },
-        ]}
-        value={tab}
-        onChange={setTab}
+        items={INVENTORY_GROUPS.map((item) => ({
+          key: item.key,
+          label: item.label,
+          panelId: panelId(item.subs[0]),
+        }))}
+        value={group.key}
+        onChange={(groupKey) => {
+          const target = INVENTORY_GROUPS.find((item) => item.key === groupKey)
+          if (target) setTab(target.subs[0])
+        }}
       />
+      {group.subs.length > 1 && (
+        <TabBar
+          variant="pill"
+          idPrefix={`inventory-${group.key}`}
+          label={`Bagian ${group.label}`}
+          items={group.subs.map((key) => ({
+            key,
+            label: INVENTORY_TAB_ITEMS.find((item) => item.key === key)?.label ?? key,
+            panelId: panelId(key),
+          }))}
+          value={tab}
+          onChange={setTab}
+        />
+      )}
 
-      {tab === 'movements' ? (
-        <MovementsTab active={tab === 'movements'} />
-      ) : tab === 'tickets' ? (
-        <TicketsTab />
-      ) : tab === 'asset-loans' ? (
-        <AssetLoansTab />
-      ) : tab === 'procurement' ? (
-        <ProcurementTab />
-      ) : tab === 'maintenance' ? (
-        <MaintenanceTab />
-      ) : (
-        <>
+      {group.subs.filter((key) => key === tab || visited.includes(key)).map((key) => (
+        <div
+          key={key}
+          role="tabpanel"
+          id={panelId(key)}
+          aria-labelledby={
+            group.subs.length > 1 ? `inventory-${group.key}-tab-${key}` : `inventory-tab-${group.key}`
+          }
+          hidden={key !== tab}
+          tabIndex={0}
+        >
+          {key === 'movements' ? (
+            <MovementsTab active={tab === 'movements'} />
+          ) : key === 'tickets' ? (
+            <TicketsTab />
+          ) : key === 'asset-loans' ? (
+            <AssetLoansTab />
+          ) : key === 'procurement' ? (
+            <ProcurementTab />
+          ) : key === 'maintenance' ? (
+            <MaintenanceTab />
+          ) : (
+            <>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
         <StatChip
           icon={<InboxOutlined />}
@@ -559,8 +614,10 @@ export function InventoryPage() {
         />
         )}
       </Card>
-        </>
-      )}
+            </>
+          )}
+        </div>
+      ))}
 
       <ItemForm
         open={formOpen}

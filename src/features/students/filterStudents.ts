@@ -8,8 +8,15 @@ export type StudentCriteria = Omit<StudentFilters, 'page' | 'pageSize'>
  * Satu sumber pencocokan filter untuk tabel DAN ekspor, supaya
  * "Hasil filter" di modal ekspor benar-benar sama dengan yang tampil.
  */
+// Cache per objek santri: filter daftar mengevaluasi ~1.000 baris pada setiap
+// ketikan (ter-debounce 250 ms), dan teks cari tiap baris tidak berubah selama
+// objeknya sama. WeakMap tidak menahan objek setelah data diganti query baru.
+const searchTextCache = new WeakMap<Student, string>()
+
 export function studentSearchText(s: Student): string {
-  return [
+  const cached = searchTextCache.get(s)
+  if (cached !== undefined) return cached
+  const text = [
     s.name,
     s.registration_code,
     s.nisn,
@@ -23,11 +30,31 @@ export function studentSearchText(s: Student): string {
     .filter(Boolean)
     .join(' ')
     .toLowerCase()
+  searchTextCache.set(s, text)
+  return text
 }
 
-/** Lengkapi objek baris daftar (tanpa photo_url base64) untuk hitungan kelengkapan */
+/**
+ * Lengkapi objek baris daftar (tanpa photo_url base64) untuk hitungan kelengkapan.
+ * Hanya field CompletenessFields yang disalin — dulu `{ ...s }` menyalin ~55
+ * kolom per baris per ketikan.
+ */
 export function completenessOf(s: Student): CompletenessFields {
-  return { ...s, photo_url: s.photo_url ?? (s.has_photo ? '1' : null) }
+  return {
+    photo_url: s.photo_url ?? (s.has_photo ? '1' : null),
+    nisn: s.nisn,
+    nis: s.nis,
+    nik: s.nik,
+    phone: s.phone,
+    address: s.address,
+    birth_place: s.birth_place,
+    birth_date: s.birth_date,
+    religion: s.religion,
+    guardian_name: s.guardian_name,
+    kk_number: s.kk_number,
+    origin_school: s.origin_school,
+    tags: s.tags,
+  }
 }
 
 export function matchesStudentFilters(s: Student, f: StudentCriteria): boolean {

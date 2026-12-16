@@ -71,7 +71,7 @@ export const MODULE_REGISTRY: RbacModuleMeta[] = [
   { key: 'curriculum', label: 'Kurikulum', actions: CRUD },
   { key: 'cbt', label: 'CBT', actions: CRUD },
   { key: 'evaluation', label: 'Evaluasi', actions: CRUD },
-  { key: 'schedules', label: 'Jadwal & Kalender', actions: CRUD },
+  { key: 'schedules', label: 'Jadwal Pelajaran', actions: CRUD },
   { key: 'teaching_load', label: 'Beban Mengajar', actions: [{ key: 'read', label: 'Lihat' }] },
   { key: 'report_cards', label: 'Rapor', actions: CRUD },
   { key: 'library', label: 'Perpustakaan', actions: CRUD },
@@ -90,7 +90,7 @@ export const MODULE_REGISTRY: RbacModuleMeta[] = [
     ],
   },
   // Keuangan & Aset
-  { key: 'finance', label: 'Biaya & Tagihan', actions: CRUD },
+  { key: 'finance', label: 'Keuangan', actions: CRUD },
   { key: 'savings', label: 'Tabungan', actions: CRUD },
   { key: 'inventory', label: 'Inventaris', actions: CRUD },
   // Master Data

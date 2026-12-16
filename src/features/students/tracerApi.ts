@@ -1,5 +1,6 @@
 import { supabase } from '../../lib/supabase'
 import { softDelete } from '../../shared/api/crud'
+import type { SchoolLevel } from '../../shared/utils/schoolLevel'
 import type {
   AlumniProfile,
   AlumniProfileFormValues,
@@ -56,16 +57,31 @@ export async function upsertAlumniProfile(
 
 // ─── Kampanye tracer ────────────────────────────────────────────────────────
 
+const CAMPAIGN_COLUMNS =
+  'id, title, graduation_year, level, questions, token_prefix, token_expires_at, is_published, published_at, deleted_at, created_at'
+const CAMPAIGN_COLUMNS_LEGACY =
+  'id, title, graduation_year, questions, token_prefix, token_expires_at, is_published, published_at, deleted_at, created_at'
+
+function isMissingLevel(error: { code?: string; message?: string } | null | undefined): boolean {
+  if (!error) return false
+  return error.code === '42703' || /column .*level.* does not exist/i.test(error.message ?? '')
+}
+
 export async function fetchTracerCampaigns(): Promise<TracerCampaign[]> {
-  const { data, error } = await supabase
-    .from('tracer_campaigns')
-    .select(
-      'id, title, graduation_year, questions, token_prefix, token_expires_at, is_published, published_at, deleted_at, created_at',
-    )
-    .is('deleted_at', null)
-    .order('graduation_year', { ascending: false })
-  if (error) throw error
-  return (data ?? []) as unknown as TracerCampaign[]
+  const run = (select: string) =>
+    supabase
+      .from('tracer_campaigns')
+      .select(select)
+      .is('deleted_at', null)
+      .order('graduation_year', { ascending: false })
+
+  let result = await run(CAMPAIGN_COLUMNS)
+  if (result.error && isMissingLevel(result.error)) result = await run(CAMPAIGN_COLUMNS_LEGACY)
+  if (result.error) throw result.error
+  return ((result.data ?? []) as unknown as Record<string, unknown>[]).map((row) => ({
+    ...(row as unknown as TracerCampaign),
+    level: (row.level as SchoolLevel | null | undefined) ?? null,
+  }))
 }
 
 /** SHA-256 hex, cermin dari `_tracer_check_token` di DB. */
@@ -99,6 +115,7 @@ export async function generateTracerToken(): Promise<{
 export interface CampaignPayload {
   title: string
   graduation_year: number
+  level: SchoolLevel
   questions: TracerQuestion[]
   expires_at: string
 }
@@ -112,6 +129,7 @@ export async function createTracerCampaign(
     .insert({
       title: payload.title.trim(),
       graduation_year: payload.graduation_year,
+      level: payload.level,
       questions: payload.questions,
       token_hash: token.hash,
       token_prefix: token.prefix,
@@ -119,9 +137,7 @@ export async function createTracerCampaign(
       is_published: true,
       published_at: new Date().toISOString(),
     })
-    .select(
-      'id, title, graduation_year, questions, token_prefix, token_expires_at, is_published, published_at, deleted_at, created_at',
-    )
+    .select(CAMPAIGN_COLUMNS)
     .single()
   if (error) throw error
   return data as unknown as TracerCampaign
@@ -165,8 +181,11 @@ export async function rpcTracerSubmit(
 export function tracerErrorMessage(err: unknown): string {
   const error = err as { code?: string; message?: string } | null
   const message = error?.message ?? ''
+  if (isMissingLevel(error)) {
+    return 'Skema jenjang tracer belum tersedia. Jalankan migrasi 0170_tracer_level.sql.'
+  }
   if (message.includes('duplicate key') || error?.code === '23505') {
-    return 'Angkatan ini sudah punya kampanye tracer yang aktif.'
+    return 'Angkatan dan jenjang ini sudah punya kampanye tracer yang aktif.'
   }
   return message || 'Gagal menyimpan data tracer'
 }

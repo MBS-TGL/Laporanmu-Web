@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { lazy, memo, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   Alert,
   App,
@@ -66,10 +66,28 @@ import type { ReportCardStudent } from '../report-cards/types'
 import { useAttendanceRows, useSaveAttendance, useSyncAttendance } from './hooks'
 import { countWeekdays, summarizeDays } from './api'
 import { exportAttendanceCsv, exportAttendanceXlsx } from './export'
-import { AttendancePage as MachineAttendancePage } from './machines/AttendancePage'
-import { AttendanceSettingsPage } from './settings/AttendanceSettingsPage'
-import { AttendancePage as TeacherAttendancePage } from '../employees/attendance/AttendancePage'
-import { SubjectsTab } from './SubjectsTab'
+// Tab non-aktif (pegawai, mesin, mapel, pengaturan) dimuat saat dibuka — dulu
+// satu chunk /attendance ±50 KB gz membawa semuanya.
+const TeacherAttendancePage = memo(
+  lazy(() =>
+    import('../employees/attendance/AttendancePage').then((m) => ({
+      default: m.AttendancePage,
+    })),
+  ),
+)
+const MachineAttendancePage = memo(
+  lazy(() => import('./machines/AttendancePage').then((m) => ({ default: m.AttendancePage }))),
+)
+const SubjectsTab = memo(
+  lazy(() => import('./SubjectsTab').then((m) => ({ default: m.SubjectsTab }))),
+)
+const AttendanceSettingsPage = memo(
+  lazy(() =>
+    import('./settings/AttendanceSettingsPage').then((m) => ({
+      default: m.AttendanceSettingsPage,
+    })),
+  ),
+)
 import { useUrlTab } from '../../shared/hooks/useUrlTab'
 import {
   MONTH_NAMES,
@@ -160,7 +178,8 @@ function AttendanceSantriTab({ active = true }: { active?: boolean }) {
   const [undoDepth, setUndoDepth] = useState(0)
 
   const pushUndo = () => {
-    undoStack.current.push(JSON.parse(JSON.stringify(drafts)) as Record<string, AttendanceDays>)
+    // structuredClone lebih cepat dari JSON round-trip dan tidak mengubah nilai
+    undoStack.current.push(structuredClone(drafts) as Record<string, AttendanceDays>)
     if (undoStack.current.length > 30) undoStack.current.shift()
     setUndoDepth(undoStack.current.length)
   }
@@ -1871,7 +1890,15 @@ export function AttendancePage() {
                   hidden={!isActive}
                   tabIndex={0}
                 >
-                  {renderTab(key as AttendanceTabKey)}
+                  <Suspense
+                    fallback={
+                      <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}>
+                        <span className="route-spinner" />
+                      </div>
+                    }
+                  >
+                    {renderTab(key as AttendanceTabKey)}
+                  </Suspense>
                 </div>
               )
             })}

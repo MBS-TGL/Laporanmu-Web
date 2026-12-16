@@ -1,14 +1,20 @@
 import { App, Form, Input, Select } from 'antd'
 import { UserOutlined } from '@ant-design/icons'
 import { AppModal } from '../../../shared/components/AppModal'
-import { ALUMNI_STATUS_OPTIONS } from '../tracerTypes'
+import type { SchoolLevel } from '../../../shared/utils/schoolLevel'
+import { ALUMNI_STATUS_META, alumniStatusOptions } from '../tracerTypes'
 import { useSaveAlumniProfile } from '../tracerHooks'
 import type { AlumniProfile, AlumniStatus } from '../tracerTypes'
 
 interface ProfileModalProps {
   open: boolean
   onClose: () => void
-  alum: { id: string; name: string; graduation_year: number | null } | null
+  alum: {
+    id: string
+    name: string
+    graduation_year: number | null
+    level: SchoolLevel | null
+  } | null
   profile: AlumniProfile | null
 }
 
@@ -44,7 +50,12 @@ export function ProfileModal({ open, onClose, alum, profile }: ProfileModalProps
 }
 
 type ProfileFormProps = Omit<ProfileModalProps, 'alum' | 'profile'> & {
-  alum: { id: string; name: string; graduation_year: number | null }
+  alum: {
+    id: string
+    name: string
+    graduation_year: number | null
+    level: SchoolLevel | null
+  }
   profile: AlumniProfile | null
 }
 
@@ -52,7 +63,20 @@ function ProfileForm({ open, onClose, alum, profile }: ProfileFormProps) {
   const { message } = App.useApp()
   const [form] = Form.useForm<FormValues>()
   const save = useSaveAlumniProfile()
-  const status = Form.useWatch('current_status', form) ?? profile?.current_status ?? 'studying'
+  const defaultStatus: AlumniStatus =
+    profile?.current_status ?? (alum.level === 'SMP' ? 'schooling' : 'studying')
+  const status = Form.useWatch('current_status', form) ?? defaultStatus
+  const statusOptions = alumniStatusOptions(alum.level)
+  const optionsWithCurrent =
+    profile && !statusOptions.some((option) => option.value === profile.current_status)
+      ? [
+          ...statusOptions,
+          {
+            value: profile.current_status,
+            label: ALUMNI_STATUS_META[profile.current_status]?.label ?? profile.current_status,
+          },
+        ]
+      : statusOptions
 
   const submit = async () => {
     const values = await form.validateFields()
@@ -76,8 +100,15 @@ function ProfileForm({ open, onClose, alum, profile }: ProfileFormProps) {
   // Label field menyesuaikan status: "Kampus" untuk kuliah, "Usaha" untuk
   // wirausaha — satu form, tanpa cabang komponen.
   const institutionLabel =
-    status === 'studying' ? 'Kampus' : status === 'entrepreneur' ? 'Usaha' : 'Tempat kerja'
-  const programLabel = status === 'studying' ? 'Program studi' : 'Bidang'
+    status === 'studying'
+      ? 'Kampus'
+      : status === 'schooling'
+        ? 'Sekolah lanjutan'
+        : status === 'entrepreneur'
+          ? 'Usaha'
+          : 'Tempat kerja'
+  const programLabel =
+    status === 'studying' ? 'Program studi' : status === 'schooling' ? 'Kelas / jurusan' : 'Bidang'
 
   return (
     <AppModal
@@ -95,7 +126,7 @@ function ProfileForm({ open, onClose, alum, profile }: ProfileFormProps) {
         form={form}
         layout="vertical"
         initialValues={{
-          current_status: profile?.current_status ?? 'studying',
+          current_status: defaultStatus,
           institution: profile?.institution ?? '',
           program: profile?.program ?? '',
           city: profile?.city ?? '',
@@ -109,7 +140,7 @@ function ProfileForm({ open, onClose, alum, profile }: ProfileFormProps) {
           label="Kegiatan sekarang"
           rules={[{ required: true, message: 'Pilih kegiatan' }]}
         >
-          <Select options={ALUMNI_STATUS_OPTIONS} />
+          <Select options={optionsWithCurrent} />
         </Form.Item>
         <div style={{ display: 'grid', gap: 12, gridTemplateColumns: '1fr 1fr' }}>
           <Form.Item name="institution" label={institutionLabel}>

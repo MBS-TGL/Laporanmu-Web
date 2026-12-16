@@ -361,10 +361,10 @@ export function DormsPage() {
     setFormOpen(true)
   }
 
-  const openEdit = (dorm: Dorm) => {
+  const openEdit = useCallback((dorm: Dorm) => {
     setEditing(dorm)
     setFormOpen(true)
-  }
+  }, [])
 
   const handleSubmit = (
     values: DormFormValues,
@@ -402,15 +402,19 @@ export function DormsPage() {
     }
   }
 
-  const handleDelete = (dorm: Dorm) => {
-    deleteMutation.mutate(dorm.id, {
-      onSuccess: () => {
-        message.success('Kamar dihapus — penghuni dikosongkan')
-        if (drawerDorm?.id === dorm.id) setDrawerDorm(null)
-      },
-      onError: (err: Error) => message.error(err.message || 'Gagal menghapus kamar'),
-    })
-  }
+  const deleteDorm = deleteMutation.mutate
+  const handleDelete = useCallback(
+    (dorm: Dorm) => {
+      deleteDorm(dorm.id, {
+        onSuccess: () => {
+          message.success('Kamar dihapus — penghuni dikosongkan')
+          if (drawerDorm?.id === dorm.id) setDrawerDorm(null)
+        },
+        onError: (err: Error) => message.error(err.message || 'Gagal menghapus kamar'),
+      })
+    },
+    [deleteDorm, drawerDorm?.id, message],
+  )
 
   // ------------------------------------------------------------
   // Penempatan santri

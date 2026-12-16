@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Alert,
   App,
@@ -24,7 +24,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import dayjs from 'dayjs'
 import { ShortcutsModal } from '../../../shared/components/ShortcutsModal'
 import { MetricTile } from '../ui'
-import { ActivityChart, TableDistribution } from '../components/OverviewPanels'
+import { TableDistribution } from '../components/OverviewPanels'
 import { AuditRecent } from '../components/AuditRecent'
 import { ActionPanel, type ActionItem } from '../components/ActionPanel'
 import { groupAuditLogs } from '../auditGroups'
@@ -34,6 +34,11 @@ import { useAuditActivity, useAuditLogs, useDetachRefs, useIntegrityIssues, useT
 import { runSyncStats } from '../api'
 import { SystemHealth } from '../components/SystemHealth'
 import { useSetupSteps } from '../components/useSetupSteps'
+
+// recharts hanya untuk panel aktivitas audit — dimuat terpisah dari tab.
+const ActivityChart = lazy(() =>
+  import('../components/ActivityChart').then((m) => ({ default: m.ActivityChart })),
+)
 
 // Pie hanya menampilkan 7 tabel terbesar; sisanya digabung "Lainnya"
 // agar tabel dominan (audit_logs) tidak menenggelamkan slice lain.
@@ -367,13 +372,21 @@ export function OverviewTab({ onNavigateTab, active }: { onNavigateTab: (tab: st
       <Row gutter={[12, 12]} align="top">
         <Col xs={24} lg={12}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <ActivityChart
-              data={activityData}
-              range={range}
-              onRangeChange={setRange}
-              todayActivity={todayActivity}
-              height={isMobile ? 180 : 200}
-            />
+            <Suspense
+              fallback={
+                <div style={{ height: isMobile ? 180 : 200, display: 'grid', placeItems: 'center' }}>
+                  <span className="route-spinner" />
+                </div>
+              }
+            >
+              <ActivityChart
+                data={activityData}
+                range={range}
+                onRangeChange={setRange}
+                todayActivity={todayActivity}
+                height={isMobile ? 180 : 200}
+              />
+            </Suspense>
             {showTriage && (
               <ActionPanel
                 items={actionItems}

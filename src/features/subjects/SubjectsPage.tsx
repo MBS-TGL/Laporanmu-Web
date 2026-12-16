@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Tabs } from 'antd'
 import { PageHeader } from '../../shared/components/PageHeader'
+import { TabBar } from '../../shared/components/TabBar'
 import { TabActionsContext } from '../../shared/components/ActionsSlot'
 import { ShellItem, ShellStagger } from '../../shared/components/ShellMotion'
 import { useUrlTab } from '../../shared/hooks/useUrlTab'
@@ -30,6 +30,8 @@ export function SubjectsPage() {
   const { tab, setTab } = useUrlTab('data', { keys: SUBJECT_TAB_KEYS })
   const meta = SUBJECT_TAB_META[tab] ?? SUBJECT_TAB_META.data
   const [actionsHost, setActionsHost] = useState<HTMLDivElement | null>(null)
+  const [visited, setVisited] = useState<string[]>([tab])
+  if (!visited.includes(tab)) setVisited([...visited, tab])
 
   return (
     <TabActionsContext.Provider value={actionsHost}>
@@ -42,19 +44,36 @@ export function SubjectsPage() {
           />
         </ShellItem>
         <ShellItem>
-          <Tabs
-            activeKey={tab}
+          <TabBar
+            variant="underline"
+            idPrefix="subjects"
+            label="Bagian mata pelajaran"
+            items={SUBJECT_TAB_ITEMS.map((item) => ({
+              key: item.key,
+              label: item.label,
+              panelId: `subjects-panel-${item.key}`,
+            }))}
+            value={tab}
             onChange={setTab}
-            items={SUBJECT_TAB_ITEMS.map((t) => ({
-              ...t,
-              children:
-                t.key === 'curriculum' ? (
+          />
+          {SUBJECT_TAB_ITEMS.filter((item) => item.key === tab || visited.includes(item.key)).map(
+            (item) => (
+              <div
+                key={item.key}
+                role="tabpanel"
+                id={`subjects-panel-${item.key}`}
+                aria-labelledby={`subjects-tab-${item.key}`}
+                hidden={item.key !== tab}
+                tabIndex={0}
+              >
+                {item.key === 'curriculum' ? (
                   <CurriculumTab active={tab === 'curriculum'} />
                 ) : (
                   <DataTab active={tab === 'data'} />
-                ),
-            }))}
-          />
+                )}
+              </div>
+            ),
+          )}
         </ShellItem>
       </ShellStagger>
     </TabActionsContext.Provider>

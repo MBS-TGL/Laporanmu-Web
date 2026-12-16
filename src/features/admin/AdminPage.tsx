@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Empty } from 'antd'
 import { useUrlTab } from '../../shared/hooks/useUrlTab'
@@ -145,7 +145,15 @@ export function AdminPage() {
                           hidden={!isSubActive}
                           tabIndex={0}
                         >
-                          {sub.render({ active: isSubActive, onNavigateTab: setTab })}
+                          <Suspense
+                            fallback={
+                              <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}>
+                                <span className="route-spinner" />
+                              </div>
+                            }
+                          >
+                            {sub.render({ active: isSubActive, onNavigateTab: setTab })}
+                          </Suspense>
                         </div>
                       )
                     })}

@@ -1,17 +1,28 @@
-import { useEffect, useState } from 'react'
+import { memo, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useUrlTab } from '../../shared/hooks/useUrlTab'
 import { ShellItem, ShellStagger } from '../../shared/components/ShellMotion'
 import { PageHeader } from '../../shared/components/PageHeader'
 import { TabActionsContext } from '../../shared/components/ActionsSlot'
 import { TabBar } from '../../shared/components/TabBar'
-import { RaporTab } from './tabs/RaporTab'
-import { BukuIndukTab, KhsTab, TranscriptTab } from './tabs/DocTabs'
-import { YudisiumTab } from './tabs/YudisiumTab'
-import { DimensionsTab } from './tabs/DimensionsTab'
-import { CocurricularTab } from './tabs/CocurricularTab'
-import { AssessmentSettingsTab } from './tabs/AssessmentSettingsTab'
-import { ActivitiesTab } from './tabs/ActivitiesTab'
+import { RaporTab as RaporTabRaw } from './tabs/RaporTab'
+import { BukuIndukTab as BukuIndukTabRaw, KhsTab as KhsTabRaw, TranscriptTab as TranscriptTabRaw } from './tabs/DocTabs'
+import { YudisiumTab as YudisiumTabRaw } from './tabs/YudisiumTab'
+import { DimensionsTab as DimensionsTabRaw } from './tabs/DimensionsTab'
+import { CocurricularTab as CocurricularTabRaw } from './tabs/CocurricularTab'
+import { AssessmentSettingsTab as AssessmentSettingsTabRaw } from './tabs/AssessmentSettingsTab'
+import { ActivitiesTab as ActivitiesTabRaw } from './tabs/ActivitiesTab'
+
+// Keep-alive tab: memo mencegah panel tersembunyi render ulang.
+const RaporTab = memo(RaporTabRaw)
+const BukuIndukTab = memo(BukuIndukTabRaw)
+const KhsTab = memo(KhsTabRaw)
+const TranscriptTab = memo(TranscriptTabRaw)
+const YudisiumTab = memo(YudisiumTabRaw)
+const DimensionsTab = memo(DimensionsTabRaw)
+const CocurricularTab = memo(CocurricularTabRaw)
+const AssessmentSettingsTab = memo(AssessmentSettingsTabRaw)
+const ActivitiesTab = memo(ActivitiesTabRaw)
 import {
   DOC_GROUPS,
   DOC_TAB_KEYS,

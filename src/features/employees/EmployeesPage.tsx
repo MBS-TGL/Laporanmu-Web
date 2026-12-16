@@ -1,17 +1,27 @@
-import { useMemo, useState } from 'react'
+import { memo, useMemo, useState } from 'react'
 import { PageHeader } from '../../shared/components/PageHeader'
 import { TabActionsContext } from '../../shared/components/ActionsSlot'
 import { ShellItem, ShellStagger } from '../../shared/components/ShellMotion'
 import { TabBar } from '../../shared/components/TabBar'
 import { useUrlTab } from '../../shared/hooks/useUrlTab'
-import { DataTab } from './components/DataTab'
+import { DataTab as DataTabRaw } from './components/DataTab'
 import { useEmployees } from './hooks'
-import { LoadPage } from './LoadPage'
-import { ArchivePage } from './ArchivePage'
-import { HomeroomTab } from './tabs/HomeroomTab'
-import { LeavesTab } from './tabs/LeavesTab'
-import { DocumentsTab } from './tabs/DocumentsTab'
-import { PayrollTab } from './tabs/PayrollTab'
+import { LoadPage as LoadPageRaw } from './LoadPage'
+import { ArchivePage as ArchivePageRaw } from './ArchivePage'
+import { HomeroomTab as HomeroomTabRaw } from './tabs/HomeroomTab'
+import { LeavesTab as LeavesTabRaw } from './tabs/LeavesTab'
+import { DocumentsTab as DocumentsTabRaw } from './tabs/DocumentsTab'
+import { PayrollTab as PayrollTabRaw } from './tabs/PayrollTab'
+
+// Tab yang pernah dibuka tetap ter-mount; memo mencegah panel tersembunyi
+// ikut render ulang saat tab lain dipilih. Semua hanya menerima `active`.
+const DataTab = memo(DataTabRaw)
+const LoadPage = memo(LoadPageRaw)
+const ArchivePage = memo(ArchivePageRaw)
+const HomeroomTab = memo(HomeroomTabRaw)
+const LeavesTab = memo(LeavesTabRaw)
+const DocumentsTab = memo(DocumentsTabRaw)
+const PayrollTab = memo(PayrollTabRaw)
 
 // ─── Shell: satu halaman Pegawai bertab (pola ?tab= — SKILLS.md §Skill 2) ───
 const EMPLOYEE_TAB_ITEMS = [
@@ -20,7 +30,7 @@ const EMPLOYEE_TAB_ITEMS = [
   { key: 'workload', label: 'Beban Mengajar' },
   { key: 'leaves', label: 'Cuti & Izin' },
   { key: 'documents', label: 'Dokumen & Kontrak' },
-  { key: 'payroll', label: 'Payroll' },
+  { key: 'payroll', label: 'Penggajian' },
   { key: 'archive', label: 'Arsip' },
 ]
 
@@ -62,7 +72,7 @@ const EMPLOYEE_TAB_META: Record<string, { title: string; subtitle: (total?: numb
     subtitle: () => 'SK, kontrak, sertifikat, dan tanggal kedaluwarsanya',
   },
   payroll: {
-    title: 'Payroll',
+    title: 'Penggajian',
     subtitle: () => 'Komponen gaji pegawai per periode',
   },
   archive: {

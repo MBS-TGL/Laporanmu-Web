@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { ALUMNI_STATUS_META, ALUMNI_STATUS_OPTIONS, DEFAULT_TRACER_QUESTIONS } from './tracerTypes'
+import {
+  ALUMNI_STATUS_META,
+  ALUMNI_STATUS_OPTIONS,
+  alumniStatusOptions,
+  DEFAULT_TRACER_QUESTIONS,
+  tracerQuestionsForLevel,
+} from './tracerTypes'
 import { tracerErrorMessage } from './tracerApi'
 
 describe('tracerTypes', () => {
   it('status "unknown" tidak ditawarkan sebagai pilihan input', () => {
     const keys = ALUMNI_STATUS_OPTIONS.map((o) => o.value)
     expect(keys).not.toContain('unknown')
-    expect(keys).toEqual(['studying', 'working', 'entrepreneur', 'job_seeking'])
+    expect(keys).toEqual(['studying', 'schooling', 'working', 'entrepreneur', 'job_seeking'])
   })
 
   it('setiap status punya label dan warna', () => {
@@ -14,6 +20,16 @@ describe('tracerTypes', () => {
       expect(value.label.length).toBeGreaterThan(0)
       expect(value.color.length).toBeGreaterThan(0)
     }
+  })
+
+  it('opsi kegiatan mengikuti jenjang', () => {
+    const smp = alumniStatusOptions('SMP').map((o) => o.value)
+    const sma = alumniStatusOptions('SMA').map((o) => o.value)
+    expect(smp).toContain('schooling')
+    expect(smp).not.toContain('studying')
+    expect(sma).toContain('studying')
+    expect(sma).not.toContain('schooling')
+    expect(alumniStatusOptions(undefined).map((o) => o.value)).toContain('schooling')
   })
 })
 
@@ -36,6 +52,19 @@ describe('DEFAULT_TRACER_QUESTIONS', () => {
   it('id pertanyaan unik — duplikat akan saling menimpa jawaban', () => {
     const ids = DEFAULT_TRACER_QUESTIONS.map((q) => q.id)
     expect(new Set(ids).size).toBe(ids.length)
+  })
+
+  it('pertanyaan SMP menawarkan lanjut sekolah, SMA tidak', () => {
+    const smpKeys = tracerQuestionsForLevel('SMP')
+      .find((q) => q.id === 'current_status')
+      ?.options?.map((o) => o.key)
+    const smaKeys = tracerQuestionsForLevel('SMA')
+      .find((q) => q.id === 'current_status')
+      ?.options?.map((o) => o.key)
+    expect(smpKeys).toContain('schooling')
+    expect(smpKeys).not.toContain('studying')
+    expect(smaKeys).toContain('studying')
+    expect(smaKeys).not.toContain('schooling')
   })
 })
 

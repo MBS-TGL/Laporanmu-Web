@@ -96,25 +96,30 @@ export function CashTab() {
   const inflow = rows.filter((row) => row.direction === 'in').reduce((sumValue, row) => sumValue + row.amount, 0)
   const outflow = rows.filter((row) => row.direction === 'out').reduce((sumValue, row) => sumValue + row.amount, 0)
 
-  const columns: TableColumnsType<CashSource> = [
-    { title: 'Sumber', dataIndex: 'label', key: 'label' },
-    {
-      title: 'Arah',
-      dataIndex: 'direction',
-      key: 'direction',
-      width: 110,
-      render: (value: CashSource['direction']) =>
-        value === 'in' ? <Tag color="green">Masuk</Tag> : <Tag color="red">Keluar</Tag>,
-    },
-    {
-      title: 'Nominal',
-      dataIndex: 'amount',
-      key: 'amount',
-      width: 170,
-      align: 'right',
-      render: (value: number) => <span style={{ fontVariantNumeric: 'tabular-nums' }}>{formatRupiah(value)}</span>,
-    },
-  ]
+  const columns: TableColumnsType<CashSource> = useMemo(
+    () => [
+      { title: 'Sumber', dataIndex: 'label', key: 'label' },
+      {
+        title: 'Arah',
+        dataIndex: 'direction',
+        key: 'direction',
+        width: 110,
+        render: (value: CashSource['direction']) =>
+          value === 'in' ? <Tag color="green">Masuk</Tag> : <Tag color="red">Keluar</Tag>,
+      },
+      {
+        title: 'Nominal',
+        dataIndex: 'amount',
+        key: 'amount',
+        width: 170,
+        align: 'right',
+        render: (value: number) => (
+          <span style={{ fontVariantNumeric: 'tabular-nums' }}>{formatRupiah(value)}</span>
+        ),
+      },
+    ],
+    [],
+  )
 
   return (
     <Card styles={{ body: { padding: 16 } }}>

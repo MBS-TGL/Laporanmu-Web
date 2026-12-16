@@ -1,20 +1,26 @@
 import { useState } from 'react'
-import { App, DatePicker, Form, Input, InputNumber, Typography } from 'antd'
+import { App, DatePicker, Form, Input, InputNumber, Select, Typography } from 'antd'
 import { LinkOutlined } from '@ant-design/icons'
 import dayjs from 'dayjs'
 import { AppModal } from '../../../shared/components/AppModal'
-import { DEFAULT_TRACER_QUESTIONS, type TracerCampaign } from '../tracerTypes'
+import {
+  SCHOOL_LEVEL_OPTIONS,
+  type SchoolLevel,
+} from '../../../shared/utils/schoolLevel'
+import { tracerQuestionsForLevel, type TracerCampaign } from '../tracerTypes'
 import { tracerErrorMessage } from '../tracerApi'
 import { useCreateTracerCampaign } from '../tracerHooks'
 
 interface CampaignModalProps {
   open: boolean
   onClose: () => void
+  defaultLevel?: SchoolLevel
 }
 
 interface FormValues {
   title: string
   graduation_year: number
+  level: SchoolLevel
   expires_at: dayjs.Dayjs
 }
 
@@ -25,13 +31,14 @@ interface FormValues {
  * yang sudah dibuat — begitu satu kampanye selesai, form di-remount bersih
  * tanpa perlu `setState` di dalam effect.
  */
-export function CampaignModal({ open, onClose }: CampaignModalProps) {
+export function CampaignModal({ open, onClose, defaultLevel }: CampaignModalProps) {
   const [createdCount, setCreatedCount] = useState(0)
   return (
     <CampaignForm
       key={createdCount}
       open={open}
       onClose={onClose}
+      defaultLevel={defaultLevel}
       onCreated={() => setCreatedCount((n) => n + 1)}
     />
   )
@@ -39,11 +46,13 @@ export function CampaignModal({ open, onClose }: CampaignModalProps) {
 
 type CampaignFormProps = CampaignModalProps & { onCreated: () => void }
 
-function CampaignForm({ open, onClose, onCreated }: CampaignFormProps) {
+function CampaignForm({ open, onClose, defaultLevel, onCreated }: CampaignFormProps) {
   const { message } = App.useApp()
   const [form] = Form.useForm<FormValues>()
   const create = useCreateTracerCampaign()
   const [created, setCreated] = useState<{ campaign: TracerCampaign; token: string } | null>(null)
+  const level = Form.useWatch('level', form) ?? defaultLevel ?? 'SMA'
+  const questions = tracerQuestionsForLevel(level)
 
   const close = () => {
     if (created) onCreated()
@@ -56,7 +65,8 @@ function CampaignForm({ open, onClose, onCreated }: CampaignFormProps) {
       const result = await create.mutateAsync({
         title: values.title.trim(),
         graduation_year: values.graduation_year,
-        questions: DEFAULT_TRACER_QUESTIONS,
+        level: values.level,
+        questions,
         expires_at: values.expires_at.endOf('day').toISOString(),
       })
       setCreated(result)
@@ -88,7 +98,7 @@ function CampaignForm({ open, onClose, onCreated }: CampaignFormProps) {
       title={created ? 'Kampanye siap' : 'Kampanye Tracer Baru'}
       subtitle={
         created
-          ? 'Bagikan tautan ini ke alumni angkatan tersebut.'
+          ? `Bagikan tautan ini ke alumni ${created.campaign.level ?? 'semua jenjang'} angkatan ${created.campaign.graduation_year}.`
           : 'Alumni mengisi lewat tautan publik dengan kode registrasi mereka.'
       }
       icon={<LinkOutlined />}
@@ -119,6 +129,7 @@ function CampaignForm({ open, onClose, onCreated }: CampaignFormProps) {
           initialValues={{
             title: 'Tracer Alumni',
             graduation_year: dayjs().year(),
+            level: defaultLevel ?? 'SMA',
             expires_at: dayjs().add(3, 'month'),
           }}
         >
@@ -128,6 +139,14 @@ function CampaignForm({ open, onClose, onCreated }: CampaignFormProps) {
             rules={[{ required: true, message: 'Nama kampanye wajib diisi' }]}
           >
             <Input placeholder="Tracer Alumni 2026" maxLength={80} />
+          </Form.Item>
+          <Form.Item
+            name="level"
+            label="Jenjang"
+            rules={[{ required: true, message: 'Jenjang wajib dipilih' }]}
+            extra="Kampanye hanya menerima alumni dari jenjang ini pada angkatan tersebut."
+          >
+            <Select options={SCHOOL_LEVEL_OPTIONS} placeholder="Pilih jenjang" />
           </Form.Item>
           <Form.Item
             name="graduation_year"
@@ -151,8 +170,8 @@ function CampaignForm({ open, onClose, onCreated }: CampaignFormProps) {
             <DatePicker style={{ width: '100%' }} format="DD MMM YYYY" />
           </Form.Item>
           <Typography.Text type="secondary" style={{ fontSize: 12.5 }}>
-            Angket memakai {DEFAULT_TRACER_QUESTIONS.length} pertanyaan baku: kegiatan sekarang,
-            kampus/tempat kerja, program, kota, WhatsApp, dan pesan.
+            Angket memakai {questions.length} pertanyaan baku untuk jenjang {level}: kegiatan
+            sekarang, sekolah/kampus/tempat kerja, program, kota, WhatsApp, dan pesan.
           </Typography.Text>
         </Form>
       )}

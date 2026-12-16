@@ -18,12 +18,12 @@ import {
 } from '@ant-design/icons'
 import Papa from 'papaparse'
 import { useSearchParams } from 'react-router-dom'
-import { PageHeader } from '../../shared/components/PageHeader'
+import { useTabActions } from '../../shared/components/ActionsSlot'
 import { useAcademicYearsBrief } from '../classes/hooks'
 import { useClassSubjectsBrief, useClassStudents, useSemesterScoresForClass } from './hooks'
 import type { AssessmentStudent } from './types'
 
-export function LegerPage() {
+export function LegerPage({ active }: { active: boolean }) {
   const { token } = theme.useToken()
   const screens = Grid.useBreakpoint()
   const isMobile = !screens.md
@@ -239,25 +239,21 @@ export function LegerPage() {
     },
   ]
 
-  const selectedClassName =
-    classOptions.find((c) => c.value === effectiveClassId)?.label ?? 'Pilih Kelas'
+  const actions = useTabActions(
+    active,
+    <Space wrap>
+      <Tooltip title="Ekspor leger (CSV)">
+        <Button icon={<DownloadOutlined />} onClick={handleExportCsv} disabled={rows.length === 0} />
+      </Tooltip>
+      <Tooltip title="Cetak leger">
+        <Button icon={<PrinterOutlined />} onClick={() => window.print()} disabled={rows.length === 0} />
+      </Tooltip>
+    </Space>,
+  )
 
   return (
     <div>
-      <PageHeader
-        title="Leger Nilai"
-        subtitle={`Nilai seluruh mapel kelas ${selectedClassName}, semester ${selectedSemester}`}
-        extra={
-          <Space wrap>
-            <Tooltip title="Ekspor leger (CSV)">
-              <Button icon={<DownloadOutlined />} onClick={handleExportCsv} disabled={rows.length === 0} />
-            </Tooltip>
-            <Tooltip title="Cetak leger">
-              <Button icon={<PrinterOutlined />} onClick={() => window.print()} disabled={rows.length === 0} />
-            </Tooltip>
-          </Space>
-        }
-      />
+      {actions}
 
       <Card style={{ marginBottom: 14 }}>
         <Space wrap size="middle">

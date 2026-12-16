@@ -6,6 +6,8 @@ import { supabase } from '../../lib/supabase'
 export interface AcademicYearOption {
   id: string
   name: string
+  semester?: string | null
+  start_date?: string | null
   is_active: boolean | null
   is_locked: boolean | null
 }
@@ -21,7 +23,7 @@ export function useAcademicYearOptions() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('academic_years')
-        .select('id, name, is_active, is_locked')
+        .select('id, name, semester, start_date, is_active, is_locked')
         .is('deleted_at', null)
         .order('name', { ascending: false })
       if (error) throw error

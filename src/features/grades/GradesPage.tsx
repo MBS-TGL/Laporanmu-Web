@@ -8,7 +8,6 @@ import {
   Select,
   Space,
   Table,
-  Tabs,
   Tag,
   Tooltip,
   theme,
@@ -19,10 +18,11 @@ import {
   EditOutlined,
   SearchOutlined,
   SettingOutlined,
-  TableOutlined,
 } from '@ant-design/icons'
 import { Link } from 'react-router-dom'
 import { PageHeader } from '../../shared/components/PageHeader'
+import { TabBar } from '../../shared/components/TabBar'
+import { TabActionsContext, useTabActions } from '../../shared/components/ActionsSlot'
 import { ShellItem, ShellStagger } from '../../shared/components/ShellMotion'
 import { StatChip } from '../../shared/components/StatChip'
 import { useAcademicYearsBrief } from '../classes/hooks'
@@ -35,7 +35,7 @@ import { LegerPage } from './LegerPage'
 import { useUrlTab } from '../../shared/hooks/useUrlTab'
 import { CardList, CardRow } from '../../shared/components/CardList'
 
-function GradesTab({ onNavigateTab }: { onNavigateTab: (tab: string) => void }) {
+function GradesTab({ active }: { active: boolean }) {
   const screens = Grid.useBreakpoint()
   const isMobile = !screens.md
   const { token } = theme.useToken()
@@ -165,35 +165,33 @@ function GradesTab({ onNavigateTab }: { onNavigateTab: (tab: string) => void }) 
   const currentYearName =
     yearsQuery.data?.find((y) => y.id === effectiveYearId)?.name ?? '—'
 
+  const actions = useTabActions(
+    active,
+    <Space wrap>
+      <Select
+        style={{ width: 170 }}
+        value={effectiveYearId}
+        onChange={setSelectedYearId}
+        loading={yearsQuery.isPending}
+        options={(yearsQuery.data ?? []).map((y) => ({
+          value: y.id,
+          label: `${y.name}${y.is_active ? ' (Aktif)' : ''}`,
+        }))}
+      />
+      {canWrite && (
+        <Button
+          icon={<SettingOutlined />}
+          onClick={() => setConfigOpen(true)}
+        >
+          Bobot Nilai
+        </Button>
+      )}
+    </Space>,
+  )
+
   return (
     <div>
-      <PageHeader
-        title="Nilai & Leger"
-        subtitle="Nilai formatif, sumatif, PTS, dan PAS per mata pelajaran"
-        extra={
-          <Space wrap>
-            <Select
-              style={{ width: 170 }}
-              value={effectiveYearId}
-              onChange={setSelectedYearId}
-              loading={yearsQuery.isPending}
-              options={(yearsQuery.data ?? []).map((y) => ({
-                value: y.id,
-                label: `${y.name}${y.is_active ? ' (Aktif)' : ''}`,
-              }))}
-            />
-            <Button icon={<TableOutlined />} onClick={() => onNavigateTab('ledger')}>Leger Nilai</Button>
-            {canWrite && (
-              <Button
-                icon={<SettingOutlined />}
-                onClick={() => setConfigOpen(true)}
-              >
-                Bobot Nilai
-              </Button>
-            )}
-          </Space>
-        }
-      />
+      {actions}
 
       {/* Info bobot aktif */}
       <div
@@ -343,22 +341,69 @@ const GRADE_TAB_ITEMS = [
   { key: 'ledger', label: 'Leger' },
 ]
 
+const GRADE_TAB_META: Record<string, { title: string; subtitle: string }> = {
+  scores: {
+    title: 'Nilai & Leger',
+    subtitle: 'Nilai formatif, sumatif, PTS, dan PAS per mata pelajaran',
+  },
+  ledger: {
+    title: 'Leger Nilai',
+    subtitle: 'Nilai seluruh mapel per kelas dan peringkat santri',
+  },
+}
+
 /** Halaman Penilaian: input nilai per kelas-mapel dan leger dalam satu route (?tab=). */
 export function GradesPage() {
-  const { tab, setTab } = useUrlTab('scores', { legacy: { nilai: 'scores', leger: 'ledger' } })
+  const { tab, setTab } = useUrlTab('scores', {
+    keys: GRADE_TAB_ITEMS.map((t) => t.key),
+    legacy: { nilai: 'scores', leger: 'ledger' },
+  })
+  const meta = GRADE_TAB_META[tab] ?? GRADE_TAB_META.scores
+  const [actionsHost, setActionsHost] = useState<HTMLDivElement | null>(null)
+  const [visitedTabs, setVisitedTabs] = useState<string[]>([tab])
+  if (!visitedTabs.includes(tab)) setVisitedTabs([...visitedTabs, tab])
 
   return (
-    <ShellStagger>
-      <ShellItem>
-        <Tabs
-          activeKey={tab}
-          onChange={setTab}
-          items={GRADE_TAB_ITEMS.map((t) => ({
-            ...t,
-            children: t.key === 'ledger' ? <LegerPage /> : <GradesTab onNavigateTab={setTab} />,
-          }))}
-        />
-      </ShellItem>
-    </ShellStagger>
+    <TabActionsContext.Provider value={actionsHost}>
+      <ShellStagger>
+        <ShellItem>
+          <PageHeader
+            title={meta.title}
+            subtitle={meta.subtitle}
+            extra={<div ref={setActionsHost} style={{ display: 'flex', alignItems: 'center' }} />}
+          />
+        </ShellItem>
+        <ShellItem>
+          <TabBar
+            variant="underline"
+            idPrefix="grades"
+            label="Bagian nilai"
+            items={GRADE_TAB_ITEMS.map((t) => ({
+              key: t.key,
+              label: t.label,
+              panelId: `grades-panel-${t.key}`,
+            }))}
+            value={tab}
+            onChange={setTab}
+          />
+          {GRADE_TAB_ITEMS.filter((t) => t.key === tab || visitedTabs.includes(t.key)).map((t) => (
+            <div
+              key={t.key}
+              role="tabpanel"
+              id={`grades-panel-${t.key}`}
+              aria-labelledby={`grades-tab-${t.key}`}
+              hidden={t.key !== tab}
+              tabIndex={0}
+            >
+              {t.key === 'ledger' ? (
+                <LegerPage active={tab === 'ledger'} />
+              ) : (
+                <GradesTab active={tab === 'scores'} />
+              )}
+            </div>
+          ))}
+        </ShellItem>
+      </ShellStagger>
+    </TabActionsContext.Provider>
   )
 }

@@ -310,7 +310,7 @@ export function PayrollTab() {
       {!selectedRun ? (
         <Empty
           image={Empty.PRESENTED_IMAGE_SIMPLE}
-          description="Belum ada periode payroll. Buat periode dulu."
+          description="Belum ada periode penggajian. Buat periode dulu."
         />
       ) : isMobile ? (
         <CardList
@@ -366,7 +366,7 @@ export function PayrollTab() {
       )}
 
       <AppModal
-        title="Periode Payroll Baru"
+        title="Periode Penggajian Baru"
         subtitle="Satu periode per tanggal mulai. Tidak bisa duplikat."
         icon={<PlusOutlined />}
         open={runOpen}

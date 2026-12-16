@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import {
   Alert,
   App,
@@ -62,7 +62,10 @@ import { ImportModal } from './components/ImportModal'
 import { ExportModal } from './components/ExportModal'
 import { PermitRecapTab } from './components/PermitRecapTab'
 import { WaReminder } from './components/WaReminder'
-import { PermitInsights } from './components/PermitInsights'
+// Recharts (~91 KB gz) baru diunduh saat panel wawasan dibuka.
+const PermitInsights = lazy(() =>
+  import('./components/PermitInsights').then((m) => ({ default: m.PermitInsights })),
+)
 import type { LeavePermit, PermitFormValues, PermitStudentBrief } from './types'
 
 export function PermitPage() {
@@ -461,7 +464,17 @@ export function PermitPage() {
         onToggleMonth={() => setDateRange(dateRange ? null : [dayjs().startOf('month'), dayjs()])}
       />
 
-      {insightsOpen && <PermitInsights permits={permits} />}
+      {insightsOpen && (
+        <Suspense
+          fallback={
+            <div style={{ display: 'flex', justifyContent: 'center', padding: 32 }}>
+              <span className="route-spinner" />
+            </div>
+          }
+        >
+          <PermitInsights permits={permits} />
+        </Suspense>
+      )}
 
       {stats.overdue > 0 && statusFilter !== 'overdue' && (
         <Alert

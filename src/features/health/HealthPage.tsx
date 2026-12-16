@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import {
   Alert,
   App,
@@ -68,7 +68,6 @@ import { computeMedicineUsage, countTodayVisits, filterHealthLogs } from './stat
 import type { HealthPeriod, HealthLog, HealthFormValues, HealthMedicine, HealthMedicineFormValues, HealthStatus } from './types'
 import { HealthForm } from './components/HealthForm'
 import { MedicineForm } from './components/MedicineForm'
-import { HealthInsights } from './components/HealthInsights'
 import { DetailDrawer } from './components/DetailDrawer'
 import { ExportModal } from './components/ExportModal'
 import { ImportModal } from './components/ImportModal'
@@ -76,16 +75,17 @@ import { MedicineModal } from './components/MedicineModal'
 import { RestockModal } from './components/RestockModal'
 import { MedicineHistoryModal } from './components/MedicineHistoryModal'
 
+// Recharts (~91 KB gz) dimuat saat panel wawasan tampil, bukan saat halaman.
+const HealthInsights = lazy(() =>
+  import('./components/HealthInsights').then((m) => ({ default: m.HealthInsights })),
+)
+
 type TabKey = 'rekam' | 'observasi' | 'stok'
 
-/**
- * Dua tingkat: layanan kesehatan vs logistik obat. "Stok Obat" adalah
- * inventaris, bukan rekam layanan, jadi tidak sejajar dengan Rekam/Observasi
- * (docs/UI-PATTERN.md §1a). Key `?tab=` tetap key sub.
- */
-const HEALTH_GROUPS: { key: string; label: string; subs: TabKey[] }[] = [
-  { key: 'service', label: 'Layanan', subs: ['rekam', 'observasi'] },
-  { key: 'medicine', label: 'Obat', subs: ['stok'] },
+const HEALTH_TAB_ITEMS: { key: TabKey; label: string; subtitle: string }[] = [
+  { key: 'rekam', label: 'Rekam Medis', subtitle: 'Rekam medis kunjungan santri' },
+  { key: 'observasi', label: 'Observasi', subtitle: 'Santri yang sedang diobservasi di UKS atau asrama' },
+  { key: 'stok', label: 'Stok Obat', subtitle: 'Stok obat, mutasi, dan peringatan batas minimum' },
 ]
 
 export function HealthPage() {
@@ -106,8 +106,7 @@ export function HealthPage() {
   const statusFilter = healthView.status
   const classFilter = healthView.className || 'all'
   const tab = healthView.tab
-  const activeGroup =
-    HEALTH_GROUPS.find((group) => group.subs.includes(tab)) ?? HEALTH_GROUPS[0]
+  const tabMeta = HEALTH_TAB_ITEMS.find((item) => item.key === tab) ?? HEALTH_TAB_ITEMS[0]
   // Tab dan filter ditulis bersama: setSearchParams menangkap searchParams dari
   // render saat handler dibuat, jadi dua panggilan berurutan saling menimpa.
   const setTab = (next: TabKey) => setHealthView({ tab: next })
@@ -554,7 +553,7 @@ export function HealthPage() {
     <div>
       <PageHeader
         title="Kesehatan"
-        subtitle="Rekam medis, observasi, dan stok obat"
+        subtitle={tabMeta.subtitle}
         extra={
           <Space wrap>
             <Dropdown
@@ -617,6 +616,15 @@ export function HealthPage() {
         }
       />
 
+      <TabBar
+        variant="underline"
+        idPrefix="health"
+        label="Bagian kesehatan"
+        items={HEALTH_TAB_ITEMS.map((item) => ({ key: item.key, label: item.label }))}
+        value={tab}
+        onChange={(key) => setTab(key as TabKey)}
+      />
+
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
         <StatChip
           icon={<FileTextOutlined />}
@@ -660,6 +668,13 @@ export function HealthPage() {
         />
       </div>
 
+      <Suspense
+        fallback={
+          <div style={{ display: 'flex', justifyContent: 'center', padding: 32 }}>
+            <span className="route-spinner" />
+          </div>
+        }
+      >
       <HealthInsights
         logs={logs}
         medicines={medicines}
@@ -672,39 +687,12 @@ export function HealthPage() {
           setHealthView({ className, tab: 'rekam' })
         }}
       />
+      </Suspense>
 
-      <TabBar
-        variant="underline"
-        idPrefix="health"
-        label="Bagian kesehatan"
-        items={HEALTH_GROUPS.map((group) => ({
-          key: group.key,
-          label: group.label,
-        }))}
-        value={activeGroup.key}
-        onChange={(groupKey) => {
-          const target = HEALTH_GROUPS.find((group) => group.key === groupKey)
-          if (target) setTab(target.subs[0])
-        }}
-      />
-      {activeGroup.subs.length > 1 && (
-        <TabBar
-          variant="pill"
-          idPrefix={`health-${activeGroup.key}`}
-          label={`Bagian ${activeGroup.label}`}
-          items={[
-            { key: 'rekam', label: 'Rekam Medis' },
-            { key: 'observasi', label: 'Observasi' },
-          ].filter((item) => activeGroup.subs.includes(item.key as TabKey))}
-          value={tab}
-          onChange={(key) => setTab(key as TabKey)}
-        />
-      )}
       <Tabs
         activeKey={tab}
         onChange={(k) => setTab(k as TabKey)}
-        // Bar tab AntD disembunyikan: navigasi dua tingkat dirender TabBar di
-        // atas, supaya tidak ada dua baris underline yang tampak sederajat.
+        // Bar tab AntD disembunyikan: navigasi dirender TabBar di atas.
         renderTabBar={() => <></>}
         items={[
           {

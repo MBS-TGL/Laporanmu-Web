@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
-import { Tabs } from 'antd'
 import { useSearchParams } from 'react-router-dom'
 import { usePermissions } from '../../shared/hooks/useProfile'
+import { TabBar } from '../../shared/components/TabBar'
 import { useKaihHabits, useKaihItems } from './hooks'
 import { KAIH_HABITS } from './kaih'
 import { KaihRecapTab } from './components/KaihRecapTab'
@@ -12,6 +12,12 @@ import type { KaihRecapRow } from './api'
 
 const SUB_KEYS = ['rekap', 'input', 'master'] as const
 type SubKey = (typeof SUB_KEYS)[number]
+
+const SUB_ITEMS: { key: SubKey; label: string }[] = [
+  { key: 'rekap', label: 'Rekap' },
+  { key: 'input', label: 'Input Harian' },
+  { key: 'master', label: 'Master' },
+]
 
 function useSubTab(): [SubKey, (key: string) => void] {
   const [params, setParams] = useSearchParams()
@@ -38,6 +44,8 @@ export function MutabaahTab() {
 
   const [detail, setDetail] = useState<KaihRecapRow | null>(null)
   const [detailRange, setDetailRange] = useState({ from: '', to: '' })
+  const [visited, setVisited] = useState<SubKey[]>([sub])
+  if (!visited.includes(sub)) setVisited([...visited, sub])
 
   const habits = useMemo(
     () => (habitsQuery.data && habitsQuery.data.length > 0 ? habitsQuery.data : KAIH_HABITS),
@@ -47,43 +55,48 @@ export function MutabaahTab() {
 
   return (
     <div style={{ display: 'grid', gap: 12 }}>
-      <Tabs
-        activeKey={sub}
+      <TabBar
+        variant="pill"
+        idPrefix="mutabaah"
+        label="Bagian 7 KAIH"
+        items={SUB_ITEMS.map((item) => ({
+          key: item.key,
+          label: item.label,
+          panelId: `mutabaah-panel-${item.key}`,
+        }))}
+        value={sub}
         onChange={setSub}
-        items={[
-          {
-            key: 'rekap',
-            label: 'Rekap',
-            children: (
-              <KaihRecapTab
-                active={sub === 'rekap'}
-                onOpenDetail={(row, range) => {
-                  setDetail(row)
-                  setDetailRange(range)
-                }}
-              />
-            ),
-          },
-          {
-            key: 'input',
-            label: 'Input Harian',
-            children: (
-              <KaihInputTab
-                active={sub === 'input'}
-                habits={habits}
-                items={items}
-                loading={habitsQuery.isPending || itemsQuery.isPending}
-                disabled={!canWrite}
-              />
-            ),
-          },
-          {
-            key: 'master',
-            label: 'Master',
-            children: <KaihMasterTab habits={habits} canWrite={canWrite} />,
-          },
-        ]}
       />
+      {SUB_ITEMS.filter((item) => item.key === sub || visited.includes(item.key)).map((item) => (
+        <div
+          key={item.key}
+          role="tabpanel"
+          id={`mutabaah-panel-${item.key}`}
+          aria-labelledby={`mutabaah-tab-${item.key}`}
+          hidden={item.key !== sub}
+          tabIndex={0}
+        >
+          {item.key === 'rekap' ? (
+            <KaihRecapTab
+              active={sub === 'rekap'}
+              onOpenDetail={(row, range) => {
+                setDetail(row)
+                setDetailRange(range)
+              }}
+            />
+          ) : item.key === 'input' ? (
+            <KaihInputTab
+              active={sub === 'input'}
+              habits={habits}
+              items={items}
+              loading={habitsQuery.isPending || itemsQuery.isPending}
+              disabled={!canWrite}
+            />
+          ) : (
+            <KaihMasterTab habits={habits} canWrite={canWrite} />
+          )}
+        </div>
+      ))}
 
       <KaihDetailDrawer
         open={detail !== null}

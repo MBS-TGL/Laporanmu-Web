@@ -28,7 +28,7 @@ export const DOC_GROUPS: { key: string; label: string; subs: DocTabKey[] }[] = [
   { key: 'records', label: 'Buku & Yudisium', subs: ['register', 'clearance'] },
   // Key grup TIDAK boleh sama dengan key sub mana pun: grup ditulis ulang ke
   // sub pertamanya, jadi `?tab=cocurricular` akan tampak seperti nama grup.
-  { key: 'kokurikuler', label: 'Kokurikuler', subs: ['assessment-settings', 'dimensions', 'activities', 'cocurricular'] },
+  { key: 'kokurikuler', label: 'Kokurikuler', subs: ['dimensions', 'activities', 'cocurricular', 'assessment-settings'] },
 ]
 
 export const DOC_TAB_KEYS: readonly DocTabKey[] = DOC_GROUPS.flatMap((group) => group.subs)

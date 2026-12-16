@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { App, type InputRef, type TableProps } from 'antd'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { SearchOutlined } from '@ant-design/icons'
@@ -26,15 +26,8 @@ import { useHeaderMenu } from './components/HeaderMenu'
 import { StudentModals } from './components/StudentModals'
 import { useStudentPageState } from './components/useStudentPageState'
 import { useStudentActions } from './components/useStudentActions'
-import { ActiveTab } from './tabs/ActiveTab'
-import { AchievementTab } from './tabs/AchievementTab'
-import { ScholarshipTab } from './tabs/ScholarshipTab'
 import { studentShortcuts } from './tabs/StudentShortcuts'
-import { WaliTab } from './tabs/WaliTab'
-import { ArchivePage } from './ArchivePage'
-import { AlumniPage } from './AlumniPage'
-import { TracerPage } from './TracerPage'
-import { PromoteModal } from './PromotePage'
+import { ActiveTab } from './tabs/ActiveTab'
 import {
   STUDENT_GROUPS,
   STUDENT_TAB_ITEMS,
@@ -46,6 +39,32 @@ import { BulkLabelModal } from './components/BulkLabelModal'
 import { useTracerSummary } from './tracerHooks'
 import type { TagMode } from './tags'
 import type { Gender, MissingField, PointMode, Student, WafaMode } from './types'
+
+// Tab non-aktif dimuat saat dibuka. Sebelumnya seluruh tab (arsip, prestasi,
+// beasiswa, wali, alumni, tracer) ikut chunk /students sehingga halaman
+// pertama membawa ±93 KB gz. `ActiveTab` (tab default) sengaja tetap statis:
+// ia tampil langsung dan kontrak props-nya diuji sinkron.
+const AchievementTab = memo(
+  lazy(() => import('./tabs/AchievementTab').then((m) => ({ default: m.AchievementTab }))),
+)
+const ScholarshipTab = memo(
+  lazy(() => import('./tabs/ScholarshipTab').then((m) => ({ default: m.ScholarshipTab }))),
+)
+const WaliTab = memo(lazy(() => import('./tabs/WaliTab').then((m) => ({ default: m.WaliTab }))))
+const ArchivePage = memo(
+  lazy(() => import('./ArchivePage').then((m) => ({ default: m.ArchivePage }))),
+)
+const AlumniPage = memo(lazy(() => import('./AlumniPage').then((m) => ({ default: m.AlumniPage }))))
+const TracerPage = memo(lazy(() => import('./TracerPage').then((m) => ({ default: m.TracerPage }))))
+const PromoteModal = lazy(() => import('./PromotePage').then((m) => ({ default: m.PromoteModal })))
+
+function TabFallback() {
+  return (
+    <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }} aria-label="Memuat">
+      <span className="route-spinner" />
+    </div>
+  )
+}
 
 /** Halaman Santri: aktif / arsip / alumni dalam satu route (?tab=), aksi kenaikan kelas = modal. */
 export function StudentsPage() {
@@ -425,6 +444,7 @@ export function StudentsPage() {
                 hidden={key !== tab}
                 tabIndex={0}
               >
+                <Suspense fallback={<TabFallback />}>
                 {key === 'active' ? (
                   <ActiveTab
                     active={active}
@@ -476,6 +496,7 @@ export function StudentsPage() {
                 ) : (
                   <AlumniPage active={tab === 'alumni'} />
                 )}
+                </Suspense>
               </div>
             ))}
         </ShellItem>
@@ -497,7 +518,11 @@ export function StudentsPage() {
         onApply={applyBulkLabel}
       />
 
-      <PromoteModal open={promoteOpen} onClose={() => setPromoteOpen(false)} />
+      {promoteOpen && (
+        <Suspense fallback={null}>
+          <PromoteModal open={promoteOpen} onClose={() => setPromoteOpen(false)} />
+        </Suspense>
+      )}
     </TabActionsContext.Provider>
   )
 }

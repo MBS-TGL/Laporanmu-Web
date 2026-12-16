@@ -1,6 +1,7 @@
 import { Select } from 'antd'
 import type { CSSProperties } from 'react'
 import type { AcademicYearOption } from '../hooks/useActiveYear'
+import { academicPeriodLabel } from '../utils/academicPeriod'
 
 interface YearSelectProps {
   years: AcademicYearOption[]
@@ -22,7 +23,7 @@ export function YearSelect({ years, value, onChange, placeholder, style }: YearS
       style={{ minWidth: 190, ...style }}
       value={value}
       onChange={(v) => onChange(v ?? undefined)}
-      options={years.map((y) => ({ value: y.id, label: y.name }))}
+      options={years.map((y) => ({ value: y.id, label: academicPeriodLabel(y) }))}
     />
   )
 }

@@ -141,6 +141,30 @@ async function checkMonthlyReportCards(
   }
 }
 
+// Hasil pemeriksaan rapor bulanan mahal (scan seluruh santri aktif + raport).
+// Polling berjalan tiap 5 menit; hasilnya di-cache 15 menit agar pemeriksaan
+// itu tidak mengulang query yang sama tiga kali per kuartal jam.
+let reportCardCache: {
+  key: string
+  value: AppNotification | null
+  at: number
+} | null = null
+
+async function checkMonthlyReportCardsCached(
+  month: number,
+  year: number,
+  label: string,
+): Promise<AppNotification | null> {
+  const key = `${year}-${month}`
+  const now = Date.now()
+  if (reportCardCache && reportCardCache.key === key && now - reportCardCache.at < 15 * 60_000) {
+    return reportCardCache.value
+  }
+  const value = await checkMonthlyReportCards(month, year, label)
+  reportCardCache = { key, value, at: now }
+  return value
+}
+
 export function useNotifications() {
   const [notifications, setNotifications] = useState<AppNotification[]>([])
   const [loading, setLoading] = useState(true) // hanya load pertama
@@ -173,7 +197,7 @@ export function useNotifications() {
       const [reportCardNotif, noClassRes, activeYearsRes, noTeacherRes, violationRes, noPhoneRes, maintenanceDueRes] =
         await Promise.all([
           day <= 14
-            ? checkMonthlyReportCards(prevMonth, prevYear, prevMonthStr)
+            ? checkMonthlyReportCardsCached(prevMonth, prevYear, prevMonthStr)
             : Promise.resolve(null),
           supabase
             .from('students')

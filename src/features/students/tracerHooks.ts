@@ -73,7 +73,12 @@ export function useCreateTracerCampaign() {
         tableName: 'tracer_campaigns',
         recordId: campaign.id,
         // Token tidak dicatat: nilainya sensitif, cukup prefix.
-        newData: { title: campaign.title, graduation_year: campaign.graduation_year, prefix: token.slice(0, 9) },
+        newData: {
+          title: campaign.title,
+          graduation_year: campaign.graduation_year,
+          level: campaign.level,
+          prefix: token.slice(0, 9),
+        },
       })
     },
   })

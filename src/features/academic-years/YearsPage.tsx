@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Tabs } from 'antd'
 import { Navigate, useSearchParams } from 'react-router-dom'
 import { useUrlTab } from '../../shared/hooks/useUrlTab'
 import { PageHeader } from '../../shared/components/PageHeader'
+import { TabBar } from '../../shared/components/TabBar'
 import { ShellItem, ShellStagger } from '../../shared/components/ShellMotion'
 import { TabActionsContext } from '../../shared/components/ActionsSlot'
 import { YearsTab } from './tabs/YearsTab'
@@ -44,8 +44,23 @@ export function YearsPage() {
   const { tab, setTab } = useUrlTab('years', { keys: TAB_ITEMS.map((t) => t.key) })
   const meta = YEARS_TAB_META[tab] ?? YEARS_TAB_META.years
   const [actionsHost, setActionsHost] = useState<HTMLDivElement | null>(null)
+  const [visited, setVisited] = useState<string[]>([tab])
+  if (!visited.includes(tab)) setVisited([...visited, tab])
 
   if (legacyRooms) return <Navigate to="/schedules?tab=rooms" replace />
+
+  const renderTab = (key: string) => {
+    switch (key) {
+      case 'slots':
+        return <SlotsTab active={tab === 'slots'} />
+      case 'calendar':
+        return <CalendarTab active={tab === 'calendar'} />
+      case 'transition':
+        return <TransitionTab active={tab === 'transition'} />
+      default:
+        return <YearsTab active={tab === 'years'} />
+    }
+  }
 
   return (
     <div>
@@ -59,23 +74,32 @@ export function YearsPage() {
             />
           </ShellItem>
           <ShellItem>
-            <Tabs
-              activeKey={tab}
-              onChange={setTab}
-              items={TAB_ITEMS.map((t) => ({
-                ...t,
-                children:
-                  t.key === 'slots' ? (
-                    <SlotsTab active={tab === 'slots'} />
-                  ) : t.key === 'calendar' ? (
-                    <CalendarTab active={tab === 'calendar'} />
-                  ) : t.key === 'transition' ? (
-                    <TransitionTab active={tab === 'transition'} />
-                  ) : (
-                    <YearsTab active={tab === 'years'} />
-                  ),
+            <TabBar
+              variant="underline"
+              idPrefix="academic-years"
+              label="Bagian tahun akademik"
+              items={TAB_ITEMS.map((item) => ({
+                key: item.key,
+                label: item.label,
+                panelId: `academic-years-panel-${item.key}`,
               }))}
+              value={tab}
+              onChange={setTab}
             />
+            {TAB_ITEMS.filter((item) => item.key === tab || visited.includes(item.key)).map(
+              (item) => (
+                <div
+                  key={item.key}
+                  role="tabpanel"
+                  id={`academic-years-panel-${item.key}`}
+                  aria-labelledby={`academic-years-tab-${item.key}`}
+                  hidden={item.key !== tab}
+                  tabIndex={0}
+                >
+                  {renderTab(item.key)}
+                </div>
+              ),
+            )}
           </ShellItem>
         </ShellStagger>
       </TabActionsContext.Provider>
