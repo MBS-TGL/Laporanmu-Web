@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react'
+import { useCallback, useMemo, useRef } from 'react'
 import { Button, Popover, Space, Table, Tag, Tooltip, theme, type TableColumnsType } from 'antd'
 import { FileTextOutlined } from '@ant-design/icons'
 import { summarizeDays } from '../../features/attendance/api'
@@ -117,8 +117,10 @@ export function AttendanceGrid({
     return out
   }, [students, summaries])
 
-  const percentOf = (sum: { H: number }) =>
-    weekdays > 0 ? Math.round((sum.H / weekdays) * 100) : 0
+  const percentOf = useCallback(
+    (sum: { H: number }) => (weekdays > 0 ? Math.round((sum.H / weekdays) * 100) : 0),
+    [weekdays],
+  )
 
   // ─── Navigasi keyboard (panah + tombol status) ────────────────────────────
   const handleGridKeyDown = (e: React.KeyboardEvent) => {
@@ -163,7 +165,7 @@ export function AttendanceGrid({
   }
 
   // ─── Popover isi kolom (header hari) ──────────────────────────────────────
-  const fillColumnContent = (day: number) => (
+  const fillColumnContent = useCallback((day: number) => (
     <div>
       <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 8 }}>
         Isi hari {day} untuk {students.length} anggota
@@ -194,10 +196,13 @@ export function AttendanceGrid({
         </Button>
       </Space>
     </div>
-  )
+  ), [onFillColumn, students.length])
 
   // ─── Kolom ────────────────────────────────────────────────────────────────
-  const columns: TableColumnsType<GridStudent> = [
+  // Di-memo: kolom berisi ~31 header Popover + render sel per hari. Tanpa
+  // memo, setiap render (termasuk tiap ketikan/auto-save sel) menyusun ulang
+  // seluruh model kolom.
+  const columns: TableColumnsType<GridStudent> = useMemo(() => [
     {
       title: 'Nama Anggota',
       key: 'name',
@@ -307,8 +312,10 @@ export function AttendanceGrid({
           const meta = status ? STATUS_META[status] : null
           const isCursor = cursor?.studentId === s.id && cursor?.day === day
           return (
-            <Tooltip title={meta ? meta.label : `Klik isi hari ${day}`}>
+            // `title` native, bukan <Tooltip> per sel: grid 35×31 dulu membuat
+            // ~1.085 komponen Tooltip dan membangun ulang semuanya tiap render.
               <div
+                title={meta ? meta.label : `Klik isi hari ${day}`}
                 onMouseDown={
                   canWrite
                     ? (e) => {
@@ -350,7 +357,6 @@ export function AttendanceGrid({
               >
                 {status || '·'}
               </div>
-            </Tooltip>
           )
         },
       }
@@ -404,7 +410,26 @@ export function AttendanceGrid({
         )
       },
     },
-  ]
+  ], [
+    alertThreshold,
+    canWrite,
+    cursor,
+    daysById,
+    fillColumnContent,
+    month,
+    notesById,
+    onCellMouseDown,
+    onDragPaint,
+    onOpenNote,
+    onOpenStudent,
+    onSetCell,
+    percentOf,
+    summaries,
+    token,
+    todayCol,
+    visibleDays,
+    year,
+  ])
 
   // ─── Footer total per hari ────────────────────────────────────────────────
   let summaryIndex = 0

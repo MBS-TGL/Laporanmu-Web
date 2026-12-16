@@ -47,6 +47,7 @@ export function InsightCharts({ snapshot }: { snapshot: InsightsSnapshot }) {
                 type="monotone"
                 dataKey="pelanggaran"
                 name="Pelanggaran"
+                isAnimationActive={false}
                 stroke="#ef4444"
                 strokeWidth={2}
                 dot={false}
@@ -55,6 +56,7 @@ export function InsightCharts({ snapshot }: { snapshot: InsightsSnapshot }) {
                 type="monotone"
                 dataKey="prestasi"
                 name="Prestasi"
+                isAnimationActive={false}
                 stroke="#22c55e"
                 strokeWidth={2}
                 dot={false}
@@ -75,6 +77,7 @@ export function InsightCharts({ snapshot }: { snapshot: InsightsSnapshot }) {
                   innerRadius={60}
                   outerRadius={90}
                   paddingAngle={2}
+                  isAnimationActive={false}
                 >
                   {snapshot.riskBreakdown.map((b) => (
                     <Cell key={b.label} fill={b.color} />
@@ -102,7 +105,7 @@ export function InsightCharts({ snapshot }: { snapshot: InsightsSnapshot }) {
                 <XAxis type="number" fontSize={11} />
                 <YAxis type="category" dataKey="name" width={48} fontSize={11} />
                 <Tooltip formatter={(value, name) => (name === 'rata' ? [value, 'Rata-rata poin'] : [value, name])} />
-                <Bar dataKey="rata" name="Rata-rata poin" radius={[0, 4, 4, 0]}>
+                <Bar dataKey="rata" name="Rata-rata poin" radius={[0, 4, 4, 0]} isAnimationActive={false}>
                   {snapshot.classSizes.map((c) => (
                     <Cell key={c.name} fill={c.avgPoints < 0 ? '#ef4444' : '#6366f1'} />
                   ))}
@@ -127,7 +130,7 @@ export function InsightCharts({ snapshot }: { snapshot: InsightsSnapshot }) {
                 <XAxis type="number" fontSize={11} allowDecimals={false} />
                 <YAxis type="category" dataKey="name" width={80} fontSize={11} />
                 <Tooltip />
-                <Bar dataKey="negativeStudents" name="Santri poin negatif" fill="#f59e0b" radius={[0, 4, 4, 0]} />
+                <Bar dataKey="negativeStudents" name="Santri poin negatif" fill="#f59e0b" radius={[0, 4, 4, 0]} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
           ) : (

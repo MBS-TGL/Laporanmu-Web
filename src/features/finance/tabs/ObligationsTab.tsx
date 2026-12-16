@@ -177,7 +177,8 @@ export function ObligationsTab({ active }: { active: boolean }) {
     })
   }
 
-  const obligationColumns: ColumnsType<SppObligation> = [
+  const obligationColumns: ColumnsType<SppObligation> = useMemo(() => {
+    const cols: ColumnsType<SppObligation> = [
     { title: 'Santri', render: (_, o) => o.student?.name ?? '-' },
     { title: 'Kelas', width: 140, render: (_, o) => o.student?.class?.name ?? '-' },
     { title: 'Komponen', width: 160, render: (_, o) => o.component?.name ?? '-' },
@@ -222,10 +223,10 @@ export function ObligationsTab({ active }: { active: boolean }) {
       width: 110,
       render: (_, o) => <SppStatusTag status={obligationStatus({ amount: o.amount, paid: o.paid ?? 0 })} />,
     },
-  ]
+    ]
 
-  if (canWrite) {
-    obligationColumns.push({
+    if (canWrite) {
+      cols.push({
       title: '',
       key: 'aksi',
       width: 70,
@@ -249,7 +250,9 @@ export function ObligationsTab({ active }: { active: boolean }) {
         </Popconfirm>
       ),
     })
-  }
+    }
+    return cols
+  }, [canWrite, deleteObligation.isPending, deleteObligation.mutateAsync, message, token.colorSuccess])
 
   const node = (
     <Space size={8} wrap>

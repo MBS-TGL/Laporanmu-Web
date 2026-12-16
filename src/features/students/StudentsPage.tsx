@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { App, type InputRef, type TableProps } from 'antd'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { SearchOutlined } from '@ant-design/icons'
@@ -333,6 +333,20 @@ export function StudentsPage() {
     setSortBy(sortByFromTableChange(s, SORT_PAIRS))
   }
 
+  // Handler stabil: identitas baru tiap render menembus memo StudentColumns.
+  const handleCard = useCallback((s: Student) => setCardStudents([s]), [setCardStudents])
+  const handleTagClick = useCallback((t: string) => setTag(t), [setTag])
+  const handleRetryStats = useCallback(() => void statsQuery.refetch(), [statsQuery])
+  const cardActions = useMemo(
+    () => ({
+      onDetail: openDetail,
+      onCard: handleCard,
+      onEdit: actions.openEdit,
+      onDelete: actions.handleDelete,
+    }),
+    [openDetail, handleCard, actions.openEdit, actions.handleDelete],
+  )
+
   const columns = useStudentColumns({
     privacy,
     photos,
@@ -340,10 +354,10 @@ export function StudentsPage() {
     canWrite,
     canDelete,
     onDetail: openDetail,
-    onCard: (s) => setCardStudents([s]),
+    onCard: handleCard,
     onEdit: actions.openEdit,
     onDelete: actions.handleDelete,
-    onTagClick: (t) => setTag(t),
+    onTagClick: handleTagClick,
     // Kolom Status hanya berguna saat daftar memuat lebih dari satu status;
     // tab ini selalu difilter satu status lewat Segmented di toolbar.
     showStatus: rows.length > 0 && rows.some((r) => r.status !== rows[0].status),
@@ -418,7 +432,7 @@ export function StudentsPage() {
                     stats={statsQuery.data}
                     statsPending={statsQuery.isPending}
                     statsError={statsQuery.isError}
-                    onRetryStats={() => void statsQuery.refetch()}
+                    onRetryStats={handleRetryStats}
                     isRefreshing={isRefreshing}
                     shortcuts={shortcuts}
                     headerMenu={headerMenu}
@@ -447,7 +461,7 @@ export function StudentsPage() {
                     filters={{ search, setSearch, status, setStatus, gender, setGender, classId, setClassId, dormId, setDormId, tag, setTag, sortBy, setSortBy, missing, setMissing, pointMode, setPointMode, wafaMode, setWafaMode, showAdvanced, setShowAdvanced, clearAllFilters, advFilterCount, filterChips, tagOptions }}
                     views={{ view, savedViews, setSaveViewOpen, applyQuery, removeView }}
                     selection={{ selectedIds, setSelectedIds, selectedStudents, selectedIdSet, alreadyPinned, toggleSelectAll, allFilteredSelected }}
-                    actions={{ togglePrivacy: actions.togglePrivacy, toggleGender, togglePointMode, toggleMissing, toggleWafa, handleWorstClass, handleWorstCompleteness, handleRefresh: actions.handleRefresh, handleTableChange, openCreate: actions.openCreate, openImport: actions.openImport, openExport: actions.openExport, bulkArchive: actions.bulkArchive, bulkGeneratePins: actions.bulkGeneratePins, openLabel: () => setLabelOpen(true), cardActions: { onDetail: openDetail, onCard: (s: Student) => setCardStudents([s]), onEdit: actions.openEdit, onDelete: actions.handleDelete } }}
+                    actions={{ togglePrivacy: actions.togglePrivacy, toggleGender, togglePointMode, toggleMissing, toggleWafa, handleWorstClass, handleWorstCompleteness, handleRefresh: actions.handleRefresh, handleTableChange, openCreate: actions.openCreate, openImport: actions.openImport, openExport: actions.openExport, bulkArchive: actions.bulkArchive, bulkGeneratePins: actions.bulkGeneratePins, openLabel: () => setLabelOpen(true), cardActions }}
                   />
                 ) : key === 'archive' ? (
                   <ArchivePage active={tab === 'archive'} />

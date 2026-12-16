@@ -7,6 +7,14 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#4f46e5" />
+    <!-- Font utama: preload supaya teks tidak menunggu CSS selesai diparse. -->
+    <link
+      rel="preload"
+      href="/fonts/plus-jakarta-sans-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <!-- Percepat koneksi pertama ke Supabase (host sesuai VITE_SUPABASE_URL) -->
     <link rel="preconnect" href="https://ieckbzhpjehgwpjgdrwk.supabase.co" crossorigin />
     <link rel="dns-prefetch" href="https://ieckbzhpjehgwpjgdrwk.supabase.co" />

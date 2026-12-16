@@ -135,7 +135,7 @@ export function PermitInsights({ permits }: Props) {
                 <XAxis dataKey="name" fontSize={10.5} tickLine={false} interval={0} angle={-18} textAnchor="end" height={52} />
                 <YAxis allowDecimals={false} fontSize={11} tickLine={false} />
                 <Tooltip cursor={{ fill: 'rgba(99,102,241,0.06)' }} />
-                <Bar dataKey="jumlah" fill="#6366f1" radius={[6, 6, 0, 0]} maxBarSize={42} />
+                <Bar dataKey="jumlah" fill="#6366f1" radius={[6, 6, 0, 0]} maxBarSize={42} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
           )}

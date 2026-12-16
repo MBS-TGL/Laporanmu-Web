@@ -1,7 +1,6 @@
 import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Spin } from 'antd'
-import { fetchStudentById } from './api'
 import { StudentDetailContext } from './useStudentDetail'
 
 // Lazy: DetailDrawer menarik recharts (~370 KB) — jangan ikut graph eager
@@ -24,7 +23,12 @@ export function DetailProvider({ children }: { children: ReactNode }) {
 
   const studentQuery = useQuery({
     queryKey: ['students', 'detail', studentId],
-    queryFn: () => fetchStudentById(studentId!),
+    // Dinamis: `students/api.ts` (~1250 baris) tidak boleh ikut entry chunk
+    // melalui MainLayout → DetailProvider. Baru dimuat saat drawer dibuka.
+    queryFn: async () => {
+      const { fetchStudentById } = await import('./api')
+      return fetchStudentById(studentId!)
+    },
     enabled: !!studentId,
     staleTime: 1000 * 60 * 60, // 1 jam, rincian jarang berubah mendadak
   })

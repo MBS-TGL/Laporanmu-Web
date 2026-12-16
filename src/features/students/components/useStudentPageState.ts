@@ -40,6 +40,9 @@ import type {
 /** Filter terakhir daftar Santri, dipulihkan saat halaman dibuka tanpa query. */
 const STUDENT_VIEW_STORAGE_KEY = 'students_view'
 
+/** Fallback stabil saat data foto belum termuat (lihat `photos` di bawah). */
+const EMPTY_PHOTOS: Record<string, string> = {}
+
 /**
  * State, query, dan memo turunan tab Santri Aktif.
  * Handler UI & mutasi tetap di StudentsPage — hook ini hanya data + turunannya.
@@ -322,7 +325,9 @@ export function useStudentPageState() {
   // A1: Ambil foto on-demand hanya untuk baris yang tampil (hindari payload base64 massal).
   const visibleIds = useMemo(() => paginatedRows.map((r) => r.id), [paginatedRows])
   const photosQuery = useStudentPhotos(visibleIds)
-  const photos = photosQuery.data ?? {}
+  // Identitas stabil: `{}` baru tiap render tadinya mematikan useMemo kolom
+  // tabel (photos ada di deps) sehingga seluruh model kolom dibangun ulang.
+  const photos = photosQuery.data ?? EMPTY_PHOTOS
 
   // Jumlah filter lanjutan aktif — badge di tombol "Lainnya"
   const advFilterCount = useMemo(() => countFilters(view), [view])

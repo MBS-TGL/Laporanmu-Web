@@ -1,17 +1,19 @@
 import { Spin } from 'antd'
-import { AnimatePresence, motion } from 'motion/react'
+import { motion } from 'motion/react'
 import { useLocation, useOutlet } from 'react-router-dom'
 import { useFlag } from '../hooks/useFeatureFlags'
 import { useProfile } from '../hooks/useProfile'
 import { useMaintenanceMessage } from '../hooks/useAppSettings'
-import { routeEnter, routeExit } from '../motion'
+import { routeEnter } from '../motion'
 import { MaintenanceNotice } from './MaintenanceNotice'
 
 // Pintu maintenance: saat flag system.maintenance aktif, semua role
 // kecuali developer dilayar penuh pesan pemeliharaan. Fail-open —
 // kalau query flag gagal, aplikasi tetap terbuka.
-// Sekaligus titik transisi route dashboard: AnimatePresence mode="wait"
-// + key pathname (?tab= tidak ikut — search tidak mengganti key).
+// Sekaligus titik transisi route dashboard: key pathname (?tab= tidak ikut —
+// search tidak mengganti key). Sengaja TANPA AnimatePresence mode="wait":
+// mode itu menahan mount halaman tujuan selama 120 ms animasi keluar,
+// sehingga setiap navigasi terasa lebih lambat.
 export function MaintenanceGate() {
   const maintenance = useFlag('system.maintenance', false)
   const { role, isLoading } = useProfile()
@@ -36,15 +38,12 @@ export function MaintenanceGate() {
   }
 
   return (
-    <AnimatePresence mode="wait" initial={false}>
-      <motion.div
-        key={location.pathname}
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0, transition: routeEnter }}
-        exit={{ opacity: 0, y: -4, transition: routeExit }}
-      >
-        {outlet}
-      </motion.div>
-    </AnimatePresence>
+    <motion.div
+      key={location.pathname}
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0, transition: routeEnter }}
+    >
+      {outlet}
+    </motion.div>
   )
 }

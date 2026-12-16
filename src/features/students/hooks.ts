@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabase'
 import { logAudit } from '../../shared/utils/auditLogger'
 import {
@@ -158,6 +158,9 @@ export function useStudents(filters: StudentFilters, options?: { enabled?: boole
     queryFn: () => fetchStudents(filters),
     enabled: options?.enabled ?? true,
     staleTime: 1000 * 60 * 30, // A7: 30 menit
+    // Saat filter berubah, tabel tetap menampilkan baris lama sampai data
+    // baru siap — tanpa ini tabel berkedip kosong + spinner.
+    placeholderData: keepPreviousData,
   })
 }
 

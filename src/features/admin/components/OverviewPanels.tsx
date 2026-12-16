@@ -64,6 +64,7 @@ export function ActivityChart({ data, range, onRangeChange, todayActivity, heigh
               stroke={token.colorPrimary}
               strokeWidth={2}
               fill="url(#auditGradient)"
+              isAnimationActive={false}
             />
           </AreaChart>
         </ResponsiveContainer>

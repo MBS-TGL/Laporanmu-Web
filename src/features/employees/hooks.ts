@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { logAudit } from '../../shared/utils/auditLogger'
 import {
   createEmployeeCategory,
@@ -56,6 +56,7 @@ export function useEmployees(filters: TeacherFilters) {
   return useQuery({
     queryKey: ['employees', filters],
     queryFn: () => fetchEmployees(filters),
+    placeholderData: keepPreviousData,
   })
 }
 

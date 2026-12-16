@@ -465,6 +465,7 @@ export function DashboardPage() {
                   type="monotone"
                   dataKey="pelanggaran"
                   name="Pelanggaran"
+                  isAnimationActive={false}
                   stroke="#ef4444"
                   strokeWidth={2}
                   dot={false}
@@ -473,6 +474,7 @@ export function DashboardPage() {
                   type="monotone"
                   dataKey="prestasi"
                   name="Prestasi"
+                  isAnimationActive={false}
                   stroke="#22c55e"
                   strokeWidth={2}
                   dot={false}
@@ -489,7 +491,7 @@ export function DashboardPage() {
                 <XAxis dataKey="label" fontSize={11} />
                 <YAxis allowDecimals={false} fontSize={11} />
                 <Tooltip />
-                <Bar dataKey="count" name="Jumlah siswa" fill="#6366f1" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="count" name="Jumlah siswa" fill="#6366f1" radius={[4, 4, 0, 0]} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
           </Card>

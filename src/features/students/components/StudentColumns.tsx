@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Avatar, Tag, Tooltip, Typography, theme, type TableColumnsType } from 'antd'
+import { Avatar, Grid, Tag, Tooltip, Typography, theme, type TableColumnsType } from 'antd'
 import { FallOutlined, ManOutlined, RiseOutlined, WomanOutlined } from '@ant-design/icons'
 import { StatusTag } from '../../../shared/components/StatusTag'
 import { SortIcon } from '../../../shared/components/SortIcon'
@@ -62,6 +62,8 @@ export function useStudentColumns({
   showStatus,
 }: StudentColumnsDeps): TableColumnsType<Student> {
   const { token } = theme.useToken()
+  const screens = Grid.useBreakpoint()
+  const mobile = !screens.md
 
   return useMemo<TableColumnsType<Student>>(
     () => {
@@ -273,12 +275,13 @@ export function useStudentColumns({
               onCard={onCard}
               onEdit={onEdit}
               onDelete={onDelete}
+              mobile={mobile}
             />
           ),
         },
       ]
       return cols
     },
-    [sortBy, privacy, photos, canWrite, canDelete, token, onDetail, onCard, onEdit, onDelete, onTagClick, showStatus],
+    [sortBy, privacy, photos, canWrite, canDelete, token, onDetail, onCard, onEdit, onDelete, onTagClick, showStatus, mobile],
   )
 }

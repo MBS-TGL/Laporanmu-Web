@@ -236,10 +236,10 @@ export function AnalyticsTab() {
                     <YAxis allowDecimals={false} fontSize={11} />
                     <Tooltip />
                     <Legend />
-                    <Bar dataKey="Hadir" stackId="a" fill="#10b981" />
-                    <Bar dataKey="Sakit" stackId="a" fill="#f59e0b" />
-                    <Bar dataKey="Izin" stackId="a" fill="#0ea5e9" />
-                    <Bar dataKey="Alpa" stackId="a" fill="#ef4444" />
+                    <Bar dataKey="Hadir" stackId="a" fill="#10b981" isAnimationActive={false} />
+                    <Bar dataKey="Sakit" stackId="a" fill="#f59e0b" isAnimationActive={false} />
+                    <Bar dataKey="Izin" stackId="a" fill="#0ea5e9" isAnimationActive={false} />
+                    <Bar dataKey="Alpa" stackId="a" fill="#ef4444" isAnimationActive={false} />
                   </BarChart>
                 </ResponsiveContainer>
               )}
@@ -256,8 +256,8 @@ export function AnalyticsTab() {
                     <YAxis allowDecimals={false} fontSize={11} />
                     <Tooltip />
                     <Legend />
-                    <Bar dataKey="Positif" fill="#10b981" />
-                    <Bar dataKey="Negatif" fill="#f43f5e" />
+                    <Bar dataKey="Positif" fill="#10b981" isAnimationActive={false} />
+                    <Bar dataKey="Negatif" fill="#f43f5e" isAnimationActive={false} />
                   </BarChart>
                 </ResponsiveContainer>
               )}

@@ -1,4 +1,5 @@
-import { App, Button, Dropdown, Grid, Space, Tooltip, theme } from 'antd'
+import { memo } from 'react'
+import { App, Button, Dropdown, Space, Tooltip, theme } from 'antd'
 import {
   EditOutlined,
   EyeOutlined,
@@ -20,6 +21,8 @@ interface StudentActionsProps {
   onCard: (s: Student) => void
   onEdit: (s: Student) => void
   onDelete: (id: string) => void
+  /** Breakpoint dihitung SEKALI di induk — dulu Grid.useBreakpoint() per baris. */
+  mobile: boolean
 }
 
 /**
@@ -27,7 +30,7 @@ interface StudentActionsProps {
  * di menu tiga titik. Arsip memakai ikon kotak masuk, bukan tempat sampah,
  * karena datanya bisa dipulihkan dari tab Arsip.
  */
-export function StudentActions({
+export const StudentActions = memo(function StudentActions({
   row,
   canWrite,
   canDelete,
@@ -35,11 +38,11 @@ export function StudentActions({
   onCard,
   onEdit,
   onDelete,
+  mobile,
 }: StudentActionsProps) {
   const { token } = theme.useToken()
   const { modal } = App.useApp()
-  const screens = Grid.useBreakpoint()
-  const isMobile = !screens.md
+  const isMobile = mobile
 
   const confirmArchive = () => {
     modal.confirm({
@@ -125,4 +128,4 @@ export function StudentActions({
       {moreButton}
     </Space>
   )
-}
+})

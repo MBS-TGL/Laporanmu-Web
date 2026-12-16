@@ -71,7 +71,14 @@ export function PublicShell({
           }}
         >
           <Link to="/" style={{ display: 'inline-flex', alignItems: 'center' }}>
-            <img src="/logo-laporanmu.png" alt="Laporanmu" style={{ height: 34, width: 'auto' }} />
+            <img
+              src="/logo-laporanmu.png"
+              alt="Laporanmu"
+              width={142}
+              height={34}
+              decoding="async"
+              style={{ height: 34, width: 'auto' }}
+            />
           </Link>
           <nav
             className="land-nav-links"
@@ -166,7 +173,7 @@ export function PublicShell({
               fontSize: 12.5,
             }}
           >
-            <img src="/logo-icon.png" alt="" width={18} height={18} />
+            <img src="/logo-icon.png" alt="" width={18} height={18} loading="lazy" decoding="async" />
             Laporanmu · {footerLabel}
           </span>
           {!hideFooterLinks && (

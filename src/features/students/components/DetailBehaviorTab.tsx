@@ -105,8 +105,8 @@ export function DetailBehaviorTab({ studentId, reports, reportsPending, points, 
                 formatter={(value, name) => [`${name === 'Positif' ? '+' : '-'}${value}`, name as string]}
                 contentStyle={{ borderRadius: 10, border: '1px solid #e2e8f0', fontSize: 11.5, padding: '6px 10px' }}
               />
-              <Bar dataKey="positif" name="Positif" stackId="p" fill="#10b981" radius={[3, 3, 0, 0]} maxBarSize={26} />
-              <Bar dataKey="negatif" name="Negatif" stackId="p" fill="#ef4444" radius={[3, 3, 0, 0]} maxBarSize={26} />
+              <Bar dataKey="positif" name="Positif" stackId="p" fill="#10b981" radius={[3, 3, 0, 0]} maxBarSize={26} isAnimationActive={false} />
+              <Bar dataKey="negatif" name="Negatif" stackId="p" fill="#ef4444" radius={[3, 3, 0, 0]} maxBarSize={26} isAnimationActive={false} />
             </BarChart>
           </ResponsiveContainer>
         </div>

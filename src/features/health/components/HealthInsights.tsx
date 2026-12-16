@@ -389,7 +389,7 @@ export function HealthInsights({
                         }}
                         contentStyle={{ borderRadius: 8, fontSize: 12.5, border: `1px solid ${token.colorBorderSecondary}` }}
                       />
-                      <Bar dataKey="count" name="Kunjungan" radius={[3, 3, 0, 0]} maxBarSize={range === 14 ? 18 : 10}>
+                      <Bar dataKey="count" name="Kunjungan" radius={[3, 3, 0, 0]} maxBarSize={range === 14 ? 18 : 10} isAnimationActive={false}>
                         {chartData.map((d) => (
                           <Cell
                             key={d.date}
@@ -406,6 +406,7 @@ export function HealthInsights({
                         strokeDasharray="5 3"
                         dot={false}
                         connectNulls
+                        isAnimationActive={false}
                       />
                     </ComposedChart>
                   </ResponsiveContainer>

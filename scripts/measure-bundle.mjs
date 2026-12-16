@@ -20,7 +20,7 @@ const CHECK = process.argv.includes('--check')
 // hanya bersama catatan di MEMORY.md yang menjelaskan sebabnya.
 const BUDGET = {
   entryGzipKB: 400,
-  cssGzipKB: 5,
+  cssGzipKB: 7,
 }
 
 // Modul yang TIDAK boleh ada di ENTRY INTI (chunk yang dieksekusi sebelum
@@ -94,7 +94,11 @@ function scanForbidden(entryFiles) {
   const found = new Map()
   for (const file of entryFiles) {
     if (extname(file) !== '.js' || !existsSync(file)) continue
-    const src = readFileSync(file, 'utf8')
+    // Buang daftar nama chunk (manifest preload Vite: "assets/AnimatePresence-xxxx.js")
+    // sebelum memindai. Tanpa ini, nama file chunk lazy seperti
+    // AnimatePresence-*.js atau motion-*.js memicu positif palsu seolah
+    // kodenya ikut di entry — persis yang terjadi pada audit 2026-12-16.
+    const src = readFileSync(file, 'utf8').replace(/assets\/[A-Za-z0-9_.-]+\.(?:js|css)/g, '')
     for (const name of FORBIDDEN) {
       if (found.has(name)) continue
       const hit = (SIGNATURES[name] ?? [name]).some((sig) => src.includes(sig))

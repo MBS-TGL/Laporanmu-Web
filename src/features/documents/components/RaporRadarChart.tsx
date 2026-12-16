@@ -119,6 +119,7 @@ export function RaporRadarChart({ data, height = 300, isPrint = false }: RaporRa
               fill="#94a3b8"
               fillOpacity={0.12}
               strokeDasharray="4 4"
+              isAnimationActive={false}
             />
             <Radar
               name="Nilai Santri"
@@ -127,6 +128,7 @@ export function RaporRadarChart({ data, height = 300, isPrint = false }: RaporRa
               fill={isPrint ? '#4338ca' : '#4f46e5'}
               fillOpacity={0.35}
               strokeWidth={2}
+              isAnimationActive={false}
             />
             {!isPrint && <Tooltip content={<CustomRadarTooltip />} />}
             <Legend

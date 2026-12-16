@@ -334,14 +334,25 @@ export function DataTab({ active, onNavigateTab }: DataTabProps) {
   // & ringkasan (pewaris channel postgres_changes V1, kini via invalidateQueries)
   const queryClient = useQueryClient()
   useEffect(() => {
-    const channel = supabase
-      .channel('teachers-changes')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'employees' }, () => {
+    // Satu event per baris datang beruntun saat impor/sinkron massal. Dulu
+    // tiap event langsung meng-invalidate daftar pegawai + dashboard (10
+    // query), jadi impor 500 pegawai = ratusan kali refetch. Kini digabung
+    // satu invalidasi per jendela 500 ms.
+    let timer: number | null = null
+    const scheduleInvalidate = () => {
+      if (timer !== null) return
+      timer = window.setTimeout(() => {
+        timer = null
         void queryClient.invalidateQueries({ queryKey: ['employees'] })
         void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
-      })
+      }, 500)
+    }
+    const channel = supabase
+      .channel('teachers-changes')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'employees' }, scheduleInvalidate)
       .subscribe()
     return () => {
+      if (timer !== null) window.clearTimeout(timer)
       void supabase.removeChannel(channel)
     }
   }, [queryClient])
