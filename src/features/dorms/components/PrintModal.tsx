@@ -6,6 +6,7 @@ import dayjs from 'dayjs'
 import { AppModal } from '../../../shared/components/AppModal'
 import { ModalFooter } from '../../../shared/components/ModalFooter'
 import { fetchPlacementsForExport } from '../api'
+import { formatDisplayName } from '../../../shared/utils/displayName'
 import { GENDER_LABEL } from '../meta'
 import { useQuery } from '@tanstack/react-query'
 import type { Dorm, Placement } from '../types'
@@ -28,9 +29,9 @@ function DormRosterPage({ roster, index, total }: { roster: RosterData; index: n
   return (
     <div className="roster-page">
       <div className="roster-title">DAFTAR PENGHUNI ASRAMA</div>
-      <div className="roster-room">{dorm.name}</div>
+      <div className="roster-room">{formatDisplayName(dorm.name)}</div>
       <div className="roster-meta">
-        Musyrif: {dorm.musyrif?.name || '-'}
+        Musyrif: {dorm.musyrif?.name ? formatDisplayName(dorm.musyrif.name) : '-'}
         {dorm.gender ? ` · ${GENDER_LABEL[dorm.gender] ?? dorm.gender}` : ''} · Kapasitas{' '}
         {dorm.capacity} · Penghuni {students.length}
       </div>
@@ -46,7 +47,7 @@ function DormRosterPage({ roster, index, total }: { roster: RosterData; index: n
           {students.map((s, i) => (
             <tr key={s.id}>
               <td>{i + 1}</td>
-              <td>{s.name}</td>
+              <td>{formatDisplayName(s.name)}</td>
               <td>{s.classes?.name ?? '-'}</td>
             </tr>
           ))}
@@ -63,7 +64,7 @@ function DormRosterPage({ roster, index, total }: { roster: RosterData; index: n
         <div>
           <div>Wali Kamar</div>
           <div className="roster-sign-space" />
-          <div>{dorm.musyrif?.name ?? '________________'}</div>
+          <div>{dorm.musyrif?.name ? formatDisplayName(dorm.musyrif.name) : '________________'}</div>
         </div>
         <div>
           <div>Kepala Asrama</div>
@@ -120,7 +121,7 @@ export function PrintModal({ open, onClose, dorms }: PrintModalProps) {
   }, [printing])
 
   const columns: TableColumnsType<RosterData> = [
-    { title: 'Kamar', dataIndex: ['dorm', 'name'], key: 'name' },
+    { title: 'Kamar', dataIndex: ['dorm', 'name'], key: 'name', render: (_, r) => formatDisplayName(r.dorm.name) },
     { title: 'Penghuni', key: 'count', width: 90, render: (_, r) => r.students.length },
     {
       title: 'Okupansi',
@@ -131,7 +132,7 @@ export function PrintModal({ open, onClose, dorms }: PrintModalProps) {
     {
       title: 'Musyrif',
       key: 'musyrif',
-      render: (_, r) => r.dorm.musyrif?.name || '-',
+      render: (_, r) => (r.dorm.musyrif?.name ? formatDisplayName(r.dorm.musyrif.name) : '-'),
     },
   ]
 

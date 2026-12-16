@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react'
 import { Alert, Form, Select, theme } from 'antd'
 import { SwapOutlined, TeamOutlined } from '@ant-design/icons'
 import { AppModal } from '../../../shared/components/AppModal'
+import { formatDisplayName } from '../../../shared/utils/displayName'
 import { useDormRooms, usePlacementOptions } from '../hooks'
 import type { DormRoom, Placement } from '../types'
 
@@ -86,9 +87,9 @@ export function AssignModal({
     () =>
       students.map((s) => ({
         value: s.id,
-        label: `${s.name}${s.classes?.name ? ` · ${s.classes.name}` : ''}${
+        label: `${formatDisplayName(s.name)}${s.classes?.name ? ` · ${s.classes.name}` : ''}${
           s.gender ? ` · ${s.gender}` : ''
-        }${s.dorms?.name ? ` · ${s.dorms.name}` : ''}`,
+        }${s.dorms?.name ? ` · ${formatDisplayName(s.dorms.name)}` : ''}`,
       })),
     [students],
   )
@@ -101,7 +102,7 @@ export function AssignModal({
       const mismatch = !selectedStudents.every((s) => genderMatches(room, s))
       return {
         value: room.id,
-        label: `${room.name} (${room.occupied}/${room.capacity})${
+        label: `${formatDisplayName(room.name)} (${room.occupied}/${room.capacity})${
           remainingRoom > 0 ? ` · sisa ${remainingRoom}` : ' · penuh'
         }`,
         disabled: full || mismatch,
@@ -118,7 +119,7 @@ export function AssignModal({
     if (dormId === '') return `${selectedIds.length} santri akan dikosongkan dari asrama`
     const room = roomById.get(dormId)
     if (!room) return ' '
-    return `${selectedIds.length} santri → ${room.name} (sisa kapasitas ${Math.max(
+    return `${selectedIds.length} santri → ${formatDisplayName(room.name)} (sisa kapasitas ${Math.max(
       0,
       room.capacity - room.occupied,
     )})`

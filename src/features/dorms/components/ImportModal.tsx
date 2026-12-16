@@ -34,6 +34,7 @@ import { ModalFooter } from '../../../shared/components/ModalFooter'
 import { ModalNotice } from '../../../shared/components/ModalNotice'
 import { ModalSection } from '../../../shared/components/ModalSection'
 import { UploadDropzone } from '../../../shared/components/UploadDropzone'
+import { formatDisplayName } from '../../../shared/utils/displayName'
 import { readSheet } from '../../../shared/import/readFile'
 import {
   FIELDS,
@@ -269,7 +270,7 @@ export function ImportModal({ open, onClose, initialSource = 'file' }: ImportMod
       ) : (
         employees.map((t) => (
           <div key={t.id} className="ref-row" style={{ padding: '5px 10px', fontSize: 12.5 }}>
-            {t.name}
+            {formatDisplayName(t.name)}
           </div>
         ))
       )}
@@ -467,7 +468,7 @@ export function ImportModal({ open, onClose, initialSource = 'file' }: ImportMod
 
   const previewColumns = [
     { title: '#', dataIndex: 'row', key: 'row', width: 50 },
-    { title: 'Nama', dataIndex: 'name', key: 'name', render: (v: string) => v || '-' },
+    { title: 'Nama', dataIndex: 'name', key: 'name', render: (v: string) => (v ? formatDisplayName(v) : '-') },
     {
       title: 'Gender',
       dataIndex: 'gender',
@@ -476,7 +477,7 @@ export function ImportModal({ open, onClose, initialSource = 'file' }: ImportMod
       render: (v: ParsedDormRow['gender']) => (v ? (GENDER_LABEL[v] ?? v) : '-'),
     },
     { title: 'Kapasitas', dataIndex: 'capacity', key: 'capacity', width: 90 },
-    { title: 'Musyrif', dataIndex: 'musyrifName', key: 'musyrif', render: (v: string | null) => v ?? '-' },
+    { title: 'Musyrif', dataIndex: 'musyrifName', key: 'musyrif', render: (v: string | null) => (v ? formatDisplayName(v) : '-') },
     { title: 'Status', dataIndex: 'status', key: 'status', width: 90 },
     {
       title: 'Validasi',

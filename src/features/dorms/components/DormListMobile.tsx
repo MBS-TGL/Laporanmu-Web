@@ -1,6 +1,7 @@
 import { Button, Dropdown, Empty, Popconfirm, Progress, Skeleton, Space, Tag, theme } from 'antd'
 import { DeleteOutlined, EditOutlined, MoreOutlined } from '@ant-design/icons'
 import { StatusTag } from '../../../shared/components/StatusTag'
+import { formatDisplayName } from '../../../shared/utils/displayName'
 import { GENDER_COLOR, GENDER_LABEL, STATUS_META, occupancyStroke } from '../meta'
 import type { Dorm, DormGender, DormStatus } from '../types'
 
@@ -8,6 +9,7 @@ interface DormListMobileProps {
   rows: Dorm[]
   loading: boolean
   occupancyMap: Map<string, number>
+  leadersMap: Map<string, { ketua: string[]; mudabbir: string[] }>
   canWrite: boolean
   canDelete: boolean
   hasFilters: boolean
@@ -30,6 +32,7 @@ export function DormListMobile({
   rows,
   loading,
   occupancyMap,
+  leadersMap,
   canWrite,
   canDelete,
   hasFilters,
@@ -65,6 +68,12 @@ export function DormListMobile({
         const pct = row.capacity > 0 ? Math.min(100, Math.round((occupied / row.capacity) * 100)) : 0
         const over = occupied > row.capacity
         const autoFull = row.status === 'active' && row.capacity > 0 && occupied >= row.capacity
+        const leaders = leadersMap.get(row.id)
+        const leaderParts: string[] = []
+        if (leaders?.ketua.length)
+          leaderParts.push(`Ketua: ${leaders.ketua.map((n) => formatDisplayName(n)).join(', ')}`)
+        if (leaders?.mudabbir.length)
+          leaderParts.push(`Mudabbir: ${leaders.mudabbir.map((n) => formatDisplayName(n)).join(', ')}`)
 
         const moreItems = [
           ...(canWrite
@@ -93,7 +102,7 @@ export function DormListMobile({
                     onClick={() => onDetail(row)}
                     style={{ padding: 0, height: 'auto', fontWeight: 600, fontSize: 14 }}
                   >
-                    {row.name}
+                    {formatDisplayName(row.name)}
                   </Button>
                   {row.gender && (
                     <StatusTag color={GENDER_COLOR[row.gender as DormGender]}>
@@ -101,9 +110,19 @@ export function DormListMobile({
                     </StatusTag>
                   )}
                 </div>
+                {(row.building || row.floor) && (
+                  <div style={{ fontSize: 12, color: token.colorTextSecondary }}>
+                    {[row.building, row.floor ? `Lantai ${row.floor}` : null].filter(Boolean).join(' · ')}
+                  </div>
+                )}
                 <div style={{ fontSize: 12, color: token.colorTextSecondary }}>
-                  Musyrif: {row.musyrif?.name ?? '-'}
+                  Musyrif: {row.musyrif?.name ? formatDisplayName(row.musyrif.name) : '-'}
                 </div>
+                {leaderParts.length > 0 && (
+                  <div style={{ fontSize: 12, color: token.colorTextSecondary }}>
+                    Pengurus: {leaderParts.join(' · ')}
+                  </div>
+                )}
               </div>
 
               {canDelete && (
@@ -122,7 +141,7 @@ export function DormListMobile({
                     type="text"
                     danger
                     icon={<DeleteOutlined />}
-                    aria-label={`Hapus kamar ${row.name}`}
+                    aria-label={`Hapus kamar ${formatDisplayName(row.name)}`}
                     style={{ flexShrink: 0, minWidth: 44, height: 44 }}
                   />
                 </Popconfirm>
@@ -132,7 +151,7 @@ export function DormListMobile({
                   <Button
                     type="text"
                     icon={<MoreOutlined />}
-                    aria-label={`Aksi untuk kamar ${row.name}`}
+                    aria-label={`Aksi untuk kamar ${formatDisplayName(row.name)}`}
                     style={{ flexShrink: 0, minWidth: 44, height: 44 }}
                   />
                 </Dropdown>

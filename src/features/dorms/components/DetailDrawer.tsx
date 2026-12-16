@@ -1,12 +1,15 @@
-import { useMemo } from 'react'
-import { Alert, Button, Drawer, Empty, List, Popconfirm, Progress, Space, Tag, Typography, theme } from 'antd'
-import { PlusOutlined, PrinterOutlined, SwapOutlined, UserOutlined, UserDeleteOutlined, WarningOutlined } from '@ant-design/icons'
+import { useMemo, useState } from 'react'
+import { Alert, Button, Drawer, Empty, List, Popconfirm, Progress, Tag, Typography, theme } from 'antd'
+import { PlusOutlined, PrinterOutlined, QrcodeOutlined, SwapOutlined, TeamOutlined, UserOutlined, UserDeleteOutlined, WarningOutlined } from '@ant-design/icons'
 import { useNavigate } from 'react-router-dom'
 import { StatusTag } from '../../../shared/components/StatusTag'
 import { usePermissions } from '../../../shared/hooks/useProfile'
+import { formatDisplayName } from '../../../shared/utils/displayName'
 import { useStudentDetail } from '../../students/useStudentDetail'
-import { GENDER_LABEL } from '../meta'
+import { DORM_ROLE_COLOR, DORM_ROLE_LABEL, GENDER_LABEL } from '../meta'
 import { useDormResidents } from '../hooks'
+import { LeadersModal } from './LeadersModal'
+import { RoomCardModal } from './RoomCardModal'
 import type { Dorm } from '../types'
 
 interface DetailDrawerProps {
@@ -39,8 +42,12 @@ export function DetailDrawer({
   const { token } = theme.useToken()
   const navigate = useNavigate()
   const { open: openStudentDetail } = useStudentDetail()
+  const [leadersOpen, setLeadersOpen] = useState(false)
+  const [cardOpen, setCardOpen] = useState(false)
   const residentsQuery = useDormResidents(dorm?.id ?? null)
   const residents = useMemo(() => residentsQuery.data ?? [], [residentsQuery.data])
+  const ketua = residents.filter((s) => s.dorm_role === 'ketua')
+  const mudabbir = residents.filter((s) => s.dorm_role === 'mudabbir')
 
   const capacity = dorm?.capacity ?? 0
   const over = occupied > capacity
@@ -59,48 +66,68 @@ export function DetailDrawer({
   }, [residents])
 
   return (
+    <>
     <Drawer
       open={!!dorm}
       onClose={onClose}
       size="min(420px, 94vw)"
       title={
         dorm ? (
-          <Space size={8} wrap>
-            <span style={{ fontWeight: 600 }}>{dorm.name}</span>
-            {dorm.gender && <Tag>{GENDER_LABEL[dorm.gender] ?? dorm.gender}</Tag>}
-          </Space>
-        ) : null
-      }
-      extra={
-        <Space size={4}>
-          {onPrint && (
-            <Button size="small" icon={<PrinterOutlined />} onClick={onPrint}>
-              Cetak
-            </Button>
-          )}
-          {canWrite && onEvictAll && occupied > 0 && (
-            <Popconfirm
-              title="Kosongkan kamar ini?"
-              description={`${occupied} penghuni akan dikosongkan dari kamar ini.`}
-              onConfirm={onEvictAll}
-              okText="Kosongkan"
-              cancelText="Batal"
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+            <span
+              style={{
+                fontWeight: 600,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
             >
-              <Button size="small" danger icon={<UserDeleteOutlined />}>
-                Kosongkan
-              </Button>
-            </Popconfirm>
-          )}
-          {canWrite && (
-            <Button type="primary" size="small" icon={<PlusOutlined />} onClick={onFill}>
-              Isi Santri
-            </Button>
-          )}
-        </Space>
+              {formatDisplayName(dorm.name)}
+            </span>
+            {dorm.gender && (
+              <Tag style={{ marginInlineEnd: 0, flexShrink: 0 }}>
+                {GENDER_LABEL[dorm.gender] ?? dorm.gender}
+              </Tag>
+            )}
+          </div>
+        ) : null
       }
     >
       {dorm && (
         <>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+            {onPrint && (
+              <Button icon={<PrinterOutlined />} onClick={onPrint}>
+                Cetak
+              </Button>
+            )}
+            {canWrite && onEvictAll && occupied > 0 && (
+              <Popconfirm
+                title="Kosongkan kamar ini?"
+                description={`${occupied} penghuni akan dikosongkan dari kamar ini.`}
+                onConfirm={onEvictAll}
+                okText="Kosongkan"
+                cancelText="Batal"
+              >
+                <Button danger icon={<UserDeleteOutlined />}>
+                  Kosongkan
+                </Button>
+              </Popconfirm>
+            )}
+            <Button
+              icon={<QrcodeOutlined />}
+              onClick={() => setCardOpen(true)}
+              style={{ marginLeft: 'auto' }}
+            >
+              Kartu
+            </Button>
+            {canWrite && (
+              <Button type="primary" icon={<PlusOutlined />} onClick={onFill}>
+                Isi Santri
+              </Button>
+            )}
+          </div>
+
           <div
             style={{
               display: 'flex',
@@ -115,6 +142,8 @@ export function DetailDrawer({
             <div style={{ flex: 1 }}>
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                 Okupansi
+                {(dorm.building || dorm.floor) &&
+                  ` · ${[dorm.building, dorm.floor ? `Lantai ${dorm.floor}` : null].filter(Boolean).join(' · ')}`}
               </Typography.Text>
               <div style={{ fontWeight: 700, fontSize: 18, lineHeight: 1.2 }}>
                 {occupied}
@@ -164,7 +193,7 @@ export function DetailDrawer({
               Musyrif:
             </Typography.Text>
             <Typography.Text strong style={{ fontSize: 13 }}>
-              {dorm.musyrif?.name || '-'}
+              {dorm.musyrif?.name ? formatDisplayName(dorm.musyrif.name) : '-'}
             </Typography.Text>
           </div>
 
@@ -182,6 +211,45 @@ export function DetailDrawer({
               </div>
             </div>
           )}
+
+          <div
+            style={{
+              padding: '10px 14px',
+              borderRadius: 12,
+              border: `1px solid ${token.colorBorderSecondary}`,
+              marginBottom: 12,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <Typography.Text type="secondary" style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <TeamOutlined />
+                Pengurus kamar
+              </Typography.Text>
+              {canWrite && residents.length > 0 && (
+                <Button type="link" size="small" style={{ padding: 0 }} onClick={() => setLeadersOpen(true)}>
+                  Atur
+                </Button>
+              )}
+            </div>
+            {ketua.length === 0 && mudabbir.length === 0 ? (
+              <Typography.Text type="secondary" style={{ fontSize: 12.5 }}>
+                Belum diatur.
+              </Typography.Text>
+            ) : (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                {ketua.map((s) => (
+                  <Tag key={s.id} color={DORM_ROLE_COLOR.ketua} style={{ marginInlineEnd: 0 }}>
+                    {DORM_ROLE_LABEL.ketua}: {formatDisplayName(s.name)}
+                  </Tag>
+                ))}
+                {mudabbir.map((s) => (
+                  <Tag key={s.id} color={DORM_ROLE_COLOR.mudabbir} style={{ marginInlineEnd: 0 }}>
+                    {DORM_ROLE_LABEL.mudabbir}: {formatDisplayName(s.name)}
+                  </Tag>
+                ))}
+              </div>
+            )}
+          </div>
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <Typography.Text strong style={{ fontSize: 13 }}>
@@ -234,12 +302,22 @@ export function DetailDrawer({
                 }
               >
                 <div>
-                  <Typography.Link
-                    style={{ fontWeight: 500, fontSize: 13.5 }}
-                    onClick={() => openStudentDetail(s.id)}
-                  >
-                    {s.name}
-                  </Typography.Link>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <Typography.Link
+                      style={{ fontWeight: 500, fontSize: 13.5 }}
+                      onClick={() => openStudentDetail(s.id)}
+                    >
+                      {formatDisplayName(s.name)}
+                    </Typography.Link>
+                    {s.dorm_role && (
+                      <Tag
+                        color={DORM_ROLE_COLOR[s.dorm_role]}
+                        style={{ marginInlineEnd: 0, fontSize: 11, lineHeight: '18px', paddingInline: 6 }}
+                      >
+                        {DORM_ROLE_LABEL[s.dorm_role]}
+                      </Tag>
+                    )}
+                  </div>
                   <div style={{ fontSize: 12, color: '#64748b' }}>
                     {s.classes?.name ?? '-'}
                     {s.gender && ` · ${GENDER_LABEL[s.gender] ?? s.gender}`}
@@ -251,5 +329,19 @@ export function DetailDrawer({
         </>
       )}
     </Drawer>
+    <LeadersModal
+      open={leadersOpen}
+      dorm={dorm}
+      residents={residents}
+      onClose={() => setLeadersOpen(false)}
+    />
+    <RoomCardModal
+      open={cardOpen}
+      dorm={dorm}
+      occupied={occupied}
+      residents={residents}
+      onClose={() => setCardOpen(false)}
+    />
+    </>
   )
 }

@@ -32,7 +32,7 @@ const RELATIONS =
  * migration 0058); isi foto diambil per-kebutuhan lewat `fetchStudentPhotos`.
  */
 const STUDENT_COLUMNS =
-  'id, registration_code, nisn, nis, nik, name, gender, status, total_points, class_id, dorm_id, phone, tags, wafa_level, wafa_level_updated_at, guardian_name, guardian_relation, birth_place, birth_date, religion, address, nickname, kk_number, child_status, child_number, siblings_count, home_phone, origin_school, origin_graduation_year, admitted_at, uniform_size, graduated_at, graduation_year, last_class_id, previous_class_id, promoted_at, promotion_batch_id, deleted_at, created_at, updated_at'
+  'id, registration_code, nisn, nis, nik, name, gender, status, total_points, class_id, dorm_id, dorm_role, phone, tags, wafa_level, wafa_level_updated_at, guardian_name, guardian_relation, birth_place, birth_date, religion, address, nickname, kk_number, child_status, child_number, siblings_count, home_phone, origin_school, origin_graduation_year, admitted_at, uniform_size, graduated_at, graduation_year, last_class_id, previous_class_id, promoted_at, promotion_batch_id, deleted_at, created_at, updated_at'
 
 /** Rincian satu siswa (drawer, mutasi) — perlu `photo_url` penuh. `*` tidak lagi
  * memasukkan PIN karena kolom itu sudah dipindah ke `student_pins` (0066). */

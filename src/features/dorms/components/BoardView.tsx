@@ -10,6 +10,7 @@ import {
   WarningOutlined,
 } from '@ant-design/icons'
 import { StatusTag } from '../../../shared/components/StatusTag'
+import { formatDisplayName } from '../../../shared/utils/displayName'
 import { GENDER_COLOR, GENDER_LABEL, occupancyStroke, STATUS_META } from '../meta'
 import type { Dorm } from '../types'
 
@@ -68,7 +69,7 @@ const DormCard = memo(function DormCard({
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
         <Typography.Text strong ellipsis style={{ flex: 1, fontSize: 14 }}>
-          {dorm.name}
+          {formatDisplayName(dorm.name)}
         </Typography.Text>
         {dorm.gender && (
           <StatusTag color={GENDER_COLOR[dorm.gender]}>{GENDER_LABEL[dorm.gender]}</StatusTag>
@@ -104,7 +105,7 @@ const DormCard = memo(function DormCard({
         <Tooltip title="Musyrif">
           <Typography.Text type="secondary" ellipsis style={{ fontSize: 12, flex: 1, minWidth: 0 }}>
             <UserOutlined style={{ marginInlineEnd: 4 }} />
-            {dorm.musyrif?.name || '—'}
+            {dorm.musyrif?.name ? formatDisplayName(dorm.musyrif.name) : '—'}
           </Typography.Text>
         </Tooltip>
       </div>

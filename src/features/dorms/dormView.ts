@@ -3,8 +3,14 @@ import type { UrlViewCodec } from '../../shared/view/useUrlView'
 
 export type DormViewMode = 'table' | 'board'
 
-/** Tab halaman asrama: daftar kamar atau penempatan santri. */
-export type DormTab = 'rooms' | 'penempatan'
+/** Tab halaman asrama. */
+export type DormTab = 'rooms' | 'penempatan' | 'inspeksi' | 'piket' | 'riwayat'
+
+const DORM_TABS: DormTab[] = ['rooms', 'penempatan', 'inspeksi', 'piket', 'riwayat']
+
+function parseTab(value: string | null): DormTab {
+  return DORM_TABS.includes(value as DormTab) ? (value as DormTab) : 'rooms'
+}
 
 /** Bentuk filter Dorm di URL. `search` wajib ada: kontrak useUrlView. */
 export interface DormView {
@@ -40,7 +46,7 @@ export const DORM_CODEC: UrlViewCodec<DormView> = {
     musyrif: params.get('musyrif') ?? '',
     penuh: params.get('penuh') === '1',
     tersedia: params.get('tersedia') === '1',
-    tab: params.get('tab') === 'penempatan' ? 'penempatan' : 'rooms',
+    tab: parseTab(params.get('tab')),
   }),
   serialize: (view, prev) => {
     const next = new URLSearchParams(prev)

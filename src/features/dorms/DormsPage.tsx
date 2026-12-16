@@ -17,6 +17,7 @@ import {
   Tag,
   Tooltip,
   Typography,
+  theme,
   type InputRef,
   type TableColumnsType,
 } from 'antd'
@@ -28,6 +29,7 @@ import {
   DeleteOutlined,
   DownloadOutlined,
   EditOutlined,
+  EyeOutlined,
   FileExcelOutlined,
   FileTextOutlined,
   ImportOutlined,
@@ -40,6 +42,7 @@ import {
   TableOutlined,
   TeamOutlined,
 } from '@ant-design/icons'
+import { useLocation } from 'react-router-dom'
 import dayjs from 'dayjs'
 import Papa from 'papaparse'
 import { PageHeader } from '../../shared/components/PageHeader'
@@ -47,10 +50,12 @@ import { TabBar } from '../../shared/components/TabBar'
 import { StatusTag } from '../../shared/components/StatusTag'
 import { StatChip } from '../../shared/components/StatChip'
 import { FilterChips, type FilterChip } from '../../shared/components/FilterChips'
-import { ShortcutsModal, Kbd } from '../../shared/components/ShortcutsModal'
+import { ShortcutsModal } from '../../shared/components/ShortcutsModal'
+import { actionMenuLabel } from '../../shared/components/ActionMenu'
 import { usePermissions } from '../../shared/hooks/useProfile'
 import { useShortcuts, type ShortcutItem } from '../../shared/hooks/useShortcuts'
 import { useTablePagination } from '../../shared/hooks/useTablePagination'
+import { formatDisplayName } from '../../shared/utils/displayName'
 import { useUrlView, useSearchField } from '../../shared/view/useUrlView'
 import { DORM_CODEC, DORM_VIEW_PARAMS } from './dormView'
 import {
@@ -65,13 +70,18 @@ import {
   useCreateDorm,
   useDeleteDorm,
   useDormOccupancy,
+  useDormLeaders,
   useDorms,
   useMusyrifBrief,
+  useSetDormRoles,
   useUpdateDorm,
 } from './hooks'
 import { DormForm } from './components/DormForm'
 import { AssignModal } from './components/AssignModal'
 import { DetailDrawer } from './components/DetailDrawer'
+import { TabHistory } from './components/TabHistory'
+import { TabInspections } from './components/TabInspections'
+import { TabPiket } from './components/TabPiket'
 import { TabPlacements } from './components/TabPlacements'
 import { BoardView } from './components/BoardView'
 import { DormListMobile } from './components/DormListMobile'
@@ -87,7 +97,7 @@ import {
   STATUS_META,
   STATUS_OPTIONS,
 } from './meta'
-import type { Dorm, DormFormValues, DormGender, DormStatus } from './types'
+import type { Dorm, DormFormValues, DormGender, DormRole, DormStatus } from './types'
 
 // ------------------------------------------------------------
 // Persistensi mode tampilan (pola versi-key ala Sidebar)
@@ -109,6 +119,7 @@ interface AssignState {
 
 export function DormsPage() {
   const { message } = App.useApp()
+  const { token } = theme.useToken()
   const screens = Grid.useBreakpoint()
   const isMobile = !screens.md
   const { canWrite, canDelete } = usePermissions()
@@ -132,7 +143,17 @@ export function DormsPage() {
   // Tab aktif hidup di URL bersama filter: refresh dan tautan mengembalikan
   // tab yang sama, bukan selalu jatuh ke "Kamar".
   const dormTab = dormView.tab
-  const setDormTab = useCallback((next: string) => setDormView({ tab: next === 'penempatan' ? 'penempatan' : 'rooms' }), [setDormView])
+  const setDormTab = useCallback(
+    (next: string) => {
+      const value = (['rooms', 'penempatan', 'inspeksi', 'piket', 'riwayat'] as const).includes(
+        next as 'rooms',
+      )
+        ? (next as 'rooms' | 'penempatan' | 'inspeksi' | 'piket' | 'riwayat')
+        : 'rooms'
+      setDormView({ tab: value })
+    },
+    [setDormView],
+  )
   // Setter dibungkus useCallback: identitasnya dipakai sebagai dependensi
   // `filterChips` (useMemo), jadi kalau dibuat ulang tiap render, daftar chip
   // dihitung ulang tanpa alasan dan eslint menandai dependensi yang hilang.
@@ -179,18 +200,56 @@ export function DormsPage() {
   const dormsQuery = useDorms()
   const occupancyQuery = useDormOccupancy()
   const musyrifQuery = useMusyrifBrief()
+  const leadersQuery = useDormLeaders()
 
   const createMutation = useCreateDorm()
   const updateMutation = useUpdateDorm()
   const deleteMutation = useDeleteDorm()
   const assignMutation = useAssignStudents()
+  const setRolesMutation = useSetDormRoles()
 
   const occupancyMap = useMemo(
     () => new Map((occupancyQuery.data ?? []).map((o) => [o.dorm_id, o.occupied])),
     [occupancyQuery.data],
   )
 
-  const allDorms = dormsQuery.data ?? []
+  // Pengurus kamar per kamar: ketua & mudabbir bisa lebih dari satu orang.
+  const leadersMap = useMemo(() => {
+    const map = new Map<string, { ketua: string[]; mudabbir: string[] }>()
+    for (const row of leadersQuery.data ?? []) {
+      const entry = map.get(row.dorm_id) ?? { ketua: [], mudabbir: [] }
+      if (row.dorm_role === 'ketua') entry.ketua.push(row.name)
+      else entry.mudabbir.push(row.name)
+      map.set(row.dorm_id, entry)
+    }
+    return map
+  }, [leadersQuery.data])
+
+  const leadersLabel = useCallback(
+    (dormId: string) => {
+      const entry = leadersMap.get(dormId)
+      if (!entry) return ''
+      const parts: string[] = []
+      if (entry.ketua.length > 0) parts.push(`Ketua: ${entry.ketua.join(', ')}`)
+      if (entry.mudabbir.length > 0) parts.push(`Mudabbir: ${entry.mudabbir.join(', ')}`)
+      return parts.join(' · ')
+    },
+    [leadersMap],
+  )
+
+  const allDorms = useMemo(() => dormsQuery.data ?? [], [dormsQuery.data])
+
+  // Deep link dari kartu QR kamar: /dorms?room=<id> membuka drawer detail.
+  const location = useLocation()
+  const roomParam = new URLSearchParams(location.search).get('room')
+  const [handledRoom, setHandledRoom] = useState<string | null>(null)
+  if (roomParam && roomParam !== handledRoom && allDorms.length > 0) {
+    const found = allDorms.find((d) => d.id === roomParam)
+    if (found) {
+      setHandledRoom(roomParam)
+      setDrawerDorm(found)
+    }
+  }
 
   const isFull = (d: Dorm) => d.capacity > 0 && (occupancyMap.get(d.id) ?? 0) >= d.capacity
 
@@ -214,7 +273,14 @@ export function DormsPage() {
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase()
     return allDorms.filter((d) => {
-      if (q && !d.name.toLowerCase().includes(q) && !d.musyrif?.name?.toLowerCase().includes(q))
+      if (
+        q &&
+        !d.name.toLowerCase().includes(q) &&
+        !d.musyrif?.name?.toLowerCase().includes(q) &&
+        !(d.building ?? '').toLowerCase().includes(q) &&
+        !(d.floor ?? '').toLowerCase().includes(q) &&
+        !leadersLabel(d.id).toLowerCase().includes(q)
+      )
         return false
       if (gender && d.gender !== gender) return false
       if (status && d.status !== status) return false
@@ -228,7 +294,7 @@ export function DormsPage() {
       return true
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allDorms, search, gender, status, musyrifId, showPenuhOnly, showTersediaOnly, occupancyMap])
+  }, [allDorms, search, gender, status, musyrifId, showPenuhOnly, showTersediaOnly, occupancyMap, leadersLabel])
 
   const pg = useTablePagination(rows.length, { label: 'kamar' })
 
@@ -258,7 +324,11 @@ export function DormsPage() {
       })
     if (musyrifId) {
       const name = (musyrifQuery.data ?? []).find((t) => t.id === musyrifId)?.name
-      chips.push({ key: 'musyrif', label: `Musyrif: ${name ?? ''}`, onClear: () => setMusyrifId(undefined) })
+      chips.push({
+        key: 'musyrif',
+        label: `Musyrif: ${name ? formatDisplayName(name) : ''}`,
+        onClear: () => setMusyrifId(undefined),
+      })
     }
     if (showPenuhOnly)
       chips.push({ key: 'penuh', label: 'Hanya penuh', onClear: () => setShowPenuhOnly(false) })
@@ -296,13 +366,25 @@ export function DormsPage() {
     setFormOpen(true)
   }
 
-  const handleSubmit = (values: DormFormValues) => {
+  const handleSubmit = (
+    values: DormFormValues,
+    leaderChanges?: { id: string; role: DormRole | null }[],
+  ) => {
     const onError = (err: Error) => message.error(err.message || 'Gagal menyimpan kamar')
     if (editing) {
+      const dormId = editing.id
       updateMutation.mutate(
-        { id: editing.id, values },
+        { id: dormId, values },
         {
-          onSuccess: () => {
+          onSuccess: async () => {
+            if (leaderChanges && leaderChanges.length > 0) {
+              try {
+                await setRolesMutation.mutateAsync({ dormId, changes: leaderChanges })
+              } catch (err) {
+                message.error(err instanceof Error ? err.message : 'Gagal menyimpan pengurus kamar')
+                return
+              }
+            }
             message.success('Kamar diperbarui')
             setFormOpen(false)
           },
@@ -375,6 +457,9 @@ export function DormsPage() {
         capacity: d.capacity,
         occupied,
         musyrifName: d.musyrif?.name ?? null,
+        leaders: leadersLabel(d.id),
+        building: d.building ?? '',
+        floor: d.floor ?? '',
         status: STATUS_META[d.status]?.label ?? d.status,
       }
     })
@@ -389,14 +474,17 @@ export function DormsPage() {
         return
       }
       const csv = Papa.unparse({
-        fields: ['Kamar', 'Gender', 'Kapasitas', 'Terisi', 'Okupansi %', 'Musyrif', 'Status'],
+        fields: ['Kamar', 'Gedung', 'Lantai', 'Gender', 'Kapasitas', 'Terisi', 'Okupansi %', 'Musyrif', 'Pengurus', 'Status'],
         data: exportRows.map((d) => [
           d.name,
+          d.building,
+          d.floor,
           d.gender ?? '',
           d.capacity,
           d.occupied,
           d.capacity > 0 ? Math.round((d.occupied / d.capacity) * 100) : 0,
           d.musyrifName ?? '',
+          d.leaders,
           d.status,
         ]),
       })
@@ -557,16 +645,23 @@ export function DormsPage() {
   // ------------------------------------------------------------
   // Tabel kamar
   // ------------------------------------------------------------
-  const columns: TableColumnsType<Dorm> = [
+  const columns: TableColumnsType<Dorm> = useMemo(() => [
     {
       title: 'Kamar',
       dataIndex: 'name',
       key: 'name',
       sorter: (a, b) => a.name.localeCompare(b.name),
       render: (_, row) => (
-        <Button type="link" style={{ padding: 0, height: 'auto', fontWeight: 600 }} onClick={() => setDrawerDorm(row)}>
-          {row.name}
-        </Button>
+        <div>
+          <Button type="link" style={{ padding: 0, height: 'auto', fontWeight: 600 }} onClick={() => setDrawerDorm(row)}>
+            {formatDisplayName(row.name)}
+          </Button>
+          {(row.building || row.floor) && (
+            <div style={{ fontSize: 12, color: token.colorTextTertiary }}>
+              {[row.building, row.floor ? `Lantai ${row.floor}` : null].filter(Boolean).join(' · ')}
+            </div>
+          )}
+        </div>
       ),
     },
     {
@@ -615,8 +710,21 @@ export function DormsPage() {
       title: 'Musyrif',
       key: 'musyrif',
       sorter: (a, b) => (a.musyrif?.name ?? '').localeCompare(b.musyrif?.name ?? ''),
-      render: (_, row) => row.musyrif?.name || '-',
+      render: (_, row) => (row.musyrif?.name ? formatDisplayName(row.musyrif.name) : '-'),
       responsive: ['lg'],
+    },
+    {
+      title: 'Pengurus',
+      key: 'leaders',
+      responsive: ['lg'],
+      render: (_, row) => {
+        const label = leadersLabel(row.id)
+        return label ? (
+          <Typography.Text style={{ fontSize: 12.5 }}>{formatDisplayName(label)}</Typography.Text>
+        ) : (
+          <Typography.Text type="secondary">-</Typography.Text>
+        )
+      },
     },
     {
       title: 'Status',
@@ -638,32 +746,53 @@ export function DormsPage() {
     {
       title: 'Aksi',
       key: 'actions',
-      width: 90,
-      render: (_, row) =>
-        canWrite || canDelete ? (
-          <Space size="small">
-            {canWrite && <Button type="text" icon={<EditOutlined />} onClick={() => openEdit(row)} />}
-            {canDelete && (
-              <Popconfirm
-                title="Hapus kamar ini?"
-                description={
-                  (occupancyMap.get(row.id) ?? 0) > 0
-                    ? `${occupancyMap.get(row.id)} penghuni akan dikosongkan dari kamar ini.`
-                    : 'Data akan ditandai terhapus (soft delete).'
-                }
-                onConfirm={() => handleDelete(row)}
-                okText="Hapus"
-                cancelText="Batal"
-              >
-                <Button type="text" danger icon={<DeleteOutlined />} />
-              </Popconfirm>
-            )}
-          </Space>
-        ) : (
-          <span style={{ color: '#bbb' }}>—</span>
-        ),
+      width: 120,
+      render: (_, row) => (
+        <Space size="small">
+          <Tooltip title="Lihat detail">
+            <Button
+              type="text"
+              icon={<EyeOutlined />}
+              aria-label={`Lihat detail kamar ${formatDisplayName(row.name)}`}
+              onClick={() => setDrawerDorm(row)}
+            />
+          </Tooltip>
+          {canWrite && (
+            <Tooltip title="Edit kamar">
+              <Button
+                type="text"
+                icon={<EditOutlined />}
+                aria-label={`Edit kamar ${formatDisplayName(row.name)}`}
+                onClick={() => openEdit(row)}
+              />
+            </Tooltip>
+          )}
+          {canDelete && (
+            <Popconfirm
+              title="Hapus kamar ini?"
+              description={
+                (occupancyMap.get(row.id) ?? 0) > 0
+                  ? `${occupancyMap.get(row.id)} penghuni akan dikosongkan dari kamar ini.`
+                  : 'Data akan ditandai terhapus (soft delete).'
+              }
+              onConfirm={() => handleDelete(row)}
+              okText="Hapus"
+              cancelText="Batal"
+            >
+              <Tooltip title="Hapus kamar">
+                <Button
+                  type="text"
+                  danger
+                  icon={<DeleteOutlined />}
+                  aria-label={`Hapus kamar ${formatDisplayName(row.name)}`}
+                />
+              </Tooltip>
+            </Popconfirm>
+          )}
+        </Space>
+      ),
     },
-  ]
+  ], [canDelete, canWrite, handleDelete, leadersLabel, occupancyMap, openEdit, setDrawerDorm, token])
 
   const roomTab = (
     <div>
@@ -718,11 +847,21 @@ export function DormsPage() {
         />
       </Space>
 
-      <Card style={{ marginBottom: 16 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+      <Card>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+            flexWrap: 'wrap',
+            marginBottom: 14,
+            paddingBottom: 14,
+            borderBottom: `1px dashed ${token.colorBorderSecondary}`,
+          }}
+        >
           <Input
             ref={searchRef}
-            placeholder="Cari nama kamar / musyrif"
+            placeholder="Cari kamar / musyrif / pengurus…"
             prefix={<SearchOutlined />}
             allowClear
             value={search}
@@ -730,12 +869,12 @@ export function DormsPage() {
               setSearch(e.target.value)
               pg.setPage(1)
             }}
-            style={{ flex: 1, minWidth: 220 }}
+            style={{ flex: '1 1 160px', minWidth: 150 }}
           />
           <Select
             placeholder="Gender"
             allowClear
-            style={{ minWidth: 140 }}
+            style={{ flex: '1 1 0', minWidth: 110 }}
             value={gender}
             onChange={(v) => {
               setGender(v)
@@ -746,7 +885,7 @@ export function DormsPage() {
           <Select
             placeholder="Status"
             allowClear
-            style={{ minWidth: 140 }}
+            style={{ flex: '1 1 0', minWidth: 110 }}
             value={status}
             onChange={(v) => {
               setStatus(v)
@@ -759,14 +898,14 @@ export function DormsPage() {
             allowClear
             showSearch
             optionFilterProp="label"
-            style={{ minWidth: 170 }}
+            style={{ flex: '1 1 0', minWidth: 110 }}
             value={musyrifId}
             onChange={(v) => {
               setMusyrifId(v)
               pg.setPage(1)
             }}
             loading={musyrifQuery.isLoading}
-            options={(musyrifQuery.data ?? []).map((t) => ({ value: t.id, label: t.name }))}
+            options={(musyrifQuery.data ?? []).map((t) => ({ value: t.id, label: formatDisplayName(t.name) }))}
           />
           <Segmented
             style={{ marginInlineStart: 'auto' }}
@@ -778,50 +917,48 @@ export function DormsPage() {
             ]}
           />
         </div>
-        <FilterChips chips={filterChips} />
-      </Card>
+        <FilterChips chips={filterChips} marginTop={0} />
 
-      {view === 'papan' ? (
-        <BoardView
-          dorms={rows}
-          occupancyMap={occupancyMap}
-          canWrite={canWrite}
-          canDelete={canDelete}
-          loading={dormsQuery.isPending}
-          onOpen={(dorm) => setDrawerDorm(dorm)}
-          onFill={(dorm) => openAssign([], dorm.id)}
-          onEdit={openEdit}
-          onDelete={handleDelete}
-          onEvictAll={handleEvictDorm}
-        />
-      ) : (
-        <Card>
-          {isMobile ? (
-            <>
-              <DormListMobile
-                rows={rows}
-                loading={dormsQuery.isPending}
-                occupancyMap={occupancyMap}
-                canWrite={canWrite}
-                canDelete={canDelete}
-                hasFilters={rows.length !== allDorms.length}
-                onDetail={(dorm) => setDrawerDorm(dorm)}
-                onEdit={openEdit}
-                onDelete={handleDelete}
+        {view === 'papan' ? (
+          <BoardView
+            dorms={rows}
+            occupancyMap={occupancyMap}
+            canWrite={canWrite}
+            canDelete={canDelete}
+            loading={dormsQuery.isPending}
+            onOpen={(dorm) => setDrawerDorm(dorm)}
+            onFill={(dorm) => openAssign([], dorm.id)}
+            onEdit={openEdit}
+            onDelete={handleDelete}
+            onEvictAll={handleEvictDorm}
+          />
+        ) : isMobile ? (
+          <>
+            <DormListMobile
+              rows={rows}
+              loading={dormsQuery.isPending}
+              occupancyMap={occupancyMap}
+              leadersMap={leadersMap}
+              canWrite={canWrite}
+              canDelete={canDelete}
+              hasFilters={rows.length !== allDorms.length}
+              onDetail={(dorm) => setDrawerDorm(dorm)}
+              onEdit={openEdit}
+              onDelete={handleDelete}
+            />
+            {/* Kartu tidak membawa paginasi sendiri. */}
+            {rows.length > pg.pageSize && (
+              <Pagination
+                simple
+                current={pg.page}
+                pageSize={pg.pageSize}
+                total={rows.length}
+                onChange={pg.setPage}
+                style={{ display: 'flex', justifyContent: 'center', marginTop: 14 }}
               />
-              {/* Kartu tidak membawa paginasi sendiri. */}
-              {rows.length > pg.pageSize && (
-                <Pagination
-                  simple
-                  current={pg.page}
-                  pageSize={pg.pageSize}
-                  total={rows.length}
-                  onChange={pg.setPage}
-                  style={{ display: 'flex', justifyContent: 'center', marginTop: 14 }}
-                />
-              )}
-            </>
-          ) : (
+            )}
+          </>
+        ) : (
           <Table<Dorm>
             rowKey="id"
             columns={columns}
@@ -842,9 +979,8 @@ export function DormsPage() {
             pagination={pg.pagination}
             scroll={{ x: true }}
           />
-          )}
-        </Card>
-      )}
+        )}
+      </Card>
     </div>
   )
 
@@ -854,101 +990,57 @@ export function DormsPage() {
         title="Asrama"
         subtitle="Kamar, keterisian, dan penempatan santri"
         extra={
+          dormTab === 'rooms' ? (
           <>
             <Dropdown
               trigger={['click']}
               placement="bottomRight"
-              overlayStyle={{ minWidth: 320 }}
+              overlayStyle={{ minWidth: 280 }}
               menu={{
                 items: [
                   {
-                    key: 'data',
+                    key: 'kamar',
                     type: 'group' as const,
-                    label: 'Data',
+                    label: 'Kamar',
                     children: [
                       {
                         key: 'import',
                         icon: <ImportOutlined />,
                         disabled: !canWrite,
-                        label: (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                            <span>
-                              <div style={{ fontWeight: 600 }}>Import Kamar (CSV)</div>
-                              <div style={{ fontSize: 12, opacity: 0.65 }}>Unggah data kamar dari file CSV</div>
-                            </span>
-                            <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 4 }}>
-                              <Kbd>I</Kbd>
-                            </span>
-                          </div>
-                        ),
+                        label: actionMenuLabel('Impor Kamar', 'Unggah daftar kamar dari CSV', ['I']),
                       },
                       {
                         key: 'export-csv',
                         icon: <FileTextOutlined />,
-                        label: (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                            <span>
-                              <div style={{ fontWeight: 600 }}>Export Kamar (CSV)</div>
-                              <div style={{ fontSize: 12, opacity: 0.65 }}>Sesuai filter kamar aktif</div>
-                            </span>
-                            <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 4 }}>
-                              <Kbd>E</Kbd>
-                            </span>
-                          </div>
-                        ),
+                        label: actionMenuLabel('Ekspor Kamar (CSV)', 'Sesuai filter aktif', ['E']),
                       },
                       {
                         key: 'export-xlsx',
                         icon: <FileExcelOutlined />,
-                        label: (
-                          <div>
-                            <div style={{ fontWeight: 600 }}>Export Kamar (Excel)</div>
-                            <div style={{ fontSize: 12, opacity: 0.65 }}>Spreadsheet .xlsx berformat rapi</div>
-                          </div>
-                        ),
-                      },
-                      {
-                        key: 'export-placements-xlsx',
-                        icon: <FileExcelOutlined />,
-                        label: (
-                          <div>
-                            <div style={{ fontWeight: 600 }}>Export Penempatan Santri</div>
-                            <div style={{ fontSize: 12, opacity: 0.65 }}>Seluruh penempatan santri (Excel)</div>
-                          </div>
-                        ),
+                        label: actionMenuLabel('Ekspor Kamar (Excel)', 'Spreadsheet .xlsx'),
                       },
                     ],
                   },
                   {
-                    key: 'manajemen',
+                    key: 'penempatan',
                     type: 'group' as const,
-                    label: 'Manajemen',
+                    label: 'Penempatan',
                     children: [
+                      {
+                        key: 'export-placements-xlsx',
+                        icon: <FileExcelOutlined />,
+                        label: actionMenuLabel('Ekspor Penempatan', 'Seluruh santri dan kamarnya (Excel)'),
+                      },
                       {
                         key: 'text-place',
                         icon: <EditOutlined />,
                         disabled: !canWrite,
-                        label: (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                            <span>
-                              <div style={{ fontWeight: 600 }}>Penempatan via Teks</div>
-                              <div style={{ fontSize: 12, opacity: 0.65 }}>Tempel daftar kamar &amp; santri</div>
-                            </span>
-                            <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 4 }}>
-                              <Kbd>T</Kbd>
-                            </span>
-                          </div>
-                        ),
+                        label: actionMenuLabel('Penempatan via Teks', 'Tempel daftar kamar dan santri', ['T']),
                       },
                       {
                         key: 'print',
                         icon: <PrinterOutlined />,
-                        label: (
-                          <div>
-                            <div style={{ fontWeight: 600 }}>Cetak Daftar Penghuni</div>
-                            <div style={{ fontSize: 12, opacity: 0.65 }}>Cetak roster seluruh kamar</div>
-                          </div>
-                        ),
+                        label: actionMenuLabel('Cetak Daftar Penghuni', 'Roster semua kamar'),
                       },
                     ],
                   },
@@ -978,6 +1070,7 @@ export function DormsPage() {
               </>
             )}
           </>
+          ) : undefined
         }
       />
 
@@ -988,11 +1081,15 @@ export function DormsPage() {
         items={[
           { key: 'rooms', label: 'Kamar' },
           { key: 'penempatan', label: 'Penempatan Santri' },
+          { key: 'inspeksi', label: 'Inspeksi Kamar' },
+          { key: 'piket', label: 'Piket' },
+          { key: 'riwayat', label: 'Riwayat' },
         ]}
         value={dormTab}
         onChange={setDormTab}
       />
-      {dormTab === 'rooms' ? roomTab : (
+      {dormTab === 'rooms' && roomTab}
+      {dormTab === 'penempatan' && (
         <TabPlacements
           onAssign={(ids) => openAssign(ids)}
           onMoveOne={(id) => openAssign([id])}
@@ -1000,6 +1097,9 @@ export function DormsPage() {
           onOpenTextPlace={() => setTextPlaceOpen(true)}
         />
       )}
+      {dormTab === 'inspeksi' && <TabInspections />}
+      {dormTab === 'piket' && <TabPiket />}
+      {dormTab === 'riwayat' && <TabHistory />}
 
       <DormForm
         open={formOpen}

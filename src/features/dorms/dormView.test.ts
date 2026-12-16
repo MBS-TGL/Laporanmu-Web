@@ -33,6 +33,9 @@ describe('DORM_CODEC', () => {
   // selalu kembali ke Kamar setelah refresh.
   it('membaca tab penempatan dari query', () => {
     expect(DORM_CODEC.parse(new URLSearchParams('tab=penempatan')).tab).toBe('penempatan')
+    expect(DORM_CODEC.parse(new URLSearchParams('tab=inspeksi')).tab).toBe('inspeksi')
+    expect(DORM_CODEC.parse(new URLSearchParams('tab=piket')).tab).toBe('piket')
+    expect(DORM_CODEC.parse(new URLSearchParams('tab=riwayat')).tab).toBe('riwayat')
     expect(DORM_CODEC.parse(new URLSearchParams('tab=sampah')).tab).toBe('rooms')
   })
 

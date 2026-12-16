@@ -1,6 +1,7 @@
 import { Button, Checkbox, Empty, Pagination, Popconfirm, Skeleton, Tag, theme } from 'antd'
 import { MoreOutlined, SwapOutlined } from '@ant-design/icons'
 import type { Key } from 'react'
+import { formatDisplayName } from '../../../shared/utils/displayName'
 import type { Placement } from '../types'
 
 const GENDER_LABEL: Record<string, string> = { L: 'Laki-laki', P: 'Perempuan' }
@@ -84,7 +85,7 @@ export function PlacementsListMobile({
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
               <Checkbox
                 checked={selected.has(row.id)}
-                aria-label={`Pilih santri ${row.name}`}
+                aria-label={`Pilih santri ${formatDisplayName(row.name)}`}
                 onChange={(e) =>
                   onSelectChange(
                     e.target.checked
@@ -104,11 +105,11 @@ export function PlacementsListMobile({
                   whiteSpace: 'nowrap',
                 }}
               >
-                {row.name}
+                {formatDisplayName(row.name)}
               </span>
               {row.dorms?.name ? (
                 <Tag color="green" style={{ marginInlineEnd: 0 }}>
-                  {row.dorms.name}
+                  {formatDisplayName(row.dorms.name)}
                 </Tag>
               ) : (
                 <Tag style={{ marginInlineEnd: 0 }}>Belum ditempatkan</Tag>
@@ -155,7 +156,7 @@ export function PlacementsListMobile({
                     <Button
                       type="text"
                       icon={<MoreOutlined />}
-                      aria-label={`Kosongkan penempatan ${row.name}`}
+                      aria-label={`Kosongkan penempatan ${formatDisplayName(row.name)}`}
                       style={{ minWidth: 44, height: 44 }}
                     />
                   </Popconfirm>

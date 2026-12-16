@@ -69,6 +69,8 @@ export interface Student {
   total_points: number
   class_id: string | null
   dorm_id: string | null
+  /** Peran pengurus kamar (migrasi 0163): hanya berlaku selama punya kamar. */
+  dorm_role?: 'ketua' | 'mudabbir' | null
   phone: string | null
   photo_url: string | null
   /** kolom turunan 0058: `photo_url is not null` — daftar ringan tanpa base64 */

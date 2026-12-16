@@ -1,5 +1,7 @@
 export type DormGender = 'male' | 'female' | 'mixed'
 export type DormStatus = 'active' | 'full' | 'inactive'
+/** Peran pengurus kamar untuk santri penghuni (migrasi 0163). */
+export type DormRole = 'ketua' | 'mudabbir'
 
 export interface Dorm {
   id: string
@@ -8,6 +10,9 @@ export interface Dorm {
   capacity: number
   musyrif_id: string | null
   status: DormStatus
+  /** Gedung dan lantai (opsional, migrasi 0165). */
+  building?: string | null
+  floor?: string | null
   deleted_at: string | null
   created_at?: string
   updated_at?: string
@@ -20,6 +25,8 @@ export interface DormFormValues {
   capacity: number
   musyrif_id?: string
   status: DormStatus
+  building?: string
+  floor?: string
 }
 
 /** Kamar untuk penempatan: brief + okupansi terisi */
@@ -48,6 +55,8 @@ export interface Placement {
   class_id: string | null
   classes?: { name: string } | null
   dorm_id: string | null
+  /** Peran pengurus kamar; hanya berlaku selama punya `dorm_id`. */
+  dorm_role?: DormRole | null
   dorms?: { name: string } | null
 }
 
@@ -129,4 +138,51 @@ export interface DistributeResult {
   preview: DistribPreviewRow[]
   /** Santri yang tidak bisa ditempatkan (kapasitas habis) */
   unplaced: DistribStudent[]
+}
+
+// ------------------------------------------------------------
+// Operasional asrama (migrasi 0165): inspeksi, piket, riwayat
+// ------------------------------------------------------------
+export interface DormInspection {
+  id: string
+  dorm_id: string
+  inspected_at: string
+  cleanliness: number
+  tidiness: number
+  discipline: number
+  note: string
+  inspector_id: string | null
+  inspector_name: string | null
+  created_at: string
+  dorm?: { name: string } | null
+}
+
+export interface DormInspectionValues {
+  dorm_id: string
+  inspected_at: string
+  cleanliness: number
+  tidiness: number
+  discipline: number
+  note: string
+}
+
+export interface DormPiket {
+  id: string
+  dorm_id: string
+  weekday: number
+  student_id: string
+  student?: { name: string } | null
+  dorm?: { name: string } | null
+}
+
+export interface DormHistoryRow {
+  id: string
+  student_id: string
+  from_dorm_id: string | null
+  to_dorm_id: string | null
+  actor_name: string | null
+  created_at: string
+  student?: { name: string } | null
+  from_dorm?: { name: string } | null
+  to_dorm?: { name: string } | null
 }

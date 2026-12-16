@@ -171,7 +171,14 @@ export function DetailInfoTab({ student, isPrivacyMode, gridCols, canEditData, g
       {student.address || student.dorms?.name ? (
         <div style={{ display: 'grid', gridTemplateColumns: gridCols, gap: '16px 24px' }}>
           <InfoRow label="Alamat">{mask(student.address)}</InfoRow>
-          <InfoRow label="Asrama">{student.dorms?.name ?? 'Tanpa asrama'}</InfoRow>
+          <InfoRow label="Asrama">
+            {student.dorms?.name ?? 'Tanpa asrama'}
+            {student.dorm_role === 'ketua'
+              ? ' · Ketua Kamar'
+              : student.dorm_role === 'mudabbir'
+                ? ' · Mudabbir'
+                : ''}
+          </InfoRow>
         </div>
       ) : (
         <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={<span style={{ fontSize: 13.5 }}>Data alamat belum tersedia</span>}>

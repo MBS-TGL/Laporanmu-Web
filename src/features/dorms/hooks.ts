@@ -5,19 +5,34 @@ import {
   assignStudents,
   bulkCreateDorms,
   createDorm,
+  createDormInspection,
+  deleteDormInspection,
   distributeApply,
   fetchClassesBrief,
+  fetchDormInspections,
+  fetchDormLeaders,
+  fetchDormPiket,
   fetchDormResidents,
   fetchDormRooms,
   fetchDorms,
   fetchPlacementCounts,
+  fetchPlacementHistory,
   fetchPlacementOptions,
   fetchPlacements,
   fetchPlacementsForExport,
+  setDormPiketDay,
+  setDormRoles,
   softDeleteDorm,
+  swapStudentsDorm,
   updateDorm,
 } from './api'
-import type { DistribAssignment, DormFormValues, PlacementFilters } from './types'
+import type {
+  DistribAssignment,
+  DormFormValues,
+  DormInspectionValues,
+  DormRole,
+  PlacementFilters,
+} from './types'
 
 // Volumenya kecil (≤200 kamar) — SATU fetch tanpa filter; pencarian, filter,
 // sort, dan statistik dihitung di klien sehingga respons instan tanpa refetch.
@@ -107,6 +122,165 @@ export function useDormResidents(dormId: string | null) {
     queryKey: ['placements', 'residents', dormId],
     queryFn: () => fetchDormResidents(dormId as string),
     enabled: !!dormId,
+  })
+}
+
+/** Pengurus kamar lintas kamar (ketua/mudabbir) — untuk tabel & ekspor. */
+export function useDormLeaders() {
+  return useQuery({
+    queryKey: ['dorms', 'leaders'],
+    queryFn: async () => {
+      try {
+        return await fetchDormLeaders()
+      } catch {
+        return []
+      }
+    },
+    staleTime: 30_000,
+  })
+}
+
+export function useSetDormRoles() {
+  const invalidate = useInvalidateDormData()
+  return useMutation({
+    mutationFn: ({
+      dormId,
+      changes,
+    }: {
+      dormId: string
+      changes: { id: string; role: DormRole | null }[]
+    }) => setDormRoles(dormId, changes),
+    onSuccess: (_data, variables) => {
+      void logAudit({
+        action: 'UPDATE',
+        source: 'MASTER',
+        tableName: 'students',
+        newData: { dorm_id: variables.dormId, roles: variables.changes },
+      })
+      invalidate()
+    },
+  })
+}
+
+// ------------------------------------------------------------
+// Operasional asrama (0165): tukar kamar, riwayat, inspeksi, piket
+// ------------------------------------------------------------
+export function useSwapDorm() {
+  const invalidate = useInvalidateDormData()
+  return useMutation({
+    mutationFn: ({ a, b }: { a: string; b: string }) => swapStudentsDorm(a, b),
+    onSuccess: (_data, variables) => {
+      void logAudit({
+        action: 'UPDATE',
+        source: 'MASTER',
+        tableName: 'students',
+        newData: { swap: [variables.a, variables.b] },
+      })
+      invalidate()
+    },
+  })
+}
+
+export function usePlacementHistory() {
+  return useQuery({
+    queryKey: ['dorms', 'history'],
+    queryFn: async () => {
+      try {
+        return await fetchPlacementHistory()
+      } catch {
+        return []
+      }
+    },
+    staleTime: 15_000,
+  })
+}
+
+export function useDormInspections() {
+  return useQuery({
+    queryKey: ['dorms', 'inspections'],
+    queryFn: async () => {
+      try {
+        return await fetchDormInspections()
+      } catch {
+        return []
+      }
+    },
+    staleTime: 30_000,
+  })
+}
+
+export function useCreateDormInspection() {
+  const invalidate = useInvalidateDormData()
+  return useMutation({
+    mutationFn: ({
+      values,
+      inspector,
+    }: {
+      values: DormInspectionValues
+      inspector: { id: string | null; name: string | null }
+    }) => createDormInspection(values, inspector),
+    onSuccess: (_data, variables) => {
+      void logAudit({
+        action: 'INSERT',
+        source: 'MASTER',
+        tableName: 'dorm_inspections',
+        newData: variables.values,
+      })
+      invalidate()
+    },
+  })
+}
+
+export function useDeleteDormInspection() {
+  const invalidate = useInvalidateDormData()
+  return useMutation({
+    mutationFn: (id: string) => deleteDormInspection(id),
+    onSuccess: (_data, id) => {
+      void logAudit({ action: 'DELETE', source: 'MASTER', tableName: 'dorm_inspections', recordId: id })
+      invalidate()
+    },
+  })
+}
+
+export function useDormPiket() {
+  return useQuery({
+    queryKey: ['dorms', 'piket'],
+    queryFn: async () => {
+      try {
+        return await fetchDormPiket()
+      } catch {
+        return []
+      }
+    },
+    staleTime: 30_000,
+  })
+}
+
+export function useSetDormPiketDay() {
+  const invalidate = useInvalidateDormData()
+  return useMutation({
+    mutationFn: ({
+      dormId,
+      weekday,
+      studentIds,
+    }: {
+      dormId: string
+      weekday: number
+      studentIds: string[]
+    }) => setDormPiketDay(dormId, weekday, studentIds),
+    onSuccess: (_data, variables) => {
+      void logAudit({
+        action: 'UPDATE',
+        source: 'MASTER',
+        tableName: 'dorm_piket',
+        newData: {
+          dorm_id: variables.dormId,
+          weekday: variables.weekday,
+          count: variables.studentIds.length,
+        },
+      })
+      invalidate()
+    },
   })
 }
 

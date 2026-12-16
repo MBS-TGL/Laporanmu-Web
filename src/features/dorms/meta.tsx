@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { CheckCircleOutlined, StopOutlined, TeamOutlined } from '@ant-design/icons'
-import type { DormStatus } from './types'
+import type { DormRole, DormStatus } from './types'
 
 /** Meta status & gender kamar — dipakai bersama oleh tabel, papan, dan drawer */
 export const STATUS_META: Record<DormStatus, { label: string; color?: string; icon: ReactNode }> = {
@@ -31,6 +31,22 @@ export const STATUS_OPTIONS = [
   { value: 'active', label: 'Aktif' },
   { value: 'full', label: 'Penuh' },
   { value: 'inactive', label: 'Nonaktif' },
+]
+
+/** Peran pengurus kamar (ketua / mudabbir) — bisa lebih dari satu orang. */
+export const DORM_ROLE_LABEL: Record<DormRole, string> = {
+  ketua: 'Ketua Kamar',
+  mudabbir: 'Mudabbir',
+}
+
+export const DORM_ROLE_COLOR: Record<DormRole, string> = {
+  ketua: 'geekblue',
+  mudabbir: 'cyan',
+}
+
+export const DORM_ROLE_OPTIONS = [
+  { value: 'ketua', label: 'Ketua Kamar' },
+  { value: 'mudabbir', label: 'Mudabbir' },
 ]
 
 /** Warna meter okupansi: merah ≥100%, amber ≥80%, hijau di bawahnya */

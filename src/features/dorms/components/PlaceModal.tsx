@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Alert, App, Button, Checkbox, Input, Select, Table, Tag, Typography, type TableColumnsType } from 'antd'
 import { CopyOutlined, FileTextOutlined } from '@ant-design/icons'
 import { AppModal } from '../../../shared/components/AppModal'
+import { formatDisplayName } from '../../../shared/utils/displayName'
 import { useDistributeStudents, useDormRooms, useDorms, usePlacementOptions } from '../hooks'
 import {
   matchTextBlocks,
@@ -10,14 +11,12 @@ import {
   type TextPlacementRow,
 } from '../textPlace'
 
-const PLACEHOLDER = `Mas Mansyur (16)
-Wali Kamar : Aziz
-
+const PLACEHOLDER = `Mas Mansyur:
 1. Adli Malik
 2. Azka Al Fatih
 3. Akmal Pratama
 
-Ibrahim (20)
+Ibrahim:
 1. Alif Ikbar Jauhari
 2. Haidar Ali William`
 
@@ -68,6 +67,32 @@ export function PlaceModal({ open, onClose }: PlaceModalProps) {
   const errorRows = preview?.rows.filter((r) => r.status === 'error') ?? []
   const roomWarnings = preview?.rooms.flatMap((r) => r.warnings.map((w) => `${r.roomName}: ${w}`)) ?? []
 
+  // Contoh diisi dari kamar + penghuni nyata supaya nama langsung cocok dan
+  // tidak memicu peringatan "tidak ditemukan" saat pengguna mencobanya.
+  const buildSample = () => {
+    const namesByDorm = new Map<string, string[]>()
+    for (const s of studentsQuery.data ?? []) {
+      if (!s.dorm_id) continue
+      const names = namesByDorm.get(s.dorm_id) ?? []
+      names.push(formatDisplayName(s.name))
+      namesByDorm.set(s.dorm_id, names)
+    }
+    const rooms = (dormsQuery.data ?? [])
+      .filter((d) => (namesByDorm.get(d.id)?.length ?? 0) > 0)
+      .slice(0, 2)
+    if (rooms.length === 0) return PLACEHOLDER
+    return rooms
+      .map(
+        (d) =>
+          `${formatDisplayName(d.name)}:\n${(namesByDorm.get(d.id) ?? [])
+            .slice(0, 3)
+            .map((name, i) => `${i + 1}. ${name}`)
+            .join('\n')}`,
+      )
+      .join('\n\n')
+  }
+  const sampleText = buildSample()
+
   const handleCopyFailed = async () => {
     try {
       await navigator.clipboard.writeText(errorRows.map((r) => r.raw).join('\n'))
@@ -106,7 +131,7 @@ export function PlaceModal({ open, onClose }: PlaceModalProps) {
       // Blok anonim dengan fallback: tampilkan nama kamar yang resolved
       render: (v: string, row) => (
         <Typography.Text strong type={row.dormName ? undefined : 'danger'}>
-          {row.dormName || v || '(tanpa kamar)'}
+          {row.dormName ? formatDisplayName(row.dormName) : v || '(tanpa kamar)'}
         </Typography.Text>
       ),
     },
@@ -117,7 +142,7 @@ export function PlaceModal({ open, onClose }: PlaceModalProps) {
       key: 'matchedName',
       render: (v: string | null) =>
         v ? (
-          <Typography.Text>{v}</Typography.Text>
+          <Typography.Text>{formatDisplayName(v)}</Typography.Text>
         ) : (
           <Typography.Text type="secondary">-</Typography.Text>
         ),
@@ -160,17 +185,30 @@ export function PlaceModal({ open, onClose }: PlaceModalProps) {
           rows={8}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={PLACEHOLDER}
-          style={{ fontFamily: 'monospace', fontSize: 13 }}
+          placeholder={sampleText}
+          style={{ fontSize: 13.5, lineHeight: 1.6 }}
         />
 
         {!text.trim() && (
-          <Typography.Text type="secondary" style={{ fontSize: 12.5 }}>
-            Format bebas: header "Nama Kamar (16)", "(16 orang)", "Kamar: nama1, nama2", daftar
-            bernomor / bullet / koma, semuanya terbaca. Baris "Wali Kamar : ..." diabaikan
-            otomatis. Emoji, huruf besar-kecil, dan typo kecil pada nama ditoleransi. Tanpa
-            header? Pilih Kamar Fallback di bawah.
-          </Typography.Text>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'flex-start',
+              justifyContent: 'space-between',
+              gap: 12,
+              flexWrap: 'wrap',
+            }}
+          >
+            <Typography.Text type="secondary" style={{ fontSize: 12.5, flex: '1 1 260px' }}>
+              Format bebas: tulis nama kamar diikuti titik dua, lalu daftar nama (bernomor, bullet,
+              atau dipisah koma). Header berjumlah seperti &ldquo;Mas Mansyur (16)&rdquo; dan baris
+              &ldquo;Wali Kamar&rdquo; juga diterima; emoji serta huruf besar-kecil ditoleransi.
+              Tanpa nama kamar? Pakai Kamar Fallback di bawah.
+            </Typography.Text>
+            <Button size="small" type="link" style={{ padding: 0 }} onClick={() => setText(sampleText)}>
+              Isi contoh
+            </Button>
+          </div>
         )}
 
         {text.trim() && (
@@ -185,7 +223,7 @@ export function PlaceModal({ open, onClose }: PlaceModalProps) {
               onChange={(v) => setFallbackDormId(v)}
               options={(roomsQuery.data ?? []).map((r) => ({
                 value: r.id,
-                label: `${r.name} (${r.occupied}/${r.capacity})`,
+                label: `${formatDisplayName(r.name)} (${r.occupied}/${r.capacity})`,
               }))}
             />
             {fallbackDormId && (

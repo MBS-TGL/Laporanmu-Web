@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Alert, App, Empty, Radio, Table, Tag, Typography, type TableColumnsType } from 'antd'
 import { DeploymentUnitOutlined } from '@ant-design/icons'
 import { AppModal } from '../../../shared/components/AppModal'
+import { formatDisplayName } from '../../../shared/utils/displayName'
 import { useDistributeStudents, useDormRooms, usePlacementOptions } from '../hooks'
 import { distributeStudents } from '../dormDistribute'
 
@@ -53,7 +54,7 @@ export function DistributeModal({ open, onClose }: DistributeModalProps) {
       title: 'Kamar',
       dataIndex: 'roomName',
       key: 'roomName',
-      render: (v: string) => <Typography.Text strong>{v}</Typography.Text>,
+      render: (v: string) => <Typography.Text strong>{formatDisplayName(v)}</Typography.Text>,
     },
     {
       title: 'Sebelum',
@@ -160,7 +161,7 @@ export function DistributeModal({ open, onClose }: DistributeModalProps) {
               message={`${result.unplaced.length} santri tidak kebagian slot`}
               description={`Kapasitas kamar yang tersedia tidak cukup: ${result.unplaced
                 .slice(0, 8)
-                .map((s) => s.name)
+                .map((s) => formatDisplayName(s.name))
                 .join(', ')}${result.unplaced.length > 8 ? '…' : ''}`}
             />
           )}

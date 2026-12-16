@@ -5,6 +5,11 @@ import type {
   Dorm,
   DormFilters,
   DormFormValues,
+  DormHistoryRow,
+  DormInspection,
+  DormInspectionValues,
+  DormPiket,
+  DormRole,
   DormRoom,
   Placement,
   PlacementFilters,
@@ -38,6 +43,8 @@ function payload(values: DormFormValues) {
     capacity: values.capacity,
     musyrif_id: values.musyrif_id || null,
     status: values.status,
+    building: values.building?.trim() || null,
+    floor: values.floor?.trim() || null,
   }
 }
 
@@ -146,7 +153,7 @@ export async function fetchDormRooms(): Promise<DormRoom[]> {
 // ------------------------------------------------------------
 // hint FK wajib sejak 0018 — students punya 2 FK ke classes (class_id & last_class_id)
 const PLACEMENT_SELECT =
-  'id, name, gender, class_id, classes!students_class_id_fkey(name), dorm_id, dorms(name)'
+  'id, name, gender, class_id, classes!students_class_id_fkey(name), dorm_id, dorm_role, dorms(name)'
 
 export async function fetchPlacements(
   filters: PlacementFilters,
@@ -209,14 +216,185 @@ export async function fetchDormResidents(dormId: string): Promise<Placement[]> {
     .eq('dorm_id', dormId)
     .order('name', { ascending: true })
     .limit(200)
-  if (error) throw error
-  return (data ?? []) as unknown as Placement[]
+  if (!error) return (data ?? []) as unknown as Placement[]
+
+  // Sebelum migrasi 0163 jalan, kolom dorm_role belum ada — tetap tampilkan
+  // penghuni tanpa peran daripada drawer gagal total.
+  const fallback = await supabase
+    .from('students')
+    .select('id, name, gender, class_id, classes!students_class_id_fkey(name), dorm_id, dorms(name)')
+    .is('deleted_at', null)
+    .eq('dorm_id', dormId)
+    .order('name', { ascending: true })
+    .limit(200)
+  if (fallback.error) throw error
+  return (fallback.data ?? []) as unknown as Placement[]
 }
 
 export async function assignStudents(ids: string[], dormId: string | null): Promise<void> {
   if (ids.length === 0) return
   const { error } = await supabase.from('students').update({ dorm_id: dormId }).in('id', ids)
   if (error) throw error
+}
+
+// ------------------------------------------------------------
+// Pengurus kamar (ketua kamar / mudabbir) — peran pada santri penghuni
+// ------------------------------------------------------------
+export interface DormLeaderRow {
+  id: string
+  name: string
+  dorm_id: string
+  dorm_role: DormRole
+}
+
+/** Semua pengurus kamar lintas kamar — untuk kolom tabel & ekspor. */
+export async function fetchDormLeaders(): Promise<DormLeaderRow[]> {
+  const { data, error } = await supabase
+    .from('students')
+    .select('id, name, dorm_id, dorm_role')
+    .is('deleted_at', null)
+    .not('dorm_id', 'is', null)
+    .not('dorm_role', 'is', null)
+    .order('name', { ascending: true })
+    .limit(500)
+  if (error) throw error
+  return (data ?? []) as DormLeaderRow[]
+}
+
+/** Ganti peran pengurus (beberapa baris sekaligus) untuk kamar tertentu. */
+export async function setDormRoles(
+  dormId: string,
+  changes: { id: string; role: DormRole | null }[],
+): Promise<void> {
+  for (const change of changes) {
+    const { error } = await supabase
+      .from('students')
+      .update({ dorm_role: change.role })
+      .eq('id', change.id)
+      .eq('dorm_id', dormId)
+    if (error) throw error
+  }
+}
+
+/**
+ * Tukar kamar dua santri. Trigger `trg_students_dorm_history` mencatat
+ * dua perpindahan ini ke riwayat penempatan.
+ */
+export async function swapStudentsDorm(studentA: string, studentB: string): Promise<void> {
+  if (studentA === studentB) throw new Error('Pilih dua santri yang berbeda')
+  const { data, error } = await supabase
+    .from('students')
+    .select('id, dorm_id, name')
+    .in('id', [studentA, studentB])
+  if (error) throw error
+  const a = data?.find((row) => row.id === studentA)
+  const b = data?.find((row) => row.id === studentB)
+  if (!a || !b) throw new Error('Santri tidak ditemukan')
+  if ((a.dorm_id ?? null) === (b.dorm_id ?? null)) {
+    throw new Error('Kedua santri berada di kamar yang sama')
+  }
+
+  const first = await supabase.from('students').update({ dorm_id: b.dorm_id }).eq('id', a.id)
+  if (first.error) throw first.error
+  const second = await supabase.from('students').update({ dorm_id: a.dorm_id }).eq('id', b.id)
+  if (second.error) throw second.error
+}
+
+// ------------------------------------------------------------
+// Riwayat penempatan
+// ------------------------------------------------------------
+export async function fetchPlacementHistory(): Promise<DormHistoryRow[]> {
+  const { data, error } = await supabase
+    .from('dorm_placement_history')
+    .select(
+      'id, student_id, from_dorm_id, to_dorm_id, actor_name, created_at, student:students!dorm_placement_history_student_id_fkey(name), from_dorm:dorms!dorm_placement_history_from_dorm_id_fkey(name), to_dorm:dorms!dorm_placement_history_to_dorm_id_fkey(name)',
+    )
+    .order('created_at', { ascending: false })
+    .limit(300)
+  if (error) throw error
+  return (data ?? []) as unknown as DormHistoryRow[]
+}
+
+// ------------------------------------------------------------
+// Inspeksi kamar
+// ------------------------------------------------------------
+export async function fetchDormInspections(): Promise<DormInspection[]> {
+  const { data, error } = await supabase
+    .from('dorm_inspections')
+    .select('id, dorm_id, inspected_at, cleanliness, tidiness, discipline, note, inspector_id, inspector_name, created_at, dorm:dorms!dorm_inspections_dorm_id_fkey(name)')
+    .order('inspected_at', { ascending: false })
+    .order('created_at', { ascending: false })
+    .limit(300)
+  if (error) throw error
+  return (data ?? []) as unknown as DormInspection[]
+}
+
+export async function createDormInspection(
+  values: DormInspectionValues,
+  inspector: { id: string | null; name: string | null },
+): Promise<void> {
+  const { error } = await supabase.from('dorm_inspections').insert({
+    dorm_id: values.dorm_id,
+    inspected_at: values.inspected_at,
+    cleanliness: values.cleanliness,
+    tidiness: values.tidiness,
+    discipline: values.discipline,
+    note: values.note.trim(),
+    inspector_id: inspector.id,
+    inspector_name: inspector.name,
+  })
+  if (error) throw error
+}
+
+export async function deleteDormInspection(id: string): Promise<void> {
+  const { error } = await supabase.from('dorm_inspections').delete().eq('id', id)
+  if (error) throw error
+}
+
+// ------------------------------------------------------------
+// Piket mingguan kamar
+// ------------------------------------------------------------
+export async function fetchDormPiket(): Promise<DormPiket[]> {
+  const { data, error } = await supabase
+    .from('dorm_piket')
+    .select(
+      'id, dorm_id, weekday, student_id, student:students!dorm_piket_student_id_fkey(name), dorm:dorms!dorm_piket_dorm_id_fkey(name)',
+    )
+    .order('weekday', { ascending: true })
+    .limit(500)
+  if (error) throw error
+  return (data ?? []) as unknown as DormPiket[]
+}
+
+/** Ganti seluruh petugas piket untuk satu kamar & satu hari (bisa banyak orang). */
+export async function setDormPiketDay(
+  dormId: string,
+  weekday: number,
+  studentIds: string[],
+): Promise<void> {
+  const { data, error } = await supabase
+    .from('dorm_piket')
+    .select('id, student_id')
+    .eq('dorm_id', dormId)
+    .eq('weekday', weekday)
+  if (error) throw error
+
+  const existing = (data ?? []) as { id: string; student_id: string }[]
+  const wanted = new Set(studentIds)
+  const toDelete = existing.filter((row) => !wanted.has(row.student_id)).map((row) => row.id)
+  const existingStudents = new Set(existing.map((row) => row.student_id))
+  const toInsert = studentIds.filter((id) => !existingStudents.has(id))
+
+  if (toDelete.length > 0) {
+    const del = await supabase.from('dorm_piket').delete().in('id', toDelete)
+    if (del.error) throw del.error
+  }
+  if (toInsert.length > 0) {
+    const ins = await supabase
+      .from('dorm_piket')
+      .insert(toInsert.map((student_id) => ({ dorm_id: dormId, weekday, student_id })))
+    if (ins.error) throw ins.error
+  }
 }
 
 /** Semua santri sesuai filter tab penempatan, tanpa pagination — untuk export CSV */
@@ -259,6 +437,9 @@ export interface DormExportRow {
   capacity: number
   occupied: number
   musyrifName: string | null
+  leaders: string
+  building: string
+  floor: string
   status: string
 }
 
@@ -267,12 +448,15 @@ export async function downloadDormsXlsx(rows: DormExportRow[]): Promise<void> {
   const sheet = XLSX.utils.json_to_sheet(
     rows.map((d) => ({
       Kamar: d.name,
+      Gedung: d.building,
+      Lantai: d.floor,
       Gender: d.gender ?? '',
       Kapasitas: d.capacity,
       Terisi: d.occupied,
       'Okupansi %':
         d.capacity > 0 ? Math.round((d.occupied / d.capacity) * 100) : 0,
       Musyrif: d.musyrifName ?? '',
+      Pengurus: d.leaders,
       Status: d.status,
     })),
   )

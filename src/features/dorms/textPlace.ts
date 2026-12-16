@@ -1,3 +1,4 @@
+import { formatDisplayName } from '../../shared/utils/displayName'
 import type { DistribRoom, StudentGender } from './types'
 
 /**
@@ -314,9 +315,9 @@ export function matchTextBlocks(
             'Blok tanpa nama kamar — tulis header "Nama Kamar (jumlah)" atau pilih Kamar Fallback',
           )
       } else if (!dorm) {
-        warnings.push(`Kamar "${block.roomName}" tidak ditemukan di database`)
+        warnings.push(`Kamar "${formatDisplayName(block.roomName)}" tidak ditemukan di database`)
       } else if (dorm.status === 'inactive') {
-        warnings.push(`Kamar "${dorm.name}" berstatus nonaktif`)
+        warnings.push(`Kamar "${formatDisplayName(dorm.name)}" berstatus nonaktif`)
       }
       if (block.declaredCount !== null && block.declaredCount !== block.studentNames.length) {
         warnings.push(
@@ -352,7 +353,7 @@ export function matchTextBlocks(
             matchedName: res.student.name,
             status: 'siap',
             message: already
-              ? `Pindah dari kamar sekarang ke ${dorm.name}`
+              ? `Pindah dari kamar sekarang ke ${formatDisplayName(dorm.name)}`
               : res.matchType === 'fuzzy'
                 ? 'Cocok longgar — periksa dulu'
                 : undefined,

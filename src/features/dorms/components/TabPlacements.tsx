@@ -1,15 +1,18 @@
 import { useMemo, useState, type Key, type ReactNode } from 'react'
-import { App, Button, Card, Dropdown, Grid, Input, Popconfirm, Select, Space, Table, Tag, Typography, type TableColumnsType } from 'antd'
+import { App, Button, Card, Dropdown, Grid, Input, Popconfirm, Select, Space, Table, Tag, Typography, theme, type TableColumnsType } from 'antd'
 import { CheckCircleOutlined, ClearOutlined, DownloadOutlined, FileExcelOutlined, FileTextOutlined, QuestionCircleOutlined, SearchOutlined, SwapOutlined, TeamOutlined, UserDeleteOutlined } from '@ant-design/icons'
 import dayjs from 'dayjs'
 import { StatChip } from '../../../shared/components/StatChip'
+import { FilterChips, type FilterChip } from '../../../shared/components/FilterChips'
 import { downloadCsv } from '../../../shared/utils/csv'
+import { formatDisplayName } from '../../../shared/utils/displayName'
 import { useDebounce } from '../../../shared/hooks/useDebounce'
 import { usePermissions } from '../../../shared/hooks/useProfile'
 import { useTablePagination } from '../../../shared/hooks/useTablePagination'
 import { downloadPlacementsXlsx } from '../api'
 import { useClassesBrief, usePlacementCounts, usePlacements, usePlacementsExport } from '../hooks'
 import { PlacementsListMobile } from './PlacementsListMobile'
+import { SwapModal } from './SwapModal'
 import type { Placement } from '../types'
 
 const GENDER_LABEL: Record<string, string> = { L: 'Laki-laki', P: 'Perempuan' }
@@ -30,6 +33,7 @@ interface TabPlacementsProps {
 
 export function TabPlacements({ onAssign, onMoveOne, onEvict, onOpenTextPlace }: TabPlacementsProps) {
   const { message } = App.useApp()
+  const { token } = theme.useToken()
   const { canWrite } = usePermissions()
   const screens = Grid.useBreakpoint()
   const [search, setSearch] = useState('')
@@ -41,6 +45,7 @@ export function TabPlacements({ onAssign, onMoveOne, onEvict, onOpenTextPlace }:
   // Tabel server-paginated: total asli dari query, di-override di prop Table.
   const pg = useTablePagination(0, { label: 'santri' })
   const [selectedKeys, setSelectedKeys] = useState<Key[]>([])
+  const [swapOpen, setSwapOpen] = useState(false)
 
   const filters = useMemo(
     () => ({ search: debouncedSearch || undefined, gender, classId, placement: status, page: pg.page, pageSize: pg.pageSize }),
@@ -53,6 +58,53 @@ export function TabPlacements({ onAssign, onMoveOne, onEvict, onOpenTextPlace }:
 
   const counts = countsQuery.data
   const total = (counts?.assigned ?? 0) + (counts?.unassigned ?? 0)
+
+  const resetPage = () => pg.setPage(1)
+
+  const filterChips = useMemo<FilterChip[]>(() => {
+    const chips: FilterChip[] = []
+    if (search)
+      chips.push({
+        key: 'search',
+        label: `Cari: "${search}"`,
+        onClear: () => {
+          setSearch('')
+          pg.setPage(1)
+        },
+      })
+    if (classId) {
+      const name = (classesQuery.data ?? []).find((c) => c.id === classId)?.name ?? classId
+      chips.push({
+        key: 'class',
+        label: `Kelas: ${name}`,
+        onClear: () => {
+          setClassId(undefined)
+          pg.setPage(1)
+        },
+      })
+    }
+    if (gender) {
+      chips.push({
+        key: 'gender',
+        label: `Gender: ${GENDER_LABEL[gender]}`,
+        onClear: () => {
+          setGender(undefined)
+          pg.setPage(1)
+        },
+      })
+    }
+    if (status !== 'all') {
+      chips.push({
+        key: 'status',
+        label: status === 'assigned' ? 'Sudah ditempatkan' : 'Belum ditempatkan',
+        onClear: () => {
+          setStatus('all')
+          pg.setPage(1)
+        },
+      })
+    }
+    return chips
+  }, [search, classId, gender, status, classesQuery.data, pg])
 
   const statusChip = (
     key: PlacementStatus,
@@ -109,12 +161,12 @@ export function TabPlacements({ onAssign, onMoveOne, onEvict, onOpenTextPlace }:
     )
   }
 
-  const columns: TableColumnsType<Placement> = [
+  const columns: TableColumnsType<Placement> = useMemo(() => [
     {
       title: 'Nama Santri',
       dataIndex: 'name',
       key: 'name',
-      render: (_, row) => <span style={{ fontWeight: 500 }}>{row.name}</span>,
+      render: (_, row) => <span style={{ fontWeight: 500 }}>{formatDisplayName(row.name)}</span>,
     },
     {
       title: 'Kelas',
@@ -136,7 +188,7 @@ export function TabPlacements({ onAssign, onMoveOne, onEvict, onOpenTextPlace }:
       key: 'dorm',
       render: (_, row) =>
         row.dorms?.name ? (
-          <Tag color="green">{row.dorms.name}</Tag>
+          <Tag color="green">{formatDisplayName(row.dorms.name)}</Tag>
         ) : (
           <Tag>Belum ditempatkan</Tag>
         ),
@@ -169,7 +221,7 @@ export function TabPlacements({ onAssign, onMoveOne, onEvict, onOpenTextPlace }:
           <span style={{ color: '#bbb' }}>—</span>
         ),
     },
-  ]
+  ], [canWrite, onEvict, onMoveOne, setSelectedKeys])
 
   return (
     <div>
@@ -180,28 +232,38 @@ export function TabPlacements({ onAssign, onMoveOne, onEvict, onOpenTextPlace }:
       </Space>
 
       <Card>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+            flexWrap: 'wrap',
+            marginBottom: 14,
+            paddingBottom: 14,
+            borderBottom: `1px dashed ${token.colorBorderSecondary}`,
+          }}
+        >
           <Input
-            placeholder="Cari nama santri"
+            placeholder="Cari nama santri…"
             prefix={<SearchOutlined />}
             allowClear
             value={search}
             onChange={(e) => {
               setSearch(e.target.value)
-              pg.setPage(1)
+              resetPage()
             }}
-            style={{ flex: 1, minWidth: 220 }}
+            style={{ flex: '1 1 160px', minWidth: 150 }}
           />
           <Select
             placeholder="Kelas"
             allowClear
             showSearch
             optionFilterProp="label"
-            style={{ minWidth: 150 }}
+            style={{ flex: '1 1 0', minWidth: 110 }}
             value={classId}
             onChange={(v) => {
               setClassId(v)
-              pg.setPage(1)
+              resetPage()
             }}
             loading={classesQuery.isLoading}
             options={(classesQuery.data ?? []).map((c) => ({ value: c.id, label: c.name }))}
@@ -209,40 +271,44 @@ export function TabPlacements({ onAssign, onMoveOne, onEvict, onOpenTextPlace }:
           <Select
             placeholder="Gender"
             allowClear
-            style={{ minWidth: 130 }}
+            style={{ flex: '1 1 0', minWidth: 110 }}
             value={gender}
             onChange={(v) => {
               setGender(v)
-              pg.setPage(1)
+              resetPage()
             }}
             options={[
               { value: 'L', label: 'Laki-laki' },
               { value: 'P', label: 'Perempuan' },
             ]}
           />
-          {canWrite && onOpenTextPlace && (
-            <Button icon={<FileTextOutlined />} onClick={onOpenTextPlace}>
-              Tempel Teks
-            </Button>
-          )}
-          <Dropdown
-            menu={{
-              items: [
-                { key: 'csv', icon: <FileTextOutlined />, label: 'Export CSV' },
-                { key: 'xlsx', icon: <FileExcelOutlined />, label: 'Export Excel' },
-              ],
-              onClick: ({ key }) => handleExport(key as 'csv' | 'xlsx'),
-            }}
-          >
-            <Button
-              icon={<DownloadOutlined />}
-              loading={exportMutation.isPending}
-              style={{ marginInlineStart: 'auto' }}
+          <div style={{ display: 'flex', gap: 8, marginInlineStart: 'auto' }}>
+            {canWrite && (
+              <Button icon={<SwapOutlined />} onClick={() => setSwapOpen(true)}>
+                Tukar Kamar
+              </Button>
+            )}
+            {canWrite && onOpenTextPlace && (
+              <Button icon={<FileTextOutlined />} onClick={onOpenTextPlace}>
+                Tempel Teks
+              </Button>
+            )}
+            <Dropdown
+              menu={{
+                items: [
+                  { key: 'csv', icon: <FileTextOutlined />, label: 'Export CSV' },
+                  { key: 'xlsx', icon: <FileExcelOutlined />, label: 'Export Excel' },
+                ],
+                onClick: ({ key }) => handleExport(key as 'csv' | 'xlsx'),
+              }}
             >
-              Export
-            </Button>
-          </Dropdown>
+              <Button icon={<DownloadOutlined />} loading={exportMutation.isPending}>
+                Export
+              </Button>
+            </Dropdown>
+          </div>
         </div>
+        <FilterChips chips={filterChips} marginTop={0} />
 
         {selectedKeys.length > 0 && (
           <div
@@ -254,8 +320,8 @@ export function TabPlacements({ onAssign, onMoveOne, onEvict, onOpenTextPlace }:
               padding: '8px 12px',
               marginBottom: 12,
               borderRadius: 10,
-              background: 'rgba(79, 70, 229, 0.06)',
-              border: '1px solid rgba(79, 70, 229, 0.2)',
+              background: token.colorPrimaryBg,
+              border: `1px solid ${token.colorPrimaryBorder}`,
             }}
           >
             <Typography.Text strong style={{ fontSize: 12.5 }}>
@@ -325,6 +391,8 @@ export function TabPlacements({ onAssign, onMoveOne, onEvict, onOpenTextPlace }:
           />
         )}
       </Card>
+
+      <SwapModal open={swapOpen} onClose={() => setSwapOpen(false)} />
     </div>
   )
 }
