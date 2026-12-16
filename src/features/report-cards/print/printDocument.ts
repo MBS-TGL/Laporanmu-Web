@@ -10,9 +10,9 @@ const pageSizeOf = (pageSize: 'a4' | 'f4') =>
   pageSize === 'f4' ? { w: '215mm', h: '330mm', at: '215mm 330mm' } : { w: '210mm', h: '297mm', at: 'A4' }
 
 const padOf = (pageSize: 'a4' | 'f4') =>
-  // Padding bawah 0: pada A4 ruang cetak paling sempit, dan sisa 2mm di dasar
-  // kerap cukup untuk mendorong blok footer (QR + nomor rapor) ke halaman 2.
-  (pageSize === 'f4' ? '8mm 10mm 0 20mm' : '4mm 10mm 0 20mm')
+  // Padding bawah bukan 0 supaya footer tidak menempel tepi kertas; ruang
+  // ekstra diisi flex spacer sehingga footer tetap di dasar halaman.
+  (pageSize === 'f4' ? '8mm 10mm 8mm 20mm' : '4mm 10mm 6mm 20mm')
 
 /**
  * CSS dasar dokumen cetak — terpisah dari CSS aplikasi supaya aturan `@page`
@@ -146,7 +146,6 @@ export function buildPrintDocument(args: {
 </html>`
 }
 
-/** Cetak lewat jendela mandiri (pola v1): preview dan hasil cetak memakai CSS yang sama. */
 /** Tunggu gambar logo selesai dimuat supaya tidak hilang saat dicetak. */
 async function waitForImages(win: Window): Promise<void> {
   const images = Array.from(win.document.images)
@@ -160,27 +159,53 @@ async function waitForImages(win: Window): Promise<void> {
   await Promise.race([decoded, timeout])
 }
 
+/**
+ * Cetak lewat iframe tersembunyi. Sebelumnya jendela `about:blank` dibuka
+ * sebagai tab terlihat; tab itu menampilkan kartu pada skala layar mentah
+ * (tinggi F4 330mm) sehingga terlihat berbeda dari PreviewPage dan print
+ * preview yang menyesuaikan skala. Dengan iframe, yang tampil hanya dialog
+ * cetak dengan HTML/CSS yang sama persis.
+ */
 export function printCards(args: {
   cardsHtml: string
   pageSize: 'a4' | 'f4'
   title: string
 }): boolean {
-  const win = window.open('', '_blank')
-  if (!win) return false
-  win.document.write(buildPrintDocument(args))
-  win.document.close()
-  win.focus()
+  document.querySelectorAll('iframe[data-raport-print-frame]').forEach((el) => el.remove())
+  const frame = document.createElement('iframe')
+  frame.setAttribute('data-raport-print-frame', '')
+  frame.setAttribute('aria-hidden', 'true')
+  frame.style.cssText =
+    'position:fixed;left:-10000px;top:0;width:900px;height:1300px;border:0;pointer-events:none;'
+  document.body.appendChild(frame)
+  const win = frame.contentWindow
+  const doc = win?.document
+  if (!win || !doc) {
+    frame.remove()
+    return false
+  }
+  doc.open()
+  doc.write(buildPrintDocument(args))
+  doc.close()
   const run = () => {
+    if (!frame.isConnected) return
     win.print()
   }
-  if (win.document.fonts?.ready) {
-    win.document.fonts.ready
+  let fallback = 0
+  const cleanup = () => {
+    window.clearTimeout(fallback)
+    window.setTimeout(() => frame.remove(), 0)
+  }
+  win.addEventListener('afterprint', cleanup, { once: true })
+  fallback = window.setTimeout(cleanup, 60000)
+  if (doc.fonts?.ready) {
+    doc.fonts.ready
       .then(async () => {
         try {
-          if (win.document.fonts.load) {
+          if (doc.fonts.load) {
             await Promise.all([
-              win.document.fonts.load('400 16px Amiri'),
-              win.document.fonts.load('700 16px Amiri'),
+              doc.fonts.load('400 16px Amiri'),
+              doc.fonts.load('700 16px Amiri'),
             ])
           }
         } catch {

@@ -596,6 +596,7 @@ export function PreviewPage() {
       : criteriaForStudent(student.id)
     const cardClassName = snapshot?.className ?? classNameLabel
     const cardYear = snapshot?.academicYear ?? yearName ?? ''
+    const cardGrade = snapshot ? (snapshot.grade ?? null) : grade
     const cardMusyrif = snapshot?.musyrif ?? musyrifName
     const payload = isMonthly
       ? toPrintMonthly(monthlyById.get(student.id) ?? null)
@@ -629,7 +630,7 @@ export function PreviewPage() {
       // Snapshot lama belum menyimpannya; untuk itu pakai grade sekarang.
       halaqah: toPrintHalaqah(
         halaqahByStudent.get(student.id) ?? null,
-        snapshot ? (snapshot.grade ?? null) : grade,
+        cardGrade,
       ),
       settings: cardSettings,
       reportType: v1Type,
@@ -639,6 +640,7 @@ export function PreviewPage() {
       semester,
       academicYear: cardYear,
       className: cardClassName,
+      grade: cardGrade,
       musyrif: cardMusyrif,
       lang,
       pageSize,
@@ -892,8 +894,8 @@ export function PreviewPage() {
 
   useEffect(() => {
     if (!printTarget) return
-    // Kertas dicetak lewat jendela mandiri dengan CSS-nya sendiri, supaya aturan
-    // @page global aplikasi (A4 + margin) tidak menimpa ukuran kertas raport.
+    // Kertas dicetak lewat iframe tersembunyi dengan CSS-nya sendiri, supaya
+    // aturan @page global aplikasi (A4 + margin) tidak menimpa ukuran kertas raport.
     const nodes = printRef.current?.querySelectorAll<HTMLElement>('.raport-card')
     // Buang <style> dari klon: dokumen cetak sudah punya aturannya sendiri.
     const cardsHtml = nodes
@@ -908,7 +910,7 @@ export function PreviewPage() {
     if (cardsHtml) {
       const title = printTarget === 'all' ? `Rapor Kelas ${classNameLabel}` : 'Rapor'
       const opened = printCards({ cardsHtml, pageSize, title })
-      if (!opened) message.warning('Popup diblokir browser. Izinkan popup untuk mencetak.')
+      if (!opened) message.warning('Gagal membuka dialog cetak. Coba lagi.')
     }
     // Reset lewat timer agar tidak setState sinkron di body effect.
     const timer = window.setTimeout(() => setPrintTarget(null), 0)

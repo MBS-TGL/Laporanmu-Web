@@ -1,5 +1,4 @@
 import type { CSSProperties } from 'react'
-import { getOralProgram } from '../constants'
 import type { PrintSettings, PrintStudent } from './adapters'
 import {
   getGradePredicate,
@@ -8,6 +7,7 @@ import {
 } from './predicates'
 import { RAPORT_SERIF, RAPORT_TRADITIONAL_FONT, RAPORT_TYPESETTING_FONT } from './fonts'
 import type { PrintCriterion } from './criteria'
+import { KopHeader } from './KopHeader'
 import { resolveLogoConfig, resolveLogoSource } from './logo'
 import { toArabicNum } from './labels'
 import { resolvePrintLabels, resolvePrintSettings } from './resolveLabels'
@@ -24,6 +24,8 @@ export interface ExamCardProps {
   semester: 1 | 2
   academicYear: string
   className: string
+  /** Grade efektif (snapshot finalisasi bila ada); dipakai untuk jenjang kop SMP/SMA. */
+  grade?: string | null
   musyrif: string | null
   lang: 'id' | 'ar'
   pageSize: 'a4' | 'f4'
@@ -35,9 +37,6 @@ export interface ExamCardProps {
 
 const BORDER = '1px solid #111827'
 const DOTS = '......................'
-const KOP_COLOR = '#44546A'
-const KOP_FONT = "'Sakkal Majalla', 'Amiri', 'Times New Roman', serif"
-const ADDRESS_FONT = "'Rage Italic', 'Segoe Script', cursive"
 
 interface ClassArParts {
   prefix: string
@@ -87,6 +86,7 @@ export function ExamCard({
   semester,
   academicYear,
   className,
+  grade = null,
   musyrif,
   lang,
   pageSize,
@@ -115,15 +115,6 @@ export function ExamCard({
     : className
   const displayMusyrif = isAr && musyrif ? translitToAr(musyrif) : musyrif || ''
   const displayHeadmaster = (isAr ? settings.headmaster_name_ar : settings.headmaster_name_id) || ''
-  const programName = getOralProgram(className) === 'regular' ? 'Reguler' : 'Boarding'
-  const programLine = `Program ${programName}`
-  const majelisLine = isAr
-    ? settings.school_subtitle_ar?.trim() || RL.majelis_line.ar
-    : RL.majelis_line.id
-  const schoolName = isAr ? settings.school_name_ar : settings.school_name_id
-  const addressLines = [settings.school_address_line1, settings.school_address_line2].filter(
-    (line): line is string => Boolean(line?.trim()),
-  )
   // Nama tahun ajaran di DB kadang memuat "Ganjil/Genap/Semester";
   // rapor cukup menampilkan rentang tahunnya saja.
   const yearText = (academicYear || '')
@@ -149,14 +140,22 @@ export function ExamCard({
 
   const numberText = (value: number | string) =>
     isAr ? toArabicNum(String(value)) : String(value)
-  // Rentang angka selalu dibaca kiri-ke-kanan, juga di halaman RTL.
-  // `bidi-override` diperlukan karena angka Arab (٠-٩) tetap dibalik oleh
-  // algoritma bidi bila hanya memakai `isolate`.
+  // Rentang angka mengikuti urutan tampilan Excel: angka besar di kiri
+  // (100 - 90, 95 - 90; "< 79" tampil "79 <"), lalu dikunci LTR agar angka
+  // Arab tidak dibalik lagi oleh algoritma bidi.
   const ltr = (text: string) => (
     <span style={{ direction: 'ltr', unicodeBidi: 'bidi-override', display: 'inline-block' }}>
       {text}
     </span>
   )
+  const displayRange = (range: string) => {
+    if (!isAr) return range
+    const between = range.match(/^(\d+)\s*-\s*(\d+)$/)
+    if (between) return `${between[2]} - ${between[1]}`
+    const lessThan = range.match(/^<\s*(\d+)$/)
+    if (lessThan) return `${lessThan[1]} <`
+    return range
+  }
   const scoreText = (value: number | null) => (value === null ? '-' : numberText(value))
   const gradeText = (value: number | null, key: string) => {
     if (value === null) return '-'
@@ -171,16 +170,26 @@ export function ExamCard({
     : isLisan
       ? RL.oral_exam_result.id
       : RL.written_exam_result.id
+  // Teks periode ujian mengikuti sheet Excel masing-masing jenis:
+  // tulis = "لآخر السنة للفصل الدراسى ...", lisan = "للفصل الدراسي ...".
   const periodPrefix = isAr
     ? isLisan
-      ? RL.period_prefix_lisan.ar
-      : RL.period_prefix_pondok.ar
+      ? 'للفصل الدراسي'
+      : 'لآخر السنة للفصل الدراسى'
     : isLisan
       ? RL.period_prefix_lisan.id
       : RL.period_prefix_pondok.id
-  // Semester ditulis sebagai angka saja (1/2), tanpa "Ganjil/Genap".
-  const semesterNumber = isAr ? toArabicNum(semester) : String(semester)
-  const periodTitle = `${periodPrefix} ${semesterNumber}`
+  // Semester ditulis sebagai kata urutan, bukan angka 1/2.
+  const semesterWord = isAr
+    ? semester === 2
+      ? 'الثاني'
+      : isLisan
+        ? 'الأول'
+        : 'الأوّل'
+    : semester === 2
+      ? 'Kedua'
+      : 'Pertama'
+  const periodTitle = `${periodPrefix} ${semesterWord}`
 
   const sectionTitle = isAr
     ? isLisan
@@ -324,112 +333,17 @@ export function ExamCard({
         style={{ flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column' }}
       >
         {/* KOP LETTERHEAD */}
-        <div data-block-id="kop" style={{ marginBottom: '1mm' }}>
-          <table style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse' }}>
-            <tbody>
-              <tr>
-                <td
-                  data-logo-slot="unit"
-                  style={{ width: '24mm', verticalAlign: 'middle', textAlign: 'center' }}
-                >
-                  {unitLogo && (
-                    <img
-                      src={unitLogo}
-                      alt="Logo unit"
-                      width={90}
-                      height={90}
-                      style={{ maxWidth: '23mm', maxHeight: '23mm', objectFit: 'contain', display: 'block', margin: '0 auto' }}
-                    />
-                  )}
-                </td>
-                <td style={{ verticalAlign: 'middle', textAlign: 'center', padding: '0 3mm' }}>
-                  <div
-                    data-label-key="majelis_line"
-                    style={{
-                      fontSize: isAr ? '14pt' : '13pt',
-                      fontWeight: 700,
-                      color: KOP_COLOR,
-                      lineHeight: 1.25,
-                      direction: isAr ? 'rtl' : 'ltr',
-                      fontFamily: KOP_FONT,
-                    }}
-                  >
-                    {majelisLine}
-                  </div>
-                  <div
-                    data-label-key={isAr ? 'identity:school_name_ar' : 'identity:school_name_id'}
-                    style={{
-                      fontSize: isAr ? '26pt' : '22pt',
-                      fontWeight: 800,
-                      color: KOP_COLOR,
-                      lineHeight: 1.15,
-                      direction: isAr ? 'rtl' : 'ltr',
-                      fontFamily: KOP_FONT,
-                    }}
-                  >
-                    {schoolName}
-                  </div>
-                  <div
-                    style={{
-                      fontSize: '38pt',
-                      fontWeight: 700,
-                      color: KOP_COLOR,
-                      lineHeight: 1.05,
-                      marginTop: '1mm',
-                      letterSpacing: '0.03em',
-                      direction: 'ltr',
-                      fontFamily: KOP_FONT,
-                    }}
-                  >
-                    {programLine}
-                  </div>
-                </td>
-                <td
-                  data-logo-slot="pondok"
-                  style={{ width: '24mm', verticalAlign: 'middle', textAlign: 'center' }}
-                >
-                  {pondokLogo && (
-                    <img
-                      src={pondokLogo}
-                      alt="Logo pondok"
-                      width={90}
-                      height={90}
-                      style={{ maxWidth: '23mm', maxHeight: '23mm', objectFit: 'contain', display: 'block', margin: '0 auto' }}
-                    />
-                  )}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-          {addressLines.length > 0 && (
-            <div
-              style={{
-                fontSize: '10pt',
-                color: KOP_COLOR,
-                lineHeight: 1.25,
-                marginTop: '1mm',
-                textAlign: 'center',
-                fontFamily: ADDRESS_FONT,
-                direction: 'ltr',
-              }}
-            >
-              {addressLines.map((line) => (
-                <div key={line}>{line}</div>
-              ))}
-            </div>
-          )}
-          <div
-            data-label-key="identity:report_color_primary"
-            style={{ borderTop: `2px solid ${KOP_COLOR}`, marginTop: '1.5mm' }}
-          />
-          <div
-            data-label-key="identity:report_color_secondary"
-            style={{ borderTop: `1px solid ${KOP_COLOR}`, marginTop: '1px' }}
-          />
-        </div>
+        <KopHeader
+          settings={settings}
+          RL={RL}
+          className={className}
+          grade={grade}
+          unitLogo={unitLogo}
+          pondokLogo={pondokLogo}
+        />
 
         {/* JUDUL */}
-        <div data-block-id="title" style={{ textAlign: 'center', margin: '3mm 0 3mm' }}>
+        <div data-block-id="title" style={{ textAlign: 'center', margin: '3mm 0 6mm' }}>
           <div
             data-label-key={isLisan ? 'oral_exam_result' : 'written_exam_result'}
             style={{
@@ -562,7 +476,27 @@ export function ExamCard({
               )
             })}
           </tbody>
-          <tfoot>
+        </table>
+
+        {/* Baris total dipisah dari tabel nilai supaya tidak terlihat menyatu. */}
+        <table
+          data-block-id="totals"
+          style={{
+            width: '100%',
+            borderCollapse: 'collapse',
+            tableLayout: 'fixed',
+            direction: isAr ? 'rtl' : 'ltr',
+            marginTop: '3.5mm',
+            breakInside: 'avoid',
+          }}
+        >
+          <colgroup>
+            <col style={{ width: '10%' }} />
+            <col />
+            <col style={{ width: '17%' }} />
+            <col style={{ width: '30%' }} />
+          </colgroup>
+          <tbody>
             {footerRows.map((row) => (
               <tr key={row.key}>
                 <td
@@ -575,7 +509,7 @@ export function ExamCard({
                 <td style={footValue}>{row.value}</td>
               </tr>
             ))}
-          </tfoot>
+          </tbody>
         </table>
 
         {/* UJIAN PRAKTIK + PREDIKAT + SISTEM PENILAIAN */}
@@ -587,7 +521,7 @@ export function ExamCard({
             direction: isAr ? 'rtl' : 'ltr',
             alignItems: 'flex-start',
             gap: '4%',
-            marginTop: '3mm',
+            marginTop: '5mm',
           }}
         >
           <div style={{ width: '44%', minWidth: 0 }}>
@@ -676,7 +610,14 @@ export function ExamCard({
                 {ORAL_PRACTICAL_SCALE.map((row) => (
                   <tr key={row.id}>
                     <td style={{ ...miniCell, fontWeight: 700 }}>{isAr ? row.ar : row.id}</td>
-                    <td style={miniCell}>{ltr(numberText(row.range))}</td>
+                    <td
+                      style={{
+                        ...miniCell,
+                        fontFamily: isAr ? RAPORT_TRADITIONAL_FONT : RAPORT_SERIF,
+                      }}
+                    >
+                      {ltr(numberText(displayRange(row.range)))}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -707,7 +648,9 @@ export function ExamCard({
                 {ORAL_GRADE_SCALE.map((row) => (
                   <tr key={row.min}>
                     <td style={{ ...miniCell, fontWeight: 700 }}>{isAr ? row.ar : row.id}</td>
-                    <td style={miniCell}>{ltr(numberText(`${row.min} - ${row.max}`))}</td>
+                    <td style={miniCell}>
+                      {ltr(numberText(displayRange(`${row.min} - ${row.max}`)))}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -717,7 +660,7 @@ export function ExamCard({
 
         {/* Tanda tangan menempel di footer bawah; bila isi panjang, spacer
             mengecil dan blok tanda tangan tetap mengalir. */}
-        <div className="exam-spacer" style={{ flex: '1 1 0', minHeight: '6mm' }} />
+        <div className="exam-spacer" style={{ flex: '1 1 0', minHeight: '4mm' }} />
 
         {/* TANDA TANGAN */}
         <div data-block-id="signature" className="raport-card-footer">

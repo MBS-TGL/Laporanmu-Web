@@ -56,18 +56,18 @@ describe('printBaseCss — rapor boleh lebih dari satu halaman', () => {
   })
 
   /**
-   * Regresi: pada A4 (124px lebih pendek dari F4) blok footer — QR + nomor
-   * rapor — terdorong sendirian ke halaman 2. Padding bawah dipangkas ke 0
-   * supaya sisa ruang tidak habis hanya untuk margin.
+   * Footer sekarang ditempel ke dasar halaman lewat flex spacer, jadi kartu
+   * butuh padding bawah agar footer tidak menempel tepi kertas. A4 diberi
+   * padding lebih kecil karena ruangnya lebih sempit.
    */
-  it('padding bawah kertas 0 pada A4 dan F4', () => {
+  it('padding bawah kartu memberi jarak footer dari tepi kertas', () => {
     for (const size of ['a4', 'f4'] as const) {
       const css = printBaseCss(size)
       const match = css.match(/\.raport-card \{[\s\S]*?padding:\s*([^;]+);/)
       expect(match).not.toBeNull()
       const parts = match![1].trim().split(/\s+/)
       // padding: atas kanan bawah kiri
-      expect(parts[2]).toBe('0')
+      expect(parts[2]).toBe(size === 'f4' ? '8mm' : '6mm')
     }
   })
 })

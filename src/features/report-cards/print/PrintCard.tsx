@@ -50,6 +50,8 @@ interface PrintCardProps {
   semester: 1 | 2
   academicYear: string
   className: string
+  /** Grade efektif untuk jenjang kop rapor ujian (SMP/SMA). */
+  grade?: string | null
   musyrif: string | null
   lang: 'id' | 'ar'
   pageSize: 'a4' | 'f4'
@@ -79,6 +81,7 @@ export function PrintCard({
   semester,
   academicYear,
   className,
+  grade = null,
   musyrif,
   lang,
   pageSize,
@@ -360,13 +363,13 @@ export function PrintCard({
           qrValue: signatureQr('pengasuh'),
         },
         {
-          key: 'wali_kelas',
-          labelKey: isSemesterExam ? 'role_wali_kelas_ujian' : 'role_wali_kelas',
-          label: isSemesterExam ? RL.role_wali_kelas_ujian.ar : RL.role_wali_kelas.ar,
-          nama: displayMusyrif || '',
-          topLabel: undefined as string | undefined,
+          key: 'kepala_sekolah',
+          labelKey: 'role_kepala_sekolah',
+          label: RL.role_kepala_sekolah.ar,
+          nama: displayHeadmaster,
+          topLabel: RL.top_label_mengetahui.ar || undefined,
           mode: signMode,
-          qrValue: signatureQr('wali_kelas'),
+          qrValue: signatureQr('kepala_sekolah'),
         },
         {
           key: 'wali_santri',
@@ -389,13 +392,13 @@ export function PrintCard({
           qrValue: undefined as string | undefined,
         },
         {
-          key: 'wali_kelas',
+          key: isSemesterExam ? 'wali_kelas' : 'kepala_sekolah',
           labelKey: isSemesterExam ? 'role_wali_kelas_ujian' : 'role_kepala_sekolah',
           label: isSemesterExam ? RL.role_wali_kelas_ujian.id : RL.role_kepala_sekolah.id,
           nama: isSemesterExam ? displayMusyrif || '' : displayHeadmaster,
           topLabel: isSemesterExam ? undefined : RL.top_label_mengetahui.id,
           mode: signMode,
-          qrValue: signatureQr('wali_kelas'),
+          qrValue: signatureQr(isSemesterExam ? 'wali_kelas' : 'kepala_sekolah'),
         },
         {
           key: 'pengasuh',
@@ -720,6 +723,7 @@ export function PrintCard({
         semester={semester}
         academicYear={academicYear}
         className={className}
+        grade={grade}
         musyrif={musyrif}
         lang={lang}
         pageSize={pageSize}
@@ -743,7 +747,7 @@ export function PrintCard({
         minHeight: pageH,
         background: '#fff',
         color: '#000',
-        padding: isA4 ? '4mm 10mm 0 20mm' : '8mm 10mm 0 20mm',
+        padding: isA4 ? '4mm 10mm 6mm 20mm' : '8mm 10mm 8mm 20mm',
         boxSizing: 'border-box',
         fontSize: '11pt',
         lineHeight: 1.4,
@@ -1355,7 +1359,7 @@ export function PrintCard({
               )}
 
               {flags.hasCatatan && (
-                <div style={{ width: '50%', flexShrink: 0, alignSelf: 'stretch', border: '1px solid #ccc', borderRadius: 4, padding: isA4 ? '6px 10px' : '8px 12px', display: 'flex', flexDirection: 'column' }}>
+                <div style={{ flex: '1 1 0', minWidth: 0, alignSelf: 'stretch', border: '1px solid #ccc', borderRadius: 4, padding: isA4 ? '6px 10px' : '8px 12px', display: 'flex', flexDirection: 'column' }}>
                   <div data-label-key="catatan_label" style={{ fontWeight: 700, fontSize: isAr ? '12pt' : '9pt', color: '#555', marginBottom: 4, direction: isAr ? 'rtl' : 'ltr', fontFamily: isAr ? RAPORT_AR_FONT : 'inherit', textAlign: isAr ? 'right' : 'left' }}>
                     {isAr ? RL.catatan_label.ar : RL.catatan_label.id}
                   </div>
@@ -1393,11 +1397,19 @@ export function PrintCard({
          * kontainer body.
          */}
         <div
+          aria-hidden
+          style={{
+            flex: '1 1 0',
+            minHeight: 0,
+            order: bodyCount + Math.max(0, template.footer.length - 1),
+          }}
+        />
+        <div
           className="raport-card-footer"
           style={{ order: bodyCount + template.footer.length }}
         >
         <Block {...blockConfig('signature')}>
-        <div className="raport-signature-row" style={{ display: 'flex', flexDirection: 'row', justifyContent: 'space-between', direction: isAr ? 'rtl' : 'ltr', gap: 10 }}>
+        <div className="raport-signature-row" style={{ display: 'flex', flexDirection: 'row', justifyContent: 'space-between', direction: isAr ? 'rtl' : 'ltr', gap: 10, marginTop: isA4 ? '6mm' : '8mm' }}>
           {signatures.map((signature) => (
             <SignatureBlock
               key={signature.key}

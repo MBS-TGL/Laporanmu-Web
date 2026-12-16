@@ -6,7 +6,7 @@ export type DocPaper = 'a4' | 'f4'
 /**
  * Cetak dokumen multi-halaman (daftar hadir, kartu, label).
  *
- * Memakai mesin cetak rapor (`printCards`): jendela mandiri, CSS terpisah
+ * Memakai mesin cetak rapor (`printCards`): iframe tersembunyi, CSS terpisah
  * dari aplikasi, dan menunggu font/gambar sebelum `print()`. Ukuran kertas
  * ditentukan elemen halaman di dalam HTML, jadi `printBaseCss` rapor tidak
  * ikut dipakai (itu mengunci margin rapor, bukan margin dokumen ini).
