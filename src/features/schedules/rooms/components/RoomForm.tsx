@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { Form, Input, InputNumber, Switch } from 'antd'
 import { ApartmentOutlined } from '@ant-design/icons'
-import { AppModal } from '../../../shared/components/AppModal'
+import { AppModal } from '../../../../shared/components/AppModal'
 import type { Room, RoomFormValues } from '../types'
 
 interface RoomFormProps {

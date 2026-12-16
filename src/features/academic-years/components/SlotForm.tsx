@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Col, Form, Input, InputNumber, Row, Switch, TimePicker } from 'antd'
+import { Checkbox, Col, Form, Input, InputNumber, Row, TimePicker } from 'antd'
 import { ClockCircleOutlined } from '@ant-design/icons'
 import dayjs, { type Dayjs } from 'dayjs'
 import { AppModal } from '../../../shared/components/AppModal'
@@ -118,7 +118,7 @@ export function SlotForm({ open, academicYearName, slot, submitting, onCancel, o
         </Row>
 
         <Form.Item name="is_break" label="Jenis" valuePropName="checked">
-          <Switch checkedChildren="Jam istirahat/non-KBM" unCheckedChildren="Jam KBM" />
+          <Checkbox>Jam istirahat / Non-KBM</Checkbox>
         </Form.Item>
       </Form>
     </AppModal>

@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { Tabs } from 'antd'
+import { Navigate, useSearchParams } from 'react-router-dom'
 import { useUrlTab } from '../../shared/hooks/useUrlTab'
 import { PageHeader } from '../../shared/components/PageHeader'
 import { ShellItem, ShellStagger } from '../../shared/components/ShellMotion'
 import { TabActionsContext } from '../../shared/components/ActionsSlot'
 import { YearsTab } from './tabs/YearsTab'
 import { SlotsTab } from './tabs/SlotsTab'
-import { RoomsTab } from './tabs/RoomsTab'
+import { TransitionTab } from './tabs/TransitionTab'
+import { CalendarTab } from './calendar/CalendarTab'
 
 /** Judul & subtitle per tab — dirender shell di ATAS tab bar (pola AttendancePage). */
 const YEARS_TAB_META: Record<string, { title: string; subtitle: string }> = {
@@ -18,23 +20,32 @@ const YEARS_TAB_META: Record<string, { title: string; subtitle: string }> = {
     title: 'Slot Jam',
     subtitle: 'Jam pelajaran untuk menyusun jadwal',
   },
-  rooms: {
-    title: 'Ruang',
-    subtitle: 'Ruang untuk jadwal dan deteksi bentrok',
+  calendar: {
+    title: 'Kalender Akademik',
+    subtitle: 'Hari efektif belajar, jadwal ujian, dan hari libur pondok/nasional',
+  },
+  transition: {
+    title: 'Transisi & Tutup Semester',
+    subtitle: 'Checklist kunci semester dan salin konfigurasi ke periode berikutnya',
   },
 }
 
 const TAB_ITEMS = [
   { key: 'years', label: 'Tahun & Semester' },
   { key: 'slots', label: 'Slot Jam' },
-  { key: 'rooms', label: 'Ruang' },
+  { key: 'calendar', label: 'Kalender Akademik' },
+  { key: 'transition', label: 'Transisi Semester' },
 ]
 
-/** Halaman Tahun Akademik: periode / slot jam / ruang KBM dalam satu route (?tab=). */
+/** Halaman Tahun Akademik: periode, slot jam, kalender, dan transisi semester (?tab=). */
 export function YearsPage() {
+  const [searchParams] = useSearchParams()
+  const legacyRooms = searchParams.get('tab') === 'rooms'
   const { tab, setTab } = useUrlTab('years', { keys: TAB_ITEMS.map((t) => t.key) })
   const meta = YEARS_TAB_META[tab] ?? YEARS_TAB_META.years
   const [actionsHost, setActionsHost] = useState<HTMLDivElement | null>(null)
+
+  if (legacyRooms) return <Navigate to="/schedules?tab=rooms" replace />
 
   return (
     <div>
@@ -51,18 +62,20 @@ export function YearsPage() {
             <Tabs
               activeKey={tab}
               onChange={setTab}
-            items={TAB_ITEMS.map((t) => ({
-              ...t,
-              children:
-                t.key === 'slots' ? (
-                  <SlotsTab active={tab === 'slots'} />
-                ) : t.key === 'rooms' ? (
-                  <RoomsTab active={tab === 'rooms'} />
-                ) : (
-                  <YearsTab active={tab === 'years'} />
-                ),
-            }))}
-          />
+              items={TAB_ITEMS.map((t) => ({
+                ...t,
+                children:
+                  t.key === 'slots' ? (
+                    <SlotsTab active={tab === 'slots'} />
+                  ) : t.key === 'calendar' ? (
+                    <CalendarTab active={tab === 'calendar'} />
+                  ) : t.key === 'transition' ? (
+                    <TransitionTab active={tab === 'transition'} />
+                  ) : (
+                    <YearsTab active={tab === 'years'} />
+                  ),
+              }))}
+            />
           </ShellItem>
         </ShellStagger>
       </TabActionsContext.Provider>

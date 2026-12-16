@@ -2,15 +2,22 @@ import { useEffect } from 'react'
 import { DatePicker, Form, Input, Select, TimePicker } from 'antd'
 import { CalendarOutlined } from '@ant-design/icons'
 import dayjs, { type Dayjs } from 'dayjs'
-import { AppModal } from '../../../shared/components/AppModal'
-import type { CalendarEvent, CalendarEventCategory, CalendarEventFormValues, CalendarEventTarget } from '../calendarTypes'
+import { AppModal } from '../../../../shared/components/AppModal'
+import { IMPACT_OPTIONS, defaultImpactForCategory } from '../calendarMeta'
+import type {
+  CalendarEvent,
+  CalendarEventCategory,
+  CalendarEventFormValues,
+  CalendarEventImpact,
+  CalendarEventTarget,
+} from '../types'
 
-const CATEGORY_OPTIONS: { value: CalendarEventCategory; label: string; color: string }[] = [
-  { value: 'akademik', label: 'Akademik / KBM', color: '#1677ff' },
-  { value: 'pondok', label: 'Kegiatan Pondok', color: '#722ed1' },
-  { value: 'ujian', label: 'Ujian (PTS/PAS/Asesmen)', color: '#fa8c16' },
-  { value: 'libur', label: 'Libur / Perpulangan', color: '#52c41a' },
-  { value: 'umum', label: 'Agenda Umum / Yayasan', color: '#13c2c2' },
+const CATEGORY_OPTIONS: { value: CalendarEventCategory; label: string }[] = [
+  { value: 'akademik', label: 'Akademik / KBM' },
+  { value: 'pondok', label: 'Kegiatan Pondok' },
+  { value: 'ujian', label: 'Ujian (PTS/PAS/Asesmen)' },
+  { value: 'libur', label: 'Libur / Perpulangan' },
+  { value: 'umum', label: 'Agenda Umum / Yayasan' },
 ]
 
 const TARGET_OPTIONS: { value: CalendarEventTarget; label: string }[] = [
@@ -29,6 +36,7 @@ interface EventFormState {
   location?: string
   description?: string
   color?: string
+  impact: CalendarEventImpact
 }
 
 interface EventModalProps {
@@ -63,6 +71,7 @@ export function EventModal({
         location: event.location ?? undefined,
         description: event.description ?? undefined,
         color: event.color ?? undefined,
+        impact: event.impact ?? defaultImpactForCategory(event.category),
       })
     } else {
       const start = initialDate ?? dayjs()
@@ -71,6 +80,7 @@ export function EventModal({
         category: 'pondok',
         target_level: 'ALL',
         date_range: [start, start],
+        impact: defaultImpactForCategory('pondok'),
       })
     }
   }, [open, event, initialDate, form])
@@ -88,6 +98,7 @@ export function EventModal({
       location: values.location,
       description: values.description,
       color: values.color,
+      impact: values.impact,
     })
   }
 
@@ -123,7 +134,13 @@ export function EventModal({
             label="Kategori"
             rules={[{ required: true, message: 'Kategori wajib dipilih' }]}
           >
-            <Select options={CATEGORY_OPTIONS} placeholder="Pilih kategori" />
+            <Select
+              options={CATEGORY_OPTIONS}
+              placeholder="Pilih kategori"
+              onChange={(category: CalendarEventCategory) =>
+                form.setFieldValue('impact', defaultImpactForCategory(category))
+              }
+            />
           </Form.Item>
 
           <Form.Item
@@ -134,6 +151,14 @@ export function EventModal({
             <Select options={TARGET_OPTIONS} placeholder="Pilih jenjang" />
           </Form.Item>
         </div>
+
+        <Form.Item
+          name="impact"
+          label="Dampak ke Absensi & KBM"
+          rules={[{ required: true, message: 'Dampak wajib dipilih' }]}
+        >
+          <Select options={IMPACT_OPTIONS} placeholder="Pilih dampak" />
+        </Form.Item>
 
         <Form.Item
           name="date_range"
@@ -157,7 +182,11 @@ export function EventModal({
         </Form.Item>
 
         <Form.Item name="description" label="Keterangan / Catatan">
-          <Input.TextArea rows={3} placeholder="Rincian informasi agenda, pakaian, atau instruksi santri" maxLength={500} />
+          <Input.TextArea
+            rows={3}
+            placeholder="Rincian informasi agenda, pakaian, atau instruksi santri"
+            maxLength={500}
+          />
         </Form.Item>
       </Form>
     </AppModal>

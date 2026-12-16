@@ -21,6 +21,7 @@ import {
 } from 'antd'
 import {
   AlertOutlined,
+  ApartmentOutlined,
   AppstoreOutlined,
   CalendarOutlined,
   DeleteOutlined,
@@ -39,7 +40,9 @@ import {
   ScheduleOutlined,
 } from '@ant-design/icons'
 import dayjs from 'dayjs'
+import { Navigate, useSearchParams } from 'react-router-dom'
 import { PageHeader } from '../../shared/components/PageHeader'
+import { TabActionsContext } from '../../shared/components/ActionsSlot'
 import { ShellItem, ShellStagger } from '../../shared/components/ShellMotion'
 import { ShortcutsModal } from '../../shared/components/ShortcutsModal'
 import { StatChip } from '../../shared/components/StatChip'
@@ -67,7 +70,7 @@ import { ExportModal } from './components/ExportModal'
 import { SubstitutionModal } from './components/SubstitutionModal'
 import { ConflictDrawer } from './components/ConflictDrawer'
 import { SubstitutionHistoryTab } from './components/SubstitutionHistoryTab'
-import { CalendarTab } from './tabs/CalendarTab'
+import { RoomsTab } from './rooms/RoomsTab'
 import { printScheduleSheet, type PrintMeta } from './components/schedulePrint'
 import type { Schedule, ScheduleFormValues } from './types'
 
@@ -102,7 +105,12 @@ export function SchedulesPage() {
   const screens = Grid.useBreakpoint()
   const isMobile = !screens.md
   const { canWrite, canDelete } = usePermissions()
-  const { tab: activeTab, setTab: setActiveTab } = useUrlTab('smp')
+  const { tab: activeTab } = useUrlTab('smp', {
+    keys: ['smp', 'sma', 'substitutions', 'rooms'],
+  })
+  const [searchParams, setSearchParams] = useSearchParams()
+  const legacyCalendar = searchParams.get('tab') === 'calendar'
+  const [actionsHost, setActionsHost] = useState<HTMLDivElement | null>(null)
 
   const [search, setSearch] = useUrlFilter('schedSearch')
   const debouncedSearch = useDebounce(search, 300)
@@ -196,12 +204,14 @@ export function SchedulesPage() {
 
   const { setPage } = pg
   const resetFilters = useCallback(() => {
-    setSearch('')
-    setDay('')
-    setClassId(undefined)
+    const next = new URLSearchParams(searchParams)
+    next.delete('schedSearch')
+    next.delete('schedDay')
+    next.delete('schedClass')
+    setSearchParams(next, { replace: true, preventScrollReset: true })
     setOnlyConflicts(false)
     setPage(1)
-  }, [setPage, setSearch, setDay, setClassId])
+  }, [searchParams, setSearchParams, setPage])
 
   const hasActiveFilters = Boolean(debouncedSearch || day || classId || onlyConflicts)
 
@@ -471,15 +481,24 @@ export function SchedulesPage() {
     },
   ]
 
+  if (legacyCalendar) return <Navigate to="/academic-years?tab=calendar" replace />
+
   return (
     <div>
+      <TabActionsContext.Provider value={actionsHost}>
       <ShellStagger>
         <ShellItem>
           <PageHeader
-            title="Jadwal & Kalender"
-            subtitle="Jadwal pelajaran, kalender akademik, dan agenda pondok"
+            title={activeTab === 'rooms' ? 'Ruang' : 'Jadwal & Kalender'}
+            subtitle={
+              activeTab === 'rooms'
+                ? 'Ruang untuk jadwal dan deteksi bentrok'
+                : 'Jadwal pelajaran, substitusi, dan ruang KBM'
+            }
             extra={
-          activeTab !== 'calendar' && activeTab !== 'substitutions' && (
+              activeTab === 'rooms' ? (
+                <div ref={setActionsHost} style={{ display: 'flex', alignItems: 'center' }} />
+              ) : activeTab !== 'substitutions' ? (
             <Space wrap>
               <Tooltip title="Muat ulang (R)">
                 <Button icon={<SyncOutlined spin={isRefreshing} />} onClick={() => void schedulesQuery.refetch()} />
@@ -508,18 +527,21 @@ export function SchedulesPage() {
                 </Button>
               )}
             </Space>
-          )
-        }
-        >
+              ) : undefined
+            }
+          >
           </PageHeader>
         </ShellItem>
         <ShellItem>
           <Tabs
             activeKey={activeTab}
             onChange={(k) => {
-              setActiveTab(k)
-              setDay('')
-              setClassId(undefined)
+              const next = new URLSearchParams(searchParams)
+              if (k === 'smp') next.delete('tab')
+              else next.set('tab', k)
+              next.delete('schedDay')
+              next.delete('schedClass')
+              setSearchParams(next, { preventScrollReset: true })
               setOnlyConflicts(false)
               pg.setPage(1)
             }}
@@ -543,15 +565,6 @@ export function SchedulesPage() {
             ),
           },
           {
-            key: 'calendar',
-            label: (
-              <span>
-                <CalendarOutlined style={{ marginRight: 6 }} />
-                Kalender Pendidikan & Pondok
-              </span>
-            ),
-          },
-          {
             key: 'substitutions',
             label: (
               <span>
@@ -560,13 +573,22 @@ export function SchedulesPage() {
               </span>
             ),
           },
+          {
+            key: 'rooms',
+            label: (
+              <span>
+                <ApartmentOutlined style={{ marginRight: 6 }} />
+                Ruang
+              </span>
+            ),
+          },
         ]}
           style={{ marginBottom: 16 }}
         />
         </ShellItem>
         <ShellItem>
-          {activeTab === 'calendar' ? (
-            <CalendarTab />
+          {activeTab === 'rooms' ? (
+            <RoomsTab active={activeTab === 'rooms'} />
           ) : activeTab === 'substitutions' ? (
             <SubstitutionHistoryTab />
           ) : (
@@ -787,6 +809,7 @@ export function SchedulesPage() {
         )}
       </ShellItem>
       </ShellStagger>
+      </TabActionsContext.Provider>
 
       <ScheduleForm
         open={formOpen}

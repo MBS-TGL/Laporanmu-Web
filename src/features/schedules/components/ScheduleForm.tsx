@@ -4,7 +4,7 @@ import { CalendarOutlined, WarningOutlined } from '@ant-design/icons'
 import dayjs, { type Dayjs } from 'dayjs'
 import { AppModal } from '../../../shared/components/AppModal'
 import { findConflicts, useClassesBrief, useSubjectsBrief, useEmployeesBrief, useTimeSlots } from '../hooks'
-import { useRooms } from '../../academic-years/hooks'
+import { useRooms } from '../rooms/hooks'
 import type { Schedule, ScheduleFormValues } from '../types'
 
 const DAY_OPTIONS = [

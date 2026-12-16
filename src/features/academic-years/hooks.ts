@@ -4,23 +4,25 @@ import {
   createAcademicYear,
   createDefaultTimeSlots,
   createTimeSlot,
-  createRoom,
+  fetchAcademicYearUsage,
+  fetchAcademicYearUsageRecords,
   fetchAcademicYears,
-  fetchRooms,
   fetchTimeSlots,
+  importAcademicYears,
   lockAcademicYear,
+  lockAcademicYears,
   setActiveAcademicYear,
   softDeleteAcademicYear,
-  softDeleteRoom,
+  softDeleteAcademicYears,
   softDeleteTimeSlot,
+  softDeleteTimeSlots,
   unlockAcademicYear,
+  unlockAcademicYears,
   updateAcademicYear,
   updateTimeSlot,
-  updateRoom,
 } from './api'
 import type {
   AcademicYearFilters,
-  RoomFormValues,
   SlotFormValues,
   YearFormValues,
 } from './types'
@@ -97,6 +99,97 @@ export function useSetActiveAcademicYear() {
         newData: { is_active: true },
       })
     },
+  })
+}
+
+export function useImportAcademicYears() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: importAcademicYears,
+    onSuccess: (count) => {
+      void qc.invalidateQueries({ queryKey: ['academic-years'] })
+      void logAudit({
+        action: 'INSERT',
+        source: 'MASTER',
+        tableName: 'academic_years',
+        recordId: null,
+        newData: { bulk_import: true, count },
+      })
+    },
+  })
+}
+
+export function useBulkDeleteAcademicYears() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: softDeleteAcademicYears,
+    onSuccess: (_void, ids) => {
+      void qc.invalidateQueries({ queryKey: ['academic-years'] })
+      void logAudit({
+        action: 'DELETE',
+        source: 'MASTER',
+        tableName: 'academic_years',
+        recordId: null,
+        newData: { bulk_ids: ids.length },
+      })
+    },
+  })
+}
+
+export function useBulkLockAcademicYears() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: lockAcademicYears,
+    onSuccess: (result) => {
+      void qc.invalidateQueries({ queryKey: ['academic-years'] })
+      void logAudit({
+        action: 'UPDATE',
+        source: 'MASTER',
+        tableName: 'academic_years',
+        recordId: null,
+        newData: { bulk_lock: result.done, failed: result.failures.length },
+      })
+    },
+  })
+}
+
+export function useBulkUnlockAcademicYears() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: unlockAcademicYears,
+    onSuccess: (result) => {
+      void qc.invalidateQueries({ queryKey: ['academic-years'] })
+      void logAudit({
+        action: 'UPDATE',
+        source: 'MASTER',
+        tableName: 'academic_years',
+        recordId: null,
+        newData: { bulk_unlock: result.done, failed: result.failures.length },
+      })
+    },
+  })
+}
+
+export function useAcademicYearUsage(yearId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: ['academic-years', 'usage', yearId],
+    queryFn: () => fetchAcademicYearUsage(yearId as string),
+    enabled: enabled && Boolean(yearId),
+    staleTime: 15_000,
+  })
+}
+
+export function useAcademicYearUsageRecords(
+  yearId: string | undefined,
+  table: string | undefined,
+  page: number,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: ['academic-years', 'usage-records', yearId, table, page],
+    queryFn: () => fetchAcademicYearUsageRecords(yearId as string, table as string, page),
+    enabled: enabled && Boolean(yearId) && Boolean(table),
+    staleTime: 15_000,
   })
 }
 
@@ -194,6 +287,23 @@ export function useDeleteTimeSlot() {
   })
 }
 
+export function useBulkDeleteTimeSlots() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: softDeleteTimeSlots,
+    onSuccess: (_void, ids) => {
+      void qc.invalidateQueries({ queryKey: ['time-slots'] })
+      void logAudit({
+        action: 'DELETE',
+        source: 'MASTER',
+        tableName: 'time_slots',
+        recordId: null,
+        newData: { bulk_ids: ids.length },
+      })
+    },
+  })
+}
+
 export function useCreateDefaultTimeSlots(academicYearId: string) {
   const qc = useQueryClient()
   return useMutation({
@@ -210,62 +320,3 @@ export function useCreateDefaultTimeSlots(academicYearId: string) {
   })
 }
 
-// ─── Ruang KBM (rooms) ──────────────────────────────────────────────────────
-
-export function useRooms() {
-  return useQuery({
-    queryKey: ['rooms'],
-    queryFn: fetchRooms,
-    staleTime: 5 * 60 * 1000,
-  })
-}
-
-export function useCreateRoom() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (values: RoomFormValues) => createRoom(values),
-    onSuccess: (created) => {
-      void qc.invalidateQueries({ queryKey: ['rooms'] })
-      void logAudit({
-        action: 'INSERT',
-        source: 'MASTER',
-        tableName: 'rooms',
-        recordId: created.id,
-        newData: created,
-      })
-    },
-  })
-}
-
-export function useUpdateRoom() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ id, values }: { id: string; values: RoomFormValues }) => updateRoom(id, values),
-    onSuccess: (updated) => {
-      void qc.invalidateQueries({ queryKey: ['rooms'] })
-      void logAudit({
-        action: 'UPDATE',
-        source: 'MASTER',
-        tableName: 'rooms',
-        recordId: updated.id,
-        newData: updated,
-      })
-    },
-  })
-}
-
-export function useDeleteRoom() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (id: string) => softDeleteRoom(id),
-    onSuccess: (_void, id) => {
-      void qc.invalidateQueries({ queryKey: ['rooms'] })
-      void logAudit({
-        action: 'DELETE',
-        source: 'MASTER',
-        tableName: 'rooms',
-        recordId: id,
-      })
-    },
-  })
-}

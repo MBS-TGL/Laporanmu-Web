@@ -1,14 +1,14 @@
 import { supabase } from '../../lib/supabase'
-import { softDelete } from '../../shared/api/crud'
+import { softDelete, softDeleteMany } from '../../shared/api/crud'
 import type {
   AcademicYear,
   AcademicYearFilters,
-  Room,
-  RoomFormValues,
   TimeSlot,
   SlotFormValues,
   YearFormValues,
 } from './types'
+import { YEAR_USAGE_FALLBACK, getYearUsageMeta, isYearUsageSoftDelete, type YearUsageRow } from './yearUsage'
+import { emptyUsageLookups, type UsageLookups } from './yearUsageRecords'
 
 export async function fetchAcademicYears(
   filters: AcademicYearFilters,
@@ -51,6 +51,25 @@ export async function createAcademicYear(values: YearFormValues): Promise<Academ
   return data as AcademicYear
 }
 
+export interface YearImportInput {
+  name: string
+  semester: 'Odd' | 'Even'
+  start_date: string | null
+  end_date: string | null
+  curriculum: string | null
+  description: string | null
+}
+
+export async function importAcademicYears(rows: YearImportInput[]): Promise<number> {
+  if (rows.length === 0) return 0
+  const { data, error } = await supabase
+    .from('academic_years')
+    .insert(rows.map((row) => ({ ...row, is_active: false })))
+    .select('id')
+  if (error) throw error
+  return data?.length ?? 0
+}
+
 export async function updateAcademicYear(
   id: string,
   values: YearFormValues,
@@ -75,11 +94,11 @@ export async function updateAcademicYear(
 }
 
 export async function softDeleteAcademicYear(id: string): Promise<void> {
-  const { error } = await supabase
-    .from('academic_years')
-    .update({ deleted_at: new Date().toISOString() })
-    .eq('id', id)
-  if (error) throw error
+  return softDelete('academic_years', id)
+}
+
+export async function softDeleteAcademicYears(ids: string[]): Promise<void> {
+  return softDeleteMany('academic_years', ids)
 }
 
 export async function lockAcademicYear(id: string): Promise<void> {
@@ -90,6 +109,31 @@ export async function lockAcademicYear(id: string): Promise<void> {
 export async function unlockAcademicYear(id: string): Promise<void> {
   const { error } = await supabase.rpc('unlock_academic_year', { p_id: id })
   if (error) throw error
+}
+
+async function runYearAction(
+  ids: string[],
+  action: (id: string) => Promise<void>,
+): Promise<{ done: number; failures: string[] }> {
+  let done = 0
+  const failures: string[] = []
+  for (const id of ids) {
+    try {
+      await action(id)
+      done += 1
+    } catch (error) {
+      failures.push(error instanceof Error ? error.message : 'Gagal')
+    }
+  }
+  return { done, failures }
+}
+
+export async function lockAcademicYears(ids: string[]) {
+  return runYearAction(ids, lockAcademicYear)
+}
+
+export async function unlockAcademicYears(ids: string[]) {
+  return runYearAction(ids, unlockAcademicYear)
 }
 
 /** Nonaktifkan semua tahun lain, lalu aktifkan target (urutan sama seperti legacy). */
@@ -105,6 +149,117 @@ export async function setActiveAcademicYear(id: string): Promise<void> {
     .update({ is_active: true })
     .eq('id', id)
   if (activate.error) throw activate.error
+}
+
+// ─── Rekap data terkait ─────────────────────────────────────────────────────
+
+export async function fetchAcademicYearUsage(
+  yearId: string,
+): Promise<{ rows: YearUsageRow[]; partial: boolean }> {
+  try {
+    const { data, error } = await supabase.rpc('academic_year_usage', { p_year_id: yearId })
+    if (error) throw error
+    const rows = ((data ?? []) as { table_name: string; row_count: number | string }[]).map(
+      (row) => ({ table_name: row.table_name, row_count: Number(row.row_count) || 0 }),
+    )
+    return { rows, partial: false }
+  } catch {
+    const results = await Promise.all(
+      YEAR_USAGE_FALLBACK.map(async ({ table, softDelete: hasSoftDelete }) => {
+        let query = supabase
+          .from(table)
+          .select('*', { count: 'exact', head: true })
+          .eq('academic_year_id', yearId)
+        if (hasSoftDelete) query = query.is('deleted_at', null)
+        const { count, error } = await query
+        if (error) throw error
+        return { table_name: table, row_count: count ?? 0 }
+      }),
+    )
+    return { rows: results, partial: true }
+  }
+}
+
+export interface YearUsageRecordsPage {
+  rows: Record<string, unknown>[]
+  total: number
+  lookups: UsageLookups
+}
+
+function collectRelationIds(rows: Record<string, unknown>[], keys: string[]): string[] {
+  const ids = new Set<string>()
+  for (const row of rows) {
+    for (const key of keys) {
+      const value = row[key]
+      if (typeof value === 'string' && value) ids.add(value)
+    }
+  }
+  return [...ids]
+}
+
+async function fetchLookupMap(
+  table: string,
+  ids: string[],
+  labelColumn: string,
+): Promise<Record<string, string>> {
+  if (ids.length === 0) return {}
+  const { data, error } = await supabase.from(table).select(`id, ${labelColumn}`).in('id', ids)
+  if (error) return {}
+  const map: Record<string, string> = {}
+  for (const row of ((data ?? []) as unknown) as Record<string, unknown>[]) {
+    const id = row.id
+    const label = row[labelColumn]
+    if (typeof id === 'string' && label != null && String(label).trim() !== '') {
+      map[id] = String(label)
+    }
+  }
+  return map
+}
+
+async function fetchUsageLookups(rows: Record<string, unknown>[]): Promise<UsageLookups> {
+  const [students, classes, employees, subjects, books, inventory, positions] = await Promise.all([
+    fetchLookupMap('students', collectRelationIds(rows, ['student_id']), 'name'),
+    fetchLookupMap('classes', collectRelationIds(rows, ['class_id']), 'name'),
+    fetchLookupMap(
+      'employees',
+      collectRelationIds(rows, ['employee_id', 'teacher_id', 'supervisor_id', 'homeroom_teacher_id']),
+      'name',
+    ),
+    fetchLookupMap('subjects', collectRelationIds(rows, ['subject_id']), 'name'),
+    fetchLookupMap('books', collectRelationIds(rows, ['book_id']), 'title'),
+    fetchLookupMap(
+      'inventory_items',
+      collectRelationIds(rows, ['item_id', 'inventory_item_id']),
+      'name',
+    ),
+    fetchLookupMap('positions', collectRelationIds(rows, ['position_id']), 'name'),
+  ])
+  return { ...emptyUsageLookups(), students, classes, employees, subjects, books, inventory, positions }
+}
+
+export async function fetchAcademicYearUsageRecords(
+  yearId: string,
+  table: string,
+  page: number,
+  pageSize = 20,
+): Promise<YearUsageRecordsPage> {
+  if (!getYearUsageMeta(table)) throw new Error('Jenis data tidak dikenal')
+
+  let query = supabase
+    .from(table)
+    .select('*', { count: 'exact' })
+    .eq('academic_year_id', yearId)
+  if (isYearUsageSoftDelete(table)) query = query.is('deleted_at', null)
+
+  const from = (page - 1) * pageSize
+  const { data, count, error } = await query
+    .order('created_at', { ascending: false })
+    .range(from, from + pageSize - 1)
+  if (error) throw error
+
+  const rows = ((data ?? []) as unknown) as Record<string, unknown>[]
+  const lookups = await fetchUsageLookups(rows)
+  return { rows, total: count ?? 0, lookups }
 }
 
 // ─── Slot Jam (time_slots) ──────────────────────────────────────────────────
@@ -149,6 +304,10 @@ export async function softDeleteTimeSlot(id: string): Promise<void> {
   return softDelete('time_slots', id)
 }
 
+export async function softDeleteTimeSlots(ids: string[]): Promise<void> {
+  return softDeleteMany('time_slots', ids)
+}
+
 /**
  * Buat slot standar sekali klik, mengikuti struktur hari pondok:
  * Sholat Dhuha → Upacara/Apel → Jam 1–5 → Istirahat & Dzuhur di tengah →
@@ -177,51 +336,3 @@ export async function createDefaultTimeSlots(academicYearId: string): Promise<nu
   return preset.length
 }
 
-// ─── Ruang KBM (rooms) ──────────────────────────────────────────────────────
-
-export async function fetchRooms(): Promise<Room[]> {
-  const { data, error } = await supabase
-    .from('rooms')
-    .select('*')
-    .is('deleted_at', null)
-    .order('name')
-  if (error) throw error
-  return (data ?? []) as Room[]
-}
-
-export async function createRoom(values: RoomFormValues): Promise<Room> {
-  const { data, error } = await supabase
-    .from('rooms')
-    .insert({
-      name: values.name.trim(),
-      code: values.code?.trim() || null,
-      capacity: values.capacity ?? null,
-      notes: values.notes?.trim() || null,
-      is_active: values.is_active,
-    })
-    .select('*')
-    .single()
-  if (error) throw error
-  return data as Room
-}
-
-export async function updateRoom(id: string, values: RoomFormValues): Promise<Room> {
-  const { data, error } = await supabase
-    .from('rooms')
-    .update({
-      name: values.name.trim(),
-      code: values.code?.trim() || null,
-      capacity: values.capacity ?? null,
-      notes: values.notes?.trim() || null,
-      is_active: values.is_active,
-    })
-    .eq('id', id)
-    .select('*')
-    .single()
-  if (error) throw error
-  return data as Room
-}
-
-export async function softDeleteRoom(id: string): Promise<void> {
-  return softDelete('rooms', id)
-}

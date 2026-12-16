@@ -39,7 +39,6 @@ const BASELINE: Record<string, number> = {
   'src/features/helpdesk/HelpdeskPage.tsx': 2,
   'src/features/inventory/components/TicketsTab.tsx': 2,
   'src/features/schedules/components/SubstitutionModal.tsx': 1,
-  'src/features/schedules/tabs/CalendarTab.tsx': 2,
   'src/features/students/components/DetailCareJournalTab.tsx': 1,
   'src/features/students/tabs/ScholarshipTab.tsx': 2,
   'src/features/suspension/DetailDrawer.tsx': 1,

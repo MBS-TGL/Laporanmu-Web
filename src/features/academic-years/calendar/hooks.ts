@@ -1,17 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { logAudit } from '../../shared/utils/auditLogger'
+import { logAudit } from '../../../shared/utils/auditLogger'
 import {
   createCalendarEvent,
   fetchCalendarEvents,
   softDeleteCalendarEvent,
   updateCalendarEvent,
-} from './calendarApi'
-import type { CalendarEventFormValues } from './calendarTypes'
+} from './api'
+import type { CalendarEventFormValues } from './types'
 
-export function useCalendarEvents() {
+export function useCalendarEvents(academicYearId?: string, enabled = true) {
   return useQuery({
-    queryKey: ['academic-calendar-events'],
-    queryFn: fetchCalendarEvents,
+    queryKey: ['academic-calendar-events', academicYearId ?? 'all'],
+    queryFn: () => fetchCalendarEvents(academicYearId),
+    enabled: enabled && Boolean(academicYearId),
   })
 }
 
@@ -25,9 +26,10 @@ export function useCreateCalendarEvent() {
         source: 'OPERATIONAL',
         tableName: 'academic_calendar_events',
         recordId: event.id,
-        newData: { title: event.title, category: event.category },
+        newData: { title: event.title, category: event.category, impact: event.impact },
       })
       void qc.invalidateQueries({ queryKey: ['academic-calendar-events'] })
+      void qc.invalidateQueries({ queryKey: ['academic-years', 'usage'] })
     },
   })
 }
@@ -43,9 +45,10 @@ export function useUpdateCalendarEvent() {
         source: 'OPERATIONAL',
         tableName: 'academic_calendar_events',
         recordId: event.id,
-        newData: { title: event.title },
+        newData: { title: event.title, impact: event.impact },
       })
       void qc.invalidateQueries({ queryKey: ['academic-calendar-events'] })
+      void qc.invalidateQueries({ queryKey: ['academic-years', 'usage'] })
     },
   })
 }
@@ -62,6 +65,7 @@ export function useDeleteCalendarEvent() {
         recordId: id,
       })
       void qc.invalidateQueries({ queryKey: ['academic-calendar-events'] })
+      void qc.invalidateQueries({ queryKey: ['academic-years', 'usage'] })
     },
   })
 }

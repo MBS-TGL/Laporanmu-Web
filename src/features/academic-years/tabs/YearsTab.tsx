@@ -2,48 +2,35 @@ import { useMemo, useRef, useState } from 'react'
 import {
   Alert,
   App,
-  Badge,
   Button,
   Card,
   Dropdown,
-  Empty,
   Grid,
-  Input,
-  Popconfirm,
-  Select,
   Space,
   Table,
-  Tag,
   Tooltip,
   theme,
   type InputRef,
-  type TableColumnsType,
   type TableProps,
 } from 'antd'
 import {
-  CheckCircleOutlined,
-  CloseOutlined,
   DeleteOutlined,
-  EditOutlined,
+  ExportOutlined,
   LockOutlined,
   MoreOutlined,
   PlusOutlined,
+  QuestionCircleOutlined,
   ReloadOutlined,
   SearchOutlined,
-  SlidersOutlined,
-  ThunderboltOutlined,
   UnlockOutlined,
-  QuestionCircleOutlined,
 } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
-import { StatChip } from '../../../shared/components/StatChip'
-import { YearsListMobile } from '../components/YearsListMobile'
+import { ActionBar } from '../../../shared/components/ActionBar'
 import { useTabActions } from '../../../shared/components/ActionsSlot'
-import { FilterChips, type FilterChip } from '../../../shared/components/FilterChips'
-import { SortIcon } from '../../../shared/components/SortIcon'
-import { columnSortOrder, sortByFromTableChange } from '../../../shared/utils/tableSort'
-import { Kbd, ShortcutsModal } from '../../../shared/components/ShortcutsModal'
-import { useShortcuts, type ShortcutItem } from '../../../shared/hooks/useShortcuts'
+import type { FilterChip } from '../../../shared/components/FilterChips'
+import { ShortcutsModal } from '../../../shared/components/ShortcutsModal'
+import { sortByFromTableChange } from '../../../shared/utils/tableSort'
+import { useShortcuts } from '../../../shared/hooks/useShortcuts'
 import { useDebounce } from '../../../shared/hooks/useDebounce'
 import { usePermissions } from '../../../shared/hooks/useProfile'
 import { useTablePagination } from '../../../shared/hooks/useTablePagination'
@@ -52,32 +39,29 @@ import { supabase } from '../../../lib/supabase'
 import {
   useAcademicYears,
   useCreateAcademicYear,
-  useDeleteAcademicYear,
-  useLockAcademicYear,
-  useSetActiveAcademicYear,
-  useUnlockAcademicYear,
   useUpdateAcademicYear,
 } from '../hooks'
+import { useYearBulkActions } from '../useYearBulkActions'
+import { useYearItemActions } from '../useYearItemActions'
+import { buildYearColumns } from '../components/YearColumns'
+import { YearEmpty } from '../components/YearEmpty'
+import { YearExport } from '../components/YearExport'
 import { YearForm } from '../components/YearForm'
+import { YearImport } from '../components/YearImport'
+import { YearRecapDrawer } from '../components/YearRecapDrawer'
+import { YearStats } from '../components/YearStats'
+import { YearToolbar } from '../components/YearToolbar'
+import { YearsListMobile } from '../components/YearsListMobile'
+import { buildYearHeaderMenu } from '../components/yearMenu'
+import { buildYearShortcuts } from '../components/yearShortcuts'
 import type { AcademicYear, YearFormValues, YearSort } from '../types'
 import { YEAR_SORT_OPTIONS } from '../types'
-
-const SORT_OPTIONS = YEAR_SORT_OPTIONS
-
-const SORT_PAIRS = {
-  name: ['name_asc', 'name_desc'],
-  start_date: ['start_asc', 'start_desc'],
-  end_date: ['end_asc', 'end_desc'],
-} as const
-
-const CURRICULUM_OPTIONS = [
-  { value: 'Merdeka', label: 'Merdeka' },
-  { value: 'K-13', label: 'K-13' },
-]
+import { YEAR_SORT_PAIRS } from '../yearMeta'
+import { selectYears } from '../yearsView'
 
 /** Tab "Tahun & Semester" — konten YearsPage lama; judul di shell, aksi di actions row. */
 export function YearsTab({ active }: { active: boolean }) {
-  const { message, modal } = App.useApp()
+  const { message } = App.useApp()
   const { token } = theme.useToken()
   const screens = Grid.useBreakpoint()
   const isMobile = !screens.md
@@ -91,6 +75,11 @@ export function YearsTab({ active }: { active: boolean }) {
   const [showAdvanced, setShowAdvanced] = useState(false)
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<AcademicYear | null>(null)
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [exportOpen, setExportOpen] = useState(false)
+  const [exportScope, setExportScope] = useState<'filtered' | 'selected'>('filtered')
+  const [importOpen, setImportOpen] = useState(false)
+  const [recapYear, setRecapYear] = useState<AcademicYear | null>(null)
 
   const searchInputRef = useRef<InputRef>(null)
 
@@ -98,10 +87,6 @@ export function YearsTab({ active }: { active: boolean }) {
   const yearsQuery = useAcademicYears({ page: 1, pageSize: 1000 })
   const createMutation = useCreateAcademicYear()
   const updateMutation = useUpdateAcademicYear()
-  const deleteMutation = useDeleteAcademicYear()
-  const setActiveMutation = useSetActiveAcademicYear()
-  const lockMutation = useLockAcademicYear()
-  const unlockMutation = useUnlockAcademicYear()
 
   // Jumlah kelas per tahun akademik — untuk kolom "Dipakai" + proteksi hapus
   const classCountsQuery = useQuery({
@@ -119,37 +104,38 @@ export function YearsTab({ active }: { active: boolean }) {
       return counts
     },
   })
-  const classCounts = classCountsQuery.data ?? new Map<string, number>()
+  const classCounts = useMemo(
+    () => classCountsQuery.data ?? new Map<string, number>(),
+    [classCountsQuery.data],
+  )
+
+  const {
+    handleDelete,
+    handleSetActive,
+    handleLock,
+    handleUnlock,
+    deleteMutation,
+    setActiveMutation,
+    lockMutation,
+    unlockMutation,
+  } = useYearItemActions({
+    classCounts,
+    onDeleted: (id) => setSelectedIds((prev) => prev.filter((item) => item !== id)),
+  })
 
   const allYears = useMemo(() => yearsQuery.data?.data ?? [], [yearsQuery.data])
 
-  const rows = useMemo(() => {
-    const q = debouncedSearch.trim().toLowerCase()
-    const data = allYears.filter((y) => {
-      if (q && !`${y.name} ${y.curriculum ?? ''} ${y.semester ?? ''}`.toLowerCase().includes(q))
-        return false
-      if (curriculum && (y.curriculum ?? '') !== curriculum) return false
-      if (onlyActive && !y.is_active) return false
-      if (onlyLocked && !y.is_locked) return false
-      return true
-    })
-
-    const cmpName = (a: AcademicYear, b: AcademicYear) => b.name.localeCompare(a.name, 'id')
-    const cmpStart = (a: AcademicYear, b: AcademicYear) =>
-      (b.start_date ?? '').localeCompare(a.start_date ?? '') || cmpName(a, b)
-    const cmpEnd = (a: AcademicYear, b: AcademicYear) =>
-      (b.end_date ?? '').localeCompare(a.end_date ?? '') || cmpName(a, b)
-
-    const comparators: Record<YearSort, (a: AcademicYear, b: AcademicYear) => number> = {
-      name_asc: (a, b) => cmpName(b, a),
-      name_desc: cmpName,
-      start_asc: (a, b) => cmpStart(b, a),
-      start_desc: cmpStart,
-      end_asc: (a, b) => cmpEnd(b, a),
-      end_desc: cmpEnd,
-    }
-    return [...data].sort(comparators[sortBy ?? 'name_desc'])
-  }, [allYears, debouncedSearch, curriculum, onlyActive, onlyLocked, sortBy])
+  const rows = useMemo(
+    () =>
+      selectYears(allYears, {
+        search: debouncedSearch,
+        curriculum,
+        onlyActive,
+        onlyLocked,
+        sortBy,
+      }),
+    [allYears, debouncedSearch, curriculum, onlyActive, onlyLocked, sortBy],
+  )
 
   const pg = useTablePagination(rows.length, { label: 'periode' })
 
@@ -158,7 +144,28 @@ export function YearsTab({ active }: { active: boolean }) {
     [rows, pg.page, pg.pageSize],
   )
 
+  const rowNumbers = useMemo(() => {
+    const map = new Map<string, number>()
+    paginatedRows.forEach((row, index) => {
+      map.set(row.id, (pg.page - 1) * pg.pageSize + index + 1)
+    })
+    return map
+  }, [paginatedRows, pg.page, pg.pageSize])
+
   const resetPage = pg.reset
+  const clearSelection = () => setSelectedIds([])
+
+  const {
+    unlockedSelectedIds,
+    lockedSelectedIds,
+    usedSelectedYears,
+    handleBulkLock,
+    handleBulkUnlock,
+    handleBulkDelete,
+    bulkLockMutation,
+    bulkUnlockMutation,
+    bulkDeleteMutation,
+  } = useYearBulkActions({ allYears, classCounts, selectedIds, clearSelection })
 
   const clearAllFilters = () => {
     setSearch('')
@@ -166,6 +173,7 @@ export function YearsTab({ active }: { active: boolean }) {
     setOnlyActive(false)
     setOnlyLocked(false)
     setSortBy(undefined)
+    clearSelection()
     resetPage()
   }
 
@@ -178,6 +186,7 @@ export function YearsTab({ active }: { active: boolean }) {
         label: `Cari: "${debouncedSearch.trim()}"`,
         onClear: () => {
           setSearch('')
+          clearSelection()
           resetPage()
         },
       })
@@ -187,6 +196,7 @@ export function YearsTab({ active }: { active: boolean }) {
         label: `Kurikulum: ${curriculum}`,
         onClear: () => {
           setCurriculum(undefined)
+          clearSelection()
           resetPage()
         },
       })
@@ -196,6 +206,7 @@ export function YearsTab({ active }: { active: boolean }) {
         label: 'Hanya aktif',
         onClear: () => {
           setOnlyActive(false)
+          clearSelection()
           resetPage()
         },
       })
@@ -205,13 +216,14 @@ export function YearsTab({ active }: { active: boolean }) {
         label: 'Hanya terkunci',
         onClear: () => {
           setOnlyLocked(false)
+          clearSelection()
           resetPage()
         },
       })
     if (sortBy)
       chips.push({
         key: 'sort',
-        label: `Urut: ${SORT_OPTIONS.find((o) => o.value === sortBy)?.label ?? sortBy}`,
+        label: `Urut: ${YEAR_SORT_OPTIONS.find((o) => o.value === sortBy)?.label ?? sortBy}`,
         onClear: () => {
           setSortBy(undefined)
           resetPage()
@@ -228,6 +240,11 @@ export function YearsTab({ active }: { active: boolean }) {
   const openEdit = (year: AcademicYear) => {
     setEditing(year)
     setFormOpen(true)
+  }
+
+  const openExport = (scope: 'filtered' | 'selected') => {
+    setExportScope(scope)
+    setExportOpen(true)
   }
 
   const handleSubmit = (values: YearFormValues) => {
@@ -254,46 +271,8 @@ export function YearsTab({ active }: { active: boolean }) {
     }
   }
 
-  const handleDelete = (year: AcademicYear) => {
-    const used = classCounts.get(year.id) ?? 0
-    if (used > 0) {
-      modal.warning({
-        title: 'Tahun akademik masih dipakai',
-        content: `"${year.name}" masih terikat ${used} kelas. Arsipkan atau pindahkan kelasnya dulu sebelum menghapus.`,
-        okText: 'Mengerti',
-      })
-      return
-    }
-    deleteMutation
-      .mutateAsync(year.id)
-      .then(() => message.success('Tahun akademik dihapus'))
-      .catch((err: Error) => message.error(err.message || 'Gagal menghapus'))
-  }
-
-  const handleSetActive = (id: string) => {
-    setActiveMutation.mutate(id, {
-      onSuccess: () => message.success('Tahun akademik diaktifkan'),
-      onError: (err: Error) => message.error(err.message || 'Gagal mengaktifkan'),
-    })
-  }
-
-  const handleLock = (year: AcademicYear) => {
-    lockMutation.mutate(year.id, {
-      onSuccess: () => message.success(`"${year.name}" dikunci — data periode ini tidak dapat diubah`),
-      onError: (err: Error) => message.error(err.message || 'Gagal mengunci tahun akademik'),
-    })
-  }
-
-  const handleUnlock = (year: AcademicYear) => {
-    unlockMutation.mutate(year.id, {
-      onSuccess: () => message.success(`"${year.name}" dibuka kembali`),
-      onError: (err: Error) => message.error(err.message || 'Gagal membuka tahun akademik'),
-    })
-  }
-
-  const isBlocked = formOpen || !active
-
-  const shortcutItems: ShortcutItem[] = [
+  const isBlocked = formOpen || exportOpen || importOpen || recapYear !== null || !active
+  const shortcutItems = [
     {
       keys: ['Ctrl', 'K'],
       label: 'Fokus ke search',
@@ -301,264 +280,134 @@ export function YearsTab({ active }: { active: boolean }) {
       icon: <SearchOutlined />,
       run: () => searchInputRef.current?.focus(),
     },
-    {
-      keys: ['Ctrl', 'F'],
-      label: 'Toggle filter lanjutan',
-      group: 'Navigasi',
-      icon: <SlidersOutlined />,
-      run: () => setShowAdvanced((v) => !v),
-    },
-    {
-      keys: ['Esc'],
-      label: 'Tutup / clear',
-      group: 'Navigasi',
-      icon: <CloseOutlined />,
-      run: clearAllFilters,
-    },
-    {
-      keys: ['N'],
-      label: 'Tambah periode baru',
-      group: 'Aksi',
-      icon: <PlusOutlined />,
-      when: canWrite,
-      run: openCreate,
-    },
-    {
-      keys: ['R'],
-      label: 'Muat ulang data',
-      group: 'Tampilan',
-      icon: <ReloadOutlined />,
-      run: () => void yearsQuery.refetch(),
-    },
-    {
-      keys: ['?'],
-      label: 'Toggle palet shortcut',
-      group: 'Tampilan',
-      icon: <ThunderboltOutlined />,
-      run: () => shortcuts.toggle(),
-    },
+    ...buildYearShortcuts({
+      canWrite,
+      onToggleAdvanced: () => setShowAdvanced((v) => !v),
+      onSelectAll: () => setSelectedIds(rows.map((row) => row.id)),
+      onClearFilters: clearAllFilters,
+      onCreate: openCreate,
+      onExport: () => openExport('filtered'),
+      onImport: () => setImportOpen(true),
+      onRefresh: () => void yearsQuery.refetch(),
+      onTogglePalette: () => shortcuts.toggle(),
+    }),
   ]
-
   const shortcuts = useShortcuts({ items: shortcutItems, isBlocked })
 
-  const headerMenu = {
-    items: [
-      {
-        key: 'refresh',
-        icon: <ReloadOutlined />,
-        label: (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span>
-              <div style={{ fontWeight: 600 }}>Muat Ulang</div>
-              <div style={{ fontSize: 12, opacity: 0.65 }}>Segarkan daftar periode</div>
-            </span>
-            <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 4 }}>
-              <Kbd>R</Kbd>
-            </span>
-          </div>
-        ),
-        onClick: () => void yearsQuery.refetch(),
-      },
-    ],
-  }
+  const headerMenu = buildYearHeaderMenu({
+    canWrite,
+    onImport: () => setImportOpen(true),
+    onExport: () => openExport('filtered'),
+    onRefresh: () => void yearsQuery.refetch(),
+  })
 
   const handleTableChange: TableProps<AcademicYear>['onChange'] = (_pagination, _filters, sorter, extra) => {
     if (extra.action !== 'sort') return
     const s = Array.isArray(sorter) ? sorter[0] : sorter
-    setSortBy(sortByFromTableChange(s, SORT_PAIRS))
+    setSortBy(sortByFromTableChange(s, YEAR_SORT_PAIRS))
     resetPage()
   }
 
-  // Ikon sorter gaya Esceha.id — template di shared/components/SortIcon.
-  // Dibungkus fungsi: antd memanggil sortIcon sebagai fungsi biasa, jadi komponen
-  // harus dirender sebagai elemen agar hooks-nya legal.
-  const sortIcon = ({ sortOrder }: { sortOrder?: 'ascend' | 'descend' | null }) => (
-    <SortIcon sortOrder={sortOrder} />
+  const columns = useMemo(
+    () =>
+      buildYearColumns({
+        canWrite,
+        canDelete,
+        sortBy,
+        classCounts,
+        page: pg.page,
+        pageSize: pg.pageSize,
+        actions: {
+          onRecap: setRecapYear,
+          onSetActive: handleSetActive,
+          onLock: handleLock,
+          onUnlock: handleUnlock,
+          onEdit: openEdit,
+          onDelete: handleDelete,
+        },
+        pendingSetActive: setActiveMutation.isPending ? String(setActiveMutation.variables ?? '') : null,
+        pendingLock: lockMutation.isPending ? String(lockMutation.variables ?? '') : null,
+        pendingUnlock: unlockMutation.isPending ? String(unlockMutation.variables ?? '') : null,
+        deleting: deleteMutation.isPending,
+        colors: { tertiary: token.colorTextTertiary, quaternary: token.colorTextQuaternary },
+      }),
+    [
+      canWrite,
+      canDelete,
+      classCounts,
+      deleteMutation.isPending,
+      handleDelete,
+      handleLock,
+      handleSetActive,
+      handleUnlock,
+      lockMutation.isPending,
+      lockMutation.variables,
+      openEdit,
+      pg.page,
+      pg.pageSize,
+      setActiveMutation.isPending,
+      setActiveMutation.variables,
+      setRecapYear,
+      sortBy,
+      token.colorTextQuaternary,
+      token.colorTextTertiary,
+      unlockMutation.isPending,
+      unlockMutation.variables,
+    ],
   )
-
-  const fmtDate = (d: string | null) =>
-    d
-      ? new Date(d).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })
-      : '-'
-
-  const columns: TableColumnsType<AcademicYear> = [
-    {
-      title: 'Nama',
-      dataIndex: 'name',
-      key: 'name',
-      sorter: true,
-      sortIcon,
-      sortOrder: columnSortOrder(sortBy, 'name', SORT_PAIRS),
-      render: (_, row) => (
-        <div>
-          <Space size={6} wrap>
-            <span style={{ fontWeight: 600 }}>{row.name}</span>
-            {row.is_active && (
-              <Tag color="green" icon={<CheckCircleOutlined />} style={{ borderRadius: 6 }}>
-                Aktif
-              </Tag>
-            )}
-            {row.is_locked && (
-              <Tooltip title={row.locked_at ? `Dikunci ${fmtDate(row.locked_at)}` : 'Periode terkunci (arsip)'}>
-                <Tag color="default" icon={<LockOutlined />} style={{ borderRadius: 6 }}>
-                  Terkunci
-                </Tag>
-              </Tooltip>
-            )}
-          </Space>
-          {row.description && (
-            <div style={{ fontSize: 12, color: 'rgba(0,0,0,0.45)', marginTop: 2 }}>{row.description}</div>
-          )}
-        </div>
-      ),
-    },
-    {
-      title: 'Semester',
-      dataIndex: 'semester',
-      key: 'semester',
-      width: 110,
-      render: (v: string | null) => v || '-',
-    },
-    {
-      title: 'Periode',
-      key: 'period',
-      width: 230,
-      responsive: ['md'],
-      render: (_, row) => `${fmtDate(row.start_date)} — ${fmtDate(row.end_date)}`,
-    },
-    {
-      title: 'Mulai',
-      dataIndex: 'start_date',
-      key: 'start_date',
-      sorter: true,
-      sortIcon,
-      sortOrder: columnSortOrder(sortBy, 'start_date', SORT_PAIRS),
-      responsive: ['lg'],
-      render: fmtDate,
-    },
-    {
-      title: 'Selesai',
-      dataIndex: 'end_date',
-      key: 'end_date',
-      sorter: true,
-      sortIcon,
-      sortOrder: columnSortOrder(sortBy, 'end_date', SORT_PAIRS),
-      responsive: ['lg'],
-      render: fmtDate,
-    },
-    {
-      title: 'Kurikulum',
-      dataIndex: 'curriculum',
-      key: 'curriculum',
-      responsive: ['lg'],
-      render: (v: string | null) => v || '-',
-    },
-    {
-      title: 'Dipakai',
-      key: 'used',
-      width: 100,
-      responsive: ['md'],
-      render: (_, row) => {
-        const used = classCounts.get(row.id) ?? 0
-        return used > 0 ? (
-          <Tooltip title={`${used} kelas terikat ke periode ini`}>
-            <Tag color="processing">{used} kelas</Tag>
-          </Tooltip>
-        ) : (
-          <span style={{ color: token.colorTextQuaternary }}>—</span>
-        )
-      },
-    },
-    {
-      title: 'Aksi',
-      key: 'actions',
-      width: 210,
-      render: (_, row) =>
-        canWrite || canDelete ? (
-          <Space size={0}>
-            {canWrite && !row.is_active && !row.is_locked && (
-              <Popconfirm
-                title={`Jadikan "${row.name}" sebagai periode aktif?`}
-                onConfirm={() => handleSetActive(row.id)}
-                okText="Aktifkan"
-                cancelText="Batal"
-              >
-                <Tooltip title="Set sebagai periode aktif">
-                  <Button type="text" icon={<CheckCircleOutlined />} loading={setActiveMutation.isPending && setActiveMutation.variables === row.id} />
-                </Tooltip>
-              </Popconfirm>
-            )}
-            {canDelete && !row.is_locked && (
-              <Popconfirm
-                title={`Kunci "${row.name}"?`}
-                description="Data rapor, absensi, nilai, dan keuangan periode ini tidak dapat diubah sampai dibuka kembali."
-                okText="Kunci"
-                okButtonProps={{ danger: true, loading: lockMutation.isPending && lockMutation.variables === row.id }}
-                cancelText="Batal"
-                onConfirm={() => handleLock(row)}
-              >
-                <Tooltip title="Kunci periode (arsip)">
-                  <Button type="text" icon={<LockOutlined />} />
-                </Tooltip>
-              </Popconfirm>
-            )}
-            {canDelete && row.is_locked && (
-              <Popconfirm
-                title={`Buka kunci "${row.name}"?`}
-                description="Periode ini akan bisa diedit lagi."
-                okText="Buka Kunci"
-                cancelText="Batal"
-                onConfirm={() => handleUnlock(row)}
-              >
-                <Tooltip title="Buka kunci periode">
-                  <Button
-                    type="text"
-                    icon={<UnlockOutlined />}
-                    loading={unlockMutation.isPending && unlockMutation.variables === row.id}
-                  />
-                </Tooltip>
-              </Popconfirm>
-            )}
-            {canWrite && (
-              <Tooltip title="Edit">
-                <Button type="text" icon={<EditOutlined />} onClick={() => openEdit(row)} />
-              </Tooltip>
-            )}
-            {canDelete && (
-              <Popconfirm
-                title={`Hapus "${row.name}"?`}
-                description="Data akan ditandai terhapus (soft delete)."
-                okText="Ya, Hapus"
-                okButtonProps={{ danger: true, loading: deleteMutation.isPending }}
-                cancelText="Batal"
-                onConfirm={() => handleDelete(row)}
-              >
-                <Button type="text" danger icon={<DeleteOutlined />} />
-              </Popconfirm>
-            )}
-          </Space>
-        ) : (
-          <span style={{ color: token.colorTextQuaternary }}>—</span>
-        ),
-    },
-  ]
 
   const activeCount = allYears.filter((y) => y.is_active).length
   const lockedCount = allYears.filter((y) => y.is_locked).length
+  const hasFilters = Boolean(debouncedSearch.trim() || curriculum || onlyActive || onlyLocked)
+
+  const rowSelection: TableProps<AcademicYear>['rowSelection'] = canWrite
+    ? {
+        selectedRowKeys: selectedIds,
+        onChange: (keys) => setSelectedIds(keys.map(String)),
+        preserveSelectedRowKeys: true,
+        selections: [
+          {
+            key: 'all-filtered',
+            text: `Pilih semua hasil filter (${rows.length} periode)`,
+            onSelect: () => setSelectedIds(rows.map((row) => row.id)),
+          },
+          Table.SELECTION_INVERT,
+          {
+            key: 'none',
+            text: 'Kosongkan pilihan',
+            onSelect: () => clearSelection(),
+          },
+        ],
+      }
+    : undefined
+
+  const emptyText = (
+    <YearEmpty
+      hasFilters={hasFilters}
+      canWrite={canWrite}
+      onReset={clearAllFilters}
+      onCreate={openCreate}
+      onImport={() => setImportOpen(true)}
+    />
+  )
 
   const tabActions = useTabActions(
     active,
     <Space wrap>
       <Tooltip title="Muat ulang (R)">
-        <Button icon={<ReloadOutlined spin={yearsQuery.isFetching} />} onClick={() => void yearsQuery.refetch()} />
+        <Button
+          aria-label="Muat ulang data"
+          icon={<ReloadOutlined spin={yearsQuery.isFetching} />}
+          onClick={() => void yearsQuery.refetch()}
+        />
       </Tooltip>
-      <Dropdown menu={headerMenu} trigger={['click']} placement="bottomRight" overlayStyle={{ minWidth: 220 }}>
+      <Dropdown menu={headerMenu} trigger={['click']} placement="bottomRight" overlayStyle={{ minWidth: 240 }}>
         <Tooltip title="Menu lainnya">
-          <Button icon={<MoreOutlined />} />
+          <Button aria-label="Menu lainnya" icon={<MoreOutlined />} />
         </Tooltip>
       </Dropdown>
       <Tooltip title="Shortcut keyboard (?)">
-        <Button icon={<QuestionCircleOutlined />} onClick={shortcuts.open} />
+        <Button aria-label="Palet shortcut" icon={<QuestionCircleOutlined />} onClick={shortcuts.open} />
       </Tooltip>
       {canWrite && (
         <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
@@ -570,147 +419,64 @@ export function YearsTab({ active }: { active: boolean }) {
 
   return (
     <div>
-      {/* Aksi tab di ujung kanan tab bar — portal via ActionsSlot (pola StudentsPage) */}
       {tabActions}
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
-        <StatChip
-          icon={<SlidersOutlined />}
-          label="Total Periode"
-          value={allYears.length}
-          color="indigo"
-          loading={yearsQuery.isPending}
-          onClick={() => {
-            setOnlyActive(false)
-            setOnlyLocked(false)
-            resetPage()
-          }}
-        />
-        <StatChip
-          icon={<CheckCircleOutlined />}
-          label="Aktif"
-          value={activeCount}
-          color="emerald"
-          loading={yearsQuery.isPending}
-          active={onlyActive}
-          onClick={() => {
-            setOnlyActive((v) => !v)
-            setOnlyLocked(false)
-            resetPage()
-          }}
-        />
-        <StatChip
-          icon={<LockOutlined />}
-          label="Terkunci"
-          value={lockedCount}
-          color="rose"
-          loading={yearsQuery.isPending}
-          active={onlyLocked}
-          hideIfZero
-          onClick={() => {
-            setOnlyLocked((v) => !v)
-            setOnlyActive(false)
-            resetPage()
-          }}
-        />
-      </div>
+      <YearStats
+        total={allYears.length}
+        active={activeCount}
+        locked={lockedCount}
+        loading={yearsQuery.isPending}
+        error={yearsQuery.isError}
+        onlyActive={onlyActive}
+        onlyLocked={onlyLocked}
+        onTotalClick={() => {
+          setOnlyActive(false)
+          setOnlyLocked(false)
+          clearSelection()
+          resetPage()
+        }}
+        onActiveClick={() => {
+          setOnlyActive((v) => !v)
+          setOnlyLocked(false)
+          clearSelection()
+          resetPage()
+        }}
+        onLockedClick={() => {
+          setOnlyLocked((v) => !v)
+          setOnlyActive(false)
+          clearSelection()
+          resetPage()
+        }}
+      />
 
       <Card>
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: 16,
-            marginBottom: 14,
-            paddingBottom: 14,
-            borderBottom: `1px dashed ${token.colorBorderSecondary}`,
+        <YearToolbar
+          search={search}
+          onSearchChange={(value) => {
+            setSearch(value)
+            clearSelection()
+            resetPage()
           }}
-        >
-          <Input
-            ref={searchInputRef}
-            placeholder="Cari nama periode / kurikulum…"
-            prefix={<SearchOutlined />}
-            allowClear
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              resetPage()
-            }}
-            style={{ flex: '1 1 240px', minWidth: 220 }}
-          />
-          <Badge count={onlyActive || onlyLocked ? 1 : 0} size="small" offset={[-6, 6]}>
-            <Button
-              icon={<SlidersOutlined />}
-              type={showAdvanced ? 'primary' : 'default'}
-              onClick={() => setShowAdvanced((v) => !v)}
-            >
-              Lainnya
-            </Button>
-          </Badge>
-        </div>
+          searchInputRef={searchInputRef}
+          showAdvanced={showAdvanced}
+          onToggleAdvanced={() => setShowAdvanced((v) => !v)}
+          advancedCount={onlyActive || onlyLocked ? 1 : 0}
+          curriculum={curriculum}
+          onCurriculumChange={(value) => {
+            setCurriculum(value)
+            clearSelection()
+            resetPage()
+          }}
+          sortBy={sortBy}
+          onSortChange={(value) => {
+            setSortBy(value)
+            resetPage()
+          }}
+          onReset={clearAllFilters}
+          chips={filterChips}
+        />
 
-        {showAdvanced && (
-          <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              gap: 8,
-              marginTop: 12,
-              marginBottom: 12,
-            }}
-          >
-            <Select
-              placeholder="Kurikulum"
-              allowClear
-              style={{ flex: '1 1 0', minWidth: 140 }}
-              value={curriculum}
-              onChange={setCurriculum}
-              options={CURRICULUM_OPTIONS}
-            />
-            <Select
-              placeholder="Urutkan"
-              allowClear
-              style={{ flex: '1 1 0', minWidth: 140 }}
-              value={sortBy}
-              onChange={setSortBy}
-              options={SORT_OPTIONS}
-            />
-            {/* Reset menempel di ujung baris yang sama, bukan terlempar ke baris baru */}
-            <Button icon={<CloseOutlined />} onClick={clearAllFilters} style={{ marginLeft: 'auto' }}>
-              Reset
-            </Button>
-          </div>
-        )}
-
-        <FilterChips chips={filterChips} marginTop={showAdvanced ? 0 : 12} />
-
-        {isMobile ? (
-          <YearsListMobile
-            rows={paginatedRows}
-            loading={yearsQuery.isPending}
-            canWrite={canWrite}
-            canDelete={canDelete}
-            hasFilters={allYears.length !== rows.length}
-            classCounts={classCounts}
-            sortBy={sortBy}
-            onSortChange={setSortBy}
-            page={pg.page}
-            pageSize={pg.pageSize}
-            total={rows.length}
-            onPageChange={pg.setPage}
-            fmtDate={fmtDate}
-            onSetActive={handleSetActive}
-            onLock={handleLock}
-            onUnlock={handleUnlock}
-            onEdit={openEdit}
-            onDelete={handleDelete}
-            pendingSetActive={setActiveMutation.isPending ? String(setActiveMutation.variables ?? '') : null}
-            pendingLock={lockMutation.isPending ? String(lockMutation.variables ?? '') : null}
-            pendingUnlock={unlockMutation.isPending ? String(unlockMutation.variables ?? '') : null}
-            deleting={deleteMutation.isPending}
-          />
-        ) : yearsQuery.isError ? (
+        {yearsQuery.isError ? (
           // Tanpa cabang ini, kegagalan query tampil sebagai "Belum ada tahun
           // akademik", sehingga pengguna mengira datanya kosong dan bisa
           // menambah periode duplikat. UI-PATTERN §10.
@@ -725,31 +491,109 @@ export function YearsTab({ active }: { active: boolean }) {
               </Button>
             }
           />
+        ) : isMobile ? (
+          <YearsListMobile
+            rows={paginatedRows}
+            loading={yearsQuery.isPending}
+            canWrite={canWrite}
+            canDelete={canDelete}
+            hasFilters={allYears.length !== rows.length}
+            classCounts={classCounts}
+            sortBy={sortBy}
+            onSortChange={setSortBy}
+            page={pg.page}
+            pageSize={pg.pageSize}
+            total={rows.length}
+            onPageChange={pg.setPage}
+            selectedIds={selectedIds}
+            onToggleSelect={(id, checked) =>
+              setSelectedIds((prev) =>
+                checked ? (prev.includes(id) ? prev : [...prev, id]) : prev.filter((item) => item !== id),
+              )
+            }
+            numbers={rowNumbers}
+            onRecap={setRecapYear}
+            onSetActive={handleSetActive}
+            onLock={handleLock}
+            onUnlock={handleUnlock}
+            onEdit={openEdit}
+            onDelete={handleDelete}
+            pendingSetActive={setActiveMutation.isPending ? String(setActiveMutation.variables ?? '') : null}
+            pendingLock={lockMutation.isPending ? String(lockMutation.variables ?? '') : null}
+            pendingUnlock={unlockMutation.isPending ? String(unlockMutation.variables ?? '') : null}
+            deleting={deleteMutation.isPending}
+          />
         ) : (
-        <Table<AcademicYear>
-          rowKey="id"
-          columns={columns}
-          dataSource={paginatedRows}
-          loading={yearsQuery.isPending}
-          onChange={handleTableChange}
-          showSorterTooltip={false}
-          locale={{
-            emptyText: (
-              <Empty
-                image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description={
-                  allYears.length > 0
-                    ? 'Tidak ada periode yang cocok dengan filter'
-                    : 'Belum ada tahun akademik — tambahkan periode pertama'
-                }
-              />
-            ),
-          }}
-          pagination={pg.pagination}
-          scroll={{ x: true }}
-        />
+          <Table<AcademicYear>
+            rowKey="id"
+            columns={columns}
+            dataSource={paginatedRows}
+            loading={yearsQuery.isPending}
+            onChange={handleTableChange}
+            showSorterTooltip={false}
+            rowSelection={rowSelection}
+            locale={{ emptyText }}
+            pagination={pg.pagination}
+          />
         )}
       </Card>
+
+      <ActionBar
+        count={selectedIds.length}
+        onClear={clearSelection}
+        actions={[
+          {
+            key: 'export',
+            label: 'Ekspor',
+            icon: <ExportOutlined />,
+            onClick: () => openExport('selected'),
+          },
+          {
+            key: 'lock',
+            label: 'Kunci',
+            icon: <LockOutlined />,
+            hidden: !canDelete || unlockedSelectedIds.length === 0,
+            loading: bulkLockMutation.isPending,
+            confirm: {
+              title: `Kunci ${unlockedSelectedIds.length} periode terpilih?`,
+              description:
+                'Data rapor, absensi, nilai, dan keuangan periode terpilih tidak dapat diubah sampai dibuka kembali.',
+              okText: 'Ya, Kunci',
+            },
+            onClick: handleBulkLock,
+          },
+          {
+            key: 'unlock',
+            label: 'Buka kunci',
+            icon: <UnlockOutlined />,
+            hidden: !canDelete || lockedSelectedIds.length === 0,
+            loading: bulkUnlockMutation.isPending,
+            confirm: {
+              title: `Buka kunci ${lockedSelectedIds.length} periode terpilih?`,
+              description: 'Periode terpilih akan bisa diedit lagi.',
+              okText: 'Ya, Buka Kunci',
+            },
+            onClick: handleBulkUnlock,
+          },
+          {
+            key: 'delete',
+            label: 'Hapus',
+            icon: <DeleteOutlined />,
+            variant: 'danger',
+            hidden: !canDelete,
+            loading: bulkDeleteMutation.isPending,
+            confirm:
+              usedSelectedYears.length === 0
+                ? {
+                    title: `Hapus ${selectedIds.length} periode terpilih?`,
+                    description: 'Data akan ditandai terhapus (soft delete).',
+                    okText: 'Ya, Hapus',
+                  }
+                : undefined,
+            onClick: handleBulkDelete,
+          },
+        ]}
+      />
 
       <YearForm
         open={formOpen}
@@ -758,6 +602,19 @@ export function YearsTab({ active }: { active: boolean }) {
         onCancel={() => setFormOpen(false)}
         onSubmit={handleSubmit}
       />
+
+      <YearExport
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
+        filteredRows={rows}
+        allYears={allYears}
+        selectedIds={selectedIds}
+        defaultScope={exportScope}
+      />
+
+      <YearImport open={importOpen} onClose={() => setImportOpen(false)} existingYears={allYears} />
+
+      <YearRecapDrawer open={recapYear !== null} year={recapYear} onClose={() => setRecapYear(null)} />
 
       <ShortcutsModal open={shortcuts.isOpen} onClose={shortcuts.close} sections={shortcuts.sections} />
     </div>

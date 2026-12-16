@@ -1,5 +1,6 @@
-import { Button, Dropdown, Tag } from 'antd'
+import { App, Button, Checkbox, Dropdown, Tag } from 'antd'
 import {
+  BarChartOutlined,
   CheckCircleOutlined,
   DeleteOutlined,
   EditOutlined,
@@ -10,6 +11,7 @@ import {
 import { CardList, CardRow } from '../../../shared/components/CardList'
 import { YEAR_SORT_OPTIONS } from '../types'
 import type { AcademicYear, YearSort } from '../types'
+import { formatYearDate, semesterLabel } from '../yearMeta'
 
 interface YearsListMobileProps {
   rows: AcademicYear[]
@@ -24,7 +26,10 @@ interface YearsListMobileProps {
   pageSize: number
   total: number
   onPageChange: (page: number) => void
-  fmtDate: (value: string | null) => string
+  selectedIds: string[]
+  onToggleSelect: (id: string, checked: boolean) => void
+  numbers: Map<string, number>
+  onRecap: (row: AcademicYear) => void
   onSetActive: (id: string) => void
   onLock: (row: AcademicYear) => void
   onUnlock: (row: AcademicYear) => void
@@ -38,13 +43,8 @@ interface YearsListMobileProps {
 
 /**
  * Daftar tahun ajaran versi ponsel (docs/UI-PATTERN.md §8).
- *
- * Tabelnya tujuh kolom dengan **lima aksi** per baris (aktifkan, kunci, buka
- * kunci, edit, hapus). Di 390px hanya nama periode yang terbaca, dan lima ikon
- * itu berjejer sebagai target sentuh yang berbahaya.
- *
- * Kartu menampilkan status (aktif/terkunci) sebagai badge, periode dan
- * pemakaian kelas sebagai field, lalu semua aksi di satu menu.
+ * Kartu menampilkan status sebagai badge, periode dan pemakaian kelas sebagai
+ * field, checkbox pilih untuk aksi massal, lalu semua aksi di satu menu.
  */
 export function YearsListMobile({
   rows,
@@ -58,7 +58,10 @@ export function YearsListMobile({
   page,
   pageSize,
   onPageChange,
-  fmtDate,
+  selectedIds,
+  onToggleSelect,
+  numbers,
+  onRecap,
   onSetActive,
   onLock,
   onUnlock,
@@ -69,6 +72,8 @@ export function YearsListMobile({
   pendingUnlock,
   deleting,
 }: YearsListMobileProps) {
+  const { modal } = App.useApp()
+
   const sortItems = [
     ...YEAR_SORT_OPTIONS.map((option) => ({
       key: option.value,
@@ -89,7 +94,7 @@ export function YearsListMobile({
       >
         <Dropdown
           trigger={['click']}
-          placement='bottomRight'
+          placement="bottomRight"
           menu={{
             selectable: true,
             selectedKeys: sortBy ? [sortBy] : [],
@@ -97,7 +102,7 @@ export function YearsListMobile({
             items: sortItems,
           }}
         >
-          <Button size='small' icon={<MoreOutlined />}>
+          <Button size="small" icon={<MoreOutlined />}>
             Urutkan
           </Button>
         </Dropdown>
@@ -113,13 +118,30 @@ export function YearsListMobile({
         pagination={{ page, pageSize, onPageChange }}
         renderRow={(row) => {
           const used = classCounts.get(row.id) ?? 0
+          const number = numbers.get(row.id)
+          const checked = selectedIds.includes(row.id)
+          const confirmDelete = () => {
+            if (used > 0) {
+              onDelete(row)
+              return
+            }
+            modal.confirm({
+              title: `Hapus "${row.name}"?`,
+              content: 'Data akan ditandai terhapus (soft delete).',
+              okText: 'Ya, Hapus',
+              okButtonProps: { danger: true },
+              cancelText: 'Batal',
+              onOk: () => onDelete(row),
+            })
+          }
           return (
             <CardRow
               title={row.name}
+              meta={number !== undefined ? `#${number}` : undefined}
               badge={
                 <>
                   {row.is_active && (
-                    <Tag color='green' icon={<CheckCircleOutlined />} style={{ borderRadius: 6 }}>
+                    <Tag color="green" icon={<CheckCircleOutlined />} style={{ borderRadius: 6 }}>
                       Aktif
                     </Tag>
                   )}
@@ -131,87 +153,104 @@ export function YearsListMobile({
                 </>
               }
               fields={[
-                { label: 'Semester', value: row.semester || '—' },
+                { label: 'Semester', value: semesterLabel(row.semester) },
                 {
                   label: 'Periode',
-                  value: `${fmtDate(row.start_date)} — ${fmtDate(row.end_date)}`,
+                  value: `${formatYearDate(row.start_date)} sampai ${formatYearDate(row.end_date)}`,
                 },
-                { label: 'Kurikulum', value: row.curriculum || '—' },
-                { label: 'Dipakai', value: used > 0 ? `${used} kelas` : '—' },
+                { label: 'Kurikulum', value: row.curriculum || '-' },
+                { label: 'Dipakai', value: used > 0 ? `${used} kelas` : '-' },
               ]}
               actions={
-                <Dropdown
-                  trigger={['click']}
-                  placement='bottomRight'
-                  menu={{
-                    items: [
-                      ...(canWrite && !row.is_active && !row.is_locked
-                        ? [
-                            {
-                              key: 'activate',
-                              icon: <CheckCircleOutlined />,
-                              label: `Jadikan ${row.name} periode aktif`,
-                              onClick: () => onSetActive(row.id),
-                            },
-                          ]
-                        : []),
-                      ...(canDelete && !row.is_locked
-                        ? [
-                            {
-                              key: 'lock',
-                              icon: <LockOutlined />,
-                              label: 'Kunci periode (arsip)',
-                              onClick: () => onLock(row),
-                            },
-                          ]
-                        : []),
-                      ...(canDelete && row.is_locked
-                        ? [
-                            {
-                              key: 'unlock',
-                              icon: <UnlockOutlined />,
-                              label: 'Buka kunci periode',
-                              onClick: () => onUnlock(row),
-                            },
-                          ]
-                        : []),
-                      ...(canWrite
-                        ? [
-                            {
-                              key: 'edit',
-                              icon: <EditOutlined />,
-                              label: 'Edit periode',
-                              onClick: () => onEdit(row),
-                            },
-                          ]
-                        : []),
-                      ...(canDelete
-                        ? [
-                            {
-                              key: 'delete',
-                              icon: <DeleteOutlined />,
-                              label: 'Hapus periode',
-                              danger: true,
-                              onClick: () => onDelete(row),
-                            },
-                          ]
-                        : []),
-                    ],
-                  }}
-                >
-                  <Button
-                    type='text'
-                    icon={<MoreOutlined />}
-                    aria-label={`Aksi untuk periode ${row.name}`}
-                    loading={
-                      pendingSetActive === row.id ||
-                      pendingLock === row.id ||
-                      pendingUnlock === row.id ||
-                      Boolean(deleting)
-                    }
-                    style={{ minWidth: 44, height: 44 }}
-                  />
-                </Dropdown>
+                <>
+                  {canWrite && (
+                    <Checkbox
+                      checked={checked}
+                      onChange={(e) => onToggleSelect(row.id, e.target.checked)}
+                      aria-label={`Pilih periode ${row.name}`}
+                      style={{ minWidth: 44, height: 44, display: 'grid', placeItems: 'center' }}
+                    />
+                  )}
+                  <Dropdown
+                    trigger={['click']}
+                    placement="bottomRight"
+                    menu={{
+                      items: [
+                        {
+                          key: 'recap',
+                          icon: <BarChartOutlined />,
+                          label: 'Lihat rekap data terkait',
+                          onClick: () => onRecap(row),
+                        },
+                        { type: 'divider' as const },
+                        ...(canWrite && !row.is_active && !row.is_locked
+                          ? [
+                              {
+                                key: 'activate',
+                                icon: <CheckCircleOutlined />,
+                                label: `Jadikan ${row.name} periode aktif`,
+                                onClick: () => onSetActive(row.id),
+                              },
+                            ]
+                          : []),
+                        ...(canDelete && !row.is_locked
+                          ? [
+                              {
+                                key: 'lock',
+                                icon: <LockOutlined />,
+                                label: 'Kunci periode (arsip)',
+                                onClick: () => onLock(row),
+                              },
+                            ]
+                          : []),
+                        ...(canDelete && row.is_locked
+                          ? [
+                              {
+                                key: 'unlock',
+                                icon: <UnlockOutlined />,
+                                label: 'Buka kunci periode',
+                                onClick: () => onUnlock(row),
+                              },
+                            ]
+                          : []),
+                        ...(canWrite
+                          ? [
+                              {
+                                key: 'edit',
+                                icon: <EditOutlined />,
+                                label: 'Edit periode',
+                                onClick: () => onEdit(row),
+                              },
+                            ]
+                          : []),
+                        ...(canDelete
+                          ? [
+                              {
+                                key: 'delete',
+                                icon: <DeleteOutlined />,
+                                label: 'Hapus periode',
+                                danger: true,
+                                onClick: confirmDelete,
+                              },
+                            ]
+                          : []),
+                      ],
+                    }}
+                  >
+                    <Button
+                      type="text"
+                      icon={<MoreOutlined />}
+                      aria-label={`Aksi untuk periode ${row.name}`}
+                      loading={
+                        pendingSetActive === row.id ||
+                        pendingLock === row.id ||
+                        pendingUnlock === row.id ||
+                        Boolean(deleting)
+                      }
+                      style={{ minWidth: 44, height: 44 }}
+                    />
+                  </Dropdown>
+                </>
               }
             />
           )

@@ -4,6 +4,7 @@ import { CalendarOutlined } from '@ant-design/icons'
 import dayjs, { type Dayjs } from 'dayjs'
 import { AppModal } from '../../../shared/components/AppModal'
 import type { AcademicYear, YearFormValues, Semester } from '../types'
+import { SEMESTER_OPTIONS } from '../yearMeta'
 
 interface YearFormProps {
   open: boolean
@@ -17,11 +18,6 @@ interface FormState extends Omit<YearFormValues, 'start_date' | 'end_date'> {
   start_date?: Dayjs
   end_date?: Dayjs
 }
-
-const SEMESTER_OPTIONS: { value: Semester; label: string }[] = [
-  { value: 'Odd', label: 'Ganjil' },
-  { value: 'Even', label: 'Genap' },
-]
 
 export function YearForm({
   open,
