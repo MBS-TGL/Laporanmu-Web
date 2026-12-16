@@ -44,4 +44,10 @@ describe('academicPeriodLabel', () => {
     )
     expect(academicPeriodLabel({ id: 'y1', name: '2026/2027' })).toBe('2026/2027')
   })
+
+  it('tidak menggandakan semester yang sudah ada di nama', () => {
+    expect(academicPeriodLabel({ id: 'y1', name: '2026/2027 Ganjil', semester: 'Odd' })).toBe(
+      '2026/2027 Ganjil',
+    )
+  })
 })

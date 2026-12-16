@@ -20,7 +20,10 @@ export function semesterLabel(value: string | null | undefined): string {
 
 export function academicPeriodLabel(period: AcademicPeriodLike): string {
   const semester = period.semester ? semesterLabel(period.semester) : ''
-  return [period.name, semester === '-' ? '' : semester].filter(Boolean).join(' ')
+  const name = period.name.trim()
+  if (!semester || semester === '-') return name
+  if (name.toLowerCase().includes(semester.toLowerCase())) return name
+  return `${name} ${semester}`
 }
 
 function semesterRank(value: string | null | undefined): number {
