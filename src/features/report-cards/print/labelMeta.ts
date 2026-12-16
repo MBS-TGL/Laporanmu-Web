@@ -143,6 +143,7 @@ export const LABEL_FIELDS: LabelFieldMeta[] = [
 ]
 
 export const IDENTITY_FIELDS = [
+  'agency_name',
   'school_name_id',
   'school_name_ar',
   'school_subtitle_ar',
@@ -166,6 +167,7 @@ export type IdentityField = (typeof IDENTITY_FIELDS)[number]
 export type IdentityOverride = Partial<Record<IdentityField, string>>
 
 export const IDENTITY_LABELS: Record<IdentityField, string> = {
+  agency_name: 'Nama yayasan / lembaga induk (baris kop PDF)',
   school_name_id: 'Nama sekolah (Indonesia)',
   school_name_ar: 'Nama sekolah (Arab)',
   school_subtitle_ar: 'Subtitle sekolah (Arab)',

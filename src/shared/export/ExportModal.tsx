@@ -40,9 +40,9 @@ import {
   downloadCsv,
   downloadPdf,
   downloadXlsx,
-  reportDocumentNumber,
   type ExportCell,
 } from './download'
+import { issueReportDocumentNumber } from './documentNumber'
 import { fetchSchoolIdentity } from './schoolIdentity'
 import { useLastExport, type LastExportInfo } from './useLastExport'
 
@@ -262,7 +262,7 @@ export function ExportModal<T>({
             subtitle: scopeTitle(scope.label, scope.count),
             letterhead: identity ?? undefined,
             printedBy: profile?.name ?? null,
-            documentNumber: reportDocumentNumber(baseName),
+            documentNumber: await issueReportDocumentNumber(baseName),
           })
         } else await downloadXlsx(resolvedName, sheetName, headers, cells)
         if (auditTable) {

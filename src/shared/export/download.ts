@@ -83,29 +83,36 @@ const CENTER_HEADER = /^(no|nis|nisn|tanggal|jam|kode|kode registrasi|kelas|seme
 /** Identitas kop PDF. Kosong = dokumen tanpa kop (jangan mengarang nama sekolah). */
 export interface PdfLetterhead {
   name: string
+  /** Yayasan/lembaga induk di baris kop paling atas. Kosong = tidak dicetak. */
+  agencyName?: string | null
   address?: string | null
   logoUrl?: string | null
   town?: string | null
   headmasterName?: string | null
 }
 
-/**
- * Nomor dokumen berbasis waktu (unik, bukan urutan resmi). Urutan resmi harus
- * memakai penghitung di DB (lihat `next_letter_number` di modul surat).
- */
-export function reportDocumentNumber(title: string, date = new Date()): string {
-  const pad = (value: number) => String(value).padStart(2, '0')
-  const code =
+/** Kode laporan untuk nomor dokumen: "Data Santri" → "DATA-SANTRI". */
+export function reportCode(title: string): string {
+  return (
     title
       .toUpperCase()
       .normalize('NFKD')
       .replace(/[^A-Z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '')
       .slice(0, 24) || 'LAPORAN'
+  )
+}
+
+/**
+ * Nomor dokumen berbasis waktu (cadangan bila RPC `next_export_number` gagal).
+ * Urutan resmi berasal dari penghitung DB per entity + tahun.
+ */
+export function reportDocumentNumber(title: string, date = new Date()): string {
+  const pad = (value: number) => String(value).padStart(2, '0')
   const stamp =
     `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}` +
     `-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`
-  return `LAP/${code}/${stamp}`
+  return `LAP/${reportCode(title)}/${stamp}`
 }
 
 /**
@@ -146,7 +153,7 @@ export function pdfColumnAlign(header: string): 'left' | 'center' | 'right' {
 }
 
 const UPPERCASE_HEADER =
-  /(^|\s)(nama|wali|santri|siswa|guru|pegawai|peminjam|petugas|penanggung|penyelenggara)(\s|$)/i
+  /(^|\s)(nama|wali|santri|siswa|guru|pegawai|peminjam|petugas|penanggung|penyelenggara|musyrif|pengurus|ketua|mudabbir|inspektur|pembina|pengasuh|kepala|orang tua|pemberi|penerima|pemohon|pengaju|penguji|pengajar|penilai|pencatat|donatur)(\s|$)/i
 
 /** Kolom identitas orang (nama, wali, santri, dst.) dicetak kapital di PDF. */
 export function pdfUppercase(header: string): boolean {
@@ -235,6 +242,12 @@ export async function downloadPdf(
     const textX = logo ? PDF_MARGIN + PDF_LOGO_SIZE + 14 : PDF_MARGIN
     const textWidth = contentWidth - (textX - PDF_MARGIN) - 150
 
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(8)
+    const agencyLines = letterhead.agencyName?.trim()
+      ? doc.splitTextToSize(letterhead.agencyName.trim().toUpperCase(), textWidth).slice(0, 2)
+      : []
+
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(12.5)
     const nameLines = doc.splitTextToSize(letterhead.name.toUpperCase(), textWidth).slice(0, 2)
@@ -247,14 +260,24 @@ export async function downloadPdf(
 
     // Blok teks ditengahkan terhadap tinggi logo memakai tinggi visual glyph,
     // bukan jarak baseline (baseline membuat teks tampak naik).
+    const agencyBlock = agencyLines.length > 0 ? agencyLines.length * 9.5 + 3 : 0
     const visualHeight =
-      addressLines.length > 0
+      agencyBlock +
+      (addressLines.length > 0
         ? 9 + (nameLines.length - 1) * 14 + 13 + (addressLines.length - 1) * 10 + 2
-        : 9 + (nameLines.length - 1) * 14 + 3
-    const nameBaseline =
-      logoHeight > 0 ? top + (logoHeight - visualHeight) / 2 + 9 : top + 11
-    let cursor = nameBaseline
+        : 9 + (nameLines.length - 1) * 14 + 3)
+    const startY = logoHeight > 0 ? top + (logoHeight - visualHeight) / 2 : top + 2
+    let cursor = startY
 
+    if (agencyLines.length > 0) {
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(8)
+      doc.setTextColor(71, 85, 105)
+      doc.text(agencyLines, textX, cursor + 8)
+      cursor += agencyBlock
+    }
+
+    cursor += 9
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(12.5)
     doc.setTextColor(15, 23, 42)

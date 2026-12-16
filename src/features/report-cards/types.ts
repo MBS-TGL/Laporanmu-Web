@@ -179,6 +179,8 @@ export interface BehaviorItem {
 
 export interface SchoolSettings {
   school_name: string
+  /** Nama yayasan/lembaga induk di baris kop PDF (migrasi 0167). */
+  agency_name?: string | null
   school_address: string | null
   headmaster_name: string | null
   caretaker_name: string | null

@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase'
 /** Identitas kop laporan: hanya data yang benar-benar diatur di `school_settings`. */
 export interface SchoolIdentity {
   name: string
+  agencyName: string | null
   address: string | null
   logoUrl: string | null
   town: string | null
@@ -11,6 +12,7 @@ export interface SchoolIdentity {
 
 interface SchoolIdentityRow {
   school_name?: string | null
+  agency_name?: string | null
   school_address?: string | null
   school_address_line1?: string | null
   school_address_line2?: string | null
@@ -40,6 +42,7 @@ export async function fetchSchoolIdentity(): Promise<SchoolIdentity | null> {
 
   return {
     name,
+    agencyName: row.agency_name?.trim() || null,
     address,
     logoUrl: row.logo_url?.trim() || null,
     town: row.school_town?.trim() || null,

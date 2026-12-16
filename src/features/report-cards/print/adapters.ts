@@ -42,6 +42,7 @@ export interface PrintSettings {
   school_name_ar: string
   school_subtitle_ar: string
   school_name_id: string
+  agency_name: string
   school_address_line1: string
   school_address_line2: string
   logo_url: string
@@ -63,6 +64,7 @@ export interface PrintSettings {
 }
 
 type SchoolSettingsExtra = SchoolSettings & {
+  agency_name?: string | null
   school_name_ar?: string | null
   school_subtitle_ar?: string | null
   school_address_line1?: string | null
@@ -160,6 +162,7 @@ export function toPrintSettings(settings: SchoolSettings | null): PrintSettings 
   const headmasterName = source.headmaster_name_id ?? source.headmaster_name ?? 'Khoirul Anwar, S.Pd.'
   const pengasuhName = source.pengasuh_name_id ?? source.caretaker_name ?? 'Ir. H. M. Ali Maksum'
   return {
+    agency_name: source.agency_name?.trim() ?? '',
     school_name_ar: read(source.school_name_ar, 'معهد محمدية الإسلامي تانجول'),
     school_subtitle_ar: read(
       source.school_subtitle_ar,

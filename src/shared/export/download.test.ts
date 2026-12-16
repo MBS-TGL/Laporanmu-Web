@@ -4,6 +4,7 @@ import {
   pdfColumnAlign,
   pdfColumnWidths,
   pdfUppercase,
+  reportCode,
   reportDocumentNumber,
   sanitizeSheetName,
   tableLayout,
@@ -44,6 +45,17 @@ describe('sanitizeSheetName', () => {
 
   it('memberi nama cadangan saat kosong', () => {
     expect(sanitizeSheetName('   ')).toBe('Data')
+  })
+})
+
+describe('reportCode', () => {
+  it('mengubah judul laporan menjadi kode huruf besar', () => {
+    expect(reportCode('Data Santri')).toBe('DATA-SANTRI')
+    expect(reportCode('Mutasi & Pindah Kelas')).toBe('MUTASI-PINDAH-KELAS')
+  })
+
+  it('mengembalikan kode cadangan bila judul tanpa huruf atau angka', () => {
+    expect(reportCode('---')).toBe('LAPORAN')
   })
 })
 
@@ -93,6 +105,19 @@ describe('pdfUppercase', () => {
     expect(pdfUppercase('Nama Pegawai')).toBe(true)
     expect(pdfUppercase('Peminjam')).toBe(true)
     expect(pdfUppercase('Penanggung Jawab')).toBe(true)
+  })
+
+  it('mengkapitalkan kolom nama orang tambahan (Dorms, dll.)', () => {
+    expect(pdfUppercase('Musyrif')).toBe(true)
+    expect(pdfUppercase('Pengurus Kamar')).toBe(true)
+    expect(pdfUppercase('Ketua Kamar')).toBe(true)
+    expect(pdfUppercase('Mudabbir')).toBe(true)
+    expect(pdfUppercase('Inspektur')).toBe(true)
+    expect(pdfUppercase('Kepala Sekolah')).toBe(true)
+    expect(pdfUppercase('Orang Tua')).toBe(true)
+    expect(pdfUppercase('Pemberi')).toBe(true)
+    expect(pdfUppercase('Penerima')).toBe(true)
+    expect(pdfUppercase('Donatur')).toBe(true)
   })
 
   it('tidak mengubah kolom lain', () => {
