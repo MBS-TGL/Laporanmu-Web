@@ -66,7 +66,7 @@ function GroupHeading({
             color: token.colorTextTertiary,
           }}
         >
-          {count} jabatan
+          {count} Jabatan
         </span>
       </h2>
       {extra}
