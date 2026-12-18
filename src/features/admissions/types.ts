@@ -19,6 +19,11 @@ export interface Admission {
   address: string | null
   stage: AdmissionStage
   notes: string | null
+  batch: string | null
+  recheck_docs: Record<string, boolean> | null
+  recheck_fee_paid: boolean | null
+  recheck_completed_at: string | null
+  converted_student_id: string | null
   deleted_at: string | null
   created_at: string
   updated_at: string
@@ -35,6 +40,53 @@ export interface ConversionInput {
   classId: string
   registrationCode?: string
 }
+
+export type AdmissionTestType = 'tes' | 'wawancara'
+export type AdmissionTestStatus = 'pending' | 'present' | 'absent' | 'rescheduled'
+
+export interface AdmissionTest {
+  id: string
+  admission_id: string
+  test_type: AdmissionTestType
+  scheduled_date: string
+  status: AdmissionTestStatus
+  score: number | null
+  note: string | null
+}
+
+export interface AdmissionTestUpsert {
+  id?: string
+  admission_id: string
+  test_type: AdmissionTestType
+  scheduled_date: string
+  status: AdmissionTestStatus
+  score: number | null
+  note: string | null
+}
+
+export const TEST_TYPE_LABEL: Record<AdmissionTestType, string> = {
+  tes: 'Tes Tulis',
+  wawancara: 'Wawancara',
+}
+
+export const TEST_STATUS_META: Record<
+  AdmissionTestStatus,
+  { label: string; color: string }
+> = {
+  pending: { label: 'Terjadwal', color: 'default' },
+  present: { label: 'Hadir', color: 'green' },
+  absent: { label: 'Tidak Hadir', color: 'red' },
+  rescheduled: { label: 'Reschedule', color: 'orange' },
+}
+
+export const RECHECK_DOCS = [
+  { key: 'kk', label: 'Kartu Keluarga' },
+  { key: 'akta', label: 'Akta Kelahiran' },
+  { key: 'ijazah', label: 'Ijazah / SKL' },
+  { key: 'foto', label: 'Pas Foto' },
+] as const
+
+export type RecheckDocKey = (typeof RECHECK_DOCS)[number]['key']
 
 export type StageColor = 'blue' | 'cyan' | 'green' | 'red' | 'purple' | 'default'
 

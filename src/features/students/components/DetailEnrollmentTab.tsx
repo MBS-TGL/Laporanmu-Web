@@ -1,6 +1,7 @@
-import { Card, Spin, Tag, Timeline } from 'antd'
+import { Card, Tag, Timeline } from 'antd'
 import type { StudentEnrollment } from '../types'
-import { TabEmpty } from './DetailBehaviorTab'
+import { TabEmpty } from './DetailTabEmpty'
+import { DetailSkeleton } from './DetailSkeleton'
 
 const STATUS: Record<StudentEnrollment['status'], { label: string; color: string }> = {
   active: { label: 'Aktif', color: 'green' },
@@ -23,11 +24,7 @@ interface DetailEnrollmentTabProps {
 /** Riwayat kelas per tahun ajaran — sumber arsip, bukan kelas sekarang. */
 export function DetailEnrollmentTab({ enrollments, loading }: DetailEnrollmentTabProps) {
   if (loading) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}>
-        <Spin />
-      </div>
-    )
+    return <DetailSkeleton rows={4} />
   }
 
   if (enrollments.length === 0) {

@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState, type Ref } from 'react'
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type Ref } from 'react'
 import { Button, Popover, Tooltip, theme } from 'antd'
 import { useQuery } from '@tanstack/react-query'
 import { DownOutlined, StarFilled, StarOutlined } from '@ant-design/icons'
@@ -102,16 +102,20 @@ interface NavItemButtonProps {
   /** Titik kecil di ikon (dipakai rail untuk menandai grup berisi item) */
   dot?: boolean
   /** Tombol sematkan; disembunyikan sampai hover/fokus agar baris tenang */
-  onTogglePin?: () => void
+  onTogglePin?: (itemTo: string, pinned: boolean) => void
+  /** Izin sematkan tersedia (favorit sudah termuat & rail tidak ciut). */
+  canPin?: boolean
   pinned?: boolean
-  onClick: () => void
+  onNavigate: (to: string) => void
   /** Baris setinggi 44px untuk drawer ponsel (target sentuh minimum). */
   tall?: boolean
   /** Dipakai Tooltip/Popover antd — wajib diteruskan ke elemen DOM. */
   ref?: Ref<HTMLDivElement>
 }
 
-function NavItemButton({
+// memo + callback stabil: pindah route hanya me-render ulang item aktif/nonaktif,
+// bukan ~38 baris navigasi sekaligus (penting di perangkat kelas bawah).
+const NavItemButton = memo(function NavItemButton({
   item,
   active,
   iconOnly = false,
@@ -120,8 +124,9 @@ function NavItemButton({
   badgeCount = 0,
   dot = false,
   onTogglePin,
+  canPin = false,
   pinned = false,
-  onClick,
+  onNavigate,
   tall = false,
   ref,
 }: NavItemButtonProps) {
@@ -162,7 +167,7 @@ function NavItemButton({
 
       <Button
         type="text"
-        onClick={onClick}
+        onClick={() => onNavigate(item.to)}
         aria-label={iconOnly ? item.label : undefined}
         aria-current={active ? 'page' : undefined}
         style={{
@@ -227,14 +232,14 @@ function NavItemButton({
             >
               {item.label}
             </span>
-            <CountPill value={badgeCount} reserve={Boolean(onTogglePin)} />
+            <CountPill value={badgeCount} reserve={canPin} />
           </>
         )}
       </Button>
 
       {/* Pin di luar <Button>: kontrol interaktif tidak boleh bersarang (a11y).
           Saat tidak tampil, pointer-events dimatikan agar tidak mencuri klik. */}
-      {!iconOnly && onTogglePin && (
+      {!iconOnly && canPin && (
         <button
           type="button"
           aria-label={pinned ? `Lepas favorit ${item.label}` : `Sematkan ${item.label}`}
@@ -242,7 +247,7 @@ function NavItemButton({
           title={pinned ? 'Lepas dari favorit' : 'Sematkan ke favorit'}
           onClick={(event) => {
             event.stopPropagation()
-            onTogglePin()
+            onTogglePin?.(item.to, pinned)
           }}
           style={{
             position: 'absolute',
@@ -270,7 +275,7 @@ function NavItemButton({
       )}
     </div>
   )
-}
+})
 
 interface SidebarProps {
   /** Rail ciut: ikon per kategori dengan flyout */
@@ -360,10 +365,24 @@ export function Sidebar({ collapsed = false, onNavigate, showEntity = false, tal
   const toggleGroup = (key: string) =>
     setGroupsOpen((prev) => ({ ...prev, [key]: !(prev[key] ?? true) }))
 
-  const goTo = (to: string) => {
-    navigate(to)
-    onNavigate?.()
-  }
+  // onNavigate dari MainLayout sering berupa arrow baru (drawer mobile). Ref
+  // menjaga identitas goTo stabil agar memo NavItemButton tetap efektif.
+  const onNavigateRef = useRef(onNavigate)
+  useEffect(() => {
+    onNavigateRef.current = onNavigate
+  }, [onNavigate])
+  const goTo = useCallback(
+    (to: string) => {
+      navigate(to)
+      onNavigateRef.current?.()
+    },
+    [navigate],
+  )
+  const toggleFavoriteMutate = toggleFavorite.mutate
+  const pinFavorite = useCallback(
+    (itemTo: string, pinned: boolean) => toggleFavoriteMutate({ itemTo, pinned }),
+    [toggleFavoriteMutate],
+  )
 
   const badgeFor = (item: NavItem) => (item.badge ? (badges?.[item.badge] ?? 0) : 0)
 
@@ -379,12 +398,9 @@ export function Sidebar({ collapsed = false, onNavigate, showEntity = false, tal
         railId={railId}
         badgeCount={badgeFor(item)}
         pinned={pinned}
-        onTogglePin={
-          collapsed || !favoritesQuery.isSuccess
-            ? undefined
-            : () => toggleFavorite.mutate({ itemTo: item.to, pinned })
-        }
-        onClick={() => goTo(item.to)}
+        canPin={!collapsed && favoritesQuery.isSuccess}
+        onTogglePin={pinFavorite}
+        onNavigate={goTo}
       />
     )
     return collapsed ? (
@@ -613,8 +629,8 @@ export function Sidebar({ collapsed = false, onNavigate, showEntity = false, tal
                       item={item}
                       active={activeItem?.to === item.to}
                       badgeCount={badgeFor(item)}
-                      onClick={() => {
-                        goTo(item.to)
+                      onNavigate={(to) => {
+                        goTo(to)
                         setRailOpenKey(null)
                       }}
                     />
@@ -628,7 +644,7 @@ export function Sidebar({ collapsed = false, onNavigate, showEntity = false, tal
                 iconOnly
                 railId={railId}
                 dot={groupBadge > 0}
-                onClick={() => setRailOpenKey(railOpenKey === group.key ? null : group.key)}
+                onNavigate={() => setRailOpenKey(railOpenKey === group.key ? null : group.key)}
               />
             </Popover>
           )

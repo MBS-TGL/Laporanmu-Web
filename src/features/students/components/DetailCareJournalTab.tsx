@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { Button, DatePicker, Grid, Input, Segmented, Space, Spin, Table, Tag, theme } from 'antd'
+import { Button, DatePicker, Grid, Input, Segmented, Space, Table, Tag, theme } from 'antd'
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import dayjs, { type Dayjs } from 'dayjs'
 import type { ColumnsType } from 'antd/es/table'
 import { AppModal } from '../../../shared/components/AppModal'
 import { CardList, CardRow } from '../../../shared/components/CardList'
-import { TabEmpty } from './DetailBehaviorTab'
+import { TabEmpty } from './DetailTabEmpty'
+import { DetailSkeleton } from './DetailSkeleton'
 import { useCareJournals, useSaveCareJournal } from '../../extras/hooks'
 import type { CareJournal } from '../../extras/api'
 
@@ -97,9 +98,7 @@ export function DetailCareJournalTab({ studentId, canWrite }: Props) {
           onAction={() => void query.refetch()}
         />
       ) : query.isPending ? (
-        <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}>
-          <Spin />
-        </div>
+        <DetailSkeleton rows={5} />
       ) : rows.length === 0 ? (
         <TabEmpty
           title="Belum ada catatan pengasuhan"

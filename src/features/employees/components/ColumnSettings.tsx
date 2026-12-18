@@ -6,9 +6,10 @@ const { Text } = Typography
 /** Kolom tabel yang bisa disembunyikan — Guru & Aksi selalu tampil */
 const TOGGLE_COLUMNS = [
   { key: 'nbm', label: 'NBM' },
+  { key: 'type', label: 'Jenis Tugas' },
   { key: 'subject', label: 'Mapel' },
-  { key: 'employee_category', label: 'Kategori' },
-  { key: 'phone', label: 'Kontak' },
+  { key: 'employee_category', label: 'Kategori Pegawai' },
+  { key: 'phone', label: 'No. HP' },
   { key: 'status', label: 'Status' },
   { key: 'join_date', label: 'Bergabung' },
 ] as const

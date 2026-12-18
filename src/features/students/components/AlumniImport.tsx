@@ -48,6 +48,13 @@ interface ParsedAlumniRow {
   raw_kelas_terakhir?: string
   raw_tanggal_lulus?: string
   raw_no_hp?: string
+  raw_nik?: string
+  raw_tanggal_lahir?: string
+  raw_nama_ibu?: string
+  warnings: string[]
+  nik?: string
+  birth_date?: string
+  mother_name?: string
 
   // Validasi & Status
   status: DuplicateStatus
@@ -70,6 +77,9 @@ const TEMPLATE_HEADERS = [
   'kelas_terakhir',
   'tanggal_lulus',
   'no_hp',
+  'nik',
+  'tanggal_lahir',
+  'nama_ibu',
 ]
 
 const SAMPLE_ROWS = [
@@ -81,6 +91,9 @@ const SAMPLE_ROWS = [
     kelas_terakhir: '12 IPA 1',
     tanggal_lulus: '2024-05-15',
     no_hp: '081234567890',
+    nik: '3509061505060001',
+    tanggal_lahir: '2006-05-15',
+    nama_ibu: 'Siti Aminah',
   },
   {
     nama: 'Siti Walidah',
@@ -90,6 +103,9 @@ const SAMPLE_ROWS = [
     kelas_terakhir: '12 IPS 2',
     tanggal_lulus: '2024-05-15',
     no_hp: '081987654321',
+    nik: '3509065708060002',
+    tanggal_lahir: '2006-08-17',
+    nama_ibu: 'Nur Hasanah',
   },
 ]
 
@@ -104,11 +120,14 @@ function handleDownloadTemplateXlsx() {
       row.kelas_terakhir,
       row.tanggal_lulus,
       row.no_hp,
+      row.nik,
+      row.tanggal_lahir,
+      row.nama_ibu,
     ])
     const ws = XLSX.utils.aoa_to_sheet([header, ...data])
 
     // Kunci kolom teks (nisn, tanggal_lulus, no_hp) agar angka 0 di depan tidak hilang
-    const textCols = new Set(['nisn', 'tanggal_lulus', 'no_hp'])
+    const textCols = new Set(['nisn', 'tanggal_lulus', 'no_hp', 'nik', 'tanggal_lahir'])
     for (let c = 0; c < header.length; c++) {
       if (!textCols.has(header[c])) continue
       for (let r = 1; r <= data.length; r++) {
@@ -123,7 +142,7 @@ function handleDownloadTemplateXlsx() {
 
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, 'Alumni')
-    XLSX.writeFile(wb, 'template-impor-alumni.xlsx')
+    XLSX.writeFile(wb, 'Template Impor Alumni.xlsx')
   })
 }
 
@@ -138,17 +157,23 @@ function handleDownloadTemplateCsv() {
       r.kelas_terakhir,
       r.tanggal_lulus,
       r.no_hp,
+      r.nik,
+      r.tanggal_lahir,
+      r.nama_ibu,
     ]),
   })
-  downloadCsv('template-impor-alumni.csv', csv)
+  downloadCsv('Template Impor Alumni.csv', csv)
 }
 
 function cellToString(val: unknown): string {
   if (val === null || val === undefined) return ''
   if (val instanceof Date) {
-    const y = val.getFullYear()
-    const m = String(val.getMonth() + 1).padStart(2, '0')
-    const d = String(val.getDate()).padStart(2, '0')
+    // +12 jam: tanggal dari Excel bisa meleset beberapa detik ke hari sebelumnya
+    val = new Date((val as Date).getTime() + 12 * 60 * 60 * 1000) as Date
+    const date = val as Date
+    const y = date.getFullYear()
+    const m = String(date.getMonth() + 1).padStart(2, '0')
+    const d = String(date.getDate()).padStart(2, '0')
     return `${y}-${m}-${d}`
   }
   return String(val).trim()
@@ -160,14 +185,19 @@ async function readFileRows(file: File): Promise<string[][]> {
     const XLSX = await import('xlsx')
     const buffer = await file.arrayBuffer()
     const wb = XLSX.read(buffer, { type: 'array', cellDates: true })
-    const sheet = wb.Sheets[wb.SheetNames[0]]
-    const data = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
-      header: 1,
-      raw: true,
-      defval: '',
-      blankrows: false,
-    })
-    return data.map((row) => row.map(cellToString))
+    const sheets = wb.SheetNames.map((n) =>
+      XLSX.utils
+        .sheet_to_json<unknown[]>(wb.Sheets[n], { header: 1, raw: true, defval: '', blankrows: false })
+        .map((row) => row.map(cellToString)),
+    )
+    // Gabungkan semua sheet yang punya kolom nama (sheet rekap dilewati)
+    const dataSheets = sheets.filter((s) => s[0]?.some((h) => /^(nama|nama lengkap|name)$/i.test(h)))
+    if (dataSheets.length === 0) return sheets[0] ?? []
+    const headers = [...new Set(dataSheets.flatMap((s) => s[0]).filter(Boolean))]
+    const rows = dataSheets.flatMap((s) =>
+      s.slice(1).map((row) => headers.map((h) => row[s[0].indexOf(h)] ?? '')),
+    )
+    return [headers, ...rows]
   }
 
   return new Promise((resolve, reject) => {
@@ -234,24 +264,27 @@ export function AlumniImport({ open, onClose }: Props) {
       }
 
       const rawHeaders = tableData[0].map((h) =>
-        h.toLowerCase().replace(/[^a-z0-9_]/g, '').trim(),
+        h.toLowerCase().replace(/[^a-z0-9]/g, ''),
       )
 
       // Pemetaan kolom fleksibel
+      // Cocokkan persis dulu, baru sebagian
+      const find = (exact: string[], test: (h: string) => boolean = () => false) => {
+        const i = rawHeaders.findIndex((h) => exact.includes(h))
+        return i >= 0 ? i : rawHeaders.findIndex(test)
+      }
+      const isDate = (h: string) => h.includes('tanggal') || h.includes('tgl')
       const colMap = {
-        nama: rawHeaders.findIndex((h) => h.includes('nama') || h.includes('name')),
-        gender: rawHeaders.findIndex(
-          (h) => h.includes('jenis') || h.includes('gender') || h === 'jk' || h === 'l_p',
-        ),
-        tahun: rawHeaders.findIndex((h) => h.includes('tahun') || h.includes('angkatan') || h === 'year'),
-        nisn: rawHeaders.findIndex((h) => h.includes('nisn')),
-        kelas: rawHeaders.findIndex((h) => h.includes('kelas') || h.includes('class')),
-        tanggal: rawHeaders.findIndex(
-          (h) => h.includes('tanggal') || h.includes('tgl') || h.includes('graduated_at'),
-        ),
-        hp: rawHeaders.findIndex(
-          (h) => h.includes('hp') || h.includes('wa') || h.includes('telepon') || h.includes('phone'),
-        ),
+        nama: find(['nama', 'namalengkap', 'name'], (h) => h.includes('nama') && !/ibu|ayah|wali/.test(h)),
+        gender: find(['lp', 'jk'], (h) => h.includes('jenis') || h.includes('gender')),
+        tahun: find(['tahunlulus', 'angkatan', 'year'], (h) => h.includes('tahun')),
+        nisn: find(['nisn']),
+        kelas: find(['kelasterakhir', 'kelas'], (h) => h.includes('kelas') || h.includes('class')),
+        tanggal: find(['tanggallulus', 'graduatedat'], (h) => isDate(h) && !h.includes('lahir')),
+        hp: find(['nohp', 'hp', 'wa', 'nowa'], (h) => h.includes('hp') || h.includes('telepon') || h.includes('phone') || h.includes('whatsapp')),
+        nik: find(['nik']),
+        lahir: find(['tanggallahir', 'tgllahir', 'birthdate']),
+        ibu: find(['namaibu', 'namaibukandung', 'ibu']),
       }
 
       if (colMap.nama === -1) {
@@ -280,6 +313,12 @@ export function AlumniImport({ open, onClose }: Props) {
         const rawTanggal = colMap.tanggal >= 0 ? row[colMap.tanggal] : ''
         const rawHp = colMap.hp >= 0 ? row[colMap.hp] : ''
 
+        const rawNik = colMap.nik >= 0 ? row[colMap.nik] : ''
+        const rawLahir = colMap.lahir >= 0 ? row[colMap.lahir] : ''
+        const rawIbu = colMap.ibu >= 0 ? row[colMap.ibu] : ''
+        // Lewati baris yang hanya berisi nomor urut / rumus
+        if (!rawNama && !rawNisn && !rawNik) continue
+
         // 1. Validasi format
         const valRes = validateAlumniRow(
           {
@@ -290,6 +329,9 @@ export function AlumniImport({ open, onClose }: Props) {
             class_name: rawKelas,
             graduated_at: rawTanggal,
             phone: rawHp,
+            nik: rawNik,
+            birth_date: rawLahir,
+            mother_name: rawIbu,
           },
           classesList,
         )
@@ -334,6 +376,13 @@ export function AlumniImport({ open, onClose }: Props) {
           raw_kelas_terakhir: rawKelas,
           raw_tanggal_lulus: rawTanggal,
           raw_no_hp: rawHp,
+          raw_nik: rawNik,
+          raw_tanggal_lahir: rawLahir,
+          raw_nama_ibu: rawIbu,
+          warnings: valRes.warnings,
+          nik: valRes.normalized.nik,
+          birth_date: valRes.normalized.birth_date,
+          mother_name: valRes.normalized.mother_name,
 
           status,
           error_message: errorMessage,
@@ -389,6 +438,9 @@ export function AlumniImport({ open, onClose }: Props) {
         r.raw_kelas_terakhir ?? '',
         r.raw_tanggal_lulus ?? '',
         r.raw_no_hp ?? '',
+        r.raw_nik ?? '',
+        r.raw_tanggal_lahir ?? '',
+        r.raw_nama_ibu ?? '',
         r.error_message ?? '',
       ]),
     })
@@ -410,6 +462,9 @@ export function AlumniImport({ open, onClose }: Props) {
       last_class_id: r.last_class_id,
       graduated_at: r.graduated_at,
       phone: r.phone,
+      nik: r.nik,
+      birth_date: r.birth_date,
+      mother_name: r.mother_name,
     }))
 
     setProgress({ processed: 0, total: payloads.length })
@@ -424,6 +479,9 @@ export function AlumniImport({ open, onClose }: Props) {
           const successful = results.filter((r) => r.ok).length
           const failed = results.filter((r) => !r.ok).length
           setImportSummary({ successful, failed })
+          const noMother = results.filter((r) => r.guardian_error)
+          if (noMother.length > 0)
+            message.warning(`${noMother.length} nama ibu gagal disimpan: ${noMother[0].guardian_error}`, 10)
           setStep(2)
         },
         onError: (err: Error) => {
@@ -455,6 +513,9 @@ export function AlumniImport({ open, onClose }: Props) {
             <div style={{ fontSize: 12, color: r.status === 'error' ? token.colorError : token.colorWarning }}>
               {r.error_message}
             </div>
+          )}
+          {r.status === 'baru' && r.warnings.length > 0 && (
+            <div style={{ fontSize: 12, color: token.colorWarning }}>{r.warnings.join(', ')}</div>
           )}
         </div>
       ),
@@ -500,6 +561,9 @@ export function AlumniImport({ open, onClose }: Props) {
       width: 120,
       render: (v, r) => v ?? r.raw_no_hp ?? '-',
     },
+    { title: 'NIK', dataIndex: 'nik', key: 'nik', width: 160 },
+    { title: 'Tgl Lahir', dataIndex: 'birth_date', key: 'birth_date', width: 110 },
+    { title: 'Nama Ibu', dataIndex: 'mother_name', key: 'mother_name', width: 160 },
   ]
 
   return (
@@ -526,7 +590,7 @@ export function AlumniImport({ open, onClose }: Props) {
           >
             <div style={{ fontWeight: 600, marginBottom: 6 }}>1. Unduh Template File</div>
             <div style={{ fontSize: 13, color: token.colorTextSecondary, marginBottom: 12 }}>
-              Gunakan format template yang sudah disediakan. Kolom NISN, No HP, dan Tanggal dikunci
+              Gunakan format template yang sudah disediakan. Kolom NIK, NISN, No HP, dan Tanggal dikunci
               sebagai teks agar angka awalan 0 tidak hilang.
             </div>
             <Space wrap>
@@ -627,7 +691,7 @@ export function AlumniImport({ open, onClose }: Props) {
             dataSource={filteredRows}
             pagination={{ pageSize: 8, showSizeChanger: false, size: 'small' }}
             size="small"
-            scroll={{ x: 750 }}
+            scroll={{ x: 1200 }}
             style={{ marginBottom: 16 }}
           />
 

@@ -1,6 +1,7 @@
 export interface Activity {
   id: string
   name: string
+  icon?: string | null
   coach_employee_id: string | null
   schedule: string | null
   place: string | null
@@ -18,13 +19,19 @@ export interface ActivityMember {
   ekskul_id: string
   student_id: string
   role: string
+  /** Predikat ekstrakurikuler A-D; null = belum dinilai. */
+  predicate?: string | null
+  /** Deskripsi capaian ekstrakurikuler anggota. */
+  note?: string | null
   joined_at: string
   deleted_at: string | null
   students?: {
     id: string
     name: string
     registration_code: string
+    nis?: string | null
     phone: string | null
+    photo_url?: string | null
     status: string
     classes?: { name: string } | null
   } | null
@@ -43,6 +50,7 @@ import type { AttendanceStatus } from '../attendance/types'
 
 export interface ActivityFormValues {
   name: string
+  icon?: string
   coach_employee_id?: string
   schedule?: string
   place?: string

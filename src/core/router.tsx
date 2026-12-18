@@ -1,34 +1,56 @@
-import { lazy, Suspense, type ReactNode } from 'react'
+import { lazy, Suspense, type CSSProperties, type ReactNode } from 'react'
 import { createBrowserRouter, Link, Navigate, useParams } from 'react-router-dom'
 import { PublicGate } from '../shared/components/PublicGate'
+import { LoadingBlock } from '../shared/components/LoadingBlock'
 import { ErrorBoundary } from '../shared/components/ErrorBoundary'
+
+// ─── Loader shell ────────────────────────────────────────────────────────────
+// import() dijadikan fungsi supaya bisa dipanggil lebih awal (preload).
+// Modul yang sama tidak diunduh dua kali.
+const loadAntdBoundary = () => import('./AntdBoundary')
+const loadMainLayout = () => import('../layouts/MainLayout')
+const loadModuleGuard = () => import('../shared/components/ModuleGuard')
+const loadProtectedRoute = () => import('../shared/components/ProtectedRoute')
+const loadRoleRoute = () => import('../shared/components/RoleRoute')
+
+/** Unduh seluruh shell ber-auth secara paralel, bukan antre satu per satu. */
+function preloadShell() {
+  void loadMainLayout()
+  void loadRoleRoute()
+  void loadModuleGuard()
+}
+
+// Segmen pertama URL publik: tidak perlu shell ber-auth.
+const PUBLIC_SEGMENTS = new Set([
+  '', 'check', 'submit', 'verify', 'quran', 'suspension', 'exam',
+  'survey', 'tracer', 'portal', 'login', 'reset-password',
+])
+
+// Buka/refresh langsung di halaman ber-auth: mulai unduh sekarang juga.
+if (!PUBLIC_SEGMENTS.has(window.location.pathname.split('/')[1] ?? '')) {
+  void loadAntdBoundary()
+  void loadProtectedRoute()
+  preloadShell()
+}
 
 // Antd boundary (ConfigProvider + App) dimuat lazy dan hanya membungkus route
 // selain "/". Dengan begitu landing page tidak mengunduh antd sama sekali.
-const AntdBoundary = lazy(() =>
-  import('./AntdBoundary').then((m) => ({ default: m.AntdBoundary })),
-)
+const AntdBoundary = lazy(() => loadAntdBoundary().then((m) => ({ default: m.AntdBoundary })))
 
 // ─── Shell aplikasi (lazy) ───────────────────────────────────────────────────
 // MainLayout + guard hanya dibutuhkan route ber-auth. Diimpor statis, mereka
 // menyeret Sidebar/Topbar, 45 ikon nav, motion, dan antd shell ke dalam graph
 // entry — padahal pengunjung "/" dan "/login" tidak memakainya (61 preload
 // saat audit, 39 di antaranya chunk ikon). Semua di-lazy di sini.
-const MainLayout = lazy(() =>
-  import('../layouts/MainLayout').then((m) => ({ default: m.MainLayout })),
-)
-const ModuleGuard = lazy(() =>
-  import('../shared/components/ModuleGuard').then((m) => ({ default: m.ModuleGuard })),
-)
-const ProtectedRoute = lazy(() =>
-  import('../shared/components/ProtectedRoute').then((m) => ({ default: m.ProtectedRoute })),
-)
-const PublicRoute = lazy(() =>
-  import('../shared/components/ProtectedRoute').then((m) => ({ default: m.PublicRoute })),
-)
-const RoleRoute = lazy(() =>
-  import('../shared/components/RoleRoute').then((m) => ({ default: m.RoleRoute })),
-)
+const MainLayout = lazy(() => loadMainLayout().then((m) => ({ default: m.MainLayout })))
+const ModuleGuard = lazy(() => loadModuleGuard().then((m) => ({ default: m.ModuleGuard })))
+const ProtectedRoute = lazy(() => {
+  // Juga menangani perpindahan dari /login ke dashboard.
+  preloadShell()
+  return loadProtectedRoute().then((m) => ({ default: m.ProtectedRoute }))
+})
+const PublicRoute = lazy(() => loadProtectedRoute().then((m) => ({ default: m.PublicRoute })))
+const RoleRoute = lazy(() => loadRoleRoute().then((m) => ({ default: m.RoleRoute })))
 
 // ─── Lazy pages ──────────────────────────────────────────────────────────────
 // Dashboard & landing juga lazy — recharts dan halaman publik tidak
@@ -192,6 +214,11 @@ const TracerPage = lazy(() =>
 const DocumentsPage = lazy(() =>
   import('../features/documents/DocumentsPage').then((m) => ({ default: m.DocumentsPage })),
 )
+const CocurricularPage = lazy(() =>
+  import('../features/cocurricular/CocurricularPage').then((m) => ({
+    default: m.CocurricularPage,
+  })),
+)
 const FormsPage = lazy(() =>
   import('../features/print/FormsPage').then((m) => ({ default: m.FormsPage })),
 )
@@ -199,23 +226,14 @@ const PortalPage = lazy(() =>
   import('../features/portal/PortalPage').then((m) => ({ default: m.PortalPage })),
 )
 
-function PageFallback() {
-  // Spinner CSS murni: jangan impor antd Spin di entry hanya untuk fallback.
-  return (
-    <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }} aria-label="Memuat">
-      <span className="route-spinner" />
-    </div>
-  )
-}
-
 /** Bungkus lazy page dengan Suspense — pola tunggal untuk semua route dalam aplikasi. */
 function page(component: ReactNode): ReactNode {
-  return <Suspense fallback={<PageFallback />}>{component}</Suspense>
+  return <Suspense fallback={<LoadingBlock />}>{component}</Suspense>
 }
 
 /** Bungkus element layout lazy (guard/layout) yang merender Outlet. */
 function shell(component: ReactNode): ReactNode {
-  return <Suspense fallback={<PageFallback />}>{component}</Suspense>
+  return <Suspense fallback={<LoadingBlock />}>{component}</Suspense>
 }
 
 /**
@@ -224,7 +242,7 @@ function shell(component: ReactNode): ReactNode {
  */
 function themed(component: ReactNode): ReactNode {
   return (
-    <Suspense fallback={<PageFallback />}>
+    <Suspense fallback={<LoadingBlock />}>
       <AntdBoundary>{component}</AntdBoundary>
     </Suspense>
   )
@@ -252,7 +270,7 @@ function SuspensionIdRedirect() {
 
 // 404 publik tanpa antd: error/URL salah tetap ringan dan tidak memuat library.
 function NotFoundPage() {
-  const btn: React.CSSProperties = {
+  const btn: CSSProperties = {
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -376,6 +394,7 @@ const ALIAS_REDIRECTS: [path: string, to: string][] = [
   ['attendance/machines', '/attendance?tab=machines'],
   ['grades/leger', '/grades?tab=ledger'],
   ['report-cards/archive', '/report-cards?tab=archive'],
+  ['kokurikuler', '/cocurricular'],
   // Tahfidz digabung ke Halaqah sebagai tab Setoran
   ['tahfidz', '/halaqah?tab=setoran'],
 ]
@@ -505,6 +524,7 @@ export const appRouter = createBrowserRouter([
           { path: 'instruments', ...guarded('evaluation:read', <ModuleGuard flag="module.evaluation"><EvaluationPage /></ModuleGuard>) },
           { path: 'worship', ...guarded('worship:read', <ModuleGuard flag="module.spiritual"><WorshipPage /></ModuleGuard>) },
           { path: 'documents', ...guarded('documents:read', <ModuleGuard flag="module.documents"><DocumentsPage /></ModuleGuard>) },
+          { path: 'cocurricular', ...guarded('documents:read', <ModuleGuard flag="module.documents"><CocurricularPage /></ModuleGuard>) },
           { path: 'forms', ...guarded('forms:read', <FormsPage />) },
           { path: 'account', element: page(<AccountPage />) },
           { path: 'school', ...guarded('school:read', <SettingsPage />) },

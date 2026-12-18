@@ -156,9 +156,9 @@ describe('AdminPage shell', () => {
     expect(tabs.some((t) => t.textContent === 'Jejak Audit')).toBe(false)
   })
 
-  it('?tab=roles mengaktifkan grup Pengguna & Akses dan pill Peran & Hak Akses', () => {
+  it('?tab=roles mengaktifkan grup Pengguna & Akses dan pill Peran & Hak Akses', async () => {
     renderPage('/admin?tab=roles')
-    expect(screen.getByText('panel-roles')).toBeTruthy()
+    expect(await screen.findByText('panel-roles')).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Peran & Hak Akses' })).toBeTruthy()
     const groupTab = screen.getByRole('tab', { name: 'Pengguna & Akses' })
     expect(groupTab.getAttribute('aria-selected')).toBe('true')
@@ -173,7 +173,7 @@ describe('AdminPage shell', () => {
   it('menulis ulang key grup di URL ke sub pertama', async () => {
     renderPage('/admin?tab=users-access')
     await waitFor(() => expect(url()).toBe('/admin?tab=users'))
-    expect(screen.getByText('panel-users')).toBeTruthy()
+    expect(await screen.findByText('panel-users')).toBeTruthy()
   })
 
   it('menulis ulang key legacy ke key sub kanonik', async () => {
@@ -187,14 +187,14 @@ describe('AdminPage shell', () => {
     expect(screen.getByText('2 tabel terpantau · 120 total baris')).toBeTruthy()
   })
 
-  it('menyembunyikan grup yang seluruh sub-nya tak berhak', () => {
+  it('menyembunyikan grup yang seluruh sub-nya tak berhak', async () => {
     grantAllExcept(['admin:users', 'admin:roles', 'admin:access', 'admin:settings', 'admin:automation', 'admin:integrations', 'admin:database', 'admin:storage', 'admin:audit'])
     renderPage('/admin?tab=media')
     const tabs = screen.getAllByRole('tab').map((t) => t.textContent)
     expect(tabs).not.toContain('Pengguna & Akses')
     expect(tabs).not.toContain('Sistem & Otomasi')
     expect(tabs).not.toContain('Audit & AI')
-    expect(screen.getByText('panel-media')).toBeTruthy()
+    expect(await screen.findByText('panel-media')).toBeTruthy()
   })
 
   it('menyembunyikan sub Integrasi saat flag system.api mati', () => {
@@ -224,7 +224,7 @@ describe('AdminPage shell', () => {
     expect(screen.getByText('panel-users')).toBeTruthy()
     fireEvent.click(screen.getByRole('tab', { name: 'Akses Portal' }))
     await waitFor(() => expect(url()).toBe('/admin?tab=portal'))
-    expect(screen.getByText('panel-portal')).toBeTruthy()
+    expect(await screen.findByText('panel-portal')).toBeTruthy()
   })
 
   it('hanya mengirim active=true ke sub yang benar-benar aktif', async () => {

@@ -6,6 +6,7 @@ import { PageHeader } from '../../shared/components/PageHeader'
 import { TabBar } from '../../shared/components/TabBar'
 import { ShellItem, ShellStagger } from '../../shared/components/ShellMotion'
 import { TabActionsContext } from '../../shared/components/ActionsSlot'
+import { LoadingBlock } from '../../shared/components/LoadingBlock'
 import { useShortcuts } from '../../shared/hooks/useShortcuts'
 import { usePermissions, useProfile } from '../../shared/hooks/useProfile'
 import { useUrlTab } from '../../shared/hooks/useUrlTab'
@@ -57,14 +58,6 @@ const ArchivePage = memo(
 const AlumniPage = memo(lazy(() => import('./AlumniPage').then((m) => ({ default: m.AlumniPage }))))
 const TracerPage = memo(lazy(() => import('./TracerPage').then((m) => ({ default: m.TracerPage }))))
 const PromoteModal = lazy(() => import('./PromotePage').then((m) => ({ default: m.PromoteModal })))
-
-function TabFallback() {
-  return (
-    <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }} aria-label="Memuat">
-      <span className="route-spinner" />
-    </div>
-  )
-}
 
 /** Halaman Santri: aktif / arsip / alumni dalam satu route (?tab=), aksi kenaikan kelas = modal. */
 export function StudentsPage() {
@@ -444,7 +437,7 @@ export function StudentsPage() {
                 hidden={key !== tab}
                 tabIndex={0}
               >
-                <Suspense fallback={<TabFallback />}>
+                <Suspense fallback={<LoadingBlock minHeight={260} />}>
                 {key === 'active' ? (
                   <ActiveTab
                     active={active}

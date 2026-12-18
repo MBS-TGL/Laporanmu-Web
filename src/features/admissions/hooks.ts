@@ -4,17 +4,36 @@ import {
   archiveAdmission,
   convertAdmission,
   fetchAdmissions,
+  fetchAdmissionTests,
+  publishAdmissionAnnouncement,
   restoreAdmission,
+  saveAdmissionTest,
+  updateAdmissionBatch,
   updateAdmissionNotes,
+  updateAdmissionRecheck,
   updateAdmissionStage,
+  type RecheckPatch,
 } from './api'
-import type { AdmissionFilters, AdmissionStage, ConversionInput } from './types'
+import type {
+  AdmissionFilters,
+  AdmissionStage,
+  AdmissionTestUpsert,
+  ConversionInput,
+} from './types'
 
 export function useAdmissions(filters: AdmissionFilters) {
   return useQuery({
     queryKey: ['admissions', filters],
     queryFn: () => fetchAdmissions(filters),
     placeholderData: (prev) => prev,
+  })
+}
+
+export function useAdmissionTests() {
+  return useQuery({
+    queryKey: ['admissions', 'tests'],
+    queryFn: fetchAdmissionTests,
+    staleTime: 60_000,
   })
 }
 
@@ -59,6 +78,46 @@ export function useUpdateAdmissionNotes() {
         tableName: 'admissions',
         recordId: vars.id,
         newData: { notes_updated: true },
+      })
+      invalidate()
+    },
+  })
+}
+
+export function useUpdateAdmissionBatch() {
+  const invalidate = useAdmissionInvalidate()
+  return useMutation({
+    mutationFn: ({ id, batch }: { id: string; batch: string }) =>
+      updateAdmissionBatch(id, batch),
+    onSuccess: (_data, vars) => {
+      void logAudit({
+        action: 'UPDATE',
+        source: 'OPERATIONAL',
+        tableName: 'admissions',
+        recordId: vars.id,
+        newData: { batch: vars.batch.trim() || null },
+      })
+      invalidate()
+    },
+  })
+}
+
+export function useUpdateAdmissionRecheck() {
+  const invalidate = useAdmissionInvalidate()
+  return useMutation({
+    mutationFn: ({ id, patch }: { id: string; patch: RecheckPatch }) =>
+      updateAdmissionRecheck(id, patch),
+    onSuccess: (_data, vars) => {
+      void logAudit({
+        action: 'UPDATE',
+        source: 'OPERATIONAL',
+        tableName: 'admissions',
+        recordId: vars.id,
+        newData: {
+          recheck_docs: vars.patch.recheck_docs,
+          recheck_fee_paid: vars.patch.recheck_fee_paid,
+          recheck_completed: Boolean(vars.patch.recheck_completed_at),
+        },
       })
       invalidate()
     },
@@ -112,6 +171,45 @@ export function useConvertAdmission() {
         newData: { converted_from_admission: input.admissionId, class_id: input.classId },
       })
       invalidate()
+    },
+  })
+}
+
+export function useSaveAdmissionTest() {
+  const invalidate = useAdmissionInvalidate()
+  return useMutation({
+    mutationFn: (value: AdmissionTestUpsert) => saveAdmissionTest(value),
+    onSuccess: (saved) => {
+      void logAudit({
+        action: saved.id ? 'UPDATE' : 'INSERT',
+        source: 'OPERATIONAL',
+        tableName: 'admission_tests',
+        recordId: saved.id,
+        newData: {
+          admission_id: saved.admission_id,
+          test_type: saved.test_type,
+          status: saved.status,
+          score: saved.score,
+        },
+      })
+      invalidate()
+    },
+  })
+}
+
+export function usePublishAdmissionAnnouncement() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ batch, body, title }: { batch: string; body: string; title?: string }) =>
+      publishAdmissionAnnouncement(batch, body, title),
+    onSuccess: (_data, vars) => {
+      void logAudit({
+        action: 'INSERT',
+        source: 'OPERATIONAL',
+        tableName: 'announcements',
+        newData: { source: 'ppdb', batch: vars.batch || null },
+      })
+      void qc.invalidateQueries({ queryKey: ['announcements'] })
     },
   })
 }

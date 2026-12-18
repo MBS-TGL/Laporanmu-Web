@@ -62,6 +62,7 @@ import { ActivityForm } from '../components/ActivityForm'
 import { ActivitiesListMobile } from '../components/ActivitiesListMobile'
 import { ImportModal } from '../components/ImportModal'
 import { MemberDrawer } from '../components/MemberDrawer'
+import { resolveActivityIcon } from '../activityIcons'
 import type { Activity, ActivityFormValues } from '../types'
 
 // Pasangan [asc, desc] per kolom sorter — dipakai header tabel & onChange sorter
@@ -366,33 +367,36 @@ export function ActivityTab({ active }: { active: boolean }) {
       sorter: true,
       sortIcon,
       sortOrder: sortOrderOf('name'),
-      render: (_, row) => (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <Avatar
-            size={32}
-            style={{
-              background: token.colorPrimaryBg,
-              color: token.colorPrimaryTextActive,
-              fontWeight: 700,
-              flexShrink: 0,
-            }}
-          >
-            {row.name.charAt(0).toUpperCase()}
-          </Avatar>
-          <div style={{ minWidth: 0 }}>
-            <Button
-              type="link"
-              style={{ padding: 0, height: 'auto', fontWeight: 600, fontSize: 14 }}
-              onClick={() => setMemberActivity(row)}
-            >
-              {row.name}
-            </Button>
-            {row.description && (
-              <div style={{ fontSize: 12, color: token.colorTextTertiary }}>{row.description}</div>
-            )}
+      render: (_, row) => {
+        const Icon = resolveActivityIcon(row.icon, row.name).Icon
+        return (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <Avatar
+              size={32}
+              icon={<Icon />}
+              aria-hidden
+              style={{
+                background: token.colorPrimaryBg,
+                color: token.colorPrimaryTextActive,
+                flexShrink: 0,
+                borderRadius: 9,
+              }}
+            />
+            <div style={{ minWidth: 0 }}>
+              <Button
+                type="link"
+                style={{ padding: 0, height: 'auto', fontWeight: 600, fontSize: 14 }}
+                onClick={() => setMemberActivity(row)}
+              >
+                {row.name}
+              </Button>
+              {row.description && (
+                <div style={{ fontSize: 12, color: token.colorTextTertiary }}>{row.description}</div>
+              )}
+            </div>
           </div>
-        </div>
-      ),
+        )
+      },
     },
     {
       title: 'Pembina',

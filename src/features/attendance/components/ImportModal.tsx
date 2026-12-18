@@ -106,7 +106,7 @@ function handleDownloadTemplateXlsx(year: number, month: number, daysInMonth: nu
     harianWs['!cols'] = [{ wch: 14 }, { wch: 26 }, { wch: 12 }, { wch: 9 }]
     XLSX.utils.book_append_sheet(wb, harianWs, 'Harian')
 
-    XLSX.writeFile(wb, `template-impor-absensi-${MONTH_NAMES[month - 1]}-${year}.xlsx`)
+    XLSX.writeFile(wb, `Template Impor Absensi-${MONTH_NAMES[month - 1]}-${year}.xlsx`)
   })
 }
 
@@ -115,7 +115,7 @@ function handleDownloadTemplateCsv(daysInMonth: number) {
     fields: ['kode', 'nama', ...DAY_HEADERS(daysInMonth)],
     data: SAMPLE.map((s) => [s.kode, s.nama, ...DAY_HEADERS(daysInMonth).map(() => '')]),
   })
-  downloadCsv('template-impor-absensi-grid.csv', csv)
+  downloadCsv('Template Impor Absensi-grid.csv', csv)
 }
 
 export function ImportModal({ open, onClose, year, month, daysInMonth, students, onApply }: Props) {

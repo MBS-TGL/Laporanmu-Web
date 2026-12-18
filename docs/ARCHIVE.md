@@ -24,10 +24,18 @@ Data sekolah harus tetap benar sepuluh tahun kemudian. Data 2026/2027 harus teta
 ## Peta cakupan sekarang
 
 Sudah bertahun dan dijaga trigger:
-`student_enrollments`, `classes`, `class_subjects`, `grade_configs`, `assessments`, `assessment_scores`, `student_monthly_reports`, `student_semester_reports`, `student_attendance`, `subject_attendance`, `spp_components`, `spp_obligations`, `spp_payments`, `cocurricular_scores`, `graduation_checks`, `time_slots`, `reports`, `tahfidz_records`, `wafa_progress`, `halaqah_attendance`, `halaqah_assessments`, `ekskul_attendance`, `savings_transactions`, `book_loans`, `health_logs`, `counseling_logs`, `leave_permits`, `gate_logs`, `mutabaah_logs`.
+`student_enrollments`, `classes`, `class_subjects`, `grade_configs`, `assessments`, `assessment_scores`, `student_monthly_reports`, `student_semester_reports`, `student_attendance`, `student_daily_activities`, `subject_attendance`, `spp_components`, `spp_obligations`, `spp_payments`, `cocurricular_scores`, `graduation_checks`, `time_slots`, `reports`, `tahfidz_records`, `wafa_progress`, `halaqah_attendance`, `halaqah_assessments`, `ekskul_attendance`, `savings_transactions`, `book_loans`, `health_logs`, `counseling_logs`, `leave_permits`, `gate_logs`, `mutabaah_logs`.
 
 Tahun diturunkan dari baris induk (bukan dari kolom tanggal):
 `halaqah_assessment_items` lewat trigger `sync_halaqah_item_year` ke `halaqah_assessments` (pola yang sama dengan `assessment_scores`).
+
+Ditambah 0175–0176: `admission_tests` (guard `scheduled_date`), `visits`
+(guard `planned_at`), dan `pickups` (guard `out_at`). `admissions` mendapat
+kolom `batch`, `recheck_docs`, `recheck_fee_paid`, `recheck_completed_at`, dan
+`converted_student_id`; tahun tetap diturunkan dari `created_at` oleh trigger
+lamanya. Semua tabel baru ini juga punya `entity_id` + policy restrictive
+`entity_scope`, RLS staf, dan RBAC restrictive (modul `admissions` /
+`leave_permit`).
 
 7 KAIH (0108): `mutabaah_habits` adalah master nasional lintas entity;
 `mutabaah_items` per entity (tanpa tahun) dan `mutabaah_logs` berperiode
@@ -47,7 +55,7 @@ Belum bertahun dan perlu audit sebelum dianggap arsip:
 Sejak 0094, tabel berikut punya `academic_year_id` dan trigger kunci:
 `academic_calendar_events`, `admissions` (dari `created_at`), `cbt_exams` (dari `class_subjects`), `cbt_attempts` (dari `cbt_exams`), `suspensions` (dari `start_date`), `official_letters` (dari `issued_date`), `teacher_attendance` (dari `date`).
 
-Entity per lembaga sekarang mencakup juga master (`dorms`, `books`, `point_rules`, `worship_items`, `health_medicines`, `rooms`) dan operasional (`admissions`, `announcements`, `cbt_*`, `instruments`, `worship_*`, `suspensions*`, `official_letters`, `teacher_attendance`, `attendance_machines`, `machine_attendance_logs`, `academic_calendar_events`).
+Entity per lembaga sekarang mencakup juga master (`dorms`, `books`, `point_rules`, `worship_items`, `health_medicines`, `rooms`) dan operasional (`admissions`, `admission_tests`, `announcements`, `cbt_*`, `instruments`, `worship_*`, `suspensions*`, `official_letters`, `teacher_attendance`, `attendance_machines`, `machine_attendance_logs`, `academic_calendar_events`, `visits`, `pickups`).
 Masih master platform bersama: `subjects`, `roles`, `feature_flags`, `app_settings`. `school_settings` belum per entity karena PK satu baris; perlu migrasi dan perubahan klien terpisah.
 
 ## Siklus hidup periode

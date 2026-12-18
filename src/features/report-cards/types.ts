@@ -5,6 +5,13 @@ export type ReportCardType = 'monthly' | 'pondok_oral' | 'pondok_subject' | 'gen
 
 export type SemesterType = Exclude<ReportCardType, 'monthly'>
 
+/** Baris ekstrakurikuler rapor umum: nama kegiatan, predikat A-D, dan deskripsi. */
+export interface EkskulRow {
+  name: string
+  predicate?: string | null
+  note: string | null
+}
+
 export interface MonthlyReport {
   id: string
   student_id: string
@@ -94,8 +101,8 @@ export interface SemesterReport {
      * Kosong = perilaku lama (Juz 30-26). Urutan dipertahankan sesuai pilihan guru.
      */
     oral_juz?: number[]
-    /** Penilaian ekskul semester (Kurikulum Merdeka) — nama + keterangan/capaian */
-    ekskul?: { name: string; note: string | null }[]
+    /** Penilaian ekskul semester (Kurikulum Merdeka) — nama, nilai, dan keterangan/capaian */
+    ekskul?: EkskulRow[]
   }
   musyrif_name: string | null
   created_at?: string
@@ -153,6 +160,13 @@ export interface ReportSnapshot {
    * menyimpannya, dan untuk itu pembaca jatuh ke data live seperti sebelumnya.
    */
   oralJuz?: Record<string, number[]>
+  /**
+   * Teks Prestasi per santri saat finalisasi. Dibekukan karena baris Prestasi
+   * di rapor kini diturunkan dari `student_achievements`; tanpa ini, menambah
+   * atau mengarsipkan prestasi setelah final akan mengubah cetak ulang arsip.
+   * Opsional: snapshot lama tidak menyimpannya dan memakai teks tersimpan.
+   */
+  achievements?: Record<string, string>
   academicYear: string
   musyrif: string | null
   criteriaLabels: Record<string, { id?: string; ar?: string } | undefined>
@@ -244,5 +258,5 @@ export interface SemesterDraft {
   hafalan_note?: string
   /** Juz yang diuji/dicapai santri ini (rapor lisan). Kosong = pakai juz bawaan. */
   oral_juz?: number[]
-  ekskul?: { name: string; note: string | null }[]
+  ekskul?: EkskulRow[]
 }

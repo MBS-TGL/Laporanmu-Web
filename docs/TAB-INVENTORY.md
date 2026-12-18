@@ -1,7 +1,8 @@
 # Inventaris Tab & Sub-tab
 
-Daftar semua page yang memakai tab/sub-tab di aplikasi, diperbarui 16 Desember 2026
-setelah perapian tata letak (`docs/UI-PATTERN.md §1b`).
+Daftar semua page yang memakai tab/sub-tab di aplikasi, diperbarui 17 Desember 2026
+setelah perapian tata letak (`docs/UI-PATTERN.md §1b`) dan penambahan tab
+Peringatan Dini, Halaqah Analitik, Izin Keluar, serta pipeline PPDB.
 
 Singkatan:
 - **Level 1** = tab domain (`TabBar` underline).
@@ -22,15 +23,16 @@ dalam Drawer, view switch `/report-cards`, serta tab lokal di dalam konten
 | Menu (grup sidebar) | Route | Halaman | Level 1 | Level 2 | Pola |
 |---|---|---|---|---|---|
 | Ringkasan | `/reports` | Laporan | 3 tab | — | TabBar |
+| Ringkasan | `/warnings` | Peringatan Dini | 2 tab | — | TabBar |
 | Kesantrian | `/students` | Santri | 2 grup | 7 tab | TabBar 2 tingkat |
-| Kesantrian | `/admissions` | PPDB | 2 tab | — | TabBar |
+| Kesantrian | `/admissions` | PPDB | 5 tab | — | TabBar |
 | Kesantrian | `/dorms` | Asrama | 5 tab | — | TabBar |
-| Kehadiran | `/attendance` | Absensi | 2 grup | 5 tab + sub | TabBar 2 tingkat |
-| Kehadiran | `/leave-permit` | Izin Keluar | 2 tab | — | TabBar |
+| Kehadiran | `/attendance` | Absensi | 2 grup | 6 tab | TabBar 2 tingkat |
+| Kehadiran | `/leave-permit` | Izin Keluar | 4 tab | — | TabBar |
 | Pembinaan | `/discipline` | Poin & Disiplin | 3 tab | — | TabBar |
 | Pembinaan | `/counseling` | Bimbingan Konseling | 2 tab | — | TabBar |
 | Pembinaan | `/health` | Kesehatan | 3 tab | — | TabBar |
-| Pembinaan | `/halaqah` | Halaqah | 2 grup | 6 tab | TabBar 2 tingkat |
+| Pembinaan | `/halaqah` | Halaqah | 2 grup | 7 tab | TabBar 2 tingkat |
 | Pembinaan | `/worship` | Ibadah | 5 tab | sub di 7 KAIH | TabBar |
 | Pembinaan | `/extracurricular` | Ekstrakurikuler | 2 tab | — | TabBar |
 | Akademik | `/schedules` | Jadwal Pelajaran | 4 tab | — | TabBar |
@@ -40,7 +42,8 @@ dalam Drawer, view switch `/report-cards`, serta tab lokal di dalam konten
 | Akademik | `/instruments` | Evaluasi & Asesmen | 2 tab | — | TabBar |
 | Akademik | `/cbt` | CBT | 4 tab | — | TabBar |
 | Akademik | `/report-cards` | Rapor | 3 view | — | tombol header |
-| Akademik | `/documents` | Dokumen Akademik | 3 grup | 9 tab | TabBar 2 tingkat |
+| Akademik | `/documents` | Dokumen Akademik | 2 grup | 5 tab | TabBar 2 tingkat |
+| Akademik | `/cocurricular` | Kokurikuler | 4 tab | — | TabBar |
 | Akademik | `/forms` | Formulir & Kartu | 2 tab | — | TabBar |
 | Keuangan & Aset | `/finance` | Keuangan | 3 grup | 7 tab | TabBar 2 tingkat |
 | Keuangan & Aset | `/savings` | Tabungan | 2 tab | — | TabBar |
@@ -50,17 +53,17 @@ dalam Drawer, view switch `/report-cards`, serta tab lokal di dalam konten
 | Data Induk | `/classes` | Kelas | 2-3 tab | — | TabBar |
 | Data Induk | `/subjects` | Mata Pelajaran | 2 tab | — | TabBar |
 | Data Induk | `/academic-years` | Tahun Akademik | 4 tab | — | TabBar |
-| Data Induk | `/organization` | Organisasi | 3 tab | — | TabBar |
+| Data Induk | `/organization` | Organisasi | 3 tab | 2 + 3 sub pill | TabBar + pill lokal |
 | Administrasi | `/office` | Persuratan | 2 tab | — | TabBar |
 | Administrasi | `/school` | Pengaturan | 1-2 tab | — | TabBar |
 | Administrasi | `/admin` | Panel Admin | 5 grup | 13 tab | TabBar 2 tingkat |
 | Akun | `/account` | Akun Saya | 2 tab | — | TabBar |
 | Publik | `/check` | Cek Wali Santri | 5-7 tab | — | `Tabs` dalam Card |
 
-Halaman tanpa tab: Dashboard (`/dashboard`), Tugas (`/tasks`), Peringatan Dini
-(`/warnings`), Gerbang (`/gate`), Pengumuman (`/announcements`), Helpdesk
-(`/helpdesk`), serta halaman publik lain (`/`, `/verify`, `/quran`, `/portal`,
-`/exam`, `/survey`, `/tracer`).
+Halaman tanpa tab: Dashboard (`/dashboard`), Tugas (`/tasks`), Gerbang (`/gate`),
+Pengumuman (`/announcements`), Helpdesk (`/helpdesk`), serta halaman publik lain
+(`/`, `/submit`, `/verify`, `/quran`, `/portal`, `/exam`, `/survey`, `/tracer`,
+`/suspension/:token`, `/login`, `/reset-password`).
 
 ---
 
@@ -81,14 +84,31 @@ Default: `active`. URL: `?tab=<key>`.
 
 Subtitle Rekap Prestasi: "Lomba dan penghargaan lintas santri".
 Legacy: `aktif→active`, `arsip→archive`, `wali→guardian`, `prestasi→achievement`.
+Sub `guardian` (Hub Wali) hanya tampil untuk role `developer`, `admin`, atau
+`manager` (RLS `student_guardians`); role lain jatuh ke tab `active` bila
+membuka `?tab=guardian`.
+
+### `/warnings` — Peringatan Dini
+Default: `warnings`. Dua tab datar (`?tab=`); `analytics` memakai RPC
+`risk_trend(p_days, p_class_ids)` (migrasi 0173).
+
+| Tab | Key |
+|---|---|
+| Peringatan | `warnings` |
+| Analitik Risiko | `analytics` |
 
 ### `/admissions` — PPDB
+Default: `inbox`. Pipeline lanjutan memakai migrasi 0175 (`admission_tests` +
+kolom `batch`/`recheck_*`/`converted_student_id` di `admissions`). Statistik
+Baru/Diterima/Ditolak berada di tab Kotak Masuk/Arsip.
+
 | Tab | Key |
 |---|---|
 | Kotak Masuk | `inbox` (default) |
 | Arsip | `archive` |
-
-Statistik Baru/Diterima/Ditolak berada di bawah tab bar.
+| Tes Seleksi | `selection` |
+| Daftar Ulang | `recheck` |
+| Pengumuman | `announcement` |
 
 ### `/dorms` — Asrama
 State tab disimpan di URL lewat `DORM_CODEC` (`?tab=`).
@@ -108,10 +128,11 @@ Legacy: `teachers→employees`.
 | Grup (level 1) | Sub-tab (level 2) | Key |
 |---|---|---|
 | **Kehadiran** | Santri | `students` |
-| Kehadiran | Mapel | `subjects` |
+| Kehadiran | Mapel | `subjects` (flag `module.subject_attendance`) |
 | Kehadiran | Pegawai | `employees` |
-| **Perangkat** | Mesin | `machines` |
-| Perangkat | Pengaturan | `settings` |
+| Kehadiran | Kegiatan Harian | `activities` (flag `attendance.daily_activities`) |
+| **Perangkat** | Mesin | `machines` (flag `attendance.student_machines`) |
+| Perangkat | Pengaturan | `settings` (flag `attendance.qr_mode`, perlu izin tulis) |
 
 Sub-tab bersarang:
 - **Mesin** (`/attendance?tab=machines`): `logs` Log Scan Realtime,
@@ -122,10 +143,15 @@ Sub-tab bersarang:
   + role admin/developer).
 
 ### `/leave-permit` — Izin Keluar
-| Tab | Key |
-|---|---|
-| Daftar Izin | `permits` (default) |
-| Rekap per Kelas | `recap` |
+Default: `permits`. Dua tab baru (Kunjungan, Penjemputan) memakai tabel `visits`
+dan `pickups` dari migrasi 0176; aksi tulis mengikuti izin `leave_permit:*`.
+
+| Tab | Key | Catatan |
+|---|---|---|
+| Daftar Izin | `permits` (default) | |
+| Rekap per Kelas | `recap` | |
+| Kunjungan | `visits` | Rencana → Disetujui → Hadir → Selesai / Dibatalkan |
+| Penjemputan | `pickups` | Opsional terkait satu izin; validasi wajib nama, hubungan, nomor identitas penjemput |
 
 ### `/discipline` — Poin & Disiplin
 3 tab datar. Default: `notes`. Legacy: `catatan→notes`, `aturan→rules`,
@@ -154,7 +180,8 @@ Sub-tab bersarang:
 
 ### `/halaqah` — Halaqah
 Default: `attendance`. Legacy: `presensi→attendance`. Sub `setoran` hanya ada
-bila flag `module.tahfidz` + permission `tahfidz:read`.
+bila flag `module.tahfidz` + permission `tahfidz:read`. Tujuh sub-tab; `analytics`
+memakai RPC `tahfidz_insights` (migrasi 0174) dan mengikuti scope musyrif.
 
 | Grup (level 1) | Sub-tab (level 2) | Key |
 |---|---|---|
@@ -164,6 +191,7 @@ bila flag `module.tahfidz` + permission `tahfidz:read`.
 | **Penilaian** | Sumatif | `penilaian` |
 | Penilaian | Prestasi | `prestasi` |
 | Penilaian | Capaian Juz | `targets` |
+| Penilaian | Analitik | `analytics` |
 
 ### `/worship` — Ibadah
 5 tab datar. Key kategori mengikuti `WORSHIP_CATEGORY_ORDER`. Tab `mutabaah`
@@ -247,7 +275,9 @@ Legacy: `ujian→exams`.
 
 ### `/report-cards` — Rapor
 Bukan tab bar; view dipilih lewat tombol di header, state di `?tab=` (tidak
-diubah). Legacy: `raport→report-cards`, `arsip→archive`, `section=template`.
+diubah). Legacy: `raport→report-cards`, `arsip→archive`; `?section=template`
+dipetakan ke `?tab=template` oleh `useUrlTab` (dan parameter `section` dihapus
+dari URL).
 
 | View | Key |
 |---|---|
@@ -265,10 +295,18 @@ Default: `report-card` (sub pertama). Key `?tab=` memakai key sub.
 | Nilai | Transkrip | `transcript` |
 | **Buku & Yudisium** | Buku Induk | `register` |
 | Buku & Yudisium | Yudisium | `clearance` |
-| **Kokurikuler** | Profil Lulusan | `dimensions` |
-| Kokurikuler | Kegiatan | `activities` |
-| Kokurikuler | Nilai Kokurikuler | `cocurricular` |
-| Kokurikuler | Pengaturan Nilai | `assessment-settings` |
+
+### `/cocurricular` — Kokurikuler
+Default: `cocurricular` (Nilai Kokurikuler). Key `?tab=` memakai key sub.
+Bookmark lama `/documents?tab=dimensions|activities|cocurricular|assessment-settings`
+diarahkan otomatis ke halaman ini.
+
+| Tab | Key |
+|---|---|
+| Profil Lulusan | `dimensions` |
+| Kegiatan | `activities` |
+| Nilai Kokurikuler | `cocurricular` |
+| Pengaturan Nilai | `assessment-settings` |
 
 ### `/forms` — Formulir & Kartu
 | Tab | Key |
@@ -363,6 +401,11 @@ Default: `years`. Legacy: `?tab=rooms` dialihkan ke `/schedules?tab=rooms`.
 | Penugasan | `assignments` |
 | Penanda Tangan | `signers` |
 
+Sub-tab pill lokal (bukan level 2 `?tab=`; parameter URL terpisah):
+- Struktur (`?sview=`): `cards` Kartu Jabatan · `chart` Bagan Hierarki.
+- Penugasan (`?aview=`): `active` Penugasan Aktif · `employee` Per Pegawai
+  (Rangkap) · `history` Riwayat Lintas Tahun.
+
 ### `/office` — Persuratan
 | Tab | Key |
 |---|---|
@@ -421,7 +464,8 @@ ada data skorsing, `tabungan` hanya bila ada rekening. Urutan final mengikuti
 
 ### `/reports` — Laporan
 Default: `summary`. Tab bar di atas filter; filter disembunyikan saat tab
-Analitik.
+Analitik. Tab Ekspor menyediakan ekspor Dapodik/EMIS Santri (kolom template
+resmi) yang melaporkan baris belum lengkap di layar tanpa membuang barisnya.
 
 | Tab | Key |
 |---|---|
@@ -435,8 +479,14 @@ Analitik.
 
 | Lokasi | Tab | Key |
 |---|---|---|
+| `students/components/DetailDrawer` | Info (default) · Riwayat Kelas (badge) · Wafa · Prestasi · Pengasuhan · Perilaku (badge) · Rapor (badge) · Gerbang (badge) · Jejak Audit (badge) | `info`, `kelas`, `wafa`, `prestasi`, `pengasuhan`, `perilaku`, `report-card`, `gerbang`, `audit` |
 | `classes/components/ClassDrawer` | Santri (badge jumlah) · Mapel & Guru (badge jumlah) | `students`, `subjects` |
 | `worship/components/WorshipDrawer` | Kemahiran (x/y) · Riwayat Tahfidz (n) · Riwayat Nilai (n) | `mastery`, `tahfidz`, `scores` |
+| `employees/components/EmployeeDrawer` | Info · Mengajar · Presensi (badge) · Audit (badge) | `info`, `teaching`, `attendance`, `audit` |
+
+Modal `employees/components/EmployeeForm` juga memakai tiga tab internal
+(`identity` Identitas & Kontak, `employment` Kepegawaian & Pendidikan,
+`presence` Presensi & Catatan) dengan `forceRender` agar semua field tersubmit.
 
 ---
 
@@ -466,3 +516,22 @@ Sudah dikerjakan:
     `schedules`, `subjects`, `worship`.
 14. Istilah modul di RBAC, `yearUsage`, ikon modul, push notification, AI
     knowledge, dan `GLOSSARY.md` disamakan dengan label baru.
+15. `useUrlTab`: rewrite legacy `?tab=` benar-benar jalan (sebelumnya kondisi
+    `legacyTo !== tab` tidak pernah true) dan legacy `?section=template`
+    `/report-cards` dipetakan ke `?tab=template` + `section` dihapus. Test:
+    `shared/hooks/useUrlTab.test.tsx`.
+16. `/warnings` -> 2 tab (`warnings`, `analytics`): RPC `risk_trend` (0173),
+    grafik batang CSS tanpa recharts, ringkasan alasan/kelas/asrama.
+17. `/halaqah` -> 7 sub-tab; tambah `AnalyticsTab` (RPC `tahfidz_insights`,
+    0174) dengan scope musyrif + select tahun.
+18. `/leave-permit` -> 4 tab; tambah Kunjungan & Penjemputan (0176) dengan
+    status, validasi penjemput wajib identitas, aksi header via TabActions.
+19. `/admissions` -> 5 tab; tambah Tes Seleksi, Daftar Ulang, Pengumuman (0175),
+    checklist berkas + biaya administrasi, gelombang, WA wali, dan guard
+    konversi ganda di RPC.
+20. `/reports?tab=export`: ekspor Dapodik/EMIS Santri + daftar baris belum
+    lengkap.
+21. `aiKnowledge` Profil Sekolah diarahkan ke `/report-cards?tab=template`;
+    label modul RBAC `school` menjadi "Pengaturan Sekolah".
+22. Test `AdminPage` memakai `findByText` untuk panel lazy (assertion sinkron
+    rapuh setelah chunk tab dipisah).

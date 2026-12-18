@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   App,
   Button,
@@ -7,13 +7,10 @@ import {
   Grid,
   List,
   Progress,
-  Spin,
   Tag,
   Timeline,
 } from 'antd'
 import dayjs from 'dayjs'
-import { motion } from 'motion/react'
-import { pageShellItemVariants, shellTransition } from '../../../shared/motion'
 import {
   AuditOutlined,
   EditOutlined,
@@ -36,12 +33,27 @@ import type { Student } from '../types'
 import { compressImage } from '../../../shared/utils/imageCompress'
 import { DetailHeader } from './DetailHeader'
 import { DetailInfoTab } from './DetailInfoTab'
-import { DetailBehaviorTab, TabEmpty, type PointFilter } from './DetailBehaviorTab'
-import { DetailWafaTab } from './DetailWafaTab'
+import { TabEmpty, type PointFilter } from './DetailTabEmpty'
+import { DetailSkeleton } from './DetailSkeleton'
 import { DetailEnrollmentTab } from './DetailEnrollmentTab'
-import { DetailAchievementsTab } from './DetailAchievementsTab'
-import { DetailCareJournalTab } from './DetailCareJournalTab'
 import { LabelPopover } from './LabelPopover'
+
+// Tab berat (recharts, tabel, date-picker, form) baru diunduh saat tab-nya
+// dibuka. Sebelumnya semuanya ikut chunk DetailDrawer sehingga membuka drawer
+// dari tab Info pun menarik recharts ±108 KB gz. DetailInfoTab (default) tetap
+// statis agar tab pertama tampil tanpa menunggu chunk tambahan.
+const DetailBehaviorTab = lazy(() =>
+  import('./DetailBehaviorTab').then((m) => ({ default: m.DetailBehaviorTab })),
+)
+const DetailWafaTab = lazy(() =>
+  import('./DetailWafaTab').then((m) => ({ default: m.DetailWafaTab })),
+)
+const DetailAchievementsTab = lazy(() =>
+  import('./DetailAchievementsTab').then((m) => ({ default: m.DetailAchievementsTab })),
+)
+const DetailCareJournalTab = lazy(() =>
+  import('./DetailCareJournalTab').then((m) => ({ default: m.DetailCareJournalTab })),
+)
 
 const MONTHS_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 
@@ -96,6 +108,25 @@ export function DetailDrawer({ open, student, onClose, onEdit, isPrivacyMode = f
   const { canWrite } = usePermissions()
   const { message } = App.useApp()
   const [tab, setTab] = useState<ProfileTab>('info')
+  // Konten tab baru dirender setelah animasi buka Drawer selesai: slide-in
+  // tidak berebut CPU dengan render tabel/chart dan query berat.
+  const [ready, setReady] = useState(false)
+
+  // Reset saat drawer ditutup (pola derive-state saat render, bukan di effect).
+  const [prevOpen, setPrevOpen] = useState(open)
+  if (open !== prevOpen) {
+    setPrevOpen(open)
+    setReady(false)
+  }
+
+  // Fallback deterministik: `afterOpenChange` tidak selalu terpanggil bila
+  // Drawer sudah `open` sejak mount. 220 ms ≈ durasi slide drawer, jadi konten
+  // tetap muncul walau callback animasi tidak datang.
+  useEffect(() => {
+    if (!open) return
+    const timer = window.setTimeout(() => setReady(true), 220)
+    return () => window.clearTimeout(timer)
+  }, [open])
   const [visibleLogs, setVisibleLogs] = useState(8)
   const [pointFilter, setPointFilter] = useState<PointFilter>('all')
   // override tags lokal agar header ikut berubah setelah popover Label disimpan
@@ -112,8 +143,9 @@ export function DetailDrawer({ open, student, onClose, onEdit, isPrivacyMode = f
     setTagsOverride(null)
   }
 
-  // A1: Foto lazy untuk drawer
-  const photosQuery = useStudentPhotos(open && studentId ? [studentId] : [])
+  // A1: Foto lazy untuk drawer — digerbangi `ready` karena photo_url berupa
+  // data-URL base64 (bisa ±450 KB) yang mahal diunduh + didekode saat animasi.
+  const photosQuery = useStudentPhotos(open && ready && studentId ? [studentId] : [])
   const studentPhoto = student?.photo_url ?? photosQuery.data?.[studentId ?? '']
 
   // D4: Upload foto per-siswa klik avatar di drawer
@@ -143,7 +175,7 @@ export function DetailDrawer({ open, student, onClose, onEdit, isPrivacyMode = f
   const { reportsQuery, reportCardQuery, gateQuery, auditQuery } = useStudentOverview(
     studentId ?? undefined,
     {
-      enabled: open && !!studentId,
+      enabled: open && ready && !!studentId,
       reports: tab === 'perilaku',
       reportCard: tab === 'report-card',
       gate: tab === 'gerbang',
@@ -153,8 +185,8 @@ export function DetailDrawer({ open, student, onClose, onEdit, isPrivacyMode = f
 
   // Data ayah/ibu/wali (student_guardians, 0020) — RLS hanya admin/pengurus;
   // bila query gagal (mis. role guru) section ini saja yang disembunyikan
-  const guardiansQuery = useStudentGuardians(studentId, open)
-  const enrollmentsQuery = useStudentEnrollments(studentId ?? undefined)
+  const guardiansQuery = useStudentGuardians(studentId, open && ready)
+  const enrollmentsQuery = useStudentEnrollments(ready ? (studentId ?? undefined) : undefined)
 
   const reports = useMemo(() => reportsQuery.data ?? [], [reportsQuery.data])
   const reportCardRows = reportCardQuery.data ?? []
@@ -249,6 +281,7 @@ END:VCARD`
       onClose={onClose}
       size="min(720px, 96vw)"
       destroyOnHidden
+      afterOpenChange={setReady}
       styles={{
         body: { padding: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' },
       }}
@@ -265,11 +298,10 @@ END:VCARD`
         </div>
       }
     >
-      <motion.div
-        variants={pageShellItemVariants}
-        initial="initial"
-        animate="animate"
-        transition={shellTransition}
+      {/* Tanpa motion tambahan: Drawer antd sudah menganimasikan panelnya.
+          Fade-up konten di atas slide hanya efek dobel (dan instance motion
+          ekstra) tanpa nilai baca tambahan. */}
+      <div
         style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}
       >
       {notice}
@@ -373,6 +405,10 @@ END:VCARD`
           aria-labelledby={`drawer-nav-${tab}`}
           style={{ flex: 1, minWidth: 0, overflowY: 'auto', scrollbarWidth: 'none', padding: '0 22px 24px' }}
         >
+          {!ready ? (
+            <DetailSkeleton rows={6} />
+          ) : (
+          <Suspense fallback={<DetailSkeleton rows={6} />}>
           {/* ── INFO ── */}
           {tab === 'info' && (
             <DetailInfoTab
@@ -431,9 +467,7 @@ END:VCARD`
           {/* ── RAPORT ── */}
           {tab === 'report-card' &&
             (reportCardQuery.isPending ? (
-              <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}>
-                <Spin />
-              </div>
+              <DetailSkeleton rows={6} />
             ) : reportCardRows.length === 0 ? (
               <TabEmpty title="Arsip rapor kosong" description="Data evaluasi harian untuk santri ini belum tersedia." />
             ) : (
@@ -485,9 +519,7 @@ END:VCARD`
           {/* ── GERBANG ── */}
           {tab === 'gerbang' &&
             (gateQuery.isPending ? (
-              <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}>
-                <Spin />
-              </div>
+              <DetailSkeleton rows={6} />
             ) : gateLogs.length === 0 ? (
               <TabEmpty title="Belum ada aktivitas gerbang" description="Santri ini belum memiliki catatan masuk/keluar di gerbang." />
             ) : (
@@ -532,9 +564,7 @@ END:VCARD`
           {/* ── AUDIT ── */}
           {tab === 'audit' &&
             (auditQuery.isPending ? (
-              <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}>
-                <Spin />
-              </div>
+              <DetailSkeleton rows={6} />
             ) : auditLogs.length === 0 ? (
               <TabEmpty title="Belum ada jejak audit" description="Perubahan data santri ini akan tercatat di sini." />
             ) : (
@@ -560,9 +590,11 @@ END:VCARD`
                 })}
               />
             ))}
+          </Suspense>
+          )}
         </div>
       </div>
-      </motion.div>
+      </div>
     </Drawer>
   )
 }

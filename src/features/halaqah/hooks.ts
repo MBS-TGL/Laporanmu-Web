@@ -14,6 +14,7 @@ import {
   fetchTahfidz,
   fetchTahfidzByStudent,
   fetchTahfidzForBook,
+  fetchTahfidzInsights,
   fetchTahfidzStats,
   finalizeAssessment,
   removeHalaqahMember,
@@ -222,6 +223,19 @@ export function useTahfidzStats(studentIds?: string[]) {
   })
 }
 
+export function useTahfidzInsights(
+  academicYearId: string | undefined,
+  studentIds?: string[],
+  options?: { enabled?: boolean },
+) {
+  return useQuery({
+    queryKey: ['tahfidz', 'insights', academicYearId ?? null, studentIds ? studentIds.join(',') : null],
+    queryFn: () => fetchTahfidzInsights(academicYearId as string, studentIds),
+    enabled: !!academicYearId && (options?.enabled ?? true),
+    staleTime: 60_000,
+  })
+}
+
 export function useTahfidzByStudent(studentId: string | undefined, limit = 5) {
   return useQuery({
     queryKey: ['tahfidz', 'student', studentId, limit],
@@ -309,11 +323,12 @@ export function useVerifyTahfidz() {
 
 // ─── Penilaian sumatif halaqah per surat ─────────────────────────────────────
 
-export function useAssessmentRoster(groupIds?: string[]) {
+export function useAssessmentRoster(groupIds?: string[], options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: ['halaqah-assessments', 'roster', groupIds ?? null],
     queryFn: () => fetchAssessmentRoster(groupIds),
     staleTime: 60_000,
+    enabled: options?.enabled ?? true,
   })
 }
 

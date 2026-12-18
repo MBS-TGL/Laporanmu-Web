@@ -25,6 +25,7 @@ Kalau ingin memakai istilah baru, tambahkan di sini dulu.
 | Laporan hasil belajar | **Rapor** | Raport |
 | Jenis rapor periodik santri | **Evaluasi Harian Santri** | Rapor Bulanan, Raport Bulanan |
 | Kehadiran | **Absensi** | Presensi (untuk label modul) |
+| Absensi sholat fardhu, piket pagi/sore, dan sholat malam | **Kegiatan Harian** | Ibadah Harian, Absensi Pondok |
 | Layanan konseling | **Bimbingan Konseling** | BK, Bimbingan & Konseling |
 | Asesmen/angket | **Evaluasi** | Pusat Evaluasi |
 | Arsip dokumen akademik | **Dokumen Akademik** | Pusat Dokumen |

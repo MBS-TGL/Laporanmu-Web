@@ -545,10 +545,40 @@ textarea {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: rgba(255, 255, 255, 0.82);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border-bottom: 1px solid rgba(226, 232, 240, 0.8);
+  /* Solid, bukan blur: backdrop-filter pada header sticky memaksa repaint
+     setiap frame scroll dan berat di perangkat kelas bawah. */
+  background: #fff;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+/* Fallback loading bersama: center dua arah (vertikal + horizontal). */
+.loading-block {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+/* Entrance chip statistik — CSS, bukan instance motion per chip. */
+@keyframes stat-chip-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.stat-chip-in {
+  animation: stat-chip-in 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stat-chip-in {
+    animation: none;
+  }
 }
 
 .land-fade-up {
@@ -2196,4 +2226,30 @@ textarea {
   .route-spinner {
     animation-duration: 1.5s;
   }
+}
+
+/* Baris anggota ekstrakurikuler: hover memakai warna baris tabel (UI-PATTERN §7). */
+.member-row {
+  transition: background 0.12s ease;
+}
+
+.member-row:hover {
+  background: #f8fafc;
+}
+
+.member-row[data-selected='true'] {
+  background: #eef2ff;
+}
+
+.member-row[data-selected='true']:hover {
+  background: #e0e7ff;
+}
+
+.member-name {
+  color: #0f172a;
+  transition: color 0.12s ease;
+}
+
+.member-name:hover {
+  color: #4f46e5;
 }

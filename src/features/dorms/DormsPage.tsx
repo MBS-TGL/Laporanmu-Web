@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { LoadingBlock } from '../../shared/components/LoadingBlock'
 import {
   App,
   Button,
@@ -79,10 +80,20 @@ import {
 import { DormForm } from './components/DormForm'
 import { AssignModal } from './components/AssignModal'
 import { DetailDrawer } from './components/DetailDrawer'
-import { TabHistory } from './components/TabHistory'
-import { TabInspections } from './components/TabInspections'
-import { TabPiket } from './components/TabPiket'
-import { TabPlacements } from './components/TabPlacements'
+// Tab non-default dimuat saat dibuka; kamar (default) tetap statis.
+const TabHistory = lazy(() =>
+  import('./components/TabHistory').then((m) => ({ default: m.TabHistory })),
+)
+const TabInspections = lazy(() =>
+  import('./components/TabInspections').then((m) => ({ default: m.TabInspections })),
+)
+const TabPiket = lazy(() =>
+  import('./components/TabPiket').then((m) => ({ default: m.TabPiket })),
+)
+const TabPlacements = lazy(() =>
+  import('./components/TabPlacements').then((m) => ({ default: m.TabPlacements })),
+)
+
 import { BoardView } from './components/BoardView'
 import { DormListMobile } from './components/DormListMobile'
 import { ImportModal } from './components/ImportModal'
@@ -1092,6 +1103,7 @@ export function DormsPage() {
         value={dormTab}
         onChange={setDormTab}
       />
+      <Suspense fallback={<LoadingBlock minHeight={260} />}>
       {dormTab === 'rooms' && roomTab}
       {dormTab === 'penempatan' && (
         <TabPlacements
@@ -1104,6 +1116,7 @@ export function DormsPage() {
       {dormTab === 'inspeksi' && <TabInspections />}
       {dormTab === 'piket' && <TabPiket />}
       {dormTab === 'riwayat' && <TabHistory />}
+      </Suspense>
 
       <DormForm
         open={formOpen}

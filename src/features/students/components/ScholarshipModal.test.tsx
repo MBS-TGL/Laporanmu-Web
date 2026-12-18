@@ -41,7 +41,7 @@ const editing: Scholarship = {
   period_end: null,
   status: 'active',
   note: null,
-  student: { id: 'student-1', name: 'Ahmad Fauzan', classes: { name: '7A' } },
+  student: { id: 'student-1', name: 'AHMAD FAUZAN', classes: { name: '7A' } },
 }
 
 function renderModal() {

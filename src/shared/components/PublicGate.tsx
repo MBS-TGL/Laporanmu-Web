@@ -1,4 +1,5 @@
 import { lazy, Suspense, type ReactNode } from 'react'
+import { LoadingBlock } from './LoadingBlock'
 import { useFlag } from '../hooks/useFeatureFlags'
 import { useMaintenanceMessage } from '../hooks/useAppSettings'
 
@@ -67,11 +68,7 @@ export function PublicGate({ children }: { children: ReactNode }) {
   if (maintenance) {
     if (isLoading) {
       // Spinner CSS, bukan antd Spin — landing tidak boleh mengunduh antd.
-      return (
-        <div style={{ display: 'flex', justifyContent: 'center', padding: 64 }} aria-label="Memuat">
-          <span className="route-spinner" />
-        </div>
-      )
+      return <LoadingBlock />
     }
     const title = 'Sistem Sedang dalam Pemeliharaan'
     return (

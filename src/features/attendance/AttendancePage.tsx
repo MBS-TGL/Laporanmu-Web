@@ -50,6 +50,7 @@ import {
 } from '@ant-design/icons'
 import { PageHeader } from '../../shared/components/PageHeader'
 import { TabActionsContext } from '../../shared/components/ActionsSlot'
+import { LoadingBlock } from '../../shared/components/LoadingBlock'
 import { ShellItem, ShellStagger } from '../../shared/components/ShellMotion'
 import { TabBar } from '../../shared/components/TabBar'
 import { ShortcutsModal } from '../../shared/components/ShortcutsModal'
@@ -80,6 +81,11 @@ const MachineAttendancePage = memo(
 )
 const SubjectsTab = memo(
   lazy(() => import('./SubjectsTab').then((m) => ({ default: m.SubjectsTab }))),
+)
+const ActivitiesTab = memo(
+  lazy(() =>
+    import('./activities/ActivitiesTab').then((m) => ({ default: m.ActivitiesTab })),
+  ),
 )
 const AttendanceSettingsPage = memo(
   lazy(() =>
@@ -1678,9 +1684,16 @@ function AttendanceSantriTab({ active = true }: { active?: boolean }) {
 }
 
 // ─── Shell: satu halaman Absensi bertab (pola ?tab= — SKILLS.md §Skill 2) ──
-type AttendanceTabKey = 'students' | 'subjects' | 'employees' | 'machines' | 'settings'
+type AttendanceTabKey = 'students' | 'subjects' | 'employees' | 'activities' | 'machines' | 'settings'
 
-const ATTENDANCE_TAB_KEYS: readonly AttendanceTabKey[] = ['students', 'subjects', 'employees', 'machines', 'settings']
+const ATTENDANCE_TAB_KEYS: readonly AttendanceTabKey[] = [
+  'students',
+  'subjects',
+  'employees',
+  'activities',
+  'machines',
+  'settings',
+]
 
 const ATTENDANCE_TAB_ITEMS: { key: AttendanceTabKey; label: string; subtitle: string }[] = [
   {
@@ -1697,6 +1710,11 @@ const ATTENDANCE_TAB_ITEMS: { key: AttendanceTabKey; label: string; subtitle: st
     key: 'employees',
     label: 'Pegawai',
     subtitle: 'Kehadiran guru dan tenaga kependidikan',
+  },
+  {
+    key: 'activities',
+    label: 'Kegiatan Harian',
+    subtitle: 'Absensi sholat fardhu, piket pagi/sore, dan sholat malam santri',
   },
   {
     key: 'machines',
@@ -1725,7 +1743,7 @@ const isAttendanceTabKey = (key: string): key is AttendanceTabKey =>
 type AttendanceGroupKey = 'presence' | 'device'
 
 const ATTENDANCE_GROUPS: { key: AttendanceGroupKey; label: string; subs: AttendanceTabKey[] }[] = [
-  { key: 'presence', label: 'Kehadiran', subs: ['students', 'subjects', 'employees'] },
+  { key: 'presence', label: 'Kehadiran', subs: ['students', 'subjects', 'employees', 'activities'] },
   { key: 'device', label: 'Perangkat', subs: ['machines', 'settings'] },
 ]
 
@@ -1750,6 +1768,8 @@ export function AttendancePage() {
   const machineEnabled = useFlag('attendance.student_machines', true)
   // Tab Mapel = modul absensi per jam pelajaran (P2)
   const subjectsEnabled = useFlag('module.subject_attendance', true)
+  // Tab Kegiatan Harian = sholat fardhu, piket pagi/sore, dan tahajjud
+  const activitiesEnabled = useFlag('attendance.daily_activities', true)
   // Pengaturan presensi hanya untuk yang boleh menulis; flag QR default true.
   const settingsEnabled = useFlag('attendance.qr_mode', true) && canWrite
 
@@ -1757,21 +1777,23 @@ export function AttendancePage() {
     if (
       (tab === 'machines' && !machineEnabled) ||
       (tab === 'subjects' && !subjectsEnabled) ||
+      (tab === 'activities' && !activitiesEnabled) ||
       (tab === 'settings' && !settingsEnabled)
     ) {
       setTab('students')
     }
-  }, [tab, machineEnabled, subjectsEnabled, settingsEnabled, setTab])
+  }, [tab, machineEnabled, subjectsEnabled, activitiesEnabled, settingsEnabled, setTab])
 
   const enabled = useMemo<Record<AttendanceTabKey, boolean>>(
     () => ({
       students: true,
       subjects: subjectsEnabled,
       employees: true,
+      activities: activitiesEnabled,
       machines: machineEnabled,
       settings: settingsEnabled,
     }),
-    [machineEnabled, subjectsEnabled, settingsEnabled],
+    [machineEnabled, subjectsEnabled, activitiesEnabled, settingsEnabled],
   )
 
   // Grup tanpa sub yang berhak disembunyikan, supaya tidak ada grup kosong.
@@ -1810,6 +1832,8 @@ export function AttendancePage() {
         return <MachineAttendancePage />
       case 'subjects':
         return <SubjectsTab active={activeKey === 'subjects'} />
+      case 'activities':
+        return <ActivitiesTab active={activeKey === 'activities'} />
       case 'settings':
         return <AttendanceSettingsPage />
       default:
@@ -1892,9 +1916,7 @@ export function AttendancePage() {
                 >
                   <Suspense
                     fallback={
-                      <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}>
-                        <span className="route-spinner" />
-                      </div>
+                      <LoadingBlock minHeight={260} />
                     }
                   >
                     {renderTab(key as AttendanceTabKey)}

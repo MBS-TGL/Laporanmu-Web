@@ -10,6 +10,7 @@ describe('moduleOfPath', () => {
     expect(moduleOfPath('/report-cards/input/abc')).toBe('report_cards')
     expect(moduleOfPath('/leave-permit')).toBe('leave_permit')
     expect(moduleOfPath('/admin?tab=roles')).toBe('admin')
+    expect(moduleOfPath('/cocurricular')).toBe('documents')
   })
 
   it('route tanpa modul mengembalikan null', () => {
@@ -25,6 +26,7 @@ describe('moduleOfPath', () => {
       '/subjects', '/inventory', '/schedules', '/curriculum', '/halaqah', '/extracurricular',
       '/library', '/savings', '/dorms', '/gate', '/admissions', '/report-cards',
       '/grades', '/cbt', '/finance', '/instruments', '/worship', '/documents',
+      '/cocurricular',
       '/forms', '/school', '/attendance', '/health', '/counseling', '/office',
       '/leave-permit', '/announcements', '/helpdesk', '/admin', '/dashboard', '/tasks',
       '/reports', '/warnings', '/discipline',

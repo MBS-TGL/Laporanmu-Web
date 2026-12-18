@@ -5,11 +5,16 @@ import { TabBar } from '../../shared/components/TabBar'
 import { useUrlTab } from '../../shared/hooks/useUrlTab'
 import { ActivityTab } from './tabs/ActivityTab'
 import { AttendanceTab } from './tabs/AttendanceTab'
+import { ScoresTab } from './tabs/ScoresTab'
 
 const TAB_META: Record<string, { title: string; subtitle: string }> = {
   activity: {
     title: 'Ekstrakurikuler',
     subtitle: 'Kegiatan, pembina, dan anggota',
+  },
+  scores: {
+    title: 'Ekstrakurikuler',
+    subtitle: 'Predikat dan deskripsi anggota per kegiatan',
   },
   attendance: {
     title: 'Ekstrakurikuler',
@@ -20,6 +25,7 @@ const TAB_META: Record<string, { title: string; subtitle: string }> = {
 const TAB_ITEMS = [
   { key: 'activity', label: 'Kegiatan' },
   { key: 'attendance', label: 'Absensi' },
+  { key: 'scores', label: 'Nilai' },
 ]
 
 /** Halaman Ekstrakurikuler: kegiatan & presensi bulanan dalam satu route (?tab=). */
@@ -61,6 +67,8 @@ export function ExtracurricularPage() {
         >
           {item.key === 'attendance' ? (
             <AttendanceTab active={tab === 'attendance'} />
+          ) : item.key === 'scores' ? (
+            <ScoresTab active={tab === 'scores'} />
           ) : (
             <ActivityTab active={tab === 'activity'} />
           )}

@@ -148,9 +148,11 @@ export function EmployeeListMobile({
                 </Button>
                 {row.is_pinned && <PushpinFilled style={{ color: token.colorWarning, fontSize: 11 }} />}
               </div>
-              <div style={{ fontSize: 11.5, color: token.colorTextTertiary }}>
-                {privacy ? MASK : row.email || '—'}
-              </div>
+              {row.email && (
+                <div style={{ fontSize: 11.5, color: token.colorTextTertiary }}>
+                  {privacy ? MASK : row.email}
+                </div>
+              )}
             </div>
             <div style={{ flexShrink: 0 }}>{statusTag(row)}</div>
           </div>

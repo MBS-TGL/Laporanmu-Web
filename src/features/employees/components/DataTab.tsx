@@ -33,7 +33,6 @@ import {
   EyeOutlined,
   FileExcelOutlined,
   HistoryOutlined,
-  IdcardOutlined,
   AuditOutlined,
   HeartOutlined,
   ManOutlined,
@@ -106,14 +105,27 @@ import type {
   EmployeeStatus,
   EmployeeType,
 } from '../types'
-import { EMPLOYEE_CATEGORY_FALLBACK, employeeCategoryLabel, EMPLOYEE_TYPE_LABEL } from '../types'
+import {
+  EMPLOYEE_CATEGORY_FALLBACK,
+  employeeCategoryLabel,
+  EMPLOYEE_EMPLOYMENT_LABEL,
+  EMPLOYEE_TYPE_LABEL,
+} from '../types'
 
 const MASK = '••••••'
 
 const COLUMNS_STORAGE_KEY = 'teachers_columns'
 
 // Default semua kolom opsional tampil — reset dari popover kolom juga pakai ini
-const DEFAULT_COLUMNS: ColumnVisibility = { nbm: true, subject: true, employee_category: true, phone: true, status: true, join_date: true }
+const DEFAULT_COLUMNS: ColumnVisibility = {
+  nbm: true,
+  type: true,
+  subject: true,
+  employee_category: true,
+  phone: true,
+  status: true,
+  join_date: true,
+}
 
 const STATUS_OPTIONS = [
   { label: 'Semua', value: '' },
@@ -761,17 +773,45 @@ export function DataTab({ active, onNavigateTab }: DataTabProps) {
           >
             {privacy ? '*' : row.name.charAt(0).toUpperCase()}
           </Avatar>
-          <div style={{ minWidth: 0 }}>
+          <div style={{ minWidth: 0, flex: 1 }}>
             <Button
               type="link"
-              style={{ padding: 0, height: 'auto', fontWeight: 600, fontSize: 14 }}
+              title={row.name}
+              style={{
+                padding: 0,
+                height: 'auto',
+                fontWeight: 600,
+                fontSize: 14,
+                display: 'block',
+                maxWidth: '100%',
+              }}
               onClick={() => setDetail(row)}
             >
-              {row.name}
+              <span
+                style={{
+                  display: 'block',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                  textAlign: 'left',
+                }}
+              >
+                {row.name}
+              </span>
             </Button>
-            <div style={{ fontSize: 12, color: token.colorTextTertiary }}>
-              {privacy ? MASK : row.email || '—'}
-            </div>
+            {row.email && (
+              <div
+                style={{
+                  fontSize: 12,
+                  color: token.colorTextTertiary,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {privacy ? MASK : row.email}
+              </div>
+            )}
           </div>
         </div>
       ),
@@ -780,57 +820,150 @@ export function DataTab({ active, onNavigateTab }: DataTabProps) {
       title: 'NBM',
       dataIndex: 'nbm',
       key: 'nbm',
+      width: 108,
       sorter: true,
       sortIcon,
       sortOrder: sortOrderOf('nbm'),
       responsive: ['md'],
       hidden: !(columnVis.nbm ?? true),
-      render: (v: string | null) => (privacy && v ? MASK : v || '-'),
+      render: (v: string | null) => {
+        const text = privacy && v ? MASK : (v ?? '')
+        return text ? (
+          <span
+            title={text}
+            style={{
+              display: 'block',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
+            {text}
+          </span>
+        ) : (
+          <span style={{ color: token.colorTextTertiary }}>-</span>
+        )
+      },
+    },
+    {
+      title: 'Jenis Tugas',
+      dataIndex: 'type',
+      key: 'type',
+      width: 116,
+      responsive: ['xl'],
+      hidden: !(columnVis.type ?? true),
+      render: (_, row) => {
+        const typeLabel = row.type ? EMPLOYEE_TYPE_LABEL[row.type] : ''
+        const employment = row.employment_status
+        if (!typeLabel && !employment) {
+          return <span style={{ color: token.colorTextTertiary }}>-</span>
+        }
+        return (
+          <div style={{ minWidth: 0 }}>
+            {typeLabel && (
+              <div
+                title={typeLabel}
+                style={{
+                  fontSize: 13,
+                  fontWeight: 500,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {typeLabel}
+              </div>
+            )}
+            {employment && (
+              <div
+                title={EMPLOYEE_EMPLOYMENT_LABEL[employment]}
+                style={{ fontSize: 11.5, color: token.colorTextTertiary, whiteSpace: 'nowrap' }}
+              >
+                {employment}
+              </div>
+            )}
+          </div>
+        )
+      },
     },
     {
       title: 'Mapel',
       dataIndex: 'subject',
       key: 'subject',
-      responsive: ['lg'],
+      width: 136,
+      responsive: ['xl'],
       hidden: !(columnVis.subject ?? true),
-      render: (v: string | null) => v || '-',
+      render: (v: string | null) => (
+        <span
+          title={v ?? undefined}
+          style={{
+            display: 'block',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {v || '-'}
+        </span>
+      ),
     },
     {
-      title: 'Kategori',
+      title: 'Kategori Pegawai',
       dataIndex: 'employee_category',
       key: 'employee_category',
-      responsive: ['lg'],
+      width: 168,
+      responsive: ['xl'],
       hidden: !(columnVis.employee_category ?? true),
-      render: (v: string | null) => (v ? categoryLabel(v) : '-'),
+      render: (v: string | null) => {
+        const label = v ? categoryLabel(v) : '-'
+        return (
+          <span
+            title={label}
+            style={{
+              display: 'block',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {label}
+          </span>
+        )
+      },
     },
     {
-      title: 'Kontak',
+      title: 'No. HP',
       dataIndex: 'phone',
       key: 'phone',
-      responsive: ['md'],
+      width: 144,
+      responsive: ['xxl'],
       hidden: !(columnVis.phone ?? true),
-      render: (v: string | null) => (
-        <Space size={4}>
-          <span>{privacy ? MASK : v || '-'}</span>
-          <Tooltip title={privacy ? 'Mode privasi aktif' : v ? 'Chat WhatsApp' : 'Nomor HP belum tersedia'}>
-            <span>
-              <Button
-                type="text"
-                size="small"
-                disabled={!v || !!privacy}
-                icon={<WhatsAppOutlined style={{ color: v && !privacy ? token.colorSuccess : undefined }} />}
-                onClick={() => v && window.open(waLink(v), '_blank', 'noopener')}
-              />
-            </span>
-          </Tooltip>
-        </Space>
-      ),
+      render: (v: string | null) => {
+        const text = privacy && v ? MASK : (v ?? '')
+        return text ? (
+          <span
+            title={text}
+            style={{
+              display: 'block',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
+            {text}
+          </span>
+        ) : (
+          <span style={{ color: token.colorTextTertiary }}>-</span>
+        )
+      },
     },
     {
       title: 'Status',
       dataIndex: 'status',
       key: 'status',
-      width: 120,
+      width: 112,
       sorter: true,
       sortIcon,
       sortOrder: sortOrderOf('status'),
@@ -841,23 +974,28 @@ export function DataTab({ active, onNavigateTab }: DataTabProps) {
       title: 'Bergabung',
       dataIndex: 'join_date',
       key: 'join_date',
-      width: 120,
+      width: 124,
       sorter: true,
       sortIcon,
       sortOrder: sortOrderOf('join_date'),
-      responsive: ['lg'],
+      responsive: ['xxl'],
       hidden: !(columnVis.join_date ?? true),
-      render: (v: string | null) => (v ? new Date(v).toLocaleDateString('id-ID') : '-'),
+      render: (v: string | null) => (
+        <span style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+          {v ? new Date(v).toLocaleDateString('id-ID') : '-'}
+        </span>
+      ),
     },
     {
       title: 'Aksi',
       key: 'actions',
-      width: 170,
+      width: 200,
       render: (_, row) => (
         <Space size={0}>
           <Tooltip title={row.is_pinned ? 'Lepas sematan' : 'Sematkan ke atas'}>
             <Button
               type="text"
+              aria-label={row.is_pinned ? `Lepas sematan ${row.name}` : `Sematkan ${row.name}`}
               icon={
                 row.is_pinned ? (
                   <PushpinFilled style={{ color: token.colorWarning }} />
@@ -868,13 +1006,11 @@ export function DataTab({ active, onNavigateTab }: DataTabProps) {
               onClick={() => togglePin(row)}
             />
           </Tooltip>
-          <Tooltip title="Lihat detail">
-            <Button type="text" icon={<IdcardOutlined />} onClick={() => setDetail(row)} />
-          </Tooltip>
           <Tooltip title={row.phone ? 'Chat WhatsApp' : 'Nomor HP belum tersedia'}>
             <span>
               <Button
                 type="text"
+                aria-label={`Chat WhatsApp ${row.name}`}
                 disabled={!row.phone}
                 icon={<WhatsAppOutlined style={{ color: row.phone ? token.colorSuccess : undefined }} />}
                 onClick={() => row.phone && window.open(waLink(row.phone), '_blank', 'noopener')}
@@ -883,7 +1019,12 @@ export function DataTab({ active, onNavigateTab }: DataTabProps) {
           </Tooltip>
           {canWrite && (
             <Tooltip title="Edit">
-              <Button type="text" icon={<EditOutlined />} onClick={() => openEdit(row)} />
+              <Button
+                type="text"
+                aria-label={`Edit ${row.name}`}
+                icon={<EditOutlined />}
+                onClick={() => openEdit(row)}
+              />
             </Tooltip>
           )}
           {canDelete && (
@@ -895,7 +1036,12 @@ export function DataTab({ active, onNavigateTab }: DataTabProps) {
               cancelText="Batal"
             >
               <Tooltip title="Hapus">
-                <Button type="text" danger icon={<DeleteOutlined />} />
+                <Button
+                  type="text"
+                  danger
+                  aria-label={`Hapus ${row.name}`}
+                  icon={<DeleteOutlined />}
+                />
               </Tooltip>
             </Popconfirm>
           )}
@@ -1264,7 +1410,7 @@ export function DataTab({ active, onNavigateTab }: DataTabProps) {
             ],
           }}
           pagination={pg.pagination}
-          scroll={{ x: true }}
+          tableLayout="fixed"
         />
         )}
       </Card>

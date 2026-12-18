@@ -170,6 +170,15 @@ export const AI_KNOWLEDGE: AiKnowledgeEntry[] = [
     perm: 'documents:read',
   },
   {
+    id: 'kokurikuler',
+    title: 'Kokurikuler',
+    keywords: ['kokurikuler', 'profil lulusan', 'dimensi kokurikuler', 'nilai kokurikuler', 'kegiatan kokurikuler'],
+    answer:
+      'Profil Lulusan, jurnal kegiatan, nilai, dan pengaturan kokurikuler ada di halaman Kokurikuler (/cocurricular).',
+    route: '/cocurricular',
+    perm: 'documents:read',
+  },
+  {
     id: 'verifikasi-rapor',
     title: 'Verifikasi Rapor',
     keywords: ['verifikasi rapor', 'keaslian rapor', 'cek rapor asli', 'qr rapor', 'id santri'],
@@ -398,12 +407,13 @@ export const AI_KNOWLEDGE: AiKnowledgeEntry[] = [
   },
   {
     id: 'profil-sekolah',
-    title: 'Profil Sekolah',
-    keywords: ['profil sekolah', 'identitas sekolah', 'kop rapor', 'nama sekolah'],
+    title: 'Identitas Sekolah',
+    keywords: ['profil sekolah', 'identitas sekolah', 'kop rapor', 'nama sekolah', 'desain rapor'],
     answer:
-      'Identitas sekolah yang dipakai pada kop rapor ada di halaman Profil Sekolah (/school).',
-    route: '/school',
-    perm: 'school:read',
+      'Identitas sekolah yang dipakai pada kop rapor diatur di tab Desain Rapor pada halaman Rapor (/report-cards?tab=template).',
+    route: '/report-cards?tab=template',
+    perm: 'report_cards:read',
+    flag: 'module.report_cards',
   },
   {
     id: 'administrasi',

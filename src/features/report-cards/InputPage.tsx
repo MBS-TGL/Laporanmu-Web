@@ -70,6 +70,7 @@ import {
   semesterRowsKey,
   useBehaviorForMonth,
   useMonthlyRows,
+  useReportAchievements,
   useReportCardClasses,
   useReportCardStudents,
   useResetMonthlyPeriod,
@@ -81,6 +82,7 @@ import {
   useTahfidzForRange,
 } from './hooks'
 import { monthRange, summarizeRecords } from './recordSummary'
+import { achievementTextByStudent, groupReportAchievements } from './reportAchievements'
 import { MONTHLY_SCORE_KEYS } from './savePayloads'
 import { useEntryDrafts } from './useEntryDrafts'
 import type {
@@ -183,6 +185,21 @@ export function InputPage() {
   // Rentang tanggal (YYYY-MM-DD) untuk rekap setoran; selaras bulan periode raport.
   const { from: monthFrom, to: monthTo } = monthRange(year, month)
   const tahfidzRange = useTahfidzForRange(isMonthly ? studentIds : [], monthFrom, monthTo)
+  // Prestasi terstruktur Rekap Prestasi ikut dicetak pada bulanan & Rapor Umum.
+  const showsReportAchievements = isMonthly || type === 'general'
+  const reportAchievementsQuery = useReportAchievements(
+    showsReportAchievements ? studentIds : [],
+    isMonthly ? { month, year } : { academicYearId: effectiveAy },
+    showsReportAchievements && (isMonthly || Boolean(effectiveAy)),
+  )
+  const reportAchievementsByStudent = useMemo(
+    () => groupReportAchievements(reportAchievementsQuery.data ?? []),
+    [reportAchievementsQuery.data],
+  )
+  const achievementTexts = useMemo(
+    () => achievementTextByStudent(reportAchievementsQuery.data ?? []),
+    [reportAchievementsQuery.data],
+  )
 
   const [extrasStudent, setExtrasStudent] = useState<ReportCardStudent | null>(null)
   const [bulkOpen, setBulkOpen] = useState(false)
@@ -1234,6 +1251,19 @@ export function InputPage() {
         }
         average={extrasAverage}
         summary={extrasSummary}
+        reportAchievements={
+          extrasStudent ? reportAchievementsByStudent.get(extrasStudent.id) ?? [] : []
+        }
+        achievementText={
+          extrasStudent
+            ? achievementTexts.get(extrasStudent.id) ??
+              (isMonthly
+                ? savedMonthlyById.get(extrasStudent.id)?.achievements ??
+                  drafts[extrasStudent.id]?.achievements ??
+                  null
+                : null)
+            : null
+        }
         month={month}
         year={year}
         onClose={() => setExtrasStudent(null)}

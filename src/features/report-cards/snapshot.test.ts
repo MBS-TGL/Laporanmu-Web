@@ -163,3 +163,50 @@ describe('resolveOralJuz', () => {
     expect(resolveOralJuz(fromSnapshot({ s1: [30] }), 's2', undefined)).toBeUndefined()
   })
 })
+
+/**
+ * Teks Prestasi diturunkan dari Rekap Prestasi, jadi harus ikut dibekukan saat
+ * finalisasi agar cetak ulang arsip tidak berubah saat prestasi berubah.
+ */
+describe('snapshot achievements', () => {
+  const withAchievements = (achievements: Record<string, string>) =>
+    buildReportSnapshot({
+      settings,
+      className: 'VII A',
+      academicYear: '2026/2027',
+      musyrif: null,
+      criteriaLabels: {},
+      achievements,
+    })
+
+  it('membekukan teks prestasi per santri', () => {
+    const snap = withAchievements({ s1: 'Juara 1 Lomba', s2: '' })
+    expect(snap.achievements).toEqual({ s1: 'Juara 1 Lomba', s2: '' })
+  })
+
+  it('tidak menambah field kosong bila tidak ada peta', () => {
+    expect('achievements' in withAchievements({})).toBe(false)
+  })
+
+  it('bertahan setelah bolak-balik JSON (bentuk jsonb)', () => {
+    const snap = withAchievements({ s1: 'Juara 1 Lomba', s2: '' })
+    expect(readSnapshot(JSON.parse(JSON.stringify(snap)))?.achievements).toEqual({
+      s1: 'Juara 1 Lomba',
+      s2: '',
+    })
+  })
+
+  it('mengabaikan nilai bukan string dan peta rusak', () => {
+    for (const bad of ['teks', 42, [], null, { s1: 10 }, { s1: null }]) {
+      const snap = readSnapshot({ version: 1, settings, achievements: bad })
+      expect(snap).not.toBeNull()
+      expect(snap?.achievements).toBeUndefined()
+    }
+  })
+
+  it('snapshot lama tanpa achievements tetap terbaca', () => {
+    const snap = readSnapshot({ version: 1, settings, className: 'VII A' })
+    expect(snap).not.toBeNull()
+    expect(snap?.achievements).toBeUndefined()
+  })
+})

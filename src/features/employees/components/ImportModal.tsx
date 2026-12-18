@@ -213,7 +213,7 @@ function downloadTemplate() {
     }))
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, 'Pegawai')
-    XLSX.writeFile(wb, 'template-impor-pegawai.xlsx')
+    XLSX.writeFile(wb, 'Template Impor Pegawai.xlsx')
   })
 }
 

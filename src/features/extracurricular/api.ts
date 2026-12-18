@@ -28,6 +28,7 @@ export async function createActivity(values: ActivityFormValues): Promise<Activi
     .from('extracurriculars')
     .insert({
       name: values.name.trim(),
+      icon: values.icon?.trim() || null,
       coach_employee_id: values.coach_employee_id || null,
       schedule: values.schedule?.trim() || null,
       place: values.place?.trim() || null,
@@ -44,6 +45,7 @@ export async function updateActivity(id: string, values: ActivityFormValues): Pr
     .from('extracurriculars')
     .update({
       name: values.name.trim(),
+      icon: values.icon?.trim() || null,
       coach_employee_id: values.coach_employee_id || null,
       schedule: values.schedule?.trim() || null,
       place: values.place?.trim() || null,
@@ -79,6 +81,7 @@ export async function bulkCreateActivity(values: ActivityFormValues[]): Promise<
     const { error } = await supabase.from('extracurriculars').insert(
       chunk.map((v) => ({
         name: v.name.trim(),
+        icon: v.icon?.trim() || null,
         coach_employee_id: v.coach_employee_id || null,
         schedule: v.schedule?.trim() || null,
         place: v.place?.trim() || null,
@@ -99,7 +102,7 @@ export async function fetchActivityMembers(activityId: string): Promise<Activity
     .from('extracurricular_members')
     .select(
       // phone & status untuk broadcast WA wali anggota (BroadcastModal butuh bentuk Student)
-      '*, students(id, name, registration_code, phone, status, classes!students_class_id_fkey(name))',
+      '*, students(id, name, registration_code, nis, phone, photo_url, status, classes!students_class_id_fkey(name))',
     )
     .eq('ekskul_id', activityId)
     .is('deleted_at', null)
@@ -156,6 +159,30 @@ export async function setMemberRole(memberId: string, role: string): Promise<voi
   if (error) throw error
 }
 
+export async function setMemberGrade(
+  memberId: string,
+  patch: { predicate?: string | null; note?: string | null },
+): Promise<void> {
+  const { error } = await supabase
+    .from('extracurricular_members')
+    .update(patch)
+    .eq('id', memberId)
+  if (error) throw error
+}
+
+/** Perbarui predikat/deskripsi banyak anggota sekaligus (lintas halaman pagination). */
+export async function setMembersGrade(
+  memberIds: string[],
+  patch: { predicate?: string | null; note?: string | null },
+): Promise<void> {
+  if (memberIds.length === 0) return
+  const { error } = await supabase
+    .from('extracurricular_members')
+    .update(patch)
+    .in('id', memberIds)
+  if (error) throw error
+}
+
 // ─── Presensi bulanan (pola halaqah_attendance, tanpa session) ──────────────
 
 export async function fetchActivityAttendance(
@@ -185,6 +212,16 @@ export async function saveActivityAttendance(payload: ActivityAttendanceUpsert[]
 export interface StudentActivityBrief {
   id: string
   role: string
+  predicate?: string | null
+  note?: string | null
+  activity: { id: string; name: string } | null
+}
+
+/** Penilaian ekstrakurikuler seluruh santri (untuk Rapor Umum). */
+export interface StudentActivityGrade {
+  student_id: string
+  predicate: string | null
+  note: string | null
   activity: { id: string; name: string } | null
 }
 
@@ -192,11 +229,27 @@ export interface StudentActivityBrief {
 export async function fetchActivityByStudent(studentId: string): Promise<StudentActivityBrief[]> {
   const { data, error } = await supabase
     .from('extracurricular_members')
-    .select('id, role, activity:extracurriculars(id, name)')
+    .select('id, role, predicate, note, activity:extracurriculars(id, name)')
     .eq('student_id', studentId)
     .is('deleted_at', null)
     .filter('extracurriculars.deleted_at', 'is', null)
     .order('joined_at')
   if (error) throw error
   return (data ?? []) as unknown as StudentActivityBrief[]
+}
+
+/** Penilaian ekstrakurikuler banyak santri sekaligus (Rapor Umum satu kelas). */
+export async function fetchActivityGradesByStudents(
+  studentIds: string[],
+): Promise<StudentActivityGrade[]> {
+  if (studentIds.length === 0) return []
+  const { data, error } = await supabase
+    .from('extracurricular_members')
+    .select('student_id, predicate, note, activity:extracurriculars(id, name)')
+    .in('student_id', studentIds)
+    .is('deleted_at', null)
+    .filter('extracurriculars.deleted_at', 'is', null)
+    .order('joined_at')
+  if (error) throw error
+  return (data ?? []) as unknown as StudentActivityGrade[]
 }

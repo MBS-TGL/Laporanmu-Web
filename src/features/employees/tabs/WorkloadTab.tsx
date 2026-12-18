@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { localDateOnly } from '../../shared/utils/dateOnly'
+import { localDateOnly } from '../../../shared/utils/dateOnly'
 import {
   Button,
   Card,
@@ -10,13 +10,13 @@ import {
   Select,
   Space,
   Table,
-  Tag,
   Tooltip,
   theme,
   type TableColumnsType,
 } from 'antd'
 import {
   BookOutlined,
+  CheckCircleOutlined,
   DownloadOutlined,
   EditOutlined,
   SearchOutlined,
@@ -24,17 +24,17 @@ import {
   WarningOutlined,
 } from '@ant-design/icons'
 import Papa from 'papaparse'
-import { StatChip } from '../../shared/components/StatChip'
-import { useTabActions } from '../../shared/components/ActionsSlot'
-import { usePermissions } from '../../shared/hooks/useProfile'
-import { useTablePagination } from '../../shared/hooks/useTablePagination'
-import { useUrlFilter } from '../../shared/hooks/useUrlFilter'
-import { useAcademicYearsBrief } from '../classes/hooks'
-import { useClassSubjectsByYear } from '../classes/hooks'
-import { useEmployees } from './hooks'
-import { AssignModal } from './components/AssignModal'
-import { LoadListMobile } from './components/LoadListMobile'
-import type { Employee } from './types'
+import { StatChip } from '../../../shared/components/StatChip'
+import { StatusTag } from '../../../shared/components/StatusTag'
+import { useTabActions } from '../../../shared/components/ActionsSlot'
+import { usePermissions } from '../../../shared/hooks/useProfile'
+import { useTablePagination } from '../../../shared/hooks/useTablePagination'
+import { useUrlFilter } from '../../../shared/hooks/useUrlFilter'
+import { useAcademicYearsBrief, useClassSubjectsByYear } from '../../classes/hooks'
+import { useEmployees } from '../hooks'
+import { AssignModal } from '../components/AssignModal'
+import { LoadListMobile } from '../components/LoadListMobile'
+import type { Employee } from '../types'
 
 interface EmployeeLoadRow {
   teacherId: string
@@ -65,7 +65,49 @@ interface ClassCoverageRow {
   totalHours: number
 }
 
-export function LoadPage({ active }: { active: boolean }) {
+interface AssignmentGroup {
+  subjectId: string
+  subjectName: string
+  classes: string[]
+  totalHours: number
+  minHours: number
+  maxHours: number
+}
+
+const MAX_VISIBLE_SUBJECTS = 4
+
+function groupAssignments(assignments: EmployeeLoadRow['assignments']): AssignmentGroup[] {
+  const map = new Map<string, AssignmentGroup & { classSet: Set<string> }>()
+  for (const a of assignments) {
+    const existing = map.get(a.subjectId)
+    if (existing) {
+      existing.classSet.add(a.className)
+      existing.totalHours += a.weeklyHours
+      existing.minHours = Math.min(existing.minHours, a.weeklyHours)
+      existing.maxHours = Math.max(existing.maxHours, a.weeklyHours)
+    } else {
+      map.set(a.subjectId, {
+        subjectId: a.subjectId,
+        subjectName: a.subjectName,
+        classes: [],
+        classSet: new Set([a.className]),
+        totalHours: a.weeklyHours,
+        minHours: a.weeklyHours,
+        maxHours: a.weeklyHours,
+      })
+    }
+  }
+  return [...map.values()].map((g) => ({
+    subjectId: g.subjectId,
+    subjectName: g.subjectName,
+    classes: [...g.classSet].sort((a, b) => a.localeCompare(b, 'id', { numeric: true })),
+    totalHours: g.totalHours,
+    minHours: g.minHours,
+    maxHours: g.maxHours,
+  }))
+}
+
+export function WorkloadTab({ active }: { active: boolean }) {
   const { token } = theme.useToken()
   const screens = Grid.useBreakpoint()
   const isMobile = !screens.md
@@ -82,6 +124,7 @@ export function LoadPage({ active }: { active: boolean }) {
   const [viewMode, setViewMode] = useUrlFilter('loadMode')
   const [search, setSearch] = useUrlFilter('loadSearch')
   const [assignTeacher, setAssignTeacher] = useState<Employee | null>(null)
+  const [expandedClasses, setExpandedClasses] = useState<Set<string>>(() => new Set())
 
   // `loadMode` disimpan sebagai teks bebas di URL; normalisasi ke dua nilai sah.
   const mode: 'teacher' | 'class' = viewMode === 'class' ? 'class' : 'teacher'
@@ -128,7 +171,9 @@ export function LoadPage({ active }: { active: boolean }) {
       }
     }
 
-    return [...map.values()].sort((a, b) => b.totalHours - a.totalHours || a.teacherName.localeCompare(b.teacherName, 'id'))
+    return [...map.values()].sort(
+      (a, b) => b.totalHours - a.totalHours || a.teacherName.localeCompare(b.teacherName, 'id'),
+    )
   }, [allTeachers, classSubjects])
 
   // Agregasi Per Kelas
@@ -169,7 +214,9 @@ export function LoadPage({ active }: { active: boolean }) {
       (r) =>
         r.teacherName.toLowerCase().includes(q) ||
         (r.subjectName && r.subjectName.toLowerCase().includes(q)) ||
-        r.assignments.some((a) => a.subjectName.toLowerCase().includes(q) || a.className.toLowerCase().includes(q)),
+        r.assignments.some(
+          (a) => a.subjectName.toLowerCase().includes(q) || a.className.toLowerCase().includes(q),
+        ),
     )
   }, [teacherRows, search])
 
@@ -179,12 +226,22 @@ export function LoadPage({ active }: { active: boolean }) {
     return classRows.filter(
       (r) =>
         r.className.toLowerCase().includes(q) ||
-        r.subjects.some((s) => s.subjectName.toLowerCase().includes(q) || (s.teacherName && s.teacherName.toLowerCase().includes(q))),
+        r.subjects.some(
+          (s) =>
+            s.subjectName.toLowerCase().includes(q) ||
+            (s.teacherName && s.teacherName.toLowerCase().includes(q)),
+        ),
     )
   }, [classRows, search])
 
-  const pgTeacher = useTablePagination(filteredTeacherRows.length, { label: 'guru', defaultPageSize: 20 })
-  const pgClass = useTablePagination(filteredClassRows.length, { label: 'kelas', defaultPageSize: 20 })
+  const pgTeacher = useTablePagination(filteredTeacherRows.length, {
+    label: 'guru',
+    defaultPageSize: 10,
+  })
+  const pgClass = useTablePagination(filteredClassRows.length, {
+    label: 'kelas',
+    defaultPageSize: 10,
+  })
 
   const stats = useMemo(() => {
     const teachingCount = teacherRows.filter((r) => r.totalHours > 0).length
@@ -232,76 +289,142 @@ export function LoadPage({ active }: { active: boolean }) {
     }
   }
 
+  const toggleClassExpanded = (classId: string) => {
+    setExpandedClasses((prev) => {
+      const next = new Set(prev)
+      if (next.has(classId)) next.delete(classId)
+      else next.add(classId)
+      return next
+    })
+  }
+
   const teacherColumns: TableColumnsType<EmployeeLoadRow> = [
     {
       title: 'Guru',
       key: 'teacher',
-      render: (_, r) => (
-        <div>
-          <span style={{ fontWeight: 600 }}>{r.teacherName}</span>
-          {r.subjectName && (
-            <div style={{ fontSize: 11.5, color: token.colorTextTertiary }}>
-              Mapel: {r.subjectName}
+      width: 240,
+      render: (_, r) => {
+        const teacherObj = allTeachers.find((t) => t.id === r.teacherId)
+        return (
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, minWidth: 0 }}>
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div
+                title={r.teacherName}
+                style={{
+                  fontWeight: 600,
+                  fontSize: 14,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {r.teacherName}
+              </div>
+              {r.subjectName && (
+                <div
+                  title={r.subjectName}
+                  style={{
+                    fontSize: 12,
+                    color: token.colorTextTertiary,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  Mapel: {r.subjectName}
+                </div>
+              )}
             </div>
-          )}
-        </div>
-      ),
+            {canWrite && teacherObj && (
+              <Tooltip title="Atur Beban Mengajar">
+                <Button
+                  type="text"
+                  size="small"
+                  aria-label={`Atur beban mengajar ${r.teacherName}`}
+                  icon={<EditOutlined />}
+                  onClick={() => setAssignTeacher(teacherObj)}
+                  style={{ flexShrink: 0 }}
+                />
+              </Tooltip>
+            )}
+          </div>
+        )
+      },
     },
     {
       title: 'Beban Mengajar',
       key: 'assignments',
-      render: (_, r) =>
-        r.assignments.length === 0 ? (
-          <span style={{ color: token.colorTextTertiary }}>Belum ada jam mengajar</span>
-        ) : (
-          <Space wrap size={4}>
-            {r.assignments.map((a, i) => (
-              <Tag key={i}>
-                <b>{a.subjectName}</b> — {a.className} ({a.weeklyHours} JP)
-              </Tag>
-            ))}
-          </Space>
-        ),
-    },
-    {
-      title: 'Kelas',
-      dataIndex: 'classCount',
-      key: 'classes',
-      width: 90,
-      align: 'center',
-      render: (v: number) => v || '—',
-    },
-    {
-      title: 'Total JP',
-      dataIndex: 'totalHours',
-      key: 'hours',
-      width: 100,
-      align: 'center',
-      render: (v: number) => (
-        <span style={{ fontWeight: 700, fontSize: 13 }}>
-          {v > 0 ? `${v} JP` : <span style={{ color: token.colorTextTertiary }}>0 JP</span>}
-        </span>
-      ),
-    },
-    {
-      title: 'Aksi',
-      key: 'actions',
-      width: 90,
-      align: 'right',
       render: (_, r) => {
-        const teacherObj = allTeachers.find((t) => t.id === r.teacherId)
-        return (
-          canWrite && (
-            <Tooltip title="Atur Beban Mengajar">
-              <Button
-                size="small"
-                icon={<EditOutlined />}
-                onClick={() => setAssignTeacher(teacherObj ?? null)}
-              >
-                Atur
-              </Button>
-            </Tooltip>
+        const groups = groupAssignments(r.assignments)
+        if (groups.length === 0) {
+          return (
+            <span style={{ color: token.colorTextTertiary, fontStyle: 'italic' }}>
+              Belum ada jam mengajar
+            </span>
           )
+        }
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+            {groups.map((g) => (
+              <div
+                key={g.subjectId}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: 8,
+                  padding: '6px 10px',
+                  border: `1px solid ${token.colorBorderSecondary}`,
+                  borderRadius: 8,
+                  background: token.colorBgContainer,
+                }}
+              >
+                <span style={{ fontWeight: 600, fontSize: 13 }}>{g.subjectName}</span>
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    padding: '1px 6px',
+                    borderRadius: 6,
+                    background: token.colorPrimaryBg,
+                    color: token.colorPrimary,
+                    fontSize: 11.5,
+                    fontWeight: 600,
+                    fontVariantNumeric: 'tabular-nums',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {g.totalHours} JP
+                </span>
+                <span
+                  title={g.classes.join(', ')}
+                  style={{
+                    flex: '1 1 160px',
+                    minWidth: 0,
+                    fontSize: 12.5,
+                    color: token.colorTextSecondary,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {g.classes.join(', ')}
+                </span>
+                {g.minHours !== g.maxHours && (
+                  <span
+                    style={{
+                      fontSize: 12,
+                      color: token.colorTextTertiary,
+                      whiteSpace: 'nowrap',
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    ({g.minHours}–{g.maxHours} JP)
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
         )
       },
     },
@@ -311,13 +434,32 @@ export function LoadPage({ active }: { active: boolean }) {
     {
       title: 'Kelas',
       key: 'class',
-      width: 160,
+      width: 230,
       render: (_, r) => (
-        <div>
-          <span style={{ fontWeight: 600 }}>{r.className}</span>
-          {r.grade && <Tag style={{ marginLeft: 6, fontSize: 11 }}>Tingkat {r.grade}</Tag>}
-          <div style={{ fontSize: 11.5, color: token.colorTextTertiary }}>
-            {r.totalHours} JP/minggu
+        <div style={{ minWidth: 0 }}>
+          <div
+            title={r.className}
+            style={{
+              fontWeight: 600,
+              fontSize: 14,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {r.className}
+          </div>
+          {r.grade && (
+            <div style={{ fontSize: 12, color: token.colorTextTertiary }}>Tingkat {r.grade}</div>
+          )}
+          <div
+            style={{
+              fontSize: 12,
+              color: token.colorTextTertiary,
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
+            {r.totalHours} JP/minggu · {r.subjects.length} mapel
           </div>
         </div>
       ),
@@ -325,28 +467,92 @@ export function LoadPage({ active }: { active: boolean }) {
     {
       title: 'Mapel & Guru Pengampu',
       key: 'subjects',
-      render: (_, r) => (
-        <Space wrap size={6}>
-          {r.subjects.map((s, i) => (
-            <Tag key={i} color={s.teacherName ? undefined : 'warning'}>
-              <b>{s.subjectName}</b>: {s.teacherName ?? 'Belum ada guru'}
-            </Tag>
-          ))}
-        </Space>
-      ),
+      render: (_, r) => {
+        const isExpanded = expandedClasses.has(r.classId)
+        const visibleSubjects = isExpanded
+          ? r.subjects
+          : r.subjects.slice(0, MAX_VISIBLE_SUBJECTS)
+        const hiddenCount = r.subjects.length - MAX_VISIBLE_SUBJECTS
+        const chipStyle = {
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 4,
+          maxWidth: '100%',
+          padding: '6px 10px',
+          borderRadius: 8,
+          border: `1px solid ${token.colorBorderSecondary}`,
+          background: token.colorBgContainer,
+          fontSize: 12.5,
+          lineHeight: 1.3,
+        }
+        return (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+            {visibleSubjects.map((s, index) =>
+              s.teacherName ? (
+                <span key={`${s.subjectId}-${index}`} style={chipStyle}>
+                  <span style={{ fontWeight: 600 }}>{s.subjectName}:</span>
+                  <span style={{ color: token.colorTextSecondary }}>{s.teacherName}</span>
+                </span>
+              ) : (
+                <span
+                  key={`${s.subjectId}-${index}`}
+                  style={{
+                    ...chipStyle,
+                    borderColor: token.colorWarningBorder,
+                    background: token.colorWarningBg,
+                    color: token.colorWarningTextActive,
+                  }}
+                >
+                  <WarningOutlined />
+                  <span style={{ fontWeight: 600 }}>{s.subjectName}:</span>
+                  <span>Belum ada guru</span>
+                </span>
+              ),
+            )}
+            {r.subjects.length > MAX_VISIBLE_SUBJECTS && (
+              <button
+                type="button"
+                aria-expanded={isExpanded}
+                onClick={() => toggleClassExpanded(r.classId)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  padding: '6px 10px',
+                  borderRadius: 8,
+                  border: 'none',
+                  background: token.colorPrimaryBg,
+                  color: token.colorPrimary,
+                  fontFamily: 'inherit',
+                  fontSize: 12.5,
+                  fontWeight: 500,
+                  cursor: 'pointer',
+                }}
+              >
+                {isExpanded ? 'Tampilkan lebih sedikit' : `+${hiddenCount} mapel lainnya`}
+              </button>
+            )}
+          </div>
+        )
+      },
     },
     {
-      title: 'Status Guru',
+      title: 'Status',
       key: 'status',
       width: 150,
       align: 'center',
       render: (_, r) =>
         r.missingTeacherCount === 0 ? (
-          <Tag color="success">Lengkap</Tag>
+          <StatusTag color="green" icon={<CheckCircleOutlined />}>
+            Lengkap
+          </StatusTag>
         ) : (
-          <Tag color="warning" icon={<WarningOutlined />}>
-            {r.missingTeacherCount} belum ada guru
-          </Tag>
+          <Tooltip title={`${r.missingTeacherCount} mapel belum ada guru`}>
+            <span>
+              <StatusTag color="orange" icon={<WarningOutlined />}>
+                Tidak lengkap
+              </StatusTag>
+            </span>
+          </Tooltip>
         ),
     },
   ]
@@ -460,6 +666,8 @@ export function LoadPage({ active }: { active: boolean }) {
           <Table<EmployeeLoadRow>
             rowKey="teacherId"
             size="middle"
+            showHeader={false}
+            tableLayout="fixed"
             columns={teacherColumns}
             dataSource={filteredTeacherRows}
             loading={teachersQuery.isPending || csQuery.isPending}
@@ -472,12 +680,13 @@ export function LoadPage({ active }: { active: boolean }) {
                 />
               ),
             }}
-            scroll={{ x: true }}
           />
         ) : (
           <Table<ClassCoverageRow>
             rowKey="classId"
             size="middle"
+            showHeader={false}
+            tableLayout="fixed"
             columns={classColumns}
             dataSource={filteredClassRows}
             loading={csQuery.isPending}
@@ -490,7 +699,6 @@ export function LoadPage({ active }: { active: boolean }) {
                 />
               ),
             }}
-            scroll={{ x: true }}
           />
         )}
       </Card>

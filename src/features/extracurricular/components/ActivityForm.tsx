@@ -1,9 +1,10 @@
 import { useEffect } from 'react'
 import { Form, Input, Select } from 'antd'
-import { TrophyOutlined } from '@ant-design/icons'
 import { AppModal } from '../../../shared/components/AppModal'
+import { inferIconKey, resolveActivityIcon } from '../activityIcons'
 import { useEmployeesBrief } from '../hooks'
 import type { Activity, ActivityFormValues } from '../types'
+import { IconPicker } from './IconPicker'
 
 interface ActivityFormProps {
   open: boolean
@@ -16,12 +17,16 @@ interface ActivityFormProps {
 export function ActivityForm({ open, activity, submitting, onCancel, onSubmit }: ActivityFormProps) {
   const [form] = Form.useForm<ActivityFormValues>()
   const teachersQuery = useEmployeesBrief()
+  const watchedName = Form.useWatch('name', form)
+  const watchedIcon = Form.useWatch('icon', form)
+  const ModalIcon = resolveActivityIcon(watchedIcon, watchedName).Icon
 
   useEffect(() => {
     if (!open) return
     if (activity) {
       form.setFieldsValue({
         name: activity.name,
+        icon: activity.icon ?? undefined,
         coach_employee_id: activity.coach_employee_id ?? undefined,
         schedule: activity.schedule ?? undefined,
         place: activity.place ?? undefined,
@@ -36,7 +41,7 @@ export function ActivityForm({ open, activity, submitting, onCancel, onSubmit }:
     <AppModal
       title={activity ? 'Edit Ekstrakurikuler' : 'Tambah Ekstrakurikuler'}
       subtitle={activity ? 'Perbarui detail kegiatan' : 'Kegiatan ekstrakurikuler beserta pembina'}
-      icon={<TrophyOutlined />}
+      icon={<ModalIcon />}
       open={open}
       onCancel={onCancel}
       onOk={() => form.submit()}
@@ -51,6 +56,14 @@ export function ActivityForm({ open, activity, submitting, onCancel, onSubmit }:
           rules={[{ required: true, message: 'Nama kegiatan wajib diisi' }]}
         >
           <Input placeholder="Contoh: Pramuka" maxLength={100} />
+        </Form.Item>
+
+        <Form.Item
+          name="icon"
+          label="Ikon Kegiatan"
+          extra="Otomatis mengikuti nama kegiatan bila belum dipilih."
+        >
+          <IconPicker suggestedKey={inferIconKey(watchedName)} />
         </Form.Item>
 
         <Form.Item name="coach_employee_id" label="Pembina">

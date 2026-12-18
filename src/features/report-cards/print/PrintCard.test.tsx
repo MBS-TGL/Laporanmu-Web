@@ -45,6 +45,7 @@ function renderCard(
   grade: string | null = null,
   semester: 1 | 2 = 1,
   flagsOverride?: Parameters<typeof PrintCard>[0]['flags'],
+  ekskul?: Parameters<typeof PrintCard>[0]['ekskul'],
 ) {
   return render(
     <PrintCard
@@ -59,6 +60,7 @@ function renderCard(
       criteria={criteria}
       scores={{ wafa: 85, tahfidz_juz_30: 90 }}
       extra={{}}
+      ekskul={ekskul}
       settings={toPrintSettings(null)}
       reportType={reportType}
       flags={
@@ -354,6 +356,28 @@ describe('PrintCard rapor ujian — identitas & kop', () => {
     const { container } = renderCard('umum', 'ar', '9A Boarding', '9')
     expect(container.textContent).toContain('معهد محمدية الإسلامي تانجول')
     expect(container.querySelector('[data-label-key="majelis_line"]')).toBeNull()
+  })
+
+  it('rapor umum mencetak tabel ekstrakurikuler dengan predikat dan deskripsi', () => {
+    const { container } = renderCard('umum', 'id', '9A Boarding', '9', 1, undefined, [
+      {
+        name: 'Hizbul Wathan',
+        predicate: 'A',
+        note: 'Sangat aktif mengikuti latihan kepanduan',
+      },
+    ])
+    const text = container.textContent ?? ''
+    expect(text).toContain('Ekstrakurikuler')
+    expect(text).toContain('Hizbul Wathan')
+    expect(text).toContain('Predikat')
+    expect(text).toContain('Deskripsi')
+    expect(text).toContain('A')
+    expect(text).toContain('Sangat aktif mengikuti latihan kepanduan')
+  })
+
+  it('rapor umum tidak mencetak tabel ekstrakurikuler bila tidak ada baris', () => {
+    const { container } = renderCard('umum')
+    expect(container.textContent).not.toContain('Ekstrakurikuler')
   })
 })
 

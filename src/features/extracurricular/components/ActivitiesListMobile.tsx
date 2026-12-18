@@ -6,6 +6,7 @@ import {
   TeamOutlined,
 } from '@ant-design/icons'
 import { CardList, CardRow } from '../../../shared/components/CardList'
+import { resolveActivityIcon } from '../activityIcons'
 import type { Activity } from '../types'
 
 function memberCount(activity: Activity): number {
@@ -64,8 +65,10 @@ export function ActivitiesListMobile({
           : 'Belum ada ekstrakurikuler. Tambahkan kegiatan pertama, lalu kelola anggotanya.'
       }
       pagination={{ page, pageSize, onPageChange }}
-      renderRow={(activity) => (
-        <CardRow
+      renderRow={(activity) => {
+        const Icon = resolveActivityIcon(activity.icon, activity.name).Icon
+        return (
+          <CardRow
           title={
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
               {canWrite && (
@@ -81,6 +84,23 @@ export function ActivitiesListMobile({
                   }
                 />
               )}
+              <span
+                aria-hidden
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: 24,
+                  height: 24,
+                  borderRadius: 7,
+                  background: token.colorPrimaryBg,
+                  color: token.colorPrimary,
+                  fontSize: 13,
+                  flexShrink: 0,
+                }}
+              >
+                <Icon />
+              </span>
               <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {activity.name}
               </span>
@@ -153,7 +173,8 @@ export function ActivitiesListMobile({
             </>
           }
         />
-      )}
+        )
+      }}
     />
   )
 }

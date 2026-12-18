@@ -104,7 +104,7 @@ export const MODULE_REGISTRY: RbacModuleMeta[] = [
   // Sistem umum
   { key: 'announcements', label: 'Pengumuman', actions: CRUD },
   { key: 'helpdesk', label: 'Helpdesk', actions: CRUD },
-  { key: 'school', label: 'Profil Sekolah', actions: CRUD },
+  { key: 'school', label: 'Pengaturan Sekolah', actions: CRUD },
   // Admin & developer tools (aksi = sub-halaman admin)
   {
     key: 'admin',

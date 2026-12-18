@@ -1,4 +1,5 @@
-import { memo, useMemo, useState } from 'react'
+import { lazy, memo, Suspense, useMemo, useState } from 'react'
+import { LoadingBlock } from '../../shared/components/LoadingBlock'
 import { PageHeader } from '../../shared/components/PageHeader'
 import { TabActionsContext } from '../../shared/components/ActionsSlot'
 import { ShellItem, ShellStagger } from '../../shared/components/ShellMotion'
@@ -6,22 +7,28 @@ import { TabBar } from '../../shared/components/TabBar'
 import { useUrlTab } from '../../shared/hooks/useUrlTab'
 import { DataTab as DataTabRaw } from './components/DataTab'
 import { useEmployees } from './hooks'
-import { LoadPage as LoadPageRaw } from './LoadPage'
-import { ArchivePage as ArchivePageRaw } from './ArchivePage'
-import { HomeroomTab as HomeroomTabRaw } from './tabs/HomeroomTab'
-import { LeavesTab as LeavesTabRaw } from './tabs/LeavesTab'
-import { DocumentsTab as DocumentsTabRaw } from './tabs/DocumentsTab'
-import { PayrollTab as PayrollTabRaw } from './tabs/PayrollTab'
 
-// Tab yang pernah dibuka tetap ter-mount; memo mencegah panel tersembunyi
-// ikut render ulang saat tab lain dipilih. Semua hanya menerima `active`.
+// Data Pegawai (tab default) tetap statis; sisanya dimuat saat dibuka.
+// memo menjaga panel keep-alive yang tersembunyi tidak render ulang.
 const DataTab = memo(DataTabRaw)
-const LoadPage = memo(LoadPageRaw)
-const ArchivePage = memo(ArchivePageRaw)
-const HomeroomTab = memo(HomeroomTabRaw)
-const LeavesTab = memo(LeavesTabRaw)
-const DocumentsTab = memo(DocumentsTabRaw)
-const PayrollTab = memo(PayrollTabRaw)
+const WorkloadTab = memo(
+  lazy(() => import('./tabs/WorkloadTab').then((m) => ({ default: m.WorkloadTab }))),
+)
+const ArchivePage = memo(
+  lazy(() => import('./ArchivePage').then((m) => ({ default: m.ArchivePage }))),
+)
+const HomeroomTab = memo(
+  lazy(() => import('./tabs/HomeroomTab').then((m) => ({ default: m.HomeroomTab }))),
+)
+const LeavesTab = memo(
+  lazy(() => import('./tabs/LeavesTab').then((m) => ({ default: m.LeavesTab }))),
+)
+const DocumentsTab = memo(
+  lazy(() => import('./tabs/DocumentsTab').then((m) => ({ default: m.DocumentsTab }))),
+)
+const PayrollTab = memo(
+  lazy(() => import('./tabs/PayrollTab').then((m) => ({ default: m.PayrollTab }))),
+)
 
 // ─── Shell: satu halaman Pegawai bertab (pola ?tab= — SKILLS.md §Skill 2) ───
 const EMPLOYEE_TAB_ITEMS = [
@@ -106,7 +113,7 @@ export function EmployeesPage() {
   const renderTab = (key: string) => {
     switch (key) {
       case 'workload':
-        return <LoadPage active={tab === 'workload'} />
+        return <WorkloadTab active={tab === 'workload'} />
       case 'homeroom':
         return <HomeroomTab active={tab === 'homeroom'} />
       case 'leaves':
@@ -178,7 +185,7 @@ export function EmployeesPage() {
                 hidden={!isActive}
                 tabIndex={0}
               >
-                {renderTab(key)}
+                <Suspense fallback={<LoadingBlock minHeight={260} />}>{renderTab(key)}</Suspense>
               </div>
             )
           })}

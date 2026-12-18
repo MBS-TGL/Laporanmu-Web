@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Select, Spin } from 'antd'
 import { useDebounce } from '../hooks/useDebounce'
+import { formatDisplayName } from '../utils/displayName'
 import { searchStudents } from '../../features/students/api'
 
 interface Option {
@@ -33,7 +34,12 @@ function useStudentOptions() {
     searchStudents(debouncedSearch)
       .then((rows) => {
         if (cancelled) return
-        setOptions(rows.map((s) => ({ value: s.id, label: `${s.name} (${s.registration_code})` })))
+        setOptions(
+          rows.map((s) => ({
+            value: s.id,
+            label: `${formatDisplayName(s.name)} (${s.registration_code})`,
+          })),
+        )
         setLoading(false)
       })
       .catch(() => {

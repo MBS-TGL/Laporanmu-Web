@@ -35,6 +35,7 @@ const ROUTE_MODULES: Record<string, string> = {
   instruments: 'evaluation',
   worship: 'worship',
   documents: 'documents',
+  cocurricular: 'documents',
   forms: 'forms',
   school: 'school',
   attendance: 'attendance',

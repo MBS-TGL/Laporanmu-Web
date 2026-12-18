@@ -230,7 +230,7 @@ export function downloadTemplate(refs?: { classes?: string[]; dorms?: string[] }
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, 'Santri')
     XLSX.utils.book_append_sheet(wb, wsGuide, 'Petunjuk')
-    XLSX.writeFile(wb, 'Template-Impor-Santri.xlsx')
+    XLSX.writeFile(wb, 'Template Impor Santri.xlsx')
   })
 }
 

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useMemo, useState } from 'react'
+import { LoadingBlock } from '../../shared/components/LoadingBlock'
 import {
   Alert,
   App,
@@ -29,6 +30,7 @@ import dayjs from 'dayjs'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { PageHeader } from '../../shared/components/PageHeader'
 import { TabBar } from '../../shared/components/TabBar'
+import { TabActionsContext } from '../../shared/components/ActionsSlot'
 import { ActionBar } from '../../shared/components/ActionBar'
 import { ShortcutsModal } from '../../shared/components/ShortcutsModal'
 import { useShortcuts, type ShortcutItem } from '../../shared/hooks/useShortcuts'
@@ -66,14 +68,29 @@ import { WaReminder } from './components/WaReminder'
 const PermitInsights = lazy(() =>
   import('./components/PermitInsights').then((m) => ({ default: m.PermitInsights })),
 )
+const VisitTab = lazy(() =>
+  import('./tabs/VisitTab').then((m) => ({ default: m.VisitTab })),
+)
+const PickupTab = lazy(() =>
+  import('./tabs/PickupTab').then((m) => ({ default: m.PickupTab })),
+)
 import type { LeavePermit, PermitFormValues, PermitStudentBrief } from './types'
+
+const PERMIT_TAB_SUBTITLE: Record<string, string> = {
+  permits: 'Surat izin keluar dan pemantauan status',
+  recap: 'Rekap izin keluar dan pemantauan status per kelas',
+  visits: 'Kunjungan wali dan tamu ke santri',
+  pickups: 'Penjemputan santri oleh wali atau petugas',
+}
 
 export function PermitPage() {
   const { message, modal } = App.useApp()
-  // Dua tab: daftar izin (kerja harian) vs rekap per kelas.
+  // Empat tab: daftar izin (kerja harian), rekap per kelas, kunjungan, dan penjemputan.
   const { tab: permitTab, setTab: setPermitTab } = useUrlTab('permits', {
-    keys: ['permits', 'recap'],
+    keys: ['permits', 'recap', 'visits', 'pickups'],
   })
+  const [actionsHost, setActionsHost] = useState<HTMLDivElement | null>(null)
+  const isPermitTab = permitTab === 'permits' || permitTab === 'recap'
   const screens = Grid.useBreakpoint()
   const isMobile = !screens.md
   const { canWrite, canDelete } = usePermissions()
@@ -395,11 +412,13 @@ export function PermitPage() {
   )
 
   return (
+    <TabActionsContext.Provider value={actionsHost}>
     <div>
       <PageHeader
         title="Izin Keluar"
-        subtitle="Surat izin keluar dan pemantauan status"
+        subtitle={PERMIT_TAB_SUBTITLE[permitTab] ?? PERMIT_TAB_SUBTITLE.permits}
         extra={
+          isPermitTab ? (
           <Space wrap size={6}>
             <Tooltip title="Bantuan shortcut (?)">
               <Button icon={<QuestionCircleOutlined />} onClick={() => shortcuts.open()} />
@@ -436,6 +455,9 @@ export function PermitPage() {
               </Button>
             )}
           </Space>
+          ) : (
+            <div ref={setActionsHost} style={{ display: 'flex', alignItems: 'center' }} />
+          )
         }
       />
 
@@ -446,6 +468,8 @@ export function PermitPage() {
         items={[
           { key: 'permits', label: 'Daftar Izin' },
           { key: 'recap', label: 'Rekap per Kelas' },
+          { key: 'visits', label: 'Kunjungan' },
+          { key: 'pickups', label: 'Penjemputan' },
         ]}
         value={permitTab}
         onChange={setPermitTab}
@@ -453,6 +477,14 @@ export function PermitPage() {
 
       {permitTab === 'recap' ? (
         <PermitRecapTab permits={permits} />
+      ) : permitTab === 'visits' ? (
+        <Suspense fallback={<LoadingBlock minHeight={240} />}>
+          <VisitTab active={permitTab === 'visits'} />
+        </Suspense>
+      ) : permitTab === 'pickups' ? (
+        <Suspense fallback={<LoadingBlock minHeight={240} />}>
+          <PickupTab active={permitTab === 'pickups'} />
+        </Suspense>
       ) : (
         <>
       {/* Statistik klikabel = filter cepat */}
@@ -465,13 +497,7 @@ export function PermitPage() {
       />
 
       {insightsOpen && (
-        <Suspense
-          fallback={
-            <div style={{ display: 'flex', justifyContent: 'center', padding: 32 }}>
-              <span className="route-spinner" />
-            </div>
-          }
-        >
+        <Suspense fallback={<LoadingBlock minHeight={200} />}>
           <PermitInsights permits={permits} />
         </Suspense>
       )}
@@ -566,6 +592,7 @@ export function PermitPage() {
         </>
       )}
 
+      {permitTab === 'permits' && (
       <ActionBar
         count={selectedIds.length}
         onClear={() => setSelectedIds([])}
@@ -616,6 +643,7 @@ export function PermitPage() {
           },
         ]}
       />
+      )}
 
       {/* Modal & drawer */}
       <FormModal
@@ -702,5 +730,6 @@ export function PermitPage() {
 
       <ShortcutsModal open={shortcuts.isOpen} onClose={shortcuts.close} sections={shortcuts.sections} />
     </div>
+    </TabActionsContext.Provider>
   )
 }

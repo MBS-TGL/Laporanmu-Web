@@ -57,7 +57,7 @@ export function IconLock(p: { size?: number; style?: CSSProperties }) {
   )
 }
 
-export function IconCheck(p: { size?: number; style?: CSSProperties }) {
+export function IconCheck(p: { size?: number; style?: CSSProperties; className?: string }) {
   return (
     <Svg {...p} strokeWidth={2.5}>
       <path d="m20 6.5-9.5 9.5L5 10.5" />

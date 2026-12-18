@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type Key } from 'react'
 import {
   App,
   Button,
   Card,
+  Checkbox,
   Empty,
   Grid,
   Input,
@@ -25,14 +26,17 @@ import {
 } from '@ant-design/icons'
 import dayjs from 'dayjs'
 import { CardList, CardRow } from '../../../shared/components/CardList'
+import { ActionBar } from '../../../shared/components/ActionBar'
 import { ClassChip } from '../../../shared/components/ClassChip'
 import { SortIcon } from '../../../shared/components/SortIcon'
 import { StatChip } from '../../../shared/components/StatChip'
 import { usePermissions } from '../../../shared/hooks/useProfile'
+import { formatDisplayName } from '../../../shared/utils/displayName'
 import { useTablePagination } from '../../../shared/hooks/useTablePagination'
 import { useSearchField, useUrlView } from '../../../shared/view/useUrlView'
 import { SCHOLARSHIPS_CODEC, SCHOLARSHIPS_VIEW_PARAMS } from '../scholarshipView'
 import {
+  useArchiveScholarships,
   useCreateScholarship,
   useDeleteScholarship,
   useScholarships,
@@ -64,6 +68,7 @@ export function ScholarshipTab() {
   const createMutation = useCreateScholarship()
   const updateMutation = useUpdateScholarship()
   const deleteMutation = useDeleteScholarship()
+  const archiveMutation = useArchiveScholarships()
 
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<Scholarship | null>(null)
@@ -84,6 +89,33 @@ export function ScholarshipTab() {
       return !q ? true : `${row.student?.name ?? ''} ${row.name}`.toLowerCase().includes(q)
     })
   }, [query.data, search, typeFilter])
+
+  // Pilihan ber-scope filter: berganti pencarian/jenis mengosongkan pilihan
+  // tanpa setState di effect (pola Rekap Prestasi dan Hub Wali).
+  const selectionScope = `${view.search.trim()}|${typeFilter}`
+  const [selection, setSelection] = useState<{ scope: string; keys: string[] }>({
+    scope: selectionScope,
+    keys: [],
+  })
+  const selectedKeys = useMemo(
+    () => (selection.scope === selectionScope ? selection.keys : []),
+    [selection, selectionScope],
+  )
+  const selectedRows = useMemo(() => {
+    const ids = new Set(selectedKeys)
+    return rows.filter((row) => ids.has(row.id))
+  }, [rows, selectedKeys])
+  const setSelectedKeys = (next: string[] | ((keys: string[]) => string[])) => {
+    setSelection((prev) => {
+      const current = prev.scope === selectionScope ? prev.keys : []
+      return {
+        scope: selectionScope,
+        keys: typeof next === 'function' ? next(current) : next,
+      }
+    })
+  }
+  const toggleKey = (key: string, checked: boolean) =>
+    setSelectedKeys((keys) => (checked ? [...keys, key] : keys.filter((item) => item !== key)))
 
   const pg = useTablePagination(rows.length, {
     label: 'beasiswa',
@@ -121,11 +153,26 @@ export function ScholarshipTab() {
   const confirmArchive = (row: Scholarship) => {
     modal.confirm({
       title: 'Arsipkan beasiswa ini?',
-      content: `${row.name} milik ${row.student?.name ?? 'santri'} akan hilang dari daftar dan tetap tersimpan sebagai arsip.`,
+      content: `${row.name} milik ${formatDisplayName(row.student?.name) || 'santri'} akan hilang dari daftar dan tetap tersimpan sebagai arsip.`,
       okText: 'Ya, Arsipkan',
       cancelText: 'Batal',
       onOk: () => archiveRow(row),
     })
+  }
+
+  const archiveSelected = () => {
+    const targets = selectedRows
+    if (targets.length === 0) return
+    archiveMutation.mutate(
+      targets.map((row) => row.id),
+      {
+        onSuccess: () => {
+          setSelectedKeys([])
+          message.success(`${targets.length} beasiswa diarsipkan`)
+        },
+        onError: (err: Error) => message.error(err.message || 'Gagal mengarsipkan beasiswa'),
+      },
+    )
   }
 
   const sortIcon = ({ sortOrder }: { sortOrder?: 'ascend' | 'descend' | null }) => (
@@ -134,30 +181,40 @@ export function ScholarshipTab() {
 
   const columns: TableColumnsType<Scholarship> = [
     {
+      title: 'No',
+      key: 'no',
+      width: 64,
+      align: 'center',
+      render: (_value, _row, index) => (pg.page - 1) * pg.pageSize + index + 1,
+    },
+    {
       title: 'Santri',
       key: 'student',
       sorter: (a, b) => (a.student?.name ?? '').localeCompare(b.student?.name ?? ''),
       sortIcon,
-      render: (_, row) => (
-        <div style={{ minWidth: 0 }}>
-          <div
-            title={row.student?.name ?? undefined}
-            style={{
-              fontWeight: 600,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {row.student?.name ?? '—'}
-          </div>
-          {row.student?.classes?.name && (
-            <div style={{ marginTop: 4 }}>
-              <ClassChip name={row.student.classes.name} />
+      render: (_, row) => {
+        const studentName = formatDisplayName(row.student?.name)
+        return (
+          <div style={{ minWidth: 0 }}>
+            <div
+              title={studentName || undefined}
+              style={{
+                fontWeight: 600,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {studentName || '—'}
             </div>
-          )}
-        </div>
-      ),
+            {row.student?.classes?.name && (
+              <div style={{ marginTop: 4 }}>
+                <ClassChip name={row.student.classes.name} />
+              </div>
+            )}
+          </div>
+        )
+      },
     },
     {
       title: 'Beasiswa',
@@ -171,7 +228,7 @@ export function ScholarshipTab() {
       title: 'Jenis',
       dataIndex: 'type',
       key: 'type',
-      width: 104,
+      width: 98,
       sorter: (a, b) => a.type.localeCompare(b.type),
       sortIcon,
       render: (value: Scholarship['type']) => (
@@ -181,7 +238,7 @@ export function ScholarshipTab() {
     {
       title: 'Bantuan',
       key: 'benefit',
-      width: 190,
+      width: 170,
       ellipsis: true,
       render: (_, row) => (
         <span style={{ fontVariantNumeric: 'tabular-nums' }}>{benefitText(row)}</span>
@@ -190,7 +247,7 @@ export function ScholarshipTab() {
     {
       title: 'Periode',
       key: 'period',
-      width: 200,
+      width: 184,
       sorter: (a, b) => a.period_start.localeCompare(b.period_start),
       sortIcon,
       render: (_, row) =>
@@ -237,6 +294,22 @@ export function ScholarshipTab() {
       ),
     },
   ]
+
+  const rowSelection = canWrite
+    ? {
+        selectedRowKeys: selectedKeys,
+        onChange: (keys: Key[]) => setSelectedKeys(keys as string[]),
+        selections: [
+          {
+            key: 'all-filtered',
+            text: `Pilih semua hasil filter (${rows.length})`,
+            onSelect: () => setSelectedKeys(rows.map((row) => row.id)),
+          },
+          Table.SELECTION_INVERT,
+          { key: 'none', text: 'Kosongkan pilihan', onSelect: () => setSelectedKeys([]) },
+        ],
+      }
+    : undefined
 
   const submit = (values: ScholarshipUpsert) => {
     const onSuccess = () => {
@@ -323,10 +396,27 @@ export function ScholarshipTab() {
             emptyText={emptyText}
             renderRow={(row) => (
               <CardRow
-                title={row.student?.name ?? '—'}
+                title={formatDisplayName(row.student?.name) || '—'}
                 subtitle={row.name}
                 badge={
                   <>
+                    {canWrite && (
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          minWidth: 44,
+                          minHeight: 44,
+                          marginLeft: -11,
+                        }}
+                      >
+                        <Checkbox
+                          checked={selectedKeys.includes(row.id)}
+                          onChange={(event) => toggleKey(row.id, event.target.checked)}
+                          aria-label={`Pilih ${formatDisplayName(row.student?.name) || row.name}`}
+                        />
+                      </span>
+                    )}
                     <Tag style={{ marginInlineEnd: 0 }}>
                       {row.type === 'internal' ? 'Internal' : 'Eksternal'}
                     </Tag>
@@ -385,16 +475,38 @@ export function ScholarshipTab() {
             dataSource={rows}
             loading={query.isPending}
             pagination={pg.pagination}
+            rowSelection={rowSelection}
             showSorterTooltip={false}
             tableLayout="fixed"
             onChange={(_pagination, _filters, _sorter, extra) => {
               if (extra.action === 'sort') pg.reset()
             }}
-            scroll={{ x: true }}
             locale={{ emptyText: <Empty description={emptyText} /> }}
           />
         )}
       </Card>
+
+      <ActionBar
+        count={selectedRows.length}
+        onClear={() => setSelectedKeys([])}
+        actions={[
+          {
+            key: 'archive',
+            label: 'Arsipkan',
+            icon: <InboxOutlined />,
+            variant: 'danger',
+            hidden: !canDelete,
+            loading: archiveMutation.isPending,
+            confirm: {
+              title: `Arsipkan ${selectedRows.length} beasiswa?`,
+              description:
+                'Beasiswa hilang dari daftar dan tetap tersimpan sebagai arsip. Potongan tagihan santri terkait ikut dihitung ulang.',
+              okText: 'Ya, Arsipkan',
+            },
+            onClick: archiveSelected,
+          },
+        ]}
+      />
 
       {open && (
         <ScholarshipModal

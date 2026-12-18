@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useMemo, useState } from 'react'
+import { LoadingBlock } from '../../shared/components/LoadingBlock'
 import { useSearchParams } from 'react-router-dom'
 import { Empty } from 'antd'
 import { useUrlTab } from '../../shared/hooks/useUrlTab'
@@ -146,11 +147,7 @@ export function AdminPage() {
                           tabIndex={0}
                         >
                           <Suspense
-                            fallback={
-                              <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}>
-                                <span className="route-spinner" />
-                              </div>
-                            }
+                            fallback={<LoadingBlock minHeight={260} />}
                           >
                             {sub.render({ active: isSubActive, onNavigateTab: setTab })}
                           </Suspense>

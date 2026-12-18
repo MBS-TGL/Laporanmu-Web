@@ -1,49 +1,24 @@
 import { useMemo, useState } from 'react'
+import { App, Button, Drawer, Grid, Space, theme, Tooltip } from 'antd'
+import { PrinterOutlined, WhatsAppOutlined } from '@ant-design/icons'
+import { BroadcastModal } from '../../students/components/BroadcastModal'
+import { useClassesBrief } from '../../students/hooks'
+import { useStudentDetail } from '../../students/useStudentDetail'
+import type { Student } from '../../students/types'
+import { useDebounce } from '../../../shared/hooks/useDebounce'
+import { resolveActivityIcon } from '../activityIcons'
 import {
-  Alert,
-  App,
-  Avatar,
-  Button,
-  Checkbox,
-  Drawer,
-  Empty,
-  Input,
-  List,
-  Popconfirm,
-  Segmented,
-  Select,
-  Space,
-  Tag,
-  Typography,
-  theme,
-} from 'antd'
-import {
-  DeleteOutlined,
-  PlusOutlined,
-  PrinterOutlined,
-  SearchOutlined,
-  TrophyOutlined,
-  WhatsAppOutlined,
-} from '@ant-design/icons'
-import dayjs from 'dayjs'
-import { StudentMultiSelect } from '../../../shared/components/StudentSelect'
-import {
-  useAddActivityMembers,
   useActivityMembers,
+  useAddActivityMembers,
   useRemoveActivityMember,
   useRemoveActivityMembers,
   useSetMemberRole,
   useStudentsByClasses,
 } from '../hooks'
 import type { Activity } from '../types'
-import { useClassesBrief } from '../../students/hooks'
-import { useStudentDetail } from '../../students/useStudentDetail'
-import { useDebounce } from '../../../shared/hooks/useDebounce'
-import { BroadcastModal } from '../../students/components/BroadcastModal'
+import { MemberAdd, type AddMode } from './MemberAdd'
+import { MemberRoster } from './MemberRoster'
 import { PrintModal } from './PrintModal'
-import type { Student } from '../../students/types'
-
-const ROLE_OPTIONS = ['Anggota', 'Ketua', 'Wakil Ketua', 'Sekretaris', 'Bendahara']
 
 interface MemberDrawerProps {
   open: boolean
@@ -54,8 +29,12 @@ interface MemberDrawerProps {
 export function MemberDrawer({ open, activity, onClose }: MemberDrawerProps) {
   const { message } = App.useApp()
   const { token } = theme.useToken()
+  const screens = Grid.useBreakpoint()
+  const compact = screens.md === false
+  const HeaderIcon = resolveActivityIcon(activity?.icon, activity?.name).Icon
   const { open: openStudentDetail } = useStudentDetail()
-  const [mode, setMode] = useState<'santri' | 'kelas'>('santri')
+
+  const [mode, setMode] = useState<AddMode>('santri')
   const [picked, setPicked] = useState<string[]>([])
   const [classIds, setClassIds] = useState<string[]>([])
   const [search, setSearch] = useState('')
@@ -74,10 +53,7 @@ export function MemberDrawer({ open, activity, onClose }: MemberDrawerProps) {
   const studentsQuery = useStudentsByClasses(mode === 'kelas' ? classIds : [])
 
   const members = useMemo(() => membersQuery.data ?? [], [membersQuery.data])
-  const memberStudentIds = useMemo(
-    () => new Set(members.map((m) => m.student_id)),
-    [members],
-  )
+  const memberStudentIds = useMemo(() => new Set(members.map((m) => m.student_id)), [members])
 
   /** Kelas-kelas yang benar-benar ada di daftar anggota (untuk filter). */
   const memberClassOptions = useMemo(
@@ -114,8 +90,22 @@ export function MemberDrawer({ open, activity, onClose }: MemberDrawerProps) {
     )
 
   const classStudents = mode === 'kelas' ? (studentsQuery.data ?? []) : []
-  const newCount = classStudents.filter((s) => !memberStudentIds.has(s.id)).length
+  const freshClassStudents = classStudents.filter((s) => !memberStudentIds.has(s.id))
+  const newCount = freshClassStudents.length
   const skippedCount = classStudents.length - newCount
+  const classPreview =
+    mode === 'kelas' && classIds.length > 0 && classStudents.length > 0
+      ? {
+          newCount,
+          skippedCount,
+          sampleNames: freshClassStudents.slice(0, 5).map((s) => s.name),
+        }
+      : null
+
+  const resetMemberFilters = () => {
+    setSearch('')
+    setClassFilter(null)
+  }
 
   const handleAdd = () => {
     if (!activity || picked.length === 0) return
@@ -185,32 +175,86 @@ export function MemberDrawer({ open, activity, onClose }: MemberDrawerProps) {
     )
   }
 
+  const roleSavingId = roleMutation.isPending ? (roleMutation.variables?.memberId ?? null) : null
+  const removingId = removeMutation.isPending ? (removeMutation.variables ?? null) : null
+  const membersError = membersQuery.isError ? membersQuery.error : null
+
   return (
     <Drawer
       title={
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <TrophyOutlined style={{ color: token.colorPrimary }} />
-          <span>Anggota {activity?.name ?? ''}</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+          <span
+            aria-hidden
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: 36,
+              height: 36,
+              borderRadius: 10,
+              background: token.colorPrimaryBg,
+              color: token.colorPrimary,
+              fontSize: 18,
+              flexShrink: 0,
+            }}
+          >
+            <HeaderIcon />
+          </span>
+          <div style={{ minWidth: 0 }}>
+            <div
+              style={{
+                fontSize: 16,
+                fontWeight: 700,
+                lineHeight: 1.3,
+                color: token.colorText,
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
+              Anggota {activity?.name ?? ''}
+            </div>
+            <div
+              style={{
+                fontSize: 12.5,
+                fontWeight: 400,
+                lineHeight: 1.4,
+                color: token.colorTextTertiary,
+                marginTop: 2,
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
+              {activity?.employees?.name
+                ? `Pembina: ${activity.employees.name}`
+                : 'Pembina belum ditentukan'}
+            </div>
+          </div>
         </div>
       }
       extra={
-        <Space size={0}>
-          <Button
-            type="text"
-            icon={<PrinterOutlined />}
-            disabled={members.length === 0}
-            onClick={() => setPrintOpen(true)}
-          >
-            Cetak
-          </Button>
-          <Button
-            type="text"
-            icon={<WhatsAppOutlined style={{ color: token.colorSuccess }} />}
-            disabled={members.length === 0}
-            onClick={() => setWaOpen(true)}
-          >
-            WA
-          </Button>
+        <Space size={6}>
+          <Tooltip title="Cetak daftar anggota">
+            <Button
+              icon={<PrinterOutlined />}
+              disabled={members.length === 0}
+              onClick={() => setPrintOpen(true)}
+              aria-label="Cetak daftar anggota"
+            >
+              {compact ? null : 'Cetak'}
+            </Button>
+          </Tooltip>
+          <Tooltip title="Kirim pesan WhatsApp ke wali anggota">
+            <Button
+              icon={<WhatsAppOutlined style={{ color: token.colorSuccess }} />}
+              disabled={members.length === 0}
+              onClick={() => setWaOpen(true)}
+              aria-label="Kirim WhatsApp ke wali anggota"
+            >
+              {compact ? null : 'WA'}
+            </Button>
+          </Tooltip>
         </Space>
       }
       open={open}
@@ -226,255 +270,55 @@ export function MemberDrawer({ open, activity, onClose }: MemberDrawerProps) {
           setSelectedIds([])
         }
       }}
-      size="min(480px, 94vw)"
+      size="min(760px, 96vw)"
       destroyOnHidden
+      styles={{
+        body: {
+          padding: compact ? 16 : '20px 24px 24px',
+        },
+      }}
     >
-      {activity?.employees && (
-        <div style={{ marginBottom: 12 }}>
-          <span style={{ fontSize: 12, color: token.colorTextTertiary }}>Pembina: </span>
-          <span style={{ fontWeight: 600 }}>{activity.employees.name}</span>
-        </div>
-      )}
-
-      <Segmented
-        block
-        value={mode}
-        onChange={(v) => setMode(v as 'santri' | 'kelas')}
-        options={[
-          { label: 'Pilih Santri', value: 'santri' },
-          { label: 'Per Kelas', value: 'kelas' },
-        ]}
-        style={{ marginBottom: 12 }}
+      <MemberAdd
+        compact={compact}
+        mode={mode}
+        onModeChange={setMode}
+        picked={picked}
+        onPickedChange={setPicked}
+        onAdd={handleAdd}
+        addPending={addMutation.isPending}
+        classIds={classIds}
+        onClassIdsChange={setClassIds}
+        classes={classesQuery.data ?? []}
+        classesLoading={classesQuery.isLoading}
+        preview={classPreview}
+        onAddClass={handleAddClass}
       />
 
-      {mode === 'santri' ? (
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginBottom: 16 }}>
-          {/* minWidth 0: tag nama panjang tidak boleh mendorong tombol Tambah keluar */}
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <StudentMultiSelect
-              value={picked}
-              onChange={(v) => setPicked(v)}
-              placeholder="Cari santri untuk ditambah…"
-            />
-          </div>
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            disabled={picked.length === 0}
-            loading={addMutation.isPending}
-            onClick={handleAdd}
-            style={{ flexShrink: 0 }}
-          >
-            Tambah
-          </Button>
-        </div>
-      ) : (
-        <>
-          <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-            <Select
-              mode="multiple"
-              style={{ flex: 1 }}
-              placeholder="Pilih satu atau banyak kelas"
-              value={classIds}
-              onChange={setClassIds}
-              options={(classesQuery.data ?? []).map((c) => ({ value: c.id, label: c.name }))}
-              loading={classesQuery.isLoading}
-              optionFilterProp="label"
-            />
-            <Button
-              type="primary"
-              icon={<PlusOutlined />}
-              disabled={newCount === 0}
-              loading={addMutation.isPending}
-              onClick={handleAddClass}
-            >
-              Tambah
-            </Button>
-          </div>
-
-          {classIds.length > 0 && classStudents.length > 0 && (
-            <>
-              <Typography.Paragraph
-                type="secondary"
-                style={{ fontSize: 12.5, marginBottom: skippedCount > 0 ? 8 : 12 }}
-              >
-                Akan ditambahkan: {newCount === 1 ? '1 santri' : `${newCount} santri`}.{' '}
-                {newCount > 0 && (
-                  <>
-                    Contoh:{' '}
-                    {classStudents.filter((s) => !memberStudentIds.has(s.id)).slice(0, 5).map((s) => s.name).join(', ')}
-                    {newCount > 5 ? ` (+${newCount - 5} lainnya)` : ''}
-                  </>
-                )}
-              </Typography.Paragraph>
-              {skippedCount > 0 && (
-                <Alert
-                  type="warning"
-                  showIcon
-                  style={{ marginBottom: 12 }}
-                  message={
-                    skippedCount === 1
-                      ? '1 santri sudah tergabung, otomatis dilewati'
-                      : `${skippedCount} santri sudah tergabung, otomatis dilewati`
-                  }
-                />
-              )}
-            </>
-          )}
-        </>
-      )}
-
-      {members.length > 0 && (
-        <>
-          <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-            <Input
-              allowClear
-              prefix={<SearchOutlined style={{ color: token.colorTextQuaternary }} />}
-              placeholder="Cari nama atau kode santri"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              style={{ flex: 1 }}
-            />
-            <Select
-              allowClear
-              placeholder="Semua kelas"
-              value={classFilter}
-              onChange={(v) => setClassFilter(v ?? null)}
-              options={memberClassOptions.map((c) => ({ value: c, label: c }))}
-              style={{ width: 140 }}
-              popupMatchSelectWidth={false}
-            />
-          </div>
-
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 10,
-              padding: '6px 10px',
-              marginBottom: 12,
-              borderRadius: 10,
-              background: token.colorFillAlter,
-              border: `1px solid ${token.colorBorderSecondary}`,
-            }}
-          >
-            <Checkbox
-              checked={allVisibleSelected}
-              indeterminate={!allVisibleSelected && someVisibleSelected}
-              onChange={(e) => toggleSelectAll(e.target.checked)}
-              aria-label="Pilih semua anggota yang terlihat"
-            />
-            <span style={{ fontSize: 12, color: token.colorTextSecondary }}>
-              {selectedIds.length > 0
-                ? `${selectedIds.length} dipilih dari ${filteredMembers.length} anggota`
-                : `${filteredMembers.length} anggota`}
-            </span>
-            <span style={{ flex: 1 }} />
-            {selectedIds.length > 0 && (
-              <Popconfirm
-                title={`Keluarkan ${selectedIds.length} anggota terpilih dari kegiatan?`}
-                okText="Keluarkan"
-                cancelText="Batal"
-                onConfirm={handleBulkRemove}
-              >
-                <Button
-                  danger
-                  size="small"
-                  icon={<DeleteOutlined />}
-                  loading={bulkRemoveMutation.isPending}
-                >
-                  Keluarkan
-                </Button>
-              </Popconfirm>
-            )}
-          </div>
-        </>
-      )}
-
-      <List
+      <MemberRoster
+        compact={compact}
+        total={members.length}
+        members={filteredMembers}
         loading={membersQuery.isPending}
-        dataSource={filteredMembers}
-        locale={{
-          emptyText: (
-            <Empty
-              image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description={
-                members.length > 0
-                  ? 'Tidak ada anggota yang cocok dengan pencarian atau filter'
-                  : 'Belum ada anggota'
-              }
-            />
-          ),
-        }}
-        renderItem={(m) => (
-          <List.Item
-            actions={[
-              <Popconfirm
-                title={`Keluarkan ${m.students?.name ?? 'anggota ini'} dari kegiatan?`}
-                onConfirm={() => handleRemove(m.id, m.students?.name)}
-                okText="Keluarkan"
-                cancelText="Batal"
-                key="remove"
-              >
-                <Button
-                  type="text"
-                  danger
-                  size="small"
-                  icon={<DeleteOutlined />}
-                  loading={removeMutation.isPending && removeMutation.variables === m.id}
-                />
-              </Popconfirm>,
-            ]}
-          >
-            <Checkbox
-              checked={selectedSet.has(m.id)}
-              onChange={(e) => toggleSelect(m.id, e.target.checked)}
-              style={{ marginInlineEnd: 12 }}
-              aria-label={`Pilih ${m.students?.name ?? 'anggota'}`}
-            />
-            <List.Item.Meta
-              avatar={
-                <Avatar style={{ background: token.colorPrimaryBg, color: token.colorPrimary }}>
-                  {(m.students?.name ?? '?').charAt(0).toUpperCase()}
-                </Avatar>
-              }
-              title={
-                <Space size={6}>
-                  <button
-                    type="button"
-                    style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontWeight: 500 }}
-                    onClick={() => m.students && openStudentDetail(m.students.id)}
-                  >
-                    {m.students?.name ?? '-'}
-                  </button>
-                  <Select
-                    size="small"
-                    variant="borderless"
-                    value={m.role || 'Anggota'}
-                    loading={roleMutation.isPending && roleMutation.variables?.memberId === m.id}
-                    onChange={(v) => handleRole(m.id, v)}
-                    options={ROLE_OPTIONS.map((r) => ({ value: r, label: r }))}
-                    style={{ fontWeight: 400 }}
-                    popupMatchSelectWidth={false}
-                  />
-                </Space>
-              }
-              description={
-                <Space size={6}>
-                  <span style={{ fontSize: 12, color: token.colorTextTertiary }}>
-                    {m.students?.registration_code}
-                  </span>
-                  {m.students?.classes?.name && (
-                    <Tag style={{ borderRadius: 6, fontSize: 11 }}>{m.students.classes.name}</Tag>
-                  )}
-                  <span style={{ fontSize: 12, color: token.colorTextQuaternary }}>
-                    sejak {dayjs(m.joined_at).format('DD MMM YYYY')}
-                  </span>
-                </Space>
-              }
-            />
-          </List.Item>
-        )}
+        error={membersError}
+        onRetry={() => void membersQuery.refetch()}
+        search={search}
+        onSearchChange={setSearch}
+        classFilter={classFilter}
+        onClassFilterChange={setClassFilter}
+        classOptions={memberClassOptions}
+        onResetFilters={resetMemberFilters}
+        selectedIds={selectedIds}
+        allVisibleSelected={allVisibleSelected}
+        someVisibleSelected={someVisibleSelected}
+        onToggleSelect={toggleSelect}
+        onToggleSelectAll={toggleSelectAll}
+        bulkRemoving={bulkRemoveMutation.isPending}
+        onBulkRemove={handleBulkRemove}
+        roleSavingId={roleSavingId}
+        removingId={removingId}
+        onRoleChange={handleRole}
+        onRemove={handleRemove}
+        onOpenStudent={openStudentDetail}
       />
 
       {/* Cetak roster & broadcast WA ke wali anggota — reuse pola students/dorms */}

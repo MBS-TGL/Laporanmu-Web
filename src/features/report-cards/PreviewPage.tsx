@@ -69,6 +69,8 @@ import {
 } from './print/adapters'
 import { toPrintHalaqah } from './print/halaqah'
 import { useAssessments, useSetAssessmentFinalization } from '../halaqah/hooks'
+import { fetchActivityGradesByStudents } from '../extracurricular/api'
+import { mergeEkskulRows } from './ekskulRows'
 import { getPrintCriteria, getPrintCriteriaForJuz, getPrintFlags } from './print/criteria'
 import { resolvePrintLabels } from './print/resolveLabels'
 import { DEFAULT_REPORT_LABELS } from './print/labels'
@@ -87,6 +89,7 @@ import {
   useFinalizeReports,
   useMonthlyRows,
   useMonthlySnapshotsByClass,
+  useReportAchievements,
   useReportCardClasses,
   useReportCardStudents,
   useSchoolSettings,
@@ -95,8 +98,9 @@ import {
   useUnfinalizeReports,
 } from './hooks'
 import { buildReportSnapshot, readSnapshot, resolveOralJuz } from './snapshot'
+import { achievementTextByStudent, resolveReportAchievementText } from './reportAchievements'
 import { rankAverages } from './ranking'
-import type { ReportCardStudent, ReportCardType, SemesterType } from './types'
+import type { EkskulRow, ReportCardStudent, ReportCardType, SemesterType } from './types'
 import {
   fetchClassCocurricularMeetings,
   fetchCocurricularDims,
@@ -282,6 +286,21 @@ export function PreviewPage() {
     () => new Map((semesterQuery.data ?? []).map((r) => [r.student_id, r])),
     [semesterQuery.data],
   )
+
+  // Prestasi terstruktur dari Rekap Prestasi untuk periode rapor terpilih.
+  // Hanya bulanan & Umum yang mencetak blok pendukung (termasuk Prestasi).
+  const reportAchievementsQuery = useReportAchievements(
+    isMonthly || type === 'general' ? studentIds : [],
+    isMonthly ? { month, year } : { academicYearId: effectiveAy },
+    isMonthly || (type === 'general' && Boolean(effectiveAy)),
+  )
+  const achievementTexts = useMemo(
+    () => achievementTextByStudent(reportAchievementsQuery.data ?? []),
+    [reportAchievementsQuery.data],
+  )
+  const liveAchievementText = (studentId: string): string | null =>
+    achievementTexts.get(studentId) ??
+    (isMonthly ? monthlyById.get(studentId)?.achievements ?? null : null)
 
   // Penilaian halaqah untuk santri di kelas ini. `enabled` mencegah query
   // berjalan tanpa tahun ajaran: penilaian bersifat per semester PER TAHUN,
@@ -488,6 +507,28 @@ export function PreviewPage() {
     enabled: Boolean(classId && effectiveAy) && !isMonthly && v1Type === 'umum',
   })
 
+  // Predikat & deskripsi ekstrakurikuler live per santri — sumber dari modul
+  // Ekstrakurikuler untuk rapor umum; baris tersimpan tetap dipertahankan.
+  const ekskulGradesQuery = useQuery({
+    queryKey: ['activity', 'grades-by-students', [...studentIds].sort()],
+    queryFn: () => fetchActivityGradesByStudents(studentIds),
+    enabled: studentIds.length > 0 && !isMonthly && v1Type === 'umum',
+  })
+  const liveEkskulByStudent = useMemo(() => {
+    const map = new Map<string, EkskulRow[]>()
+    for (const row of ekskulGradesQuery.data ?? []) {
+      if (!row.activity?.name) continue
+      const list = map.get(row.student_id) ?? []
+      list.push({
+        name: row.activity.name,
+        predicate: row.predicate ?? null,
+        note: row.note ?? '',
+      })
+      map.set(row.student_id, list)
+    }
+    return map
+  }, [ekskulGradesQuery.data])
+
   const handleFinalize = () => {
     if (!canWrite || students.length === 0) return
     modal.confirm({
@@ -503,6 +544,11 @@ export function PreviewPage() {
           // Capaian juz ikut dibekukan: baris "Tahfidz Juz N" tercetak di rapor,
           // jadi mengubahnya setelah finalisasi tidak boleh mengubah arsip.
           oralJuz: Object.fromEntries(oralJuzByStudent),
+          // Prestasi turunan Rekap Prestasi ikut dibekukan agar cetak ulang
+          // rapor final tidak berubah saat prestasi ditambah/diarsipkan.
+          achievements: Object.fromEntries(
+            students.map((student) => [student.id, liveAchievementText(student.id) ?? '']),
+          ),
           academicYear: yearName ?? '',
           musyrif: musyrifName,
           criteriaLabels,
@@ -601,6 +647,13 @@ export function PreviewPage() {
     const payload = isMonthly
       ? toPrintMonthly(monthlyById.get(student.id) ?? null)
       : toPrintSemester(semesterById.get(student.id) ?? null)
+    const achievementText = resolveReportAchievementText({
+      hasSnapshot: Boolean(snapshot),
+      snapshotAchievements: snapshot?.achievements,
+      studentId: student.id,
+      liveDerived: achievementTexts.get(student.id),
+      legacyStored: isMonthly ? monthlyById.get(student.id)?.achievements : null,
+    })
     const reportNo = buildReportNumber({
       prefix: reportPrefix,
       className: cardClassName,
@@ -623,8 +676,14 @@ export function PreviewPage() {
       student: toPrintStudent(student),
       criteria: cardCriteria,
       scores: payload.scores,
-      extra: payload.extra,
+      extra: { ...payload.extra, prestasi: achievementText ?? payload.extra.prestasi ?? null },
       cocurricular: cocurricularQuery.data?.get(student.id) ?? [],
+      ekskul: isMonthly
+        ? []
+        : mergeEkskulRows(
+            semesterById.get(student.id)?.extras?.ekskul,
+            liveEkskulByStudent.get(student.id),
+          ),
       // Grade dibekukan saat finalisasi supaya batas "Mengulang" (SMP vs SMA)
       // tidak bergeser bila santri sudah naik kelas saat rapor dicetak ulang.
       // Snapshot lama belum menyimpannya; untuk itu pakai grade sekarang.
@@ -811,14 +870,25 @@ export function PreviewPage() {
       setFitZoom(rounded)
     }
 
+    // resize window bisa memicu puluhan event per detik; satukan ke satu
+    // pengukuran per frame agar tidak membanjiri React di perangkat lambat.
+    let resizeRaf = 0
+    const scheduleFit = () => {
+      if (resizeRaf) return
+      resizeRaf = requestAnimationFrame(() => {
+        resizeRaf = 0
+        updateFit()
+      })
+    }
     const raf = requestAnimationFrame(updateFit)
     const observer = new ResizeObserver(updateFit)
     observer.observe(element)
-    window.addEventListener('resize', updateFit)
+    window.addEventListener('resize', scheduleFit)
     return () => {
       cancelAnimationFrame(raf)
+      cancelAnimationFrame(resizeRaf)
       observer.disconnect()
-      window.removeEventListener('resize', updateFit)
+      window.removeEventListener('resize', scheduleFit)
     }
   }, [view, isMobile, pageSize, focusMode])
 
@@ -845,13 +915,23 @@ export function PreviewPage() {
       setPanelHeight(Math.max(680, Math.round(window.innerHeight - top - 24)))
     }
 
+    // Sama seperti fit zoom: satukan event resize ke satu frame.
+    let resizeRaf = 0
+    const scheduleMeasure = () => {
+      if (resizeRaf) return
+      resizeRaf = requestAnimationFrame(() => {
+        resizeRaf = 0
+        measure()
+      })
+    }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(element)
-    window.addEventListener('resize', measure)
+    window.addEventListener('resize', scheduleMeasure)
     return () => {
+      cancelAnimationFrame(resizeRaf)
       observer.disconnect()
-      window.removeEventListener('resize', measure)
+      window.removeEventListener('resize', scheduleMeasure)
     }
   }, [view, focusMode, isMobile])
 

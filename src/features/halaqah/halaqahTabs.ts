@@ -10,6 +10,7 @@ export type HalaqahTabKey =
   | 'penilaian'
   | 'prestasi'
   | 'targets'
+  | 'analytics'
 
 export const HALAQAH_TAB_META: Record<HalaqahTabKey, { label: string; subtitle: string }> = {
   attendance: { label: 'Absensi', subtitle: 'Kehadiran santri per kelompok' },
@@ -18,10 +19,11 @@ export const HALAQAH_TAB_META: Record<HalaqahTabKey, { label: string; subtitle: 
   prestasi: { label: 'Prestasi', subtitle: 'Buku prestasi harian per santri' },
   kelompok: { label: 'Kelompok', subtitle: 'Kelompok, musyrif, dan anggota' },
   targets: { label: 'Capaian Juz', subtitle: 'Target dan capaian hafalan per juz' },
+  analytics: { label: 'Analitik', subtitle: 'Kualitas setoran, capaian target, dan santri terajin' },
 }
 
 /**
- * Enam tab dipisah dua tingkat: kegiatan harian vs penilaian hafalan — pola
+ * Tujuh tab dipisah dua tingkat: kegiatan harian vs penilaian hafalan — pola
  * `AdminPage` (docs/UI-PATTERN.md §1a). Key `?tab=` tetap key sub agar tautan
  * lama (`/halaqah?tab=setoran`) tidak berubah.
  *
@@ -30,7 +32,7 @@ export const HALAQAH_TAB_META: Record<HalaqahTabKey, { label: string; subtitle: 
  */
 export const HALAQAH_GROUPS: { key: string; label: string; subs: HalaqahTabKey[] }[] = [
   { key: 'activity', label: 'Kegiatan', subs: ['attendance', 'setoran', 'kelompok'] },
-  { key: 'assessment', label: 'Penilaian', subs: ['penilaian', 'prestasi', 'targets'] },
+  { key: 'assessment', label: 'Penilaian', subs: ['penilaian', 'prestasi', 'targets', 'analytics'] },
 ]
 
 export const HALAQAH_TAB_KEYS: readonly HalaqahTabKey[] = HALAQAH_GROUPS.flatMap(

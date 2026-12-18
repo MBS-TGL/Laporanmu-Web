@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   App,
@@ -20,8 +20,11 @@ import {
 } from 'antd'
 import {
   BookOutlined,
+  CheckCircleOutlined,
   CopyOutlined,
+  EditOutlined,
   IdcardOutlined,
+  TeamOutlined,
   WhatsAppOutlined,
 } from '@ant-design/icons'
 import dayjs from 'dayjs'
@@ -56,10 +59,95 @@ function auditActionMeta(action: string): { label: string; color: string; bg: st
   return { label: a, color: '#64748b', bg: '#f1f5f9' }
 }
 
-function SectionLabel({ children }: { children: React.ReactNode }) {
+function SectionLabel({ children }: { children: ReactNode }) {
+  const { token } = theme.useToken()
   return (
-    <div style={{ fontSize: 12, fontWeight: 700, color: '#64748b', margin: '16px 0 8px' }}>
+    <div style={{ fontSize: 12, fontWeight: 700, color: token.colorTextSecondary, margin: '16px 0 8px' }}>
       {children}
+    </div>
+  )
+}
+
+function SummaryPill({
+  icon,
+  label,
+  value,
+  title,
+  tone,
+}: {
+  icon: ReactNode
+  label: string
+  value: ReactNode
+  title?: string
+  tone: 'primary' | 'success' | 'info'
+}) {
+  const { token } = theme.useToken()
+  const accent =
+    tone === 'primary'
+      ? { color: token.colorPrimary, bg: token.colorPrimaryBg }
+      : tone === 'success'
+        ? { color: token.colorSuccess, bg: token.colorSuccessBg }
+        : { color: token.colorInfo, bg: token.colorInfoBg }
+  return (
+    <div
+      style={{
+        flex: '1 1 150px',
+        minWidth: 0,
+        display: 'flex',
+        alignItems: 'center',
+        gap: 12,
+        padding: '10px 14px',
+        borderRadius: 13,
+        background: token.colorFillQuaternary,
+        border: `1px solid ${token.colorBorderSecondary}`,
+      }}
+    >
+      <span
+        style={{
+          width: 36,
+          height: 36,
+          borderRadius: 11,
+          background: accent.bg,
+          color: accent.color,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          fontSize: 16,
+          flexShrink: 0,
+        }}
+      >
+        {icon}
+      </span>
+      <div style={{ minWidth: 0 }}>
+        <div
+          title={title}
+          style={{
+            fontSize: 15,
+            fontWeight: 700,
+            color: token.colorText,
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            fontVariantNumeric: 'tabular-nums',
+          }}
+        >
+          {value}
+        </div>
+        <div
+          style={{
+            fontSize: 10.5,
+            fontWeight: 600,
+            textTransform: 'uppercase',
+            letterSpacing: '0.05em',
+            color: token.colorTextTertiary,
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+          }}
+        >
+          {label}
+        </div>
+      </div>
     </div>
   )
 }
@@ -133,7 +221,7 @@ export function EmployeeDrawer({ open, teacher, isPrivacyMode, onClose, onEdit }
     queryFn: async () => {
       const { data, error } = await supabase
         .from('class_subjects')
-        .select('id, class_id, subject_id, subjects(name), classes(name, grade)')
+        .select('id, class_id, subject_id, subjects(name, weekly_hours), classes(name, grade)')
         .eq('employee_id', teacher!.id)
         .eq('academic_year_id', activeYearQuery.data!.id)
         .is('deleted_at', null)
@@ -143,7 +231,7 @@ export function EmployeeDrawer({ open, teacher, isPrivacyMode, onClose, onEdit }
         id: string
         class_id: string
         subject_id: string
-        subjects: { name: string } | null
+        subjects: { name: string; weekly_hours?: number } | null
         classes: { name: string; grade: number } | null
       }[]
     },
@@ -196,6 +284,22 @@ export function EmployeeDrawer({ open, teacher, isPrivacyMode, onClose, onEdit }
     monthRows.length > 0
       ? Math.round(((monthCounts.hadir ?? 0) / monthRows.length) * 100)
       : null
+
+  const homeroomClasses = classesQuery.data ?? []
+  const loadRows = teachingLoadQuery.data ?? []
+  const totalJp = loadRows.reduce((sum, cs) => sum + (cs.subjects?.weekly_hours ?? 0), 0)
+  const loadValue =
+    activeYearQuery.isPending || teachingLoadQuery.isPending ? '…' : `${totalJp} JP`
+  const homeroomValue = classesQuery.isPending
+    ? '…'
+    : homeroomClasses.length > 0
+      ? homeroomClasses.map((c) => c.name).join(', ')
+      : 'Bukan wali'
+  const attendanceValue = attendanceQuery.isPending
+    ? '…'
+    : presentPct != null
+      ? `${presentPct}%`
+      : '—'
 
   const birthLine = teacher
     ? [teacher.birth_place, teacher.birth_date ? dayjs(teacher.birth_date).format('DD MMMM YYYY') : '']
@@ -416,7 +520,7 @@ export function EmployeeDrawer({ open, teacher, isPrivacyMode, onClose, onEdit }
         style={{
           fontSize: 12,
           fontWeight: 700,
-          color: '#64748b',
+          color: token.colorTextSecondary,
           margin: '20px 0 8px',
           display: 'flex',
           alignItems: 'center',
@@ -564,81 +668,174 @@ export function EmployeeDrawer({ open, teacher, isPrivacyMode, onClose, onEdit }
     />
   )
 
+  const roleLine = [
+    teacher.employee_category
+      ? categoryLabel(teacher.employee_category)
+      : teacher.type
+        ? EMPLOYEE_TYPE_LABEL[teacher.type]
+        : null,
+    teacher.subject,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
+  const goEdit = () => {
+    onClose()
+    onEdit?.(teacher)
+  }
+
   return (
     <Drawer
       open={open}
       onClose={onClose}
       size="min(560px, 96vw)"
-      title={teacher.name}
-      styles={{ body: { paddingTop: 0 } }}
+      title="Profil Pegawai"
+      styles={{ body: { padding: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' } }}
+      footer={
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ flex: 1 }} />
+          <Button onClick={onClose}>Tutup</Button>
+          {onEdit && (
+            <Button type="primary" icon={<EditOutlined />} onClick={goEdit}>
+              Edit Data
+            </Button>
+          )}
+        </div>
+      }
     >
-      <motion.div variants={pageShellItemVariants} initial="initial" animate="animate" transition={shellTransition}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, paddingBlock: 16 }}>
-          <Avatar
-            size={56}
-            src={isPrivacyMode ? undefined : teacher.photo_url || undefined}
-            style={{
-              background: token.colorPrimaryBg,
-              color: token.colorPrimaryTextActive,
-              fontWeight: 700,
-              fontSize: 20,
-              flexShrink: 0,
-            }}
-          >
-            {isPrivacyMode ? '*' : teacher.name.charAt(0).toUpperCase()}
-          </Avatar>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 17, fontWeight: 700 }}>{teacher.name}</div>
-            <Space size={6} style={{ marginTop: 4 }} wrap>
-              <StatusTag color={STATUS_COLOR[teacher.status]}>
-                {EMPLOYEE_STATUS_LABEL[teacher.status]}
-              </StatusTag>
-              {teacher.type && <Tag>{EMPLOYEE_TYPE_LABEL[teacher.type]}</Tag>}
-              {teacher.subject && <Tag>{teacher.subject}</Tag>}
-              {teacher.gender && <Tag>{teacher.gender === 'L' ? 'Laki-laki' : 'Perempuan'}</Tag>}
-            </Space>
+      <motion.div
+        variants={pageShellItemVariants}
+        initial="initial"
+        animate="animate"
+        transition={shellTransition}
+        style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}
+      >
+        <div
+          style={{
+            padding: '20px 24px 16px',
+            borderBottom: `1px solid ${token.colorBorderSecondary}`,
+            background: token.colorBgContainer,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+            <Avatar
+              size={64}
+              shape="square"
+              src={isPrivacyMode ? undefined : teacher.photo_url || undefined}
+              style={{
+                background: token.colorPrimaryBg,
+                color: token.colorPrimary,
+                fontWeight: 700,
+                fontSize: 22,
+                flexShrink: 0,
+                borderRadius: 16,
+              }}
+            >
+              {isPrivacyMode ? '*' : teacher.name.charAt(0).toUpperCase()}
+            </Avatar>
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div
+                title={teacher.name}
+                style={{
+                  fontSize: 20,
+                  fontWeight: 700,
+                  letterSpacing: '-0.01em',
+                  color: token.colorText,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {teacher.name}
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
+                <StatusTag color={STATUS_COLOR[teacher.status]}>
+                  {EMPLOYEE_STATUS_LABEL[teacher.status]}
+                </StatusTag>
+                {teacher.nbm && (
+                  <span style={{ fontSize: 13, color: token.colorTextSecondary }}>
+                    NBM {mask(teacher.nbm)}
+                  </span>
+                )}
+              </div>
+              {roleLine && (
+                <div
+                  title={roleLine}
+                  style={{
+                    fontSize: 12.5,
+                    color: token.colorTextTertiary,
+                    marginTop: 4,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {roleLine}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 16 }}>
+            <SummaryPill
+              tone="primary"
+              icon={<BookOutlined />}
+              label="Beban / Minggu"
+              value={loadValue}
+              title={
+                activeYearQuery.data?.name
+                  ? `Tahun ajaran ${activeYearQuery.data.name}`
+                  : undefined
+              }
+            />
+            <SummaryPill
+              tone="success"
+              icon={<TeamOutlined />}
+              label="Wali Kelas"
+              value={homeroomValue}
+              title={homeroomValue}
+            />
+            <SummaryPill
+              tone="info"
+              icon={<CheckCircleOutlined />}
+              label="Kehadiran Bulan Ini"
+              value={attendanceValue}
+              title={
+                presentPct != null
+                  ? `Hadir ${monthCounts.hadir ?? 0} dari ${monthRows.length} catatan`
+                  : undefined
+              }
+            />
           </div>
         </div>
 
-        <Tabs
-          size="small"
-          items={[
-            { key: 'info', label: 'Info', icon: <IdcardOutlined />, children: infoContent },
-            { key: 'teaching', label: 'Mengajar', icon: <BookOutlined />, children: teachingContent },
-            {
-              key: 'attendance',
-              label: (
-                <Badge size="small" count={monthRows.length} offset={[6, 0]} color={token.colorTextQuaternary}>
-                  Presensi
-                </Badge>
-              ),
-              children: attendanceContent,
-            },
-            {
-              key: 'audit',
-              label: (
-                <Badge size="small" count={auditLogs.length} offset={[6, 0]} color={token.colorTextQuaternary}>
-                  Audit
-                </Badge>
-              ),
-              children: auditContent,
-            },
-          ]}
-        />
-
-        <div style={{ marginTop: 16, display: 'flex', gap: 16 }}>
-          {onEdit && (
-            <Button
-              type="link"
-              style={{ padding: 0 }}
-              onClick={() => {
-                onClose()
-                onEdit(teacher)
-              }}
-            >
-              Edit data guru
-            </Button>
-          )}
+        <div style={{ padding: '0 24px 24px' }}>
+          <Tabs
+            size="small"
+            tabBarStyle={{ marginBottom: 16 }}
+            items={[
+              { key: 'info', label: 'Info', icon: <IdcardOutlined />, children: infoContent },
+              { key: 'teaching', label: 'Mengajar', icon: <BookOutlined />, children: teachingContent },
+              {
+                key: 'attendance',
+                label: (
+                  <Badge size="small" count={monthRows.length} offset={[6, 0]} color={token.colorTextQuaternary}>
+                    Presensi
+                  </Badge>
+                ),
+                children: attendanceContent,
+              },
+              {
+                key: 'audit',
+                label: (
+                  <Badge size="small" count={auditLogs.length} offset={[6, 0]} color={token.colorTextQuaternary}>
+                    Audit
+                  </Badge>
+                ),
+                children: auditContent,
+              },
+            ]}
+          />
         </div>
       </motion.div>
 

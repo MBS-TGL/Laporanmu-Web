@@ -1,17 +1,21 @@
-import { memo, useState } from 'react'
+import { lazy, memo, Suspense, useState } from 'react'
+import { LoadingBlock } from '../../shared/components/LoadingBlock'
 import { useUrlTab } from '../../shared/hooks/useUrlTab'
 import { ShellItem, ShellStagger } from '../../shared/components/ShellMotion'
 import { PageHeader } from '../../shared/components/PageHeader'
 import { TabActionsContext } from '../../shared/components/ActionsSlot'
 import { TabBar } from '../../shared/components/TabBar'
-import { RulesPage as RulesPageRaw } from './RulesPage'
 import { ReportsPage as ReportsPageRaw } from './ReportsPage'
-import { SuspensionPage as SuspensionPageRaw } from '../suspension/SuspensionPage'
 
-// Keep-alive tab: memo mencegah panel tersembunyi render ulang.
-const RulesPage = memo(RulesPageRaw)
+// Catatan (tab default) statis; Aturan & Skorsing dimuat saat dibuka.
+// memo menjaga panel keep-alive tersembunyi tidak render ulang.
 const ReportsPage = memo(ReportsPageRaw)
-const SuspensionPage = memo(SuspensionPageRaw)
+const RulesPage = memo(
+  lazy(() => import('./RulesPage').then((m) => ({ default: m.RulesPage }))),
+)
+const SuspensionPage = memo(
+  lazy(() => import('../suspension/SuspensionPage').then((m) => ({ default: m.SuspensionPage }))),
+)
 
 const DISIPLIN_TAB_ITEMS = [
   { key: 'notes', label: 'Catatan' },
@@ -88,7 +92,7 @@ export function DisiplinPage() {
                   hidden={!isActive}
                   tabIndex={0}
                 >
-                  {renderTab(item.key)}
+                  <Suspense fallback={<LoadingBlock minHeight={260} />}>{renderTab(item.key)}</Suspense>
                 </div>
               )
             },

@@ -31,7 +31,7 @@ export function downloadLogTemplateXlsx(today: string): void {
     ['LPM-0001-002', 'Siti Aminah', today, '09:00', 'Sakit perut', '', 'Istirahat di asrama', '', '', 'asrama'],
     ['', '', '', '', 'Flu & pilek', '', 'Minum vitamin', '', '', 'kembali'],
   ]
-  saveXlsx('template-impor-rekam-medis.xlsx', 'Log', aoa, [
+  saveXlsx('Template Impor Rekam Medis.xlsx', 'Log', aoa, [
     { wch: 14 }, { wch: 24 }, { wch: 12 }, { wch: 8 }, { wch: 30 }, { wch: 20 }, { wch: 26 }, { wch: 22 }, { wch: 8 }, { wch: 10 },
   ])
 }
@@ -44,7 +44,7 @@ export function downloadLogTemplateCsv(today: string): void {
       ['LPM-0001-002', 'Siti Aminah', today, '09:00', 'Sakit perut', '', 'Istirahat di asrama', '', '', 'asrama'],
     ],
   })
-  downloadCsvBlob('template-impor-rekam-medis.csv', csv)
+  downloadCsvBlob('Template Impor Rekam Medis.csv', csv)
 }
 
 /** Template impor stok obat — nama yang sudah ada di stok akan diperbarui. */
@@ -54,7 +54,7 @@ export function downloadMedicineTemplateXlsx(): void {
     ['Paracetamol 500mg', MEDICINE_CATEGORY_OPTIONS[0].value, '100', 'tablet', '20', 'Untuk demam & sakit kepala'],
     ['OBH Combi', 'Obat Flu & Batuk', '12', 'botol', '5', ''],
   ]
-  saveXlsx('template-impor-stok-obat.xlsx', 'Obat', aoa, [
+  saveXlsx('Template Impor Stok Obat.xlsx', 'Obat', aoa, [
     { wch: 26 }, { wch: 22 }, { wch: 8 }, { wch: 9 }, { wch: 7 }, { wch: 32 },
   ])
 }
@@ -67,5 +67,5 @@ export function downloadMedicineTemplateCsv(): void {
       ['OBH Combi', 'Obat Flu & Batuk', '12', 'botol', '5', ''],
     ],
   })
-  downloadCsvBlob('template-impor-stok-obat.csv', csv)
+  downloadCsvBlob('Template Impor Stok Obat.csv', csv)
 }

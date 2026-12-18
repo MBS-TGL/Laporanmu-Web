@@ -1,53 +1,18 @@
-import type { ReactNode } from 'react'
-import { Button, Card, Col, Empty, Row, Segmented, Spin, Statistic, Tag, Timeline } from 'antd'
+import { Button, Card, Col, Row, Segmented, Statistic, Tag, Timeline } from 'antd'
 import dayjs from 'dayjs'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis } from 'recharts'
 import { StudentAttendanceRecap } from './StudentAttendanceRecap'
 import { StudentSubjectRecap } from './StudentSubjectRecap'
 import { StudentWorshipRecap } from './StudentWorshipRecap'
 import type { BehaviorReport } from '../../behavior/types'
+import { TabEmpty, type PointFilter } from './DetailTabEmpty'
+import { DetailSkeleton } from './DetailSkeleton'
 
 export interface BehaviorChartPoint {
   key: string
   label: string
   positif: number
   negatif: number
-}
-
-export type PointFilter = 'all' | 'pos' | 'neg'
-
-export function TabEmpty({
-  title,
-  description,
-  actionLabel,
-  actionIcon,
-  onAction,
-}: {
-  title: string
-  description: string
-  actionLabel?: string
-  actionIcon?: ReactNode
-  onAction?: () => void
-}) {
-  return (
-    <div style={{ paddingTop: 56, textAlign: 'center' }}>
-      <Empty
-        image={Empty.PRESENTED_IMAGE_SIMPLE}
-        description={
-          <span>
-            <span style={{ display: 'block', fontSize: 15, fontWeight: 700, color: '#0f172a' }}>{title}</span>
-            <span style={{ display: 'block', fontSize: 13.5, color: '#94a3b8', marginTop: 3 }}>{description}</span>
-          </span>
-        }
-      >
-        {actionLabel && onAction && (
-          <Button type="primary" icon={actionIcon} onClick={onAction}>
-            {actionLabel}
-          </Button>
-        )}
-      </Empty>
-    </div>
-  )
 }
 
 interface DetailBehaviorTabProps {
@@ -72,9 +37,7 @@ export function DetailBehaviorTab({ studentId, reports, reportsPending, points, 
   )
 
   return reportsPending ? (
-    <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}>
-      <Spin />
-    </div>
+    <DetailSkeleton rows={6} />
   ) : reports.length === 0 ? (
     <TabEmpty title="Belum ada Kedisiplinan & Poin" description="Santri ini belum memiliki catatan histori perilaku di sistem." />
   ) : (

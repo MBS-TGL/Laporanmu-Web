@@ -3,6 +3,7 @@
  * deskripsi otomatis + polesan AI (callAi, guru review sebelum cetak).
  */
 import { lazy, Suspense, useMemo, useState } from 'react'
+import { LoadingBlock } from '../../../shared/components/LoadingBlock'
 import {
   Alert,
   App,
@@ -49,11 +50,7 @@ const RaporRadarChart = lazy(() =>
 )
 
 function ChartFallback() {
-  return (
-    <div style={{ display: 'flex', justifyContent: 'center', padding: 32 }}>
-      <span className="route-spinner" />
-    </div>
-  )
+  return <LoadingBlock minHeight={200} />
 }
 
 const AI_SYSTEM =

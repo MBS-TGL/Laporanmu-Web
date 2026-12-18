@@ -176,6 +176,45 @@ export function useUpdateScholarship() {
   })
 }
 
+/**
+ * Arsipkan banyak beasiswa sekaligus (soft delete). Mengembalikan id santri
+ * terdampak agar potongan tagihannya ikut dihitung ulang.
+ */
+export async function archiveScholarships(ids: string[]): Promise<string[]> {
+  if (ids.length === 0) return []
+  const { data, error: findError } = await supabase
+    .from('scholarships')
+    .select('student_id')
+    .in('id', ids)
+  if (findError) throw findError
+  const { error } = await supabase
+    .from('scholarships')
+    .update({ deleted_at: new Date().toISOString() })
+    .in('id', ids)
+  if (error) throw error
+  return [
+    ...new Set((data ?? []).map((row) => (row as { student_id: string }).student_id)),
+  ]
+}
+
+export function useArchiveScholarships() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (ids: string[]) => archiveScholarships(ids),
+    onSuccess: (studentIds, ids) => {
+      void qc.invalidateQueries({ queryKey: KEY })
+      for (const studentId of studentIds) refreshDiscounts(qc, studentId)
+      void logAudit({
+        action: 'DELETE',
+        source: 'MASTER',
+        tableName: 'scholarships',
+        recordId: null,
+        newData: { bulk: true, count: ids.length },
+      })
+    },
+  })
+}
+
 export function useDeleteScholarship() {
   const qc = useQueryClient()
   return useMutation({

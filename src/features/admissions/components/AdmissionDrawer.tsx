@@ -4,6 +4,7 @@ import { DeleteOutlined, SwapOutlined, UndoOutlined } from '@ant-design/icons'
 import {
   useArchiveAdmission,
   useRestoreAdmission,
+  useUpdateAdmissionBatch,
   useUpdateAdmissionNotes,
   useUpdateAdmissionStage,
 } from '../hooks'
@@ -31,8 +32,10 @@ export function AdmissionDrawer({
 }: AdmissionDrawerProps) {
   const { message } = App.useApp()
   const [notes, setNotes] = useState('')
+  const [batch, setBatch] = useState('')
   const stageMutation = useUpdateAdmissionStage()
   const notesMutation = useUpdateAdmissionNotes()
+  const batchMutation = useUpdateAdmissionBatch()
   const archiveMutation = useArchiveAdmission()
   const restoreMutation = useRestoreAdmission()
 
@@ -43,6 +46,7 @@ export function AdmissionDrawer({
   if (currentKey !== syncKey) {
     setSyncKey(currentKey)
     setNotes(admission?.notes ?? '')
+    setBatch(admission?.batch ?? '')
   }
 
   if (!admission) return null
@@ -109,6 +113,34 @@ export function AdmissionDrawer({
                   )
                 }
               />
+            </div>
+
+            <div>
+              <Typography.Text strong style={{ display: 'block', marginBottom: 6 }}>
+                Gelombang PPDB
+              </Typography.Text>
+              <Input
+                value={batch}
+                maxLength={40}
+                placeholder="Mis. Gelombang 1 / 2026"
+                onChange={(e) => setBatch(e.target.value)}
+              />
+              <Button
+                size="small"
+                style={{ marginTop: 8 }}
+                loading={batchMutation.isPending}
+                onClick={() =>
+                  batchMutation.mutate(
+                    { id: admission.id, batch },
+                    {
+                      onSuccess: () => message.success('Gelombang disimpan'),
+                      onError: (err: Error) => message.error(err.message),
+                    },
+                  )
+                }
+              >
+                Simpan Gelombang
+              </Button>
             </div>
 
             <div>

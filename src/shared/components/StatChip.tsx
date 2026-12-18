@@ -1,8 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { theme } from 'antd'
 import { WarningOutlined } from '@ant-design/icons'
-import { motion } from 'motion/react'
-import { pageShellItemTransition, pageShellItemVariants } from '../motion'
 
 export type StatChipColor = 'indigo' | 'sky' | 'rose' | 'emerald' | 'amber' | 'purple' | 'slate'
 
@@ -30,8 +28,6 @@ interface StatChipProps {
   error?: boolean
 }
 
-const MotionChip = motion.create('button')
-
 export function StatChip({
   icon,
   label,
@@ -51,15 +47,15 @@ export function StatChip({
   if (hideIfZero && !loading && !error && (value === 0 || value === '0')) return null
 
   return (
-    <MotionChip
+    // Animasi entrance via CSS (bukan instance motion per chip): halaman data
+    // sering menampilkan ~12 chip sekaligus, dan perangkat kelas bawah tidak
+    // perlu menjalankan belasan instance animasi JS hanya untuk fade-up.
+    <button
       type="button"
+      className="stat-chip-in"
       onClick={onClick}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      variants={pageShellItemVariants}
-      initial="initial"
-      animate="animate"
-      transition={pageShellItemTransition}
       style={{
         display: 'inline-flex',
         alignItems: 'center',
@@ -123,6 +119,6 @@ export function StatChip({
       <span style={{ fontSize: 12.5, fontWeight: 500, color: token.colorTextSecondary, whiteSpace: 'nowrap' }}>
         {label}
       </span>
-    </MotionChip>
+    </button>
   )
 }

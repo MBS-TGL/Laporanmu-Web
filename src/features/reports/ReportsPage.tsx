@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from 'react'
+import { LoadingBlock } from '../../shared/components/LoadingBlock'
 import dayjs from 'dayjs'
 import { useSearchParams } from 'react-router-dom'
 import { PageHeader } from '../../shared/components/PageHeader'
@@ -21,14 +22,6 @@ const TAB_ITEMS = [
   { key: 'analytics', label: 'Analitik' },
   { key: 'export', label: 'Ekspor' },
 ]
-
-function TabFallback() {
-  return (
-    <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }} aria-label="Memuat">
-      <span className="route-spinner" />
-    </div>
-  )
-}
 
 export function ReportsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -104,7 +97,7 @@ export function ReportsPage() {
             {item.key === 'summary' ? (
               <SummaryTab filters={filters} />
             ) : item.key === 'analytics' ? (
-              <Suspense fallback={<TabFallback />}>
+              <Suspense fallback={<LoadingBlock minHeight={260} />}>
                 <AnalyticsTab />
               </Suspense>
             ) : (

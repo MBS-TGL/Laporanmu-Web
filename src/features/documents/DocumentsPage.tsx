@@ -1,28 +1,27 @@
-import { memo, useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { lazy, memo, Suspense, useEffect, useState } from 'react'
+import { LoadingBlock } from '../../shared/components/LoadingBlock'
+import { Navigate, useSearchParams } from 'react-router-dom'
 import { useUrlTab } from '../../shared/hooks/useUrlTab'
 import { ShellItem, ShellStagger } from '../../shared/components/ShellMotion'
 import { PageHeader } from '../../shared/components/PageHeader'
 import { TabActionsContext } from '../../shared/components/ActionsSlot'
 import { TabBar } from '../../shared/components/TabBar'
 import { RaporTab as RaporTabRaw } from './tabs/RaporTab'
-import { BukuIndukTab as BukuIndukTabRaw, KhsTab as KhsTabRaw, TranscriptTab as TranscriptTabRaw } from './tabs/DocTabs'
-import { YudisiumTab as YudisiumTabRaw } from './tabs/YudisiumTab'
-import { DimensionsTab as DimensionsTabRaw } from './tabs/DimensionsTab'
-import { CocurricularTab as CocurricularTabRaw } from './tabs/CocurricularTab'
-import { AssessmentSettingsTab as AssessmentSettingsTabRaw } from './tabs/AssessmentSettingsTab'
-import { ActivitiesTab as ActivitiesTabRaw } from './tabs/ActivitiesTab'
 
-// Keep-alive tab: memo mencegah panel tersembunyi render ulang.
+// Rapor (tab default) statis; tab lain dimuat saat dibuka. memo menjaga
+// panel keep-alive tersembunyi tidak render ulang.
 const RaporTab = memo(RaporTabRaw)
-const BukuIndukTab = memo(BukuIndukTabRaw)
-const KhsTab = memo(KhsTabRaw)
-const TranscriptTab = memo(TranscriptTabRaw)
-const YudisiumTab = memo(YudisiumTabRaw)
-const DimensionsTab = memo(DimensionsTabRaw)
-const CocurricularTab = memo(CocurricularTabRaw)
-const AssessmentSettingsTab = memo(AssessmentSettingsTabRaw)
-const ActivitiesTab = memo(ActivitiesTabRaw)
+const BukuIndukTab = memo(
+  lazy(() => import('./tabs/DocTabs').then((m) => ({ default: m.BukuIndukTab }))),
+)
+const KhsTab = memo(lazy(() => import('./tabs/DocTabs').then((m) => ({ default: m.KhsTab }))))
+const TranscriptTab = memo(
+  lazy(() => import('./tabs/DocTabs').then((m) => ({ default: m.TranscriptTab }))),
+)
+const YudisiumTab = memo(
+  lazy(() => import('./tabs/YudisiumTab').then((m) => ({ default: m.YudisiumTab }))),
+)
+
 import {
   DOC_GROUPS,
   DOC_TAB_KEYS,
@@ -31,8 +30,29 @@ import {
   type DocTabKey,
 } from './docTabs'
 
-/** Pusat Dokumen (P4): nilai, buku induk, yudisium, dan kokurikuler dalam satu route (?tab=). */
+/** Tab Kokurikuler yang dulu tinggal di /documents; diarahkan ke /cocurricular. */
+const MOVED_TO_COCURRICULAR: Record<string, string> = {
+  dimensions: 'dimensions',
+  activities: 'activities',
+  cocurricular: 'cocurricular',
+  'assessment-settings': 'assessment-settings',
+  kokurikuler: 'cocurricular',
+}
+
 export function DocumentsPage() {
+  const [searchParams] = useSearchParams()
+  const rawTab = searchParams.get('tab')
+  const moved = rawTab ? MOVED_TO_COCURRICULAR[rawTab] : undefined
+  if (moved) {
+    const next = new URLSearchParams(searchParams)
+    next.set('tab', moved)
+    return <Navigate to={`/cocurricular?${next.toString()}`} replace />
+  }
+  return <DocumentsTabs />
+}
+
+/** Pusat Dokumen (P4): nilai, buku induk, dan yudisium dalam satu route (?tab=). */
+function DocumentsTabs() {
   const { tab, setTab } = useUrlTab('report-card', {
     keys: DOC_TAB_KEYS,
     legacy: { rapor: 'report-card', 'buku-induk': 'register', yudisium: 'clearance' },
@@ -71,14 +91,6 @@ export function DocumentsPage() {
         return <TranscriptTab />
       case 'register':
         return <BukuIndukTab />
-      case 'dimensions':
-        return <DimensionsTab active={tab === 'dimensions'} />
-      case 'assessment-settings':
-        return <AssessmentSettingsTab active={tab === 'assessment-settings'} />
-      case 'activities':
-        return <ActivitiesTab active={tab === 'activities'} />
-      case 'cocurricular':
-        return <CocurricularTab active={tab === 'cocurricular'} />
       default:
         return <YudisiumTab />
     }
@@ -140,7 +152,7 @@ export function DocumentsPage() {
                 hidden={!isActive}
                 tabIndex={0}
               >
-                {renderTab(key)}
+                <Suspense fallback={<LoadingBlock minHeight={260} />}>{renderTab(key)}</Suspense>
               </div>
             )
           })}

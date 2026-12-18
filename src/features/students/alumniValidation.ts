@@ -8,6 +8,9 @@ export interface AlumniValidationInput {
   class_name?: string
   graduated_at?: string
   phone?: string
+  nik?: string
+  birth_date?: string
+  mother_name?: string
 }
 
 export interface AlumniClassLookup {
@@ -25,6 +28,8 @@ export interface ExistingStudentKey {
 export interface AlumniValidationResult {
   isValid: boolean
   error?: string
+  /** peringatan: baris tetap bisa diimpor */
+  warnings: string[]
   normalized: {
     name: string
     gender: 'L' | 'P'
@@ -34,6 +39,9 @@ export interface AlumniValidationResult {
     last_class_name?: string
     graduated_at?: string
     phone?: string
+    nik?: string
+    birth_date?: string
+    mother_name?: string
   }
 }
 
@@ -200,9 +208,28 @@ export function validateAlumniRow(
     error = 'Format tanggal lulus tidak valid (gunakan YYYY-MM-DD atau DD/MM/YYYY)'
   }
 
+  // NIK, tanggal lahir, nama ibu: opsional — masalah hanya jadi peringatan
+  const warnings: string[] = []
+  const birth = parseGraduationDate(input.birth_date)
+  if (birth === null) warnings.push('Tanggal lahir tidak valid, dikosongkan')
+
+  const rawNik = String(input.nik ?? '').replace(/[\s'.-]/g, '')
+  const nik = /^\d{16}$/.test(rawNik) ? rawNik : undefined
+  if (!rawNik) warnings.push('NIK kosong')
+  else if (!nik) warnings.push('NIK bukan 16 digit, dikosongkan')
+  else if (birth && gender) {
+    // digit 7-12 NIK = DDMMYY, perempuan tanggalnya +40
+    const [y, m, d] = birth.split('-')
+    const day = String(Number(d) + (gender === 'P' ? 40 : 0)).padStart(2, '0')
+    if (nik.slice(6, 12) !== day + m + y.slice(2)) warnings.push('NIK tidak cocok dengan tanggal lahir/L-P')
+  }
+
+  const motherName = normalizeAlumniName(input.mother_name) || undefined
+
   return {
     isValid: !error,
     error,
+    warnings,
     normalized: {
       name,
       gender: gender ?? 'L',
@@ -212,6 +239,9 @@ export function validateAlumniRow(
       last_class_name: matchedClass?.name ?? (rawClass || undefined),
       graduated_at: parsedDate ?? undefined,
       phone,
+      nik,
+      birth_date: birth ?? undefined,
+      mother_name: motherName,
     },
   }
 }

@@ -14,7 +14,9 @@ import {
   removeActivityMember,
   removeActivityMembers,
   saveActivityAttendance,
+  setMemberGrade,
   setMemberRole,
+  setMembersGrade,
   softDeleteActivity,
   updateActivity,
 } from './api'
@@ -238,6 +240,40 @@ export function useSetMemberRole() {
       setMemberRole(memberId, role),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['activity-members'] })
+    },
+  })
+}
+
+export function useSetMemberGrade() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      memberId,
+      patch,
+    }: {
+      memberId: string
+      patch: { predicate?: string | null; note?: string | null }
+    }) => setMemberGrade(memberId, patch),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['activity-members'] })
+      void qc.invalidateQueries({ queryKey: ['activity'] })
+    },
+  })
+}
+
+export function useSetMembersGrade() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      memberIds,
+      patch,
+    }: {
+      memberIds: string[]
+      patch: { predicate?: string | null; note?: string | null }
+    }) => setMembersGrade(memberIds, patch),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['activity-members'] })
+      void qc.invalidateQueries({ queryKey: ['activity'] })
     },
   })
 }

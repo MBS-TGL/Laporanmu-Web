@@ -29,7 +29,7 @@ import {
   type WafaLevel,
   type WafaProgress,
 } from '../types'
-import { TabEmpty } from './DetailBehaviorTab'
+import { TabEmpty } from './DetailTabEmpty'
 
 const LEVEL_OPTIONS = WAFA_LEVEL_ORDER.map((level) => ({
   value: level,

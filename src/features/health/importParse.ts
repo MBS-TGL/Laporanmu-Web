@@ -261,7 +261,7 @@ export function downloadTemplate(refs?: { medicines?: string[] }) {
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, 'Log')
     XLSX.utils.book_append_sheet(wb, wsGuide, 'Petunjuk')
-    XLSX.writeFile(wb, 'Template-Impor-RekamMedis.xlsx')
+    XLSX.writeFile(wb, 'Template Impor Rekam Medis.xlsx')
   })
 }
 

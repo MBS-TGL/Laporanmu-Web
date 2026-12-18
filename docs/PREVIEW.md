@@ -47,7 +47,8 @@ Panduan klik-klik untuk memeriksa seluruh fitur. Semua URL relatif ke
 | Evaluasi & Asesmen | `/instruments` | Kelola, Hasil |
 | CBT | `/cbt` | **Jadwal Ujian** (bisa ditautkan ke sesi CBT), Bank Soal, Ujian, **Hasil** |
 | Rapor | `/report-cards` | Rapor per kelas, Arsip |
-| Dokumen | `/documents` | Cetak Rapor, KHS, Transkrip, Buku Induk, Yudisium, Dimensi, Nilai Kokurikuler |
+| Dokumen | `/documents` | Cetak Rapor, KHS, Transkrip, Buku Induk, Yudisium |
+| Kokurikuler | `/cocurricular` | Profil Lulusan, Kegiatan, Nilai Kokurikuler, Pengaturan Nilai |
 | Formulir | `/forms` | Formulir cetak per jenis |
 | **Kurikulum** | `/curriculum` | Dokumen, Supervisi, **Materi Ajar** (kelas + mapel), **Pengumpulan** |
 

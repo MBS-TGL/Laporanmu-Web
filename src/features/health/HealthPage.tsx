@@ -1,4 +1,5 @@
 import { lazy, Suspense, useMemo, useState } from 'react'
+import { LoadingBlock } from '../../shared/components/LoadingBlock'
 import {
   Alert,
   App,
@@ -668,13 +669,7 @@ export function HealthPage() {
         />
       </div>
 
-      <Suspense
-        fallback={
-          <div style={{ display: 'flex', justifyContent: 'center', padding: 32 }}>
-            <span className="route-spinner" />
-          </div>
-        }
-      >
+      <Suspense fallback={<LoadingBlock minHeight={200} />}>
       <HealthInsights
         logs={logs}
         medicines={medicines}

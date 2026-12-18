@@ -384,7 +384,7 @@ export function downloadTemplate() {
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, 'Izin Keluar')
     XLSX.utils.book_append_sheet(wb, wsGuide, 'Petunjuk')
-    XLSX.writeFile(wb, 'Template-Impor-Izin.xlsx')
+    XLSX.writeFile(wb, 'Template Impor Izin.xlsx')
   })
 }
 

@@ -46,9 +46,9 @@ Legenda: **ADA** = sudah berfungsi · **SEBAGIAN** = inti ada, spesifikasi PRD b
 | 6.2 — login gagal berulang ke audit | BELUM | `guardian_login_attempts` & `portal_login_attempts` mencatat, tetapi tidak menulis `audit_logs` |
 | 6.3 Peran & Akses | ADA | `RolesPage` matriks peran × izin, izin `admin:roles`, `resetRoleToDefault` |
 | 6.3 — cegah naikkan izin sendiri | ADA | `guard_profile_role` (0066): menolak ubah role sendiri dan set `developer` |
-| 7.1 Peringatan Dini Santri | **ADA (baru, 2026-12-01)** | RPC `student_warnings()` (0084) + `/warnings`; ambang di `app_settings` key `warning.thresholds`. Sisa: ambang belum bisa diedit dari UI |
+| 7.1 Peringatan Dini Santri | **ADA (baru, 2026-12-01)** | RPC `student_warnings()` (0084) + `/warnings`; tab `Analitik Risiko` + RPC `risk_trend` (0173). Sisa: ambang belum bisa diedit dari UI |
 | **Formulir & Kartu** (audit kompetitor) | **ADA (2026-12-04)** | `/forms`: `attendance` (daftar hadir kosong, A4/F4, kolom tanda tangan) + `cards` (kartu ujian per santri, label nama 2x4/2x5/3x6). Generator murni `features/print/documents.ts`, dites 14 kasus. Cetak memakai `printCards` rapor. |
-| 7.2 Kunjungan & Penjemputan | BELUM | tidak ada tabel `visits` / `pickups` |
+| 7.2 Kunjungan & Penjemputan | **ADA (2026-12-17)** | tabel `visits` + `pickups` (0176), tab `/leave-permit?tab=visits\|pickups`, validasi penjemput wajib identitas, audit + soft delete. |
 | 7.3 Tahfidz — catatan setoran | ADA | `tahfidz_records`, tab Setoran Halaqah, riwayat Wafa (`wafa_progress`, 0077), sinkron ke rapor |
 | 7.3 — target juz per periode | BELUM | `tahfidz_targets` tidak ada |
 | **Persuratan (satu arsip surat + penomoran)** (audit kompetitor) | **ADA (2026-12-04)** | `0094_office_letters.sql`: `official_letters` diperluas, `numbering_rules`, `letter_sequences`, RPC `next_letter_number`/`peek_letter_number`/`issue_official_letter`. Halaman `/office`. Tab Surat Resmi BK memakai komponen sama (`fixedGroup="bk"`). |

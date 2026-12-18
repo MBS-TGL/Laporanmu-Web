@@ -128,6 +128,7 @@ const ACADEMIC_ITEMS: NavItem[] = [
   { to: '/instruments', label: 'Evaluasi & Asesmen', icon: FormOutlined, desc: 'Angket dan asesmen santri: AKPD, sosiometri, MBTI, dan EDOM', flag: 'module.evaluation', perm: 'evaluation:read' },
   { to: '/cbt', label: 'CBT', icon: LaptopOutlined, desc: 'Bank soal, sesi ujian, dan pemantauan', flag: 'module.cbt', perm: 'cbt:read' },
   { to: '/report-cards', label: 'Rapor', icon: FileTextOutlined, desc: 'Evaluasi harian santri dan semester per kelas', flag: 'module.report_cards', perm: 'report_cards:read' },
+  { to: '/cocurricular', label: 'Kokurikuler', icon: PieChartOutlined, desc: 'Profil Lulusan, kegiatan, dan nilai kokurikuler', flag: 'module.documents', perm: 'documents:read' },
   { to: '/documents', label: 'Dokumen Akademik', icon: FolderOpenOutlined, desc: 'KHS, transkrip, buku induk, dan yudisium', flag: 'module.documents', perm: 'documents:read' },
   { to: '/forms', label: 'Formulir & Kartu', icon: PrinterOutlined, desc: 'Daftar hadir, kartu ujian, dan label nama', perm: 'forms:read' },
 ]

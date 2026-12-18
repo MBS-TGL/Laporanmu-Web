@@ -21,7 +21,11 @@ export interface UseUrlTabOptions {
    * bookmark/tautan masih berfungsi dan otomatis ditulis ulang ke URL baru.
    */
   legacy?: Record<string, string>
-  /** Nama tab tambahan di luar daftar kunci standar. */
+  /**
+   * Nama tab tambahan di luar daftar kunci standar. Juga dipakai sebagai
+   * nilai `?section=` lama yang dipetakan ke tab ini (legacy
+   * `/report-cards?section=template`).
+   */
   settings?: string
 }
 
@@ -36,23 +40,28 @@ export function useUrlTab(
   tab: string
   setTab: (key: string) => void
 } {
-  const { writeDefault = false, keys, legacy } = options
+  const { writeDefault = false, keys, legacy, settings } = options
   const [searchParams, setSearchParams] = useSearchParams()
   const rawParam = searchParams.get('tab')
+  const rawSection = searchParams.get('section')
   const raw = rawParam ?? defaultTab
   const legacyTo = rawParam ? legacy?.[rawParam] : undefined
-  const resolved = legacyTo ?? raw
+  const legacySection = Boolean(settings && rawSection === settings)
+  const sectionTo = legacySection && !rawParam ? settings : undefined
+  const resolved = sectionTo ?? legacyTo ?? raw
   const tab = keys && !keys.includes(resolved) ? defaultTab : resolved
   // Nilai legacy selalu ditulis ulang ke URL baru, walau default tidak ditulis
-  const rewriteLegacy = legacyTo !== undefined && legacyTo !== tab
+  const rewriteLegacy = legacyTo !== undefined && rawParam !== tab
+  const rewriteSection = legacySection
 
   useEffect(() => {
-    if (!writeDefault && !rewriteLegacy) return
-    if (rawParam === tab) return
+    if (!writeDefault && !rewriteLegacy && !rewriteSection) return
+    if (rawParam === tab && !rewriteSection) return
     const next = new URLSearchParams(searchParams)
+    if (rewriteSection) next.delete('section')
     next.set('tab', tab)
     setSearchParams(next, { replace: true, preventScrollReset: true })
-  }, [writeDefault, rewriteLegacy, tab, rawParam, searchParams, setSearchParams])
+  }, [writeDefault, rewriteLegacy, rewriteSection, tab, rawParam, searchParams, setSearchParams])
 
   const setTab = useCallback(
     (key: string) => {

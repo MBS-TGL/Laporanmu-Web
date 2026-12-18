@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { lazy, memo, Suspense, useState } from 'react'
+import { LoadingBlock } from '../../shared/components/LoadingBlock'
 import { Navigate, useSearchParams } from 'react-router-dom'
 import { useUrlTab } from '../../shared/hooks/useUrlTab'
 import { PageHeader } from '../../shared/components/PageHeader'
@@ -6,9 +7,17 @@ import { TabBar } from '../../shared/components/TabBar'
 import { ShellItem, ShellStagger } from '../../shared/components/ShellMotion'
 import { TabActionsContext } from '../../shared/components/ActionsSlot'
 import { YearsTab } from './tabs/YearsTab'
-import { SlotsTab } from './tabs/SlotsTab'
-import { TransitionTab } from './tabs/TransitionTab'
-import { CalendarTab } from './calendar/CalendarTab'
+
+// Tab non-default dimuat saat dibuka (memo: keep-alive tidak render ulang).
+const SlotsTab = memo(
+  lazy(() => import('./tabs/SlotsTab').then((m) => ({ default: m.SlotsTab }))),
+)
+const TransitionTab = memo(
+  lazy(() => import('./tabs/TransitionTab').then((m) => ({ default: m.TransitionTab }))),
+)
+const CalendarTab = memo(
+  lazy(() => import('./calendar/CalendarTab').then((m) => ({ default: m.CalendarTab }))),
+)
 
 /** Judul & subtitle per tab — dirender shell di ATAS tab bar (pola AttendancePage). */
 const YEARS_TAB_META: Record<string, { title: string; subtitle: string }> = {
@@ -96,7 +105,7 @@ export function YearsPage() {
                   hidden={item.key !== tab}
                   tabIndex={0}
                 >
-                  {renderTab(item.key)}
+                  <Suspense fallback={<LoadingBlock minHeight={260} />}>{renderTab(item.key)}</Suspense>
                 </div>
               ),
             )}

@@ -49,7 +49,7 @@ function ActivityRosterPage({
           {members.map((m, i) => (
             <tr key={m.id}>
               <td>{i + 1}</td>
-              <td>{m.students?.registration_code ?? '-'}</td>
+              <td>{m.students?.nis ?? '-'}</td>
               <td>{m.students?.name ?? '-'}</td>
               <td>{m.students?.classes?.name ?? '-'}</td>
               <td>{m.role || 'Anggota'}</td>

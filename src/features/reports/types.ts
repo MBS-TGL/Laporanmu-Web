@@ -52,3 +52,5 @@ export interface TahfidzExportRow {
   class_name: string | null
   entries: number
 }
+
+export type { DapodikExportRow } from './dapodik'

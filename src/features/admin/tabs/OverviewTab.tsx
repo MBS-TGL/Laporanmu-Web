@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { LoadingBlock } from '../../../shared/components/LoadingBlock'
 import {
   Alert,
   App,
@@ -373,11 +374,7 @@ export function OverviewTab({ onNavigateTab, active }: { onNavigateTab: (tab: st
         <Col xs={24} lg={12}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <Suspense
-              fallback={
-                <div style={{ height: isMobile ? 180 : 200, display: 'grid', placeItems: 'center' }}>
-                  <span className="route-spinner" />
-                </div>
-              }
+              fallback={<LoadingBlock minHeight={isMobile ? 180 : 200} padding={0} />}
             >
               <ActivityChart
                 data={activityData}

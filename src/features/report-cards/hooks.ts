@@ -9,6 +9,7 @@ import {
   fetchMonthlyRows,
   fetchMonthlyRowsForMonth,
   fetchMonthlySnapshotsByClass,
+  fetchReportAchievements,
   fetchReportCardClasses,
   fetchReportCardStudents,
   fetchSchoolSettings,
@@ -21,7 +22,7 @@ import {
   upsertSchoolSettings,
   upsertSemesterRows,
 } from './api'
-import type { FinalizeReportsArgs } from './api'
+import type { FinalizeReportsArgs, ReportAchievementFilter } from './api'
 import { logAudit } from '../../shared/utils/auditLogger'
 import { mergeMonthlyRows, mergeSemesterRows } from './savePayloads'
 import type {
@@ -176,6 +177,28 @@ export function useBehaviorForMonth(studentIds: string[], startDate: string, end
     queryKey: ['report-cards', 'behavior', startDate, endDate, idsFingerprint(studentIds)],
     queryFn: () => fetchBehaviorForMonth(studentIds, startDate, endDate),
     enabled: studentIds.length > 0,
+  })
+}
+
+/**
+ * Prestasi terstruktur satu periode rapor. Key berada di bawah prefiks
+ * `['achievements']` supaya invalidasi mutation Rekap Prestasi langsung
+ * menyegarkan rapor tanpa reload.
+ */
+export function useReportAchievements(
+  studentIds: string[],
+  filter: ReportAchievementFilter | null,
+  enabled = true,
+) {
+  const filterKey = !filter
+    ? 'none'
+    : 'month' in filter
+      ? `${filter.year}-${filter.month}`
+      : filter.academicYearId || 'none'
+  return useQuery({
+    queryKey: ['achievements', 'report', filterKey, idsFingerprint(studentIds)],
+    queryFn: () => fetchReportAchievements(studentIds, filter as ReportAchievementFilter),
+    enabled: enabled && studentIds.length > 0 && Boolean(filter),
   })
 }
 

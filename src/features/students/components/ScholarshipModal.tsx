@@ -15,6 +15,7 @@ import { EditOutlined, PlusOutlined } from '@ant-design/icons'
 import dayjs, { type Dayjs } from 'dayjs'
 import { AppModal } from '../../../shared/components/AppModal'
 import { StudentSelect } from '../../../shared/components/StudentSelect'
+import { formatDisplayName } from '../../../shared/utils/displayName'
 import type { Scholarship, ScholarshipUpsert } from '../scholarship'
 import {
   BENEFIT_OPTIONS,
@@ -62,7 +63,7 @@ export function ScholarshipModal({ editing, saving, onClose, onSubmit }: Scholar
   const [form] = Form.useForm<FormState>()
   const [studentLabel, setStudentLabel] = useState(
     editing
-      ? `${editing.student?.name ?? 'Santri'}${
+      ? `${formatDisplayName(editing.student?.name) || 'Santri'}${
           editing.student?.classes?.name ? ` · ${editing.student.classes.name}` : ''
         }`
       : '',
@@ -282,7 +283,12 @@ export function ScholarshipModal({ editing, saving, onClose, onSubmit }: Scholar
               <StudentSelect
                 initialOptions={
                   editing
-                    ? [{ value: editing.student_id, label: editing.student?.name ?? 'Santri' }]
+                    ? [
+                        {
+                          value: editing.student_id,
+                          label: formatDisplayName(editing.student?.name) || 'Santri',
+                        },
+                      ]
                     : undefined
                 }
                 onOptionChange={(option) => setStudentLabel(option?.label ?? '')}

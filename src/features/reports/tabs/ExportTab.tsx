@@ -1,16 +1,18 @@
 import { useState } from 'react'
-import { App, Button, Card, Space, Typography } from 'antd'
+import { Alert, App, Button, Card, Space, Typography } from 'antd'
 import { DownloadOutlined } from '@ant-design/icons'
 import { downloadXlsx } from '../../../shared/export/download'
 import { useFlag } from '../../../shared/hooks/useFeatureFlags'
 import { useRbac } from '../../../shared/rbac/useRbac'
 import {
   fetchAttendanceExportRows,
+  fetchDapodikExportRows,
   fetchPointExportRows,
   fetchSppExportRows,
   fetchTahfidzExportRows,
 } from '../api'
 import { useClassReportSummary } from '../hooks'
+import { dapodikTable, validateDapodikRows, type DapodikIssue } from '../dapodik'
 import {
   attendanceTable,
   pointTable,
@@ -20,7 +22,7 @@ import {
 } from '../reportExport'
 import type { ReportFilters } from '../types'
 
-type ExportKey = 'summary' | 'attendance' | 'points' | 'spp' | 'tahfidz'
+type ExportKey = 'summary' | 'attendance' | 'points' | 'spp' | 'tahfidz' | 'dapodik'
 
 export function ExportTab({ filters }: { filters: ReportFilters }) {
   const { message } = App.useApp()
@@ -29,6 +31,7 @@ export function ExportTab({ filters }: { filters: ReportFilters }) {
   const showFinance = financeEnabled && can('finance:read')
   const summaryQuery = useClassReportSummary(filters)
   const [busy, setBusy] = useState<ExportKey | null>(null)
+  const [dapodikIssues, setDapodikIssues] = useState<DapodikIssue[]>([])
 
   const period = `${filters.from} sampai ${filters.to}`
 
@@ -94,6 +97,31 @@ export function ExportTab({ filters }: { filters: ReportFilters }) {
       await downloadXlsx(`tahfidz-santri-${filters.from}-${filters.to}`, 'Tahfidz', table.headers, table.rows)
     })
 
+  const downloadDapodik = () =>
+    run('dapodik', async () => {
+      const rows = await fetchDapodikExportRows(filters)
+      if (rows.length === 0) {
+        message.info('Tidak ada santri aktif pada filter kelas ini')
+        return
+      }
+      const table = dapodikTable(rows)
+      const issues = validateDapodikRows(rows)
+      setDapodikIssues(issues)
+      await downloadXlsx(
+        `dapodik-santri-${filters.from}-${filters.to}`,
+        'Dapodik Santri',
+        table.headers,
+        table.rows,
+      )
+      if (issues.length > 0) {
+        message.warning(
+          `${issues.length} baris belum lengkap untuk Dapodik/EMIS. Semua baris tetap diekspor; lihat daftar di bawah.`,
+        )
+      } else {
+        message.success('Ekspor Dapodik/EMIS siap')
+      }
+    })
+
   return (
     <Card>
       <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
@@ -144,6 +172,35 @@ export function ExportTab({ filters }: { filters: ReportFilters }) {
         >
           Tahfidz Santri
         </Button>
+        <Button
+          icon={<DownloadOutlined />}
+          loading={busy === 'dapodik'}
+          onClick={() => void downloadDapodik()}
+          style={{ minHeight: 44 }}
+        >
+          Dapodik / EMIS Santri
+        </Button>
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          Ekspor Dapodik/EMIS memakai roster santri aktif pada filter kelas; kolom mengikuti
+          template resmi dan baris yang belum lengkap dilaporkan di bawah tanpa dibuang.
+        </Typography.Text>
+
+        {dapodikIssues.length > 0 && (
+          <Alert
+            type="warning"
+            showIcon
+            message={`${dapodikIssues.length} baris butuh perbaikan data`}
+            description={
+              <div style={{ maxHeight: 220, overflowY: 'auto' }}>
+                {dapodikIssues.map((issue) => (
+                  <div key={issue.rowNumber} style={{ fontSize: 12, lineHeight: 1.7 }}>
+                    Baris {issue.rowNumber} · {issue.name}: {issue.missing.join(', ')}
+                  </div>
+                ))}
+              </div>
+            }
+          />
+        )}
       </Space>
     </Card>
   )

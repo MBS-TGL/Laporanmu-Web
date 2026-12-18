@@ -4,6 +4,7 @@ import { attendanceDates } from './attendanceDays'
 import type {
   AttendanceExportRow,
   ClassSummaryRow,
+  DapodikExportRow,
   PointExportRow,
   ReportFilters,
   SppExportRow,
@@ -256,4 +257,62 @@ export async function fetchTahfidzExportRows(
   return [...map.values()].sort(
     (a, b) => a.class_name?.localeCompare(b.class_name ?? '') || a.student_name.localeCompare(b.student_name),
   )
+}
+
+interface DapodikRecord {
+  registration_code: string
+  nisn: string | null
+  nik: string | null
+  name: string
+  gender: 'L' | 'P' | null
+  birth_place: string | null
+  birth_date: string | null
+  religion: string | null
+  address: string | null
+  kk_number: string | null
+  guardian_name: string | null
+  phone: string | null
+  classes: { name: string } | { name: string }[] | null
+}
+
+/** Roster santri aktif untuk ekspor Dapodik/EMIS (mengikuti filter kelas). */
+export async function fetchDapodikExportRows(
+  filters: ReportFilters,
+): Promise<DapodikExportRow[]> {
+  const records = await fetchAllPages<DapodikRecord>((from, to) => {
+    let query = supabase
+      .from('students')
+      .select(
+        'registration_code, nisn, nik, name, gender, birth_place, birth_date, religion, address, kk_number, guardian_name, phone, class_id, classes!students_class_id_fkey(name)',
+      )
+      .is('deleted_at', null)
+      .eq('status', 'active')
+      .order('name')
+    if (filters.classIds.length > 0) query = query.in('class_id', filters.classIds)
+    return query.range(from, to) as unknown as PromiseLike<PageResult<DapodikRecord>>
+  })
+
+  return records
+    .map((record) => {
+      const klass = Array.isArray(record.classes) ? record.classes[0] ?? null : record.classes
+      return {
+        registration_code: record.registration_code,
+        nisn: record.nisn,
+        nik: record.nik,
+        name: record.name,
+        gender: record.gender,
+        birth_place: record.birth_place,
+        birth_date: record.birth_date,
+        religion: record.religion,
+        address: record.address,
+        class_name: klass?.name ?? null,
+        kk_number: record.kk_number,
+        guardian_name: record.guardian_name,
+        phone: record.phone,
+      } satisfies DapodikExportRow
+    })
+    .sort(
+      (a, b) =>
+        (a.class_name ?? '').localeCompare(b.class_name ?? '') || a.name.localeCompare(b.name),
+    )
 }

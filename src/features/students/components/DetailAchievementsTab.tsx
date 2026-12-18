@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { App, Button, Grid, Spin, Table, Tag, theme, type TableColumnsType } from 'antd'
+import { App, Button, Grid, Table, Tag, theme, type TableColumnsType } from 'antd'
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import dayjs from 'dayjs'
 import { CardList, CardRow } from '../../../shared/components/CardList'
-import { TabEmpty } from './DetailBehaviorTab'
+import { TabEmpty } from './DetailTabEmpty'
+import { DetailSkeleton } from './DetailSkeleton'
 import { AchievementModal } from './AchievementModal'
 import { ACHIEVEMENT_CATEGORY_META, ACHIEVEMENT_LEVEL_LABEL } from '../achievementMeta'
 import { useAchievements, useSaveAchievement } from '../../extras/hooks'
@@ -110,9 +111,7 @@ export function DetailAchievementsTab({ studentId, canWrite }: Props) {
           onAction={() => void query.refetch()}
         />
       ) : query.isPending ? (
-        <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}>
-          <Spin />
-        </div>
+        <DetailSkeleton rows={5} />
       ) : rows.length === 0 ? (
         <TabEmpty
           title="Belum ada prestasi"

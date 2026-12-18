@@ -115,7 +115,7 @@ export function downloadTemplate(refs?: { employees?: string[] }) {
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, 'Kegiatan')
     XLSX.utils.book_append_sheet(wb, wsGuide, 'Petunjuk')
-    XLSX.writeFile(wb, 'Template-Impor-Ekstrakurikuler.xlsx')
+    XLSX.writeFile(wb, 'Template Impor Ekstrakurikuler.xlsx')
   })
 }
 

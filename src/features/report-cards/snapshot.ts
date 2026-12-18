@@ -8,6 +8,8 @@ interface BuildSnapshotArgs {
   grade?: string | null
   /** Capaian juz per santri; dibekukan agar baris juz rapor tidak berubah. */
   oralJuz?: Record<string, number[]>
+  /** Teks Prestasi per santri; dibekukan agar cetak ulang arsip tidak berubah. */
+  achievements?: Record<string, string>
   academicYear: string
   musyrif: string | null
   criteriaLabels: Record<string, { id?: string; ar?: string } | undefined>
@@ -28,6 +30,9 @@ export function buildReportSnapshot(args: BuildSnapshotArgs): ReportSnapshot {
     // Hanya disimpan bila ada, supaya snapshot rapor non-lisan tetap identik
     // dengan bentuk lama (tidak menambah field kosong).
     ...(args.oralJuz && Object.keys(args.oralJuz).length > 0 ? { oralJuz: args.oralJuz } : {}),
+    ...(args.achievements && Object.keys(args.achievements).length > 0
+      ? { achievements: args.achievements }
+      : {}),
     academicYear: args.academicYear,
     musyrif: args.musyrif,
     criteriaLabels: args.criteriaLabels,
@@ -62,7 +67,11 @@ export function readSnapshot(value: unknown): ReportSnapshot | null {
   const snap = value as Partial<ReportSnapshot>
   if (snap.version !== 1) return null
   if (!snap.settings || typeof snap.settings !== 'object') return null
-  return { ...snap, oralJuz: readOralJuz(snap.oralJuz) } as ReportSnapshot
+  return {
+    ...snap,
+    oralJuz: readOralJuz(snap.oralJuz),
+    achievements: readAchievements(snap.achievements),
+  } as ReportSnapshot
 }
 
 /**
@@ -80,6 +89,19 @@ function readOralJuz(value: unknown): Record<string, number[]> | undefined {
       (n): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 30,
     )
     if (juz.length > 0) result[studentId] = juz
+  }
+  return Object.keys(result).length > 0 ? result : undefined
+}
+
+/**
+ * Peta teks Prestasi dari jsonb. Hanya string yang sah yang dipakai; nilai
+ * kosong tetap dipertahankan karena berarti "tanpa prestasi saat final".
+ */
+function readAchievements(value: unknown): Record<string, string> | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const result: Record<string, string> = {}
+  for (const [studentId, text] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof text === 'string') result[studentId] = text
   }
   return Object.keys(result).length > 0 ? result : undefined
 }

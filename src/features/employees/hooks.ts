@@ -153,7 +153,13 @@ export function useEmployeesBrief() {
     queryKey: ['employees', 'brief'],
     queryFn: async () => {
       const { data } = await fetchEmployees({ page: 1, pageSize: 500 })
-      return data.map((t) => ({ id: t.id, name: t.name }))
+      return data.map((t) => ({
+        id: t.id,
+        name: t.name,
+        nbm: t.nbm,
+        subject: t.subject,
+        phone: t.phone,
+      }))
     },
   })
 }

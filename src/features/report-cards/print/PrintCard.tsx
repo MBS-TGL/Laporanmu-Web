@@ -32,6 +32,7 @@ import { SignatureBlock } from './SignatureBlock'
 import { titleCaseName } from './text'
 import { translitClassToAr, translitToAr } from './translit'
 import type { RaporCocurricularRow } from '../../documents/raporCocurricular'
+import type { EkskulRow } from '../types'
 
 interface PrintCardProps {
   student: PrintStudent
@@ -42,6 +43,8 @@ interface PrintCardProps {
   halaqah?: PrintHalaqahPayload | null
   /** Ringkasan kokurikuler santri; hanya dicetak pada rapor Umum. */
   cocurricular?: RaporCocurricularRow[]
+  /** Baris ekstrakurikuler (nama, nilai, keterangan); hanya dicetak pada rapor Umum. */
+  ekskul?: EkskulRow[]
   settings: PrintSettings
   reportType: V1ReportType
   flags: PrintFlags
@@ -73,6 +76,7 @@ export function PrintCard({
   extra,
   halaqah = null,
   cocurricular = [],
+  ekskul = [],
   settings: rawSettings,
   reportType,
   flags,
@@ -185,6 +189,13 @@ export function PrintCard({
   const filledScores = lisanCriteria
     .map((criterion) => scores[criterion.key])
     .filter((value): value is number => typeof value === 'number')
+  const ekskulRows = ekskul
+    .map((row) => ({
+      name: row?.name?.trim() ?? '',
+      predicate: row?.predicate?.trim() ?? '',
+      note: row?.note ?? '',
+    }))
+    .filter((row) => row.name)
   const total = filledScores.reduce((sum, value) => sum + value, 0)
   // Rata-rata mengikuti Excel (AVERAGE, 2 desimal) — praktik dikecualikan.
   const average = filledScores.length
@@ -1147,6 +1158,46 @@ export function PrintCard({
                     <td style={bodyCell}>{row.name}</td>
                     <td style={bodyCell}>{row.predicate}</td>
                     <td style={bodyCell}>{row.description || '-'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {reportType === 'umum' && ekskulRows.length > 0 && (
+          <div style={{ marginTop: 6 }}>
+            <div style={{ fontWeight: 700, fontSize: '11pt', margin: '0 0 4px' }}>
+              {isAr ? 'الأنشطة اللاصفية' : 'Ekstrakurikuler'}
+            </div>
+            <table
+              style={{
+                width: '100%',
+                borderCollapse: 'collapse',
+                tableLayout: 'fixed',
+                fontSize: '10pt',
+              }}
+            >
+              <thead>
+                <tr>
+                  <th style={{ ...headerCell, width: '7%' }}>{isAr ? 'رقم' : 'No'}</th>
+                  <th style={{ ...headerCell, width: '28%' }}>
+                    {isAr ? 'النشاط' : 'Ekstrakurikuler'}
+                  </th>
+                  <th style={{ ...headerCell, width: '12%' }}>
+                    {isAr ? 'التقدير' : 'Predikat'}
+                  </th>
+                  <th style={headerCell}>{isAr ? 'الوصف' : 'Deskripsi'}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ekskulRows.map((row, index) => (
+                  <tr key={`${row.name}-${index}`}>
+                    <td style={{ ...bodyCell, textAlign: 'center' }}>{index + 1}</td>
+                    <td style={bodyCell}>{row.name}</td>
+                    <td style={{ ...bodyCell, textAlign: 'center' }}>
+                      {row.predicate || '—'}
+                    </td>
+                    <td style={bodyCell}>{row.note || '-'}</td>
                   </tr>
                 ))}
               </tbody>

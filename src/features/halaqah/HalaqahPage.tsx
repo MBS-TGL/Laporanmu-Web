@@ -1,4 +1,5 @@
-import { memo, useEffect, useMemo, useState } from 'react'
+import { lazy, memo, Suspense, useEffect, useMemo, useState } from 'react'
+import { LoadingBlock } from '../../shared/components/LoadingBlock'
 import { useSearchParams } from 'react-router-dom'
 import { PageHeader } from '../../shared/components/PageHeader'
 import { TabBar } from '../../shared/components/TabBar'
@@ -7,20 +8,30 @@ import { useFlag } from '../../shared/hooks/useFeatureFlags'
 import { useUrlTab } from '../../shared/hooks/useUrlTab'
 import { useProfile } from '../../shared/hooks/useProfile'
 import { useRbac } from '../../shared/rbac/useRbac'
-import { KelompokTab as KelompokTabRaw } from './tabs/KelompokTab'
-import { PrestasiTab as PrestasiTabRaw } from './tabs/PrestasiTab'
 import { PresensiTab as PresensiTabRaw } from './tabs/PresensiTab'
-import { SetoranTab as SetoranTabRaw } from './tabs/SetoranTab'
-import { AssessmentTab as AssessmentTabRaw } from './tabs/AssessmentTab'
-import { TahfidzTargetsTab as TahfidzTargetsTabRaw } from '../extras/TahfidzTargetsTab'
 
-// Keep-alive tab: memo mencegah panel tersembunyi render ulang.
-const KelompokTab = memo(KelompokTabRaw)
-const PrestasiTab = memo(PrestasiTabRaw)
+// Presensi (tab default) statis; tab lain dimuat saat dibuka. memo menjaga
+// panel keep-alive tersembunyi tidak render ulang.
 const PresensiTab = memo(PresensiTabRaw)
-const SetoranTab = memo(SetoranTabRaw)
-const AssessmentTab = memo(AssessmentTabRaw)
-const TahfidzTargetsTab = memo(TahfidzTargetsTabRaw)
+const SetoranTab = memo(
+  lazy(() => import('./tabs/SetoranTab').then((m) => ({ default: m.SetoranTab }))),
+)
+const AssessmentTab = memo(
+  lazy(() => import('./tabs/AssessmentTab').then((m) => ({ default: m.AssessmentTab }))),
+)
+const PrestasiTab = memo(
+  lazy(() => import('./tabs/PrestasiTab').then((m) => ({ default: m.PrestasiTab }))),
+)
+const KelompokTab = memo(
+  lazy(() => import('./tabs/KelompokTab').then((m) => ({ default: m.KelompokTab }))),
+)
+const TahfidzTargetsTab = memo(
+  lazy(() => import('../extras/TahfidzTargetsTab').then((m) => ({ default: m.TahfidzTargetsTab }))),
+)
+const AnalyticsTab = memo(
+  lazy(() => import('./tabs/AnalyticsTab').then((m) => ({ default: m.AnalyticsTab }))),
+)
+
 import {
   HALAQAH_GROUPS,
   HALAQAH_TAB_KEYS,
@@ -90,6 +101,8 @@ export function HalaqahPage() {
         return <PrestasiTab active={tab === 'prestasi'} />
       case 'targets':
         return <TahfidzTargetsTab />
+      case 'analytics':
+        return <AnalyticsTab active={tab === 'analytics'} />
       default:
         return <KelompokTab active={tab === 'kelompok'} />
     }
@@ -149,7 +162,7 @@ export function HalaqahPage() {
             hidden={!isActive}
             tabIndex={0}
           >
-            {renderTab(key)}
+            <Suspense fallback={<LoadingBlock minHeight={260} />}>{renderTab(key)}</Suspense>
           </div>
         )
       })}

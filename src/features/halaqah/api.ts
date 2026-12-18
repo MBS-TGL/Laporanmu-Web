@@ -2,6 +2,7 @@ import { supabase } from '../../lib/supabase'
 import { softDelete } from '../../shared/api/crud'
 import { logAudit } from '../../shared/utils/auditLogger'
 import { localDateOnly } from '../../shared/utils/dateOnly'
+import type { TahfidzInsightRow } from './tahfidzInsights'
 import type {
   HalaqahAssessment,
   HalaqahAssessmentDraft,
@@ -217,6 +218,30 @@ export async function fetchTahfidzStats(studentIds?: string[]): Promise<TahfidzS
     murojaah: murojaah.count ?? 0,
     week: week.count ?? 0,
   }
+}
+
+export async function fetchTahfidzInsights(
+  academicYearId: string,
+  studentIds?: string[],
+): Promise<TahfidzInsightRow[]> {
+  const { data, error } = await supabase.rpc('tahfidz_insights', {
+    p_academic_year_id: academicYearId,
+    p_student_ids: studentIds ?? null,
+  })
+  if (error) throw error
+  return ((data ?? []) as TahfidzInsightRow[]).map((row) => ({
+    ...row,
+    ziyadah: Number(row.ziyadah),
+    murojaah: Number(row.murojaah),
+    excellent: Number(row.excellent),
+    good: Number(row.good),
+    needs_work: Number(row.needs_work),
+    unrated: Number(row.unrated),
+    verified: Number(row.verified),
+    total: Number(row.total),
+    target_juz: Number(row.target_juz),
+    completed_juz: Number(row.completed_juz),
+  }))
 }
 
 export async function createTahfidz(values: TahfidzFormValues): Promise<TahfidzRecord> {

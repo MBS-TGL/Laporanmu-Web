@@ -246,13 +246,13 @@ export function SignersTab({
         }}
       >
         <span>
-          <strong style={{ color: token.colorText }}>{summary.mapped}</strong> dokumen resmi
+          <strong style={{ color: token.colorText }}>{summary.mapped}</strong> Dokumen resmi
           terpetakan · <strong style={{ color: token.colorText }}>{summary.specimens}</strong>{' '}
-          spesimen TTD aktif
+          Spesimen TTD aktif
         </span>
         {summary.missingDecree > 0 && (
           <span style={{ color: token.colorWarningText }}>
-            {summary.missingDecree} jabatan penanda tangan belum memiliki Nomor SK
+            {summary.missingDecree} Jabatan penanda tangan belum memiliki Nomor SK
           </span>
         )}
       </div>

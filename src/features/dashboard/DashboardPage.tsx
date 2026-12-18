@@ -94,7 +94,14 @@ interface ReportPoint {
   reported_at: string
 }
 
-async function fetchMonthlyReports(): Promise<ReportPoint[]> {
+interface TrendRow {
+  date: string
+  violations: number
+  achievements: number
+}
+
+/** Fallback bila migrasi `dashboard_trend` belum diterapkan di suatu lingkungan. */
+async function fetchRawReports(): Promise<ReportPoint[]> {
   const since = dayjs().subtract(29, 'day').startOf('day').toISOString()
   const { data, error } = await supabase
     .from('reports')
@@ -104,6 +111,40 @@ async function fetchMonthlyReports(): Promise<ReportPoint[]> {
     .limit(2000)
   if (error) throw error
   return (data ?? []) as ReportPoint[]
+}
+
+function aggregateReports(reports: ReportPoint[]): TrendRow[] {
+  const map = new Map<string, { violations: number; achievements: number }>()
+  for (const report of reports) {
+    const key = dayjs(report.reported_at).format('YYYY-MM-DD')
+    const entry = map.get(key) ?? { violations: 0, achievements: 0 }
+    if (report.points < 0) entry.violations += 1
+    else entry.achievements += 1
+    map.set(key, entry)
+  }
+  const days: TrendRow[] = []
+  for (let i = 29; i >= 0; i--) {
+    const date = dayjs().subtract(i, 'day').format('YYYY-MM-DD')
+    const found = map.get(date)
+    days.push({ date, violations: found?.violations ?? 0, achievements: found?.achievements ?? 0 })
+  }
+  return days
+}
+
+/**
+ * Tren 30 hari: satu RPC mengembalikan 30 baris agregat. Sebelumnya klien
+ * menarik hingga 2.000 baris `reports` lalu mengagregasi dengan dayjs.
+ */
+async function fetchDashboardTrend(): Promise<TrendRow[]> {
+  const { data, error } = await supabase.rpc('dashboard_trend', { p_days: 30 })
+  if (!error && Array.isArray(data) && data.length > 0) {
+    return (data as { day: string; violations: number; achievements: number }[]).map((row) => ({
+      date: row.day,
+      violations: row.violations,
+      achievements: row.achievements,
+    }))
+  }
+  return aggregateReports(await fetchRawReports())
 }
 
 interface LowPointStudent {
@@ -320,9 +361,9 @@ export function DashboardPage() {
     queryKey: ['dashboard', 'status-counts'],
     queryFn: fetchStatusCounts,
   })
-  const monthlyQuery = useQuery({
-    queryKey: ['dashboard', 'monthly-reports'],
-    queryFn: fetchMonthlyReports,
+  const trendQuery = useQuery({
+    queryKey: ['dashboard', 'trend'],
+    queryFn: fetchDashboardTrend,
   })
   const lowPointsQuery = useQuery({
     queryKey: ['dashboard', 'lowest-points'],
@@ -358,22 +399,9 @@ export function DashboardPage() {
     [statusQuery.data],
   )
 
-  const trendData = useMemo(() => {
-    const map = new Map<string, { violations: number; achievements: number }>()
-    for (const report of monthlyQuery.data ?? []) {
-      const key = dayjs(report.reported_at).format('YYYY-MM-DD')
-      const entry = map.get(key) ?? { violations: 0, achievements: 0 }
-      if (report.points < 0) entry.violations += 1
-      else entry.achievements += 1
-      map.set(key, entry)
-    }
-    const days: { date: string; violations: number; achievements: number }[] = []
-    for (let i = 29; i >= 0; i--) {
-      const date = dayjs().subtract(i, 'day').format('YYYY-MM-DD')
-      days.push({ date, ...(map.get(date) ?? { violations: 0, achievements: 0 }) })
-    }
-    return days
-  }, [monthlyQuery.data])
+  // RPC sudah mengembalikan 30 baris siap-pakai (termasuk hari kosong).
+  const trendData = trendQuery.data ?? []
+  const trendTotal = trendData.reduce((sum, row) => sum + row.violations + row.achievements, 0)
 
   return (
     <div>
@@ -427,8 +455,8 @@ export function DashboardPage() {
         <Col xs={24} sm={16} xl={8}>
           <StatCard
             title="Catatan Poin 30 Hari Terakhir"
-            value={monthlyQuery.data?.length ?? 0}
-            loading={monthlyQuery.isPending}
+            value={trendTotal}
+            loading={trendQuery.isPending}
             icon={<FileDoneOutlined />}
             bg="#ffe4e6"
             color="#e11d48"

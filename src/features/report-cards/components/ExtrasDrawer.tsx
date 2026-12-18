@@ -36,6 +36,7 @@ import {
   formatTahfidzSummary,
   type StudentRecordSummary,
 } from '../recordSummary'
+import { formatReportAchievement, type ReportAchievementRow } from '../reportAchievements'
 
 interface ExtrasDrawerProps {
   open: boolean
@@ -59,6 +60,10 @@ interface ExtrasDrawerProps {
    * tidak pernah mengisi atau menimpa field form.
    */
   summary?: StudentRecordSummary | null
+  /** Prestasi terstruktur Rekap Prestasi untuk santri & periode rapor aktif. */
+  reportAchievements?: ReportAchievementRow[]
+  /** Teks Prestasi efektif (turunan atau fallback manual lama). */
+  achievementText?: string | null
   month?: number
   year?: number
   onClose: () => void
@@ -94,6 +99,8 @@ export function ExtrasDrawer({
   prevExtras = null,
   average = null,
   summary = null,
+  reportAchievements = [],
+  achievementText = null,
   month,
   year,
   onClose,
@@ -174,18 +181,45 @@ export function ExtrasDrawer({
     if (!open) previousStudentId.current = null
   }, [open])
 
-  // Auto-append keikutsertaan ekskul dari DB yang belum ada di draf (tidak menimpa catatan)
+  // Sinkron keikutsertaan ekskul dari modul Ekstrakurikuler: tambah kegiatan
+  // yang belum ada, dan isi nilai dari keanggotaan bila sel rapor masih kosong.
+  // Tidak menimpa keterangan atau nilai yang sudah diisi guru.
   useEffect(() => {
     if (!showsEkskul || !open || !ekskulQuery.data) return
-    const current = ((form.getFieldValue('ekskul') ?? []) as { name?: string }[]).filter(
-      (r) => r && r.name,
+    const current = (
+      ((form.getFieldValue('ekskul') ?? []) as NonNullable<SemesterDraft['ekskul']>).filter(
+        (r) => r && r.name,
+      )
     )
-    const known = new Set(current.map((r) => r.name!.toLowerCase()))
+    const membershipByName = new Map(
+      ekskulQuery.data
+        .filter((e) => e.activity)
+        .map((e) => [e.activity!.name.toLowerCase(), e]),
+    )
+    let changed = false
+    const synced = current.map((row) => {
+      const match = membershipByName.get(row.name!.toLowerCase())
+      let next = row
+      if (next.predicate == null && match?.predicate) {
+        changed = true
+        next = { ...next, predicate: match.predicate }
+      }
+      if (!(next.note ?? '').trim() && match?.note?.trim()) {
+        changed = true
+        next = { ...next, note: match.note }
+      }
+      return next
+    })
+    const known = new Set(synced.map((r) => r.name!.toLowerCase()))
     const additions = ekskulQuery.data
       .filter((e) => e.activity && !known.has(e.activity.name.toLowerCase()))
-      .map((e) => ({ name: e.activity!.name, note: '' }))
-    if (additions.length > 0) {
-      form.setFieldValue('ekskul', [...current, ...additions])
+      .map((e) => ({
+        name: e.activity!.name,
+        predicate: e.predicate ?? null,
+        note: e.note ?? '',
+      }))
+    if (changed || additions.length > 0) {
+      form.setFieldValue('ekskul', [...synced, ...additions])
       // Tambahan otomatis ini bukan suntingan pengguna; jangan dianggap perubahan.
       baselineRef.current = JSON.stringify(form.getFieldsValue())
     }
@@ -654,7 +688,7 @@ export function ExtrasDrawer({
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
                     {fields.map((field) => (
                       <Row key={field.key} gutter={8} align="top">
-                        <Col span={9}>
+                        <Col span={8}>
                           <Form.Item
                             name={[field.name, 'name']}
                             rules={[{ required: false }]}
@@ -663,9 +697,23 @@ export function ExtrasDrawer({
                             <Input placeholder="Nama kegiatan" maxLength={60} />
                           </Form.Item>
                         </Col>
-                        <Col span={12}>
+                        <Col span={5}>
+                          <Form.Item name={[field.name, 'predicate']} style={{ marginBottom: 0 }}>
+                            <Select
+                              allowClear
+                              placeholder="Predikat"
+                              aria-label="Predikat ekstrakurikuler"
+                              options={['A', 'B', 'C', 'D'].map((predicate) => ({
+                                value: predicate,
+                                label: predicate,
+                              }))}
+                              popupMatchSelectWidth={false}
+                            />
+                          </Form.Item>
+                        </Col>
+                        <Col span={8}>
                           <Form.Item name={[field.name, 'note']} style={{ marginBottom: 0 }}>
-                            <Input placeholder="Keterangan / capaian" maxLength={200} />
+                            <Input placeholder="Deskripsi / capaian" maxLength={200} />
                           </Form.Item>
                         </Col>
                         <Col span={3}>
@@ -682,7 +730,7 @@ export function ExtrasDrawer({
                     <Button
                       type="dashed"
                       icon={<PlusOutlined />}
-                      onClick={() => add({ name: '', note: '' })}
+                      onClick={() => add({ name: '', predicate: null, note: '' })}
                       style={{ alignSelf: 'flex-start' }}
                     >
                       Tambah Ekskul
@@ -727,9 +775,24 @@ export function ExtrasDrawer({
               <Form.Item name="pelanggaran" label="Pelanggaran">
                 <Input.TextArea rows={2} placeholder="Ringkasan pelanggaran bulan ini" maxLength={300} />
               </Form.Item>
-              <Form.Item name="prestasi" label="Prestasi">
-                <Input.TextArea rows={2} placeholder="Prestasi / capaian bulan ini" maxLength={300} />
+
+              <SectionDivider>Prestasi</SectionDivider>
+              <PrestasiAutoBlock achievements={reportAchievements} text={achievementText} />
+              <Form.Item name="prestasi" label="Prestasi (cadangan manual)">
+                <Input.TextArea
+                  rows={2}
+                  disabled={reportAchievements.length > 0}
+                  placeholder="Dipakai hanya bila Rekap Prestasi belum punya data"
+                  maxLength={300}
+                />
               </Form.Item>
+            </>
+          )}
+
+          {type === 'general' && (
+            <>
+              <SectionDivider>Prestasi</SectionDivider>
+              <PrestasiAutoBlock achievements={reportAchievements} text={achievementText} />
             </>
           )}
 
@@ -767,6 +830,50 @@ export function ExtrasDrawer({
         </Form>
       </div>
     </Drawer>
+  )
+}
+
+/** Blok read-only prestasi dari Rekap Prestasi untuk periode rapor aktif. */
+function PrestasiAutoBlock({
+  achievements,
+  text,
+}: {
+  achievements: ReportAchievementRow[]
+  text: string | null
+}) {
+  const { token } = theme.useToken()
+  const fallback = text?.trim() ?? ''
+  return (
+    <div
+      style={{
+        border: `1px solid ${token.colorBorderSecondary}`,
+        background: token.colorFillQuaternary,
+        borderRadius: token.borderRadius,
+        padding: '10px 12px',
+        marginBottom: 12,
+      }}
+    >
+      {achievements.length > 0 ? (
+        <ul style={{ margin: '6px 0 0', paddingLeft: 18, fontSize: 12.5 }}>
+          {achievements.map((row, index) => (
+            <li key={`${row.id ?? row.title}-${row.achieved_at}-${index}`}>
+              {formatReportAchievement(row)}
+            </li>
+          ))}
+        </ul>
+      ) : fallback ? (
+        <Typography.Text style={{ display: 'block', fontSize: 12.5, marginTop: 4 }}>
+          {fallback}
+        </Typography.Text>
+      ) : (
+        <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12.5, marginTop: 4 }}>
+          Belum ada prestasi di Rekap Prestasi untuk periode ini.
+        </Typography.Text>
+      )}
+      <Typography.Text type="secondary" style={{ display: 'block', fontSize: 11, marginTop: 6 }}>
+        Prestasi bulan ini dan bulan sebelumnya dari Santri → tab Rekap Prestasi ikut tercetak di rapor.
+      </Typography.Text>
+    </div>
   )
 }
 

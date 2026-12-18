@@ -364,22 +364,27 @@ export function Topbar({
     .map((word) => word.charAt(0).toUpperCase())
     .join('')
 
-  const headerStyle = {
-    background: '#fff',
-    padding: isMobile ? '0 12px' : '0 16px',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-    borderBottom: '1px solid #eef2f7',
-    height: 56,
-    lineHeight: 'normal',
-    position: 'sticky' as const,
-    top: 0,
-    zIndex: 20,
-  }
+  const headerStyle = useMemo(
+    () => ({
+      background: '#fff',
+      padding: isMobile ? '0 12px' : '0 16px',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+      borderBottom: '1px solid #eef2f7',
+      height: 56,
+      lineHeight: 'normal',
+      position: 'sticky' as const,
+      top: 0,
+      zIndex: 20,
+    }),
+    [isMobile],
+  )
 
-  const profileTrigger = isMobile ? (
+  // Elemen statis di-memo: mengetik di pencarian hanya me-render ulang input,
+  // bukan avatar/profil dan panel notifikasi (yang cukup berat).
+  const profileTrigger = useMemo(() => isMobile ? (
     <Avatar
       shape="square"
       size={34}
@@ -411,10 +416,10 @@ export function Topbar({
       </div>
       <DownOutlined style={{ fontSize: 10, color: '#94a3b8' }} />
     </Space>
-  )
+  ), [isMobile, profile, initials])
 
   // Konten panel notifikasi (dirender di dalam Popover)
-  const notifContent = (
+  const notifContent = useMemo(() => (
     <div style={{ display: 'flex', flexDirection: 'column' }}>
       <div
         style={{
@@ -545,7 +550,7 @@ export function Topbar({
         Diperbarui otomatis tiap 5 menit
       </div>
     </div>
-  )
+  ), [dismiss, loading, navigate, notifications, refreshing, refresh])
 
   return (
     <>

@@ -1,5 +1,6 @@
 import { supabase } from '../../lib/supabase'
 import { endOfDayInclusive } from '../../shared/utils/dateOnly'
+import { achievementReportRange, type ReportAchievementRow } from './reportAchievements'
 import type { TahfidzSummaryRow } from './recordSummary'
 import type {
   BehaviorItem,
@@ -300,6 +301,40 @@ export async function fetchBehaviorForMonth(
       rule_name: r.rule?.name ?? null,
     }
   })
+}
+
+export type ReportAchievementFilter =
+  | { month: number; year: number }
+  | { academicYearId: string }
+
+/**
+ * Prestasi terstruktur (`student_achievements`) untuk periode rapor.
+ * Bulanan memakai rentang bulan terpilih + bulan sebelumnya; Rapor Umum
+ * memakai tahun ajaran (satu baris = satu periode semester, terisi otomatis
+ * oleh `guard_year`).
+ */
+export async function fetchReportAchievements(
+  studentIds: string[],
+  filter: ReportAchievementFilter,
+): Promise<ReportAchievementRow[]> {
+  if (studentIds.length === 0) return []
+  let query = supabase
+    .from('student_achievements')
+    .select('id, student_id, title, category, level, rank, achieved_at, organizer')
+    .in('student_id', studentIds)
+    .is('deleted_at', null)
+    .order('achieved_at', { ascending: false })
+
+  if ('month' in filter) {
+    const { from, to } = achievementReportRange(filter.year, filter.month)
+    query = query.gte('achieved_at', from).lte('achieved_at', to)
+  } else {
+    query = query.eq('academic_year_id', filter.academicYearId)
+  }
+
+  const { data, error } = await query
+  if (error) throw error
+  return (data ?? []) as unknown as ReportAchievementRow[]
 }
 
 // ------------------------------------------------------------

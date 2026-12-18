@@ -28,6 +28,8 @@ interface ActionBarProps {
   count: number
   onClear: () => void
   actions: BulkActionItem[]
+  /** Kontrol tambahan di antara label "Dipilih" dan tombol aksi (mis. select nilai). */
+  extra?: ReactNode
 }
 
 /**
@@ -38,13 +40,13 @@ interface ActionBarProps {
  * Entrance/exit via AnimatePresence; x: '-50%' menggantikan transform inline
  * agar posisi terpusat tetap dipegang motion (bukan style statis).
  */
-export function ActionBar({ count, onClear, actions }: ActionBarProps) {
+export function ActionBar({ count, onClear, actions, extra }: ActionBarProps) {
   const { token } = theme.useToken()
   const items = actions.filter((a) => !a.hidden)
 
   return (
     <AnimatePresence initial={false}>
-      {count > 0 && items.length > 0 && (
+      {count > 0 && (items.length > 0 || extra) && (
         <motion.div
           key="bulk-bar"
           className="bulk-bar"
@@ -72,6 +74,7 @@ export function ActionBar({ count, onClear, actions }: ActionBarProps) {
             {count}
           </Tag>
           <span style={{ color: token.colorTextSecondary, fontSize: 13 }}>Dipilih</span>
+          {extra}
           {items.map((action) => {
             const button = (
               <Button

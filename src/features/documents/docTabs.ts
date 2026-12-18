@@ -9,10 +9,6 @@ export type DocTabKey =
   | 'transcript'
   | 'register'
   | 'clearance'
-  | 'assessment-settings'
-  | 'activities'
-  | 'cocurricular'
-  | 'dimensions'
 
 /**
  * Tujuh tab terlalu rata untuk dipindai sekali lihat, dan AntD `Tabs`
@@ -26,9 +22,6 @@ export type DocTabKey =
 export const DOC_GROUPS: { key: string; label: string; subs: DocTabKey[] }[] = [
   { key: 'grades', label: 'Nilai', subs: ['report-card', 'khs', 'transcript'] },
   { key: 'records', label: 'Buku & Yudisium', subs: ['register', 'clearance'] },
-  // Key grup TIDAK boleh sama dengan key sub mana pun: grup ditulis ulang ke
-  // sub pertamanya, jadi `?tab=cocurricular` akan tampak seperti nama grup.
-  { key: 'kokurikuler', label: 'Kokurikuler', subs: ['dimensions', 'activities', 'cocurricular', 'assessment-settings'] },
 ]
 
 export const DOC_TAB_KEYS: readonly DocTabKey[] = DOC_GROUPS.flatMap((group) => group.subs)
@@ -53,22 +46,6 @@ export const DOC_TAB_META: Record<DocTabKey, { title: string; subtitle: string }
   clearance: {
     title: 'Yudisium',
     subtitle: 'Pemeriksaan syarat kelulusan',
-  },
-  dimensions: {
-    title: 'Profil Lulusan',
-    subtitle: 'Dimensi kokurikuler standar nasional',
-  },
-  'assessment-settings': {
-    title: 'Pengaturan Nilai',
-    subtitle: 'Cara pencatatan nilai kokurikuler',
-  },
-  activities: {
-    title: 'Kegiatan',
-    subtitle: 'Jurnal kegiatan kokurikuler per semester',
-  },
-  cocurricular: {
-    title: 'Nilai Kokurikuler',
-    subtitle: 'Predikat dan deskripsi kokurikuler per santri',
   },
 }
 

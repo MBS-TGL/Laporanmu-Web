@@ -897,12 +897,17 @@ export interface ImportAlumniRowPayload {
   last_class_id?: string
   graduated_at?: string
   phone?: string
+  nik?: string
+  birth_date?: string
+  mother_name?: string
 }
 
 export interface ImportAlumniResult {
   row_index: number
   ok: boolean
   error: string | null
+  /** santri tersimpan, tetapi nama ibu gagal disimpan */
+  guardian_error?: string | null
 }
 
 /** Ambil seluruh siswa (non-deleted) untuk pra-cek duplikat alumni (NISN / Nama + Tahun) */
@@ -1034,6 +1039,38 @@ async function insertAlumniWithRetry(
   return [...left, ...right]
 }
 
+/** Simpan nama ibu ke student_guardians untuk baris yang berhasil masuk */
+async function saveImportedMothers(
+  chunk: ImportAlumniRowPayload[],
+  codes: string[],
+  results: ImportAlumniResult[],
+  offset: number,
+): Promise<void> {
+  const targets = results.filter((r) => r.ok && chunk[r.row_index - 1 - offset].mother_name)
+  // per 10 baris: URL query tetap pendek dan RPC tidak membanjiri server
+  for (let i = 0; i < targets.length; i += 10) {
+    const group = targets.slice(i, i + 10)
+    const { data, error } = await supabase
+      .from('students')
+      .select('id, registration_code')
+      .in('registration_code', group.map((r) => codes[r.row_index - 1 - offset]))
+    const ids = new Map((data ?? []).map((s) => [s.registration_code, s.id]))
+
+    await Promise.all(
+      group.map(async (r) => {
+        const index = r.row_index - 1 - offset
+        const id = ids.get(codes[index])
+        try {
+          if (!id) throw new Error(error?.message ?? 'Santri tidak ditemukan')
+          await saveStudentGuardians(id, [{ relation: 'mother', name: chunk[index].mother_name }])
+        } catch (e) {
+          r.guardian_error = (e as { message?: string }).message ?? 'Gagal menyimpan nama ibu'
+        }
+      }),
+    )
+  }
+}
+
 export async function importAlumniBatch(
   rows: ImportAlumniRowPayload[],
   onProgress?: (processed: number, total: number) => void,
@@ -1058,10 +1095,18 @@ export async function importAlumniBatch(
       last_class_id: r.last_class_id || null,
       nisn: r.nisn?.trim() || null,
       phone: r.phone?.trim() || null,
+      nik: r.nik || null,
+      birth_date: r.birth_date || null,
       total_points: 0,
     }))
 
     const chunkResults = await insertAlumniWithRetry(payloads, i)
+    await saveImportedMothers(
+      chunk,
+      payloads.map((p) => p.registration_code),
+      chunkResults,
+      i,
+    )
     results.push(...chunkResults)
 
     if (onProgress) {

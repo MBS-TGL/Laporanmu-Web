@@ -14,6 +14,8 @@ export interface AppModalProps extends ModalProps {
   icon?: ReactNode
   /** Teks kecil di bawah judul. */
   subtitle?: string
+  /** Slot kanan header ber-ikon (mis. indikator kelengkapan). */
+  headerExtra?: ReactNode
   /** Ukuran standar modal — dipakai bila `width` tidak diberikan (default 'md'). */
   size?: ModalSize
 }
@@ -37,6 +39,7 @@ export function AppModal({
   title,
   icon,
   subtitle,
+  headerExtra,
   children,
   footer,
   open,
@@ -65,13 +68,24 @@ export function AppModal({
   const isSheet = screens.md === false
   const resolvedWidth = width ?? MODAL_SIZE[size ?? 'md']
 
-  const hasRichTitle = Boolean(icon || subtitle)
+  const hasRichTitle = Boolean(icon || subtitle || headerExtra)
   const divider = `1px solid ${token.colorBorderSecondary}`
+  // Modal desktop menaruh tombol tutup di sudut kanan atas secara absolut;
+  // sisakan ruang agar headerExtra tidak menempel/menimpa tombol tutup.
+  const closeReserve = headerExtra && !isSheet && closable !== false ? 40 : 0
 
   const headerNode = hasRichTitle ? (
-    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'flex-start',
+        gap: 12,
+        width: '100%',
+        paddingRight: closeReserve,
+      }}
+    >
       {icon && <IconBox icon={icon} />}
-      <div style={{ minWidth: 0 }}>
+      <div style={{ minWidth: 0, flex: 1 }}>
         <div style={{ fontWeight: 600, lineHeight: 1.3 }}>{title}</div>
         {subtitle && (
           <Text type="secondary" style={{ fontSize: 13, fontWeight: 400 }}>
@@ -79,6 +93,20 @@ export function AppModal({
           </Text>
         )}
       </div>
+      {headerExtra && (
+        <div
+          style={{
+            flexShrink: 0,
+            marginLeft: 'auto',
+            paddingLeft: 8,
+            display: 'flex',
+            alignItems: 'center',
+            alignSelf: 'center',
+          }}
+        >
+          {headerExtra}
+        </div>
+      )}
     </div>
   ) : (
     title
